@@ -77,6 +77,8 @@ export class Play {
   private asking = false;
   /** The creatures are having their turn. */
   private theirs = false;
+  /** The screen the board was last fitted to, and where the panel began. */
+  private fitted = { w: 0, h: 0, bottom: -Infinity };
 
   constructor(private readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
     this.battle = options.battle;
@@ -188,6 +190,9 @@ export class Play {
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.view.mark(marks);
     this.hud.draw(this.state());
+    // A longer text makes the panel higher. The board gives way once and stays there, so that it does not jump about.
+    const { w, h, bottom } = this.fitted;
+    if (this.hud.free(w, h).bottom < bottom - 1) this.resize(w, h);
   }
 
   /** What the creatures' turn will do to people where they stand now. */
@@ -624,7 +629,9 @@ export class Play {
   }
 
   resize(w: number, h: number): void {
-    this.stage.fit(w, h, this.battle, this.hud.free(w, h));
+    const free = this.hud.free(w, h);
+    this.fitted = { w, h, bottom: free.bottom };
+    this.stage.fit(w, h, this.battle, free);
   }
 
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */

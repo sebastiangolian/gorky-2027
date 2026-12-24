@@ -71,6 +71,21 @@ test('salvage is spent in the camp', async ({ page }) => {
   await expect(page.locator('.purse')).toContainText('5');
 });
 
+test('the board gives way when a long text makes the panel higher', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, veteran());
+  await go(page, 'The Cisterns');
+  // Letters are wider or larger on some phones than on others.
+  await page.addStyleTag({ content: '.hint p { font-size: 20px; }' });
+  await expect(page.locator('.hint')).toContainText('New: ');
+  await page.evaluate(() => window.app.play!.refresh());
+  const { panel, corner } = await page.evaluate(() => {
+    const play = window.app.play!;
+    return { panel: document.querySelector('.panel')!.getBoundingClientRect().top, corner: play.screen({ x: 0, y: play.battle.h - 1 }).y };
+  });
+  expect(corner).toBeLessThan(panel);
+});
+
 for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on its side', 740, 360], ['a computer', 1280, 800]] as const) {
   test(`everything fits on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });

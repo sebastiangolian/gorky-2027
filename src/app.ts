@@ -255,6 +255,7 @@ export class App {
       mission: mission.id, rewinds, again: () => this.start(mission),
       onDecided: (after) => {
         if (after.result !== 'won') return;
+        if (mission.goal.kind === 'survive') this.stage.dawn = true;
         const result = finish(this.campaign!, mission, after);
         reward = result.reward;
         this.keep(result.campaign);
@@ -269,7 +270,8 @@ export class App {
   }
 
   private won(mission: Mission, reward: Reward, first: boolean): void {
-    this.screens.won(mission, reward, { go: () => {
+    const rest = this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
+    this.screens.won(mission, reward, rest, { go: () => {
       // Side missions can be left for after the end. They lead back to the chart.
       const ending = first && MISSIONS.includes(mission) && !nextMission(this.campaign!);
       if (ending) this.ashore();

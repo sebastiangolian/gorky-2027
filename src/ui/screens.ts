@@ -10,6 +10,8 @@ export class Screens {
   private readonly root: HTMLElement;
   /** Where "back" leads from the open page. */
   private retreat: (() => void) | null = null;
+  /** The mission that was chosen on the chart, until something is won. */
+  private picked: string | null = null;
 
   constructor(parent: HTMLElement, private readonly sound: (name: string) => void) {
     this.root = document.createElement('div');
@@ -107,7 +109,10 @@ export class Screens {
       <section class="card about" aria-live="polite"></section>
       <button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button>`, {
       ...actions,
-      pick: (id: string) => describe(missionById(id)!),
+      pick: (id: string) => {
+        this.picked = id;
+        describe(missionById(id)!);
+      },
       play: (id: string) => actions.play(missionById(id)!),
     });
     const about = page.querySelector<HTMLElement>('.about')!;
@@ -117,7 +122,8 @@ export class Screens {
       about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every crate'}</small><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
-    describe(next ?? MISSIONS.at(-1)!);
+    const picked = this.picked === null ? undefined : missionById(this.picked);
+    describe(picked && isOpen(campaign, picked) ? picked : next ?? MISSIONS.at(-1)!);
     page.querySelector<HTMLElement>('.about .yes')?.focus({ preventScroll: true });
   }
 
@@ -180,12 +186,14 @@ export class Screens {
     });
   }
 
-  won(mission: Mission, reward: Reward, actions: { go: () => void }): void {
+  won(mission: Mission, reward: Reward, rest: string, actions: { go: () => void }): void {
+    this.picked = null;
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every crate opened')}</ul>
       <p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p>
+      <p class="rest">${rest}</p>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 
@@ -246,7 +254,7 @@ export class Screens {
         <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it.</dd>
         <dt>Push and pull</dt><dd>Water drowns creatures and salt spikes deal 2, except to those that fly. A collision costs both sides 1.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
-        <dt>Purple rings</dt><dd>Something comes up here. Stand on it to keep it down.</dd>
+        <dt>Purple rings</dt><dd>Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.</dd>
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt class="keys">Keyboard</dt><dd class="keys">1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.</dd>
         <dt>Crates</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>

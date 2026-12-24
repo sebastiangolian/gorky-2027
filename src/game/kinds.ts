@@ -53,7 +53,7 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   hullback: { name: 'Hullback', text: 'Rams in a straight line. Too heavy to push.', hp: 7, move: 2, attacks: ['ram', 'pinch'], heavy: true },
   bloom: { name: 'Bloom', text: 'Does not move. Calls a Shuck every second turn.', hp: 5, move: 0, attacks: [], heavy: true, calls: { every: 2, kind: 'shuck', most: 5 } },
   toll: {
-    name: 'The Toll', text: 'Peal misses whoever stands right next to it. Crush misses everyone else.', hp: 22, move: 2,
+    name: 'The Toll', text: 'Peal hits two cells away. Crush hits whoever is next to it and throws them back, into others too.', hp: 26, move: 2,
     attacks: ['peal', 'crush'], size: 2, heavy: true, boss: true, calls: { every: 3, kind: 'shuck', most: 4 },
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },

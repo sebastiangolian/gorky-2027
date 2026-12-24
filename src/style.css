@@ -89,6 +89,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .pips i { width: 4.5px; height: 6px; border-radius: 1px; background: #34454b; }
 .label.crew .pips .on, .label.crew .long i { background: var(--green); }
 .label.foe .pips .on, .label.foe .long i { background: #ff8a6b; }
+.life { display: flex; align-items: center; gap: 4px; }
+.life em { font: 700 12px system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 .long { width: 64px; height: 8px; border-radius: 4px; background: rgb(3 10 14 / 82%); padding: 1.5px; }
 .long i { display: block; height: 100%; border-radius: 3px; }
 .signs { display: flex; gap: 2px; align-items: center; min-height: 18px; }
@@ -222,7 +224,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .earned svg { width: 34px; height: 34px; color: #35525a; }
 .earned .good { color: var(--ink); }
 .earned .good svg { color: var(--amber); }
-.result .purse { font-size: 18px; margin: 0 0 8px; }
+.result .purse { font-size: 18px; margin: 0; }
+.rest { margin: 0 0 8px; color: #cfdedd; text-shadow: 0 1px 6px #000; }
 .help .page { justify-content: flex-start; padding-bottom: 0; }
 /* The page is longer than a phone. The way out stays in sight, and the text fades behind it. */
 .help .stack { position: sticky; bottom: 0; margin-top: auto; padding: 22px 0 calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #07131a 22px); }

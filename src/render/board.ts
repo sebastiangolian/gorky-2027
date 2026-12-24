@@ -21,7 +21,7 @@ interface Palette {
 export const PALETTES: Record<Theme, Palette> = {
   pier: { floor: [0x6d5a48, 0x75604c, 0x625141], wall: 0x7b5238, trim: 0xa58a5c, rubble: 0x5b4a3a, around: 'sea', ground: 0x3b4a4c, water: 0x0d3440 },
   town: { floor: [0x717a7a, 0x788281, 0x687171], wall: 0x7d5146, trim: 0x9aa8a8, rubble: 0x6b6d6a, around: 'land', ground: 0x566064, water: 0x0f3a42 },
-  works: { floor: [0x8b979a, 0x94a0a2, 0x808c90], wall: 0x6a4a38, trim: 0x9b5f36, rubble: 0xc5d0cf, around: 'land', ground: 0x7e8b8e, water: 0x13444c },
+  works: { floor: [0x8b979a, 0x94a0a2, 0x808c90], wall: 0x6a4a38, trim: 0x9b5f36, rubble: 0x9c8258, around: 'land', ground: 0x7e8b8e, water: 0x13444c },
   chapel: { floor: [0x5e6470, 0x697080, 0x545a66], wall: 0x767c86, trim: 0xc4cbc9, rubble: 0x6a5240, around: 'sea', ground: 0x434b55, water: 0x0c2f3e },
   mine: { floor: [0x4d5561, 0x555e6b, 0x464d59], wall: 0x59616e, trim: 0xcfe0e2, rubble: 0x6a5842, around: 'land', ground: 0x333a45, water: 0x0a2c3b },
   tower: { floor: [0x7f7a70, 0x8a857a, 0x746f66], wall: 0x8f3d33, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },
@@ -244,8 +244,10 @@ export class BoardView {
   private rubble(s: Shapes, theme: Theme, x: number, y: number, random: Random): void {
     const { rubble, trim } = PALETTES[theme];
     if (theme === 'works') {
-      // A heap of raked salt.
-      s.cone(rubble, 0.5, 0.42, 9, { at: [x, 0.2, y], rough: 0.03 });
+      // Sacks of salt that nobody came for. Heaps looked too much like spikes.
+      for (const [dx, high, dy, turn] of [[-0.21, 0.13, -0.16, 0.15], [0.22, 0.13, -0.1, -0.2], [-0.02, 0.13, 0.22, 1.5], [0.02, 0.36, -0.02, 0.6]] as const) {
+        s.box(rubble, 0.4, 0.24, 0.52, { at: [x + dx, high, y + dy], turn: [0, turn, 0], rough: 0.03 }).box(0x5d4630, 0.42, 0.03, 0.06, { at: [x + dx, high + 0.12, y + dy], turn: [0, turn, 0] });
+      }
       return;
     }
     if (theme === 'pier') {

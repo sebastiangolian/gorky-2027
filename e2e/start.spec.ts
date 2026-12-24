@@ -409,3 +409,46 @@ test('a long press opens no menu of the browser', async ({ page }) => {
   expect(opens.length).toBeGreaterThan(5);
   expect(opens).not.toContain(true);
 });
+
+test('the chart remembers the chosen mission after a visit to the camp', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^On the way: The Lamp Store/ }).tap();
+  await expect(page.locator('.about')).toContainText('The Lamp Store');
+  await page.getByRole('button', { name: /^Camp/ }).tap();
+  await page.getByRole('button', { name: 'Back to the chart' }).tap();
+  await expect(page.locator('.about')).toContainText('The Lamp Store');
+});
+
+test('a lamp is lit by a tap on its head, and an attack that does not reach says so', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'burr'] }));
+  await go(page, 'The Boiler House');
+  // Mara stands below a dark lamp. Rook has a creature too far away for the welder, but not for the rivets.
+  const head = await page.evaluate(() => {
+    const play = window.app.play!;
+    const battle = structuredClone(play.battle);
+    const [mara, rook] = ['mara', 'rook'].map((kind) => battle.units.find((unit) => unit.kind === kind)!);
+    const foe = battle.units.find((unit) => unit.side === 'foe')!;
+    battle.terrain = battle.terrain.map(() => 'floor');
+    battle.marks = [];
+    battle.units = [mara!, rook!, foe];
+    battle.props = [{ id: 900, kind: 'lamp', x: 1, y: 4, lit: false }];
+    Object.assign(mara!, { x: 1, y: 5 });
+    Object.assign(rook!, { x: 5, y: 7 });
+    Object.assign(foe, { x: 5, y: 3, intents: [] });
+    play.battle = battle;
+    play.view.show(battle);
+    play.select(mara!.id);
+    const foot = play.screen({ x: 1, y: 4 });
+    const behind = play.screen({ x: 1, y: 3 });
+    return { x: foot.x + (behind.x - foot.x) * 0.75, y: foot.y + (behind.y - foot.y) * 0.75 };
+  });
+  await page.touchscreen.tap(head.x, head.y);
+  await expect(page.locator('.hint')).toContainText('Light the lamp?');
+  await page.getByRole('button', { name: 'Cancel' }).tap();
+
+  await page.getByRole('button', { name: /^Rook,/ }).tap();
+  await page.getByRole('button', { name: /^Arc welder/ }).tap();
+  await tapCell(page, 5, 3);
+  await expect(page.locator('.hint')).toContainText('Arc welder does not reach. Rivet gun:');
+});

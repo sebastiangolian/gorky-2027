@@ -1,4 +1,4 @@
-import { same, type Cell } from './core/grid';
+import { same, step, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
@@ -44,6 +44,8 @@ export class Play {
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
   private over = false;
+  /** The cell chosen with the arrow keys. Nobody sees it until the first arrow. */
+  private cursor: Cell | null = null;
   /** The creatures are having their turn. */
   private theirs = false;
 
@@ -133,6 +135,7 @@ export class Play {
       if (looked && !this.pending) marks.reach = reachable(battle, looked).filter(({ path: way }) => way.length > 0).flatMap((cell) => cellsOf({ ...cell, size: looked.size })).map((cell) => at(battle, cell));
       if (unit && !this.pending) marks.chosen = [at(battle, unit)];
     }
+    if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.view.mark(marks);
     this.hud.draw(this.state());
   }
@@ -224,6 +227,8 @@ export class Play {
   select(id: number): void {
     if (this.busy) return;
     this.options.sound('tap');
+    // The arrows start from whoever is chosen.
+    this.cursor = null;
     this.selected = id;
     this.attack = null;
     this.pending = null;
@@ -311,8 +316,12 @@ export class Play {
       this.view.speed = 3;
       return;
     }
-    const cell = this.stage.pick(x, y);
-    const under = this.view.unitUnder(x, y);
+    this.cursor = null;
+    this.point(this.stage.pick(x, y), this.view.unitUnder(x, y));
+  }
+
+  /** Somebody points at a cell, with a finger or with the keyboard. */
+  private point(cell: Cell | null, under: Unit | null): void {
     const { unit, battle } = this;
     if (this.pending && cell && unit) {
       // The second tap in the same direction confirms.
@@ -460,17 +469,36 @@ export class Play {
   }
 
   key(key: string): void {
+    if (this.over) return;
+    if (this.busy) {
+      if (key === 'Enter' || key === ' ') this.view.speed = 3;
+      return;
+    }
     const people = this.crew();
     const number = Number(key);
     if (number >= 1 && number <= people.length) this.select(people[number - 1]!.id);
     const attack = this.unit?.attacks[['q', 'w', 'e'].indexOf(key.toLowerCase())];
     if (attack && !(attackOf(this.unit!, attack).charges !== undefined && !this.unit!.charges[attack])) this.choose(attack);
+    const arrow = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(key);
+    if (arrow >= 0) this.steer(arrow);
+    if (key === ' ') {
+      if (this.cursor) this.point(this.cursor, null);
+      else if (this.pending) void this.confirm();
+    }
     if (key === 'Enter') void (this.pending ? this.confirm() : this.end());
     if (key === 'u' || key === 'Backspace') this.undo();
     if (key === 'Escape') {
       if (this.pending || this.attack || this.looked !== null) this.cancel();
       else this.options.onPause();
     }
+  }
+
+  /** Arrows move over the board as it is seen, also when it lies on its side. */
+  private steer(arrow: number): void {
+    const from = this.cursor ?? this.unit ?? { x: 3, y: 4 };
+    const to = step(from, ((arrow + (this.stage.sideways ? 1 : 0)) % 4) as Dir);
+    this.cursor = to.x >= 0 && to.y >= 0 && to.x < this.battle.w && to.y < this.battle.h ? to : { x: from.x, y: from.y };
+    this.refresh();
   }
 
   resize(w: number, h: number): void {

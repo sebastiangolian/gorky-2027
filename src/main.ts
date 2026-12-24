@@ -1,9 +1,15 @@
 import './style.css';
 import { App } from './app';
 
-const app = new App(document.querySelector<HTMLElement>('#app')!);
-// Tests and curious people look at the game through this.
-Object.assign(window, { app });
+const root = document.querySelector<HTMLElement>('#app')!;
+try {
+  // Tests and curious people look at the game through this.
+  Object.assign(window, { app: new App(root) });
+} catch (error) {
+  // Nearly always a browser without WebGL. An empty page would explain nothing.
+  console.warn(error);
+  root.innerHTML = '<section class="page sorry"><h1>Saltlight</h1><p class="lead">This browser cannot draw the island. The game needs WebGL 2: try a newer browser, or turn on graphics acceleration in the settings of this one.</p></section>';
+}
 
 // After the first visit the game works without a network.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));

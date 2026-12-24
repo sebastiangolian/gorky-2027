@@ -186,14 +186,13 @@ export class Screens {
     });
   }
 
-  won(mission: Mission, reward: Reward, rest: string, actions: { go: () => void }): void {
+  won(mission: Mission, reward: Reward, rest: string | null, actions: { go: () => void }): void {
     this.picked = null;
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every crate opened')}</ul>
-      <p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p>
-      <p class="rest">${rest}</p>
+      ${rest === null ? '' : `<p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p><p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 
@@ -251,7 +250,7 @@ export class Screens {
         <dt>Red cells</dt><dd>These will be hit. <span class="mark" style="background:#ff6a50;color:#1c0905">2</span> above a creature is how hard it hits, <span class="mark" style="background:#fff;color:#a51f0c">−2</span> above a person what they would lose, <span class="mark" style="background:#8df0a4;color:#0b3316">−2</span> a creature hit by its own side. Move away, or push the creature.</dd>
         <dt>Portraits</dt><dd>The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.</dd>
         <dt>Taking back</dt><dd>The arrow undoes steps. The clock takes back a whole turn, as often as its number says.</dd>
-        <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it.</dd>
+        <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.</dd>
         <dt>Push and pull</dt><dd>Water drowns creatures and salt spikes deal 2, except to those that fly. A collision costs both sides 1.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
         <dt>Purple rings</dt><dd>Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.</dd>

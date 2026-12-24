@@ -1,0 +1,512 @@
+import { Group, Vector3 } from 'three';
+import { same, step, type Cell } from '../core/grid';
+import type { AttackId } from '../game/attacks';
+import { attackOf, cellsOf, isLit, lightOf } from '../game/board';
+import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
+import type { Battle, Event, Unit } from '../game/state';
+import { BoardView, indexes, Overlay, propView, type Marks, type PropView, type Theme } from './board';
+import { Effects } from './effects';
+import { crewFigure } from './figures/crew';
+import type { Action, Figure } from './figures/figure';
+import { foeFigure } from './figures/foes';
+import { LightField } from './lightField';
+import { shared } from './materials';
+import type { Stage } from './stage';
+
+export interface UnitView {
+  unit: Unit;
+  figure: Figure;
+  /** Where the figure stands on the screen, in cells. It lags behind the rules while things move. */
+  at: Vector3;
+  turn: number;
+  turnGoal: number;
+  walk: number;
+  stride: number;
+  action: Action;
+  since: number;
+  length: number;
+  hit: number;
+  crust: number;
+  gone: number;
+  lit: boolean;
+}
+
+/** What the view tells the rest of the game while events play: sounds, numbers, vibration. */
+export interface Signals {
+  sound: (name: string) => void;
+  float: (at: Vector3, text: string, kind: 'hurt' | 'weak' | 'heal' | 'good') => void;
+  changed: () => void;
+}
+
+const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
+const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3 };
+
+/** How each attack looks. */
+const MOTION: Partial<Record<AttackId, Action>> = {
+  harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', mirror: 'raise', foghorn: 'raise', peal: 'raise',
+  flare: 'throw', oil: 'throw', patch: 'raise', worklamp: 'raise', burst: 'burst',
+};
+
+export class BattleView {
+  readonly units = new Map<number, UnitView>();
+  readonly effects = new Effects();
+  private readonly root = new Group();
+  private readonly props = new Map<number, PropView>();
+  private readonly board: BoardView;
+  private readonly overlay: Overlay;
+  private readonly field: LightField;
+  private fires: Cell[] = [];
+  private readonly timers: { left: number; done: () => void }[] = [];
+  private stopped = false;
+  /** 1 is normal. The player can make the creatures' turn faster. */
+  speed = 1;
+  /** Calm pictures for people who asked their device for less motion. */
+  still = false;
+
+  constructor(private readonly stage: Stage, public battle: Battle, theme: Theme, private readonly signals: Signals) {
+    this.board = new BoardView(battle, theme);
+    this.overlay = new Overlay(battle.w, battle.h);
+    this.field = new LightField(battle);
+    this.root.add(this.board.root, this.overlay.mesh, this.effects.root);
+    stage.scene.add(this.root);
+    this.show(battle);
+  }
+
+  dispose(): void {
+    this.stopped = true;
+    for (const { done } of this.timers.splice(0)) done();
+    this.stage.scene.remove(this.root);
+    this.board.dispose();
+    this.field.dispose();
+    for (const lantern of shared.uLantern.value) lantern.w = 0;
+  }
+
+  /** Puts everything where the battle says, at once. */
+  show(battle: Battle): void {
+    const before = this.battle;
+    this.battle = battle;
+    if (before.terrain.some((kind, i) => kind !== battle.terrain[i])) this.board.rebuild(battle);
+    for (const [id, view] of this.units) {
+      if (battle.units.some((unit) => unit.id === id)) continue;
+      this.root.remove(view.figure.root);
+      this.units.delete(id);
+    }
+    for (const unit of battle.units) {
+      const view = this.units.get(unit.id) ?? this.addUnit(unit);
+      view.unit = unit;
+      view.at.copy(this.place(unit));
+      view.turnGoal = FACING[unit.facing];
+      view.gone = 0;
+    }
+    for (const [id, view] of this.props) {
+      if (battle.props.some((prop) => prop.id === id)) continue;
+      this.root.remove(view.root);
+      this.props.delete(id);
+    }
+    for (const prop of battle.props) {
+      let view = this.props.get(prop.id);
+      if (!view) {
+        view = propView(prop);
+        this.props.set(prop.id, view);
+        this.root.add(view.root);
+      }
+      view.set(prop.lit);
+    }
+    this.relight(battle);
+  }
+
+  private relight(battle: Pick<Battle, 'props' | 'glows' | 'fire' | 'w'>): void {
+    this.field.set({ ...this.battle, props: battle.props, glows: battle.glows, fire: battle.fire });
+    this.fires = battle.fire.flatMap((turns, i) => (turns > 0 ? [{ x: i % battle.w, y: Math.floor(i / battle.w) }] : []));
+    const light = lightOf(this.battle);
+    for (const view of this.units.values()) view.lit = view.unit.side === 'crew' || isLit(this.battle, view.unit, light);
+  }
+
+  private place(unit: Unit): Vector3 {
+    const half = (unit.size - 1) / 2;
+    return new Vector3(unit.x + half, 0, unit.y + half);
+  }
+
+  private addUnit(unit: Unit): UnitView {
+    const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
+    if (unit.kind === 'undertow') figure.root.scale.setScalar(1.08);
+    const view: UnitView = {
+      unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', since: 0, length: 1, hit: 0,
+      crust: 0, gone: 0, lit: true,
+    };
+    this.units.set(unit.id, view);
+    this.root.add(figure.root);
+    return view;
+  }
+
+  mark(marks: Marks): void {
+    this.overlay.set({
+      rise: indexes(this.battle, this.battle.marks),
+      exit: this.battle.goal.kind === 'exit' ? this.battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : [],
+      ...marks,
+    });
+  }
+
+  wait(seconds: number): Promise<void> {
+    if (this.stopped) return Promise.resolve();
+    return new Promise((done) => this.timers.push({ left: seconds, done }));
+  }
+
+  private act(view: UnitView, action: Action, length: number): void {
+    view.action = action;
+    view.since = 0;
+    view.length = length;
+  }
+
+  private async glide(view: UnitView, to: Vector3, seconds: number, hop = 0): Promise<void> {
+    const from = view.at.clone();
+    let k = 0;
+    while (k < 1 && !this.stopped) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / seconds);
+      view.at.lerpVectors(from, to, k * k * (3 - 2 * k));
+      view.at.y = Math.sin(k * Math.PI) * hop + from.y * (1 - k) + to.y * k;
+    }
+  }
+
+  private lastStep = 0.016;
+
+  /** Shows a list of events one after another. */
+  async play(events: readonly Event[]): Promise<void> {
+    for (let i = 0; i < events.length && !this.stopped; i++) await this.one(events[i]!, events[i + 1]);
+  }
+
+  private async one(event: Event, next?: Event): Promise<void> {
+    const { signals, effects } = this;
+    switch (event.t) {
+      case 'move': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        const half = (view.unit.size - 1) / 2;
+        signals.sound(view.unit.side === 'crew' ? 'step' : 'scuttle');
+        view.walk = 1;
+        const quick = view.action === 'strike' ? 0.07 : view.unit.side === 'crew' ? 0.17 : 0.13;
+        for (const cell of event.path) {
+          const to = new Vector3(cell.x + half, 0, cell.y + half);
+          view.turnGoal = Math.atan2(to.x - view.at.x, to.z - view.at.z);
+          const from = view.at.clone();
+          let k = 0;
+          while (k < 1 && !this.stopped) {
+            await this.wait(0);
+            k = Math.min(1, k + this.lastStep / quick);
+            view.at.lerpVectors(from, to, k);
+            view.stride += this.lastStep * 1.4;
+          }
+        }
+        view.walk = 0;
+        break;
+      }
+      case 'attack':
+        await this.attack(event);
+        break;
+      case 'hurt': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        view.unit = { ...view.unit, hp: event.hp };
+        view.hit = 1;
+        this.act(view, 'hurt', 0.45);
+        const at = this.chest(view);
+        if (view.unit.side === 'foe') effects.salt(at, event.dark ? 6 : 14);
+        else effects.spray({ at, color: 0xb5362a, count: 9, size: 0.08 });
+        effects.shake = Math.max(effects.shake, view.unit.side === 'crew' ? 0.14 : 0.06);
+        signals.sound(event.dark ? 'clink' : view.unit.side === 'crew' ? 'ouch' : 'crack');
+        signals.float(at, `−${event.amount}`, event.dark ? 'weak' : 'hurt');
+        signals.changed();
+        await this.wait(next?.t === 'push' || next?.t === 'die' ? 0.12 : 0.24);
+        break;
+      }
+      case 'heal': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        view.unit = { ...view.unit, hp: event.hp };
+        effects.spark({ at: this.chest(view), color: view.unit.side === 'crew' ? 0x9dffb0 : 0x9ad8ff, count: 16, speed: 0.6, up: 1.8, size: 0.2, gravity: 0, life: 0.9, spread: 0.3 });
+        signals.sound('heal');
+        signals.float(this.chest(view), `+${event.amount}`, 'heal');
+        signals.changed();
+        await this.wait(0.3);
+        break;
+      }
+      case 'push': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        const half = (view.unit.size - 1) / 2;
+        await this.glide(view, new Vector3(event.to.x + half, 0, event.to.y + half), 0.13, event.drag ? 0.05 : 0.12);
+        effects.spray({ at: view.at.clone(), color: 0x9fb0b3, count: 4, size: 0.08, up: 0.7, speed: 0.8 });
+        break;
+      }
+      case 'bump': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        const home = view.at.clone();
+        const by = step({ x: 0, y: 0 }, event.dir);
+        signals.sound('bump');
+        await this.glide(view, home.clone().add(new Vector3(by.x * 0.32, 0, by.y * 0.32)), 0.07);
+        effects.shake = Math.max(effects.shake, 0.1);
+        await this.glide(view, home, 0.1);
+        break;
+      }
+      case 'splash':
+        effects.splash(new Vector3(event.at.x, 0, event.at.y));
+        signals.sound('splash');
+        await this.wait(0.12);
+        break;
+      case 'die': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        this.units.delete(event.id);
+        signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : 'shatter');
+        void this.fall(view, event.drowned);
+        signals.changed();
+        await this.wait(FOES[view.unit.kind as FoeKind]?.boss ? 1.1 : 0.2);
+        break;
+      }
+      case 'boom':
+        effects.boom(new Vector3(event.at.x, 0, event.at.y));
+        signals.sound('boom');
+        await this.wait(0.22);
+        break;
+      case 'prop': {
+        let view = this.props.get(event.prop.id);
+        if (!view) {
+          view = propView(event.prop);
+          this.props.set(event.prop.id, view);
+          this.root.add(view.root);
+        }
+        view.set(event.prop.lit);
+        signals.sound(event.prop.lit ? 'lamp' : 'snuffed');
+        const at = new Vector3(event.prop.x, 0.8, event.prop.y);
+        if (event.prop.lit) effects.spark({ at, color: 0xffc866, count: 14, size: 0.16, speed: 0.8, up: 1.2 });
+        else effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
+        this.battle = { ...this.battle, props: [...this.battle.props.filter(({ id }) => id !== event.prop.id), event.prop] };
+        this.relight(this.battle);
+        await this.wait(0.22);
+        break;
+      }
+      case 'gone': {
+        const view = this.props.get(event.id);
+        if (view) this.root.remove(view.root);
+        this.props.delete(event.id);
+        this.battle = { ...this.battle, props: this.battle.props.filter(({ id }) => id !== event.id) };
+        break;
+      }
+      case 'pickup': {
+        const prop = this.battle.props.find(({ id }) => id === event.prop);
+        const view = this.props.get(event.prop);
+        if (view) this.root.remove(view.root);
+        this.props.delete(event.prop);
+        if (prop) {
+          const at = new Vector3(prop.x, 0.5, prop.y);
+          effects.spark({ at, color: 0xffd98a, count: 18, size: 0.16, up: 2 });
+          signals.float(at, '+1 salvage', 'good');
+        }
+        signals.sound('pickup');
+        await this.wait(0.2);
+        break;
+      }
+      case 'terrain': {
+        const ground = [...this.battle.terrain];
+        for (const cell of event.cells) {
+          ground[cell.y * this.battle.w + cell.x] = event.terrain;
+          if (event.terrain === 'water') effects.splash(new Vector3(cell.x, 0, cell.y));
+        }
+        this.battle = { ...this.battle, terrain: ground };
+        this.board.rebuild(this.battle);
+        if (event.terrain === 'water') {
+          signals.sound('flood');
+          effects.shake = 0.2;
+          await this.wait(0.5);
+        }
+        break;
+      }
+      case 'fire':
+        this.battle = { ...this.battle, fire: event.fire };
+        this.relight(this.battle);
+        break;
+      case 'marks':
+        this.battle = { ...this.battle, marks: event.marks };
+        if (event.marks.length > 0) signals.sound('rumble');
+        break;
+      case 'emerge': {
+        const view = this.addUnit(event.unit);
+        view.at.y = -1.3;
+        const at = new Vector3(event.unit.x, 0, event.unit.y);
+        effects.spray({ at, color: 0xdfe8e6, count: 24, up: 3.4, speed: 1.4, size: 0.13 });
+        effects.ring(at.clone().setY(0.05), 0xb58cff, 0.2, 0.9);
+        signals.sound('emerge');
+        await this.glide(view, this.place(event.unit), 0.32);
+        break;
+      }
+      case 'intents': {
+        const view = this.units.get(event.id);
+        if (view) view.unit = { ...view.unit, intents: event.intents };
+        const aim = event.intents[0]?.aim;
+        if (view && aim && 'dir' in aim) view.turnGoal = FACING[aim.dir];
+        signals.changed();
+        break;
+      }
+      case 'light':
+        for (const view of this.units.values()) {
+          if (view.unit.side === 'foe') view.lit = cellsOf({ x: Math.round(view.at.x - (view.unit.size - 1) / 2), y: Math.round(view.at.z - (view.unit.size - 1) / 2), size: view.unit.size }).some((cell) => event.light[cell.y * this.battle.w + cell.x] === 1);
+        }
+        break;
+      case 'phase':
+      case 'end':
+        break;
+    }
+  }
+
+  private chest(view: UnitView): Vector3 {
+    return view.at.clone().setY(view.figure.height * 0.6);
+  }
+
+  private async attack(event: Extract<Event, { t: 'attack' }>): Promise<void> {
+    const view = this.units.get(event.id);
+    if (!view) return;
+    const { effects, signals } = this;
+    const attack = attackOf(view.unit, event.attack);
+    const last = event.cells.at(-1);
+    const start = this.chest(view);
+    if ('dir' in event.aim && attack.shape !== 'around' && attack.shape !== 'ring') view.turnGoal = FACING[event.aim.dir];
+    else if ('dx' in event.aim && (event.aim.dx || event.aim.dy)) view.turnGoal = Math.atan2(event.aim.dx, event.aim.dy);
+    const action = MOTION[event.attack] ?? 'strike';
+    const length = view.unit.size === 2 ? 0.75 : 0.5;
+    this.stage.look(last ?? { x: view.at.x, y: view.at.z });
+    this.act(view, action, length);
+    signals.sound(`use-${event.attack}`);
+    await this.wait(length * 0.36);
+    const end = last ? new Vector3(last.x, 0.5, last.y) : start;
+    if (event.attack === 'rivet') {
+      effects.light(start, 0xffc27a, 1.4, 9);
+      effects.beam(start.clone().setY(0.6), end, 0xffd9a0, 0.03, 0.16);
+      effects.spark({ at: end, color: 0xffd08a, count: 10, size: 0.12, speed: 2 });
+    } else if (event.attack === 'harpoon' || event.attack === 'lure') {
+      effects.beam(start.clone().setY(0.55), end, event.attack === 'lure' ? 0xa8ffe0 : 0xe8dcc0, 0.022, 0.42);
+      await this.wait(0.1);
+    } else if (event.attack === 'spit') {
+      await this.lob(start, end, 0x8fe0c8, 0.1, 0.24);
+      effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });
+    } else if (event.attack === 'flare' || event.attack === 'oil' || event.attack === 'wave') {
+      const target = 'dx' in event.aim ? new Vector3(view.at.x + event.aim.dx - (view.unit.size - 1) / 2, 0.2, view.at.z + event.aim.dy - (view.unit.size - 1) / 2) : end;
+      await this.lob(start, target, event.attack === 'flare' ? 0xff6a5a : event.attack === 'oil' ? 0xffb04a : 0x9fe6ee, 1.4, 0.36);
+      effects.light(target.clone().setY(0.6), event.attack === 'wave' ? 0x7fd0e0 : 0xff7050, 2.2, 3);
+      if (event.attack === 'wave') event.cells.forEach((cell) => effects.splash(new Vector3(cell.x, 0.2, cell.y)));
+      else effects.spark({ at: target, color: 0xffa060, count: 30, size: 0.2, speed: 2.2, up: 2.4 });
+    } else if (event.attack === 'arc') {
+      effects.light(end, 0x9fd8ff, 3, 5);
+      effects.spark({ at: end, color: 0xbfe8ff, count: 34, size: 0.15, speed: 2.8, up: 2.6 });
+      for (const cell of event.cells) effects.beam(start, new Vector3(cell.x, 0.3, cell.y), 0xa8dcff, 0.05, 0.25);
+      const pool = this.battle.terrain.flatMap((kind, i) => (kind === 'brine' && event.cells.some((cell) => this.battle.terrain[cell.y * this.battle.w + cell.x] === 'brine') ? [i] : []));
+      for (const i of pool.slice(0, 16)) effects.spark({ at: new Vector3(i % this.battle.w, 0.1, Math.floor(i / this.battle.w)), color: 0x9fe0ff, count: 5, size: 0.14, speed: 0.9, up: 1.6 });
+    } else if (attack.shape === 'beam') {
+      const color = event.attack === 'mirror' ? 0xfff0c0 : event.attack === 'hymn' ? 0xc9b6ff : 0x8fe6f0;
+      effects.beam(start, end.clone().setY(start.y * 0.8), color, view.unit.size === 2 ? 0.5 : 0.09, 0.5);
+      effects.light(end, color, 1.6, 4);
+    } else if (attack.shape === 'around' || attack.shape === 'ring') {
+      const reach = attack.shape === 'ring' ? 3 : view.unit.size === 2 ? 2.2 : 1.6;
+      effects.ring(view.at.clone().setY(0.25), event.attack === 'foghorn' || event.attack === 'peal' ? 0xffe0a0 : 0xe8f1ef, 0.3, reach, 0.5);
+      effects.shake = Math.max(effects.shake, view.unit.size === 2 ? 0.25 : 0.1);
+    } else if (last) {
+      effects.spray({ at: end, color: 0xe8f1ef, count: 5, size: 0.07 });
+      if (view.unit.size === 2 || event.attack === 'slam') effects.shake = Math.max(effects.shake, 0.16);
+    }
+    void this.wait(0.45).then(() => this.stage.look(null));
+  }
+
+  /** Something thrown in an arc. */
+  private async lob(from: Vector3, to: Vector3, color: number, high: number, seconds: number): Promise<void> {
+    let k = 0;
+    while (k < 1 && !this.stopped) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / seconds);
+      const at = from.clone().lerp(to, k);
+      at.y += Math.sin(k * Math.PI) * high;
+      this.effects.spark({ at, color, count: 3, size: 0.26, speed: 0.1, up: 0.1, gravity: 0, life: 0.25, spread: 0.02 });
+    }
+  }
+
+  private async fall(view: UnitView, drowned: boolean): Promise<void> {
+    const { root } = view.figure;
+    const big = view.unit.size === 2;
+    if (!drowned && view.unit.side === 'foe') this.effects.salt(this.chest(view), big ? 90 : 26);
+    if (big) this.effects.shake = 0.5;
+    let k = 0;
+    while (k < 1 && !this.stopped) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / (big ? 1.4 : 0.55));
+      this.animate(view, this.lastStep);
+      if (drowned) root.position.y = -k * 1.6;
+      else if (view.unit.side === 'crew') {
+        root.rotation.x = -k * 1.45;
+        view.gone = Math.max(0, k - 0.6) * 2.5;
+      } else view.gone = k;
+      view.figure.skin.own.uGone.value = view.gone;
+    }
+    this.root.remove(root);
+  }
+
+  private animate(view: UnitView, dt: number): void {
+    const { figure, unit } = view;
+    view.since += dt;
+    const k = view.since / view.length;
+    if (k >= 1) view.action = 'idle';
+    let turn = (view.turnGoal - view.turn) % (Math.PI * 2);
+    if (turn > Math.PI) turn -= Math.PI * 2;
+    if (turn < -Math.PI) turn += Math.PI * 2;
+    view.turn += turn * Math.min(1, dt * 14);
+    view.hit = Math.max(0, view.hit - dt * 5);
+    view.crust += ((unit.side === 'foe' && !view.lit ? 1 : 0) - view.crust) * Math.min(1, dt * 4);
+    figure.root.position.copy(view.at);
+    figure.root.rotation.y = view.turn;
+    figure.skin.own.uHit.value = view.hit * 0.85;
+    figure.skin.own.uCrust.value = view.crust;
+    const time = shared.uTime.value + unit.id * 1.7;
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0 });
+    if (unit.side === 'crew') {
+      const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
+      lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);
+    }
+  }
+
+  update(dt: number): void {
+    const time = shared.uTime.value;
+    shared.uFlicker.value = this.still ? 1 : 0.94 + 0.04 * Math.sin(time * 9.1) + 0.03 * Math.sin(time * 23.7);
+    const quick = dt * this.speed;
+    this.lastStep = quick;
+    for (const timer of [...this.timers]) {
+      timer.left -= quick;
+      if (timer.left > 0) continue;
+      this.timers.splice(this.timers.indexOf(timer), 1);
+      timer.done();
+    }
+    for (const kind of CREW_KINDS) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
+    for (const view of this.units.values()) this.animate(view, quick);
+    this.effects.burn(this.fires, dt);
+    this.effects.update(dt);
+    this.effects.scale = this.stage.scale;
+    this.field.update(dt);
+    this.stage.shake = this.still ? 0 : this.effects.shake;
+  }
+
+  /** The unit drawn under a point of the screen, body included. */
+  unitUnder(x: number, y: number): Unit | null {
+    let best: { unit: Unit; far: number } | null = null;
+    for (const view of this.units.values()) {
+      const foot = this.stage.toScreen(view.at.clone());
+      const head = this.stage.toScreen(view.at.clone().setY(view.figure.height));
+      const half = Math.abs(foot.y - head.y) * 0.32 * (view.unit.size === 2 ? 1.6 : 1);
+      if (y > Math.max(foot.y, head.y) + 6 || y < Math.min(foot.y, head.y) - 6 || Math.abs(x - foot.x) > half) continue;
+      const far = Math.abs(x - foot.x);
+      if (!best || far < best.far) best = { unit: view.unit, far };
+    }
+    return best?.unit ?? null;
+  }
+
+  has(cell: Cell): boolean {
+    return this.battle.units.some((unit) => cellsOf(unit).some((own) => same(own, cell)));
+  }
+}

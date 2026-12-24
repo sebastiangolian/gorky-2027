@@ -56,14 +56,16 @@ export interface Campaign {
   met: FoeKind[];
 }
 
-const member = (kind: CrewKind): Member => ({ hp: CREW[kind].hp, upgrades: [] });
+const CALM_HP = 3;
+/** Somebody new, in full health. */
+const member = (kind: CrewKind, difficulty: Difficulty): Member => ({ hp: CREW[kind].hp + (difficulty === 'calm' ? CALM_HP : 0), upgrades: [] });
 
-export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara'), rook: member('rook') }, watch: 0, met: [] });
+export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara', difficulty), rook: member('rook', difficulty) }, watch: 0, met: [] });
 
 export const upgradesOf = (campaign: Campaign, kind: CrewKind): Upgrade[] => UPGRADES.filter(({ id }) => campaign.crew[kind]?.upgrades.includes(id));
 
 export const maxHp = (campaign: Campaign, kind: CrewKind): number =>
-  CREW[kind].hp + (campaign.difficulty === 'calm' ? 3 : 0) + upgradesOf(campaign, kind).reduce((sum, { hp = 0 }) => sum + hp, 0);
+  CREW[kind].hp + (campaign.difficulty === 'calm' ? CALM_HP : 0) + upgradesOf(campaign, kind).reduce((sum, { hp = 0 }) => sum + hp, 0);
 
 export const fighter = (campaign: Campaign, kind: CrewKind): Fighter => {
   const base = recruit(kind);
@@ -107,7 +109,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   after.stars[mission.id] = Math.max(before, stars);
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
-  if (joined) after.crew[joined] = member(joined);
+  if (joined) after.crew[joined] = member(joined, after.difficulty);
   for (const kind of mission.crew) {
     const unit = battle.units.find((one) => one.kind === kind);
     const most = maxHp(after, kind);

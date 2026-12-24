@@ -83,7 +83,7 @@ export const distances = (b: Battle, unit: Unit, targets: Cell[]): number[] => {
     for (const from of edge) {
       for (const dir of DIRS) {
         const to = step(from, dir);
-        if (!inside(b, to) || !walkable(b, unit, to) || far[at(b, to)]! <= far[at(b, from)]! + 1) continue;
+        if (!inside(b, to) || !cellsOf({ ...to, size: unit.size }).every((own) => walkable(b, unit, own)) || far[at(b, to)]! <= far[at(b, from)]! + 1) continue;
         far[at(b, to)] = far[at(b, from)]! + 1;
         next.push(to);
       }

@@ -26,6 +26,8 @@ export interface HudState {
   busy: boolean;
   canUndo: boolean;
   rewinds: number;
+  /** Is there a turn to go back to? */
+  canRewind: boolean;
 }
 
 export interface HudActions {
@@ -118,7 +120,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.units.filter((unit) => unit.side === 'crew'), battle.goal, selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.units.filter((unit) => unit.side === 'crew'), battle.goal, selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind]);
     if (key === this.old) return;
     this.old = key;
     this.root.classList.toggle('busy', busy);
@@ -154,7 +156,7 @@ export class Hud {
     this.undo.disabled = busy || !state.canUndo;
     this.rewind.innerHTML = `${ICONS.rewind}<em>${state.rewinds}</em>`;
     this.rewind.setAttribute('aria-label', `Take back a turn, ${state.rewinds} left`);
-    this.rewind.disabled = busy || state.rewinds === 0;
+    this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
 
   /** Health and intentions above every head. */

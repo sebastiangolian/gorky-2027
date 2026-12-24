@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
 
 test('a turn is played with one finger', async ({ page }) => {
@@ -118,6 +118,12 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await expect(page.locator('.hint')).toContainText('Mara will fall. End the turn anyway?');
   await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
+  // One turn can be taken back, also the one that lost everything.
+  await page.getByRole('button', { name: 'Take back the last turn' }).tap();
+  await settled(page);
+  await expect(page.locator('.screens.open')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Leave' }).tap();
   await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Best: 5 turns');
   expect(errors).toEqual([]);
@@ -207,4 +213,63 @@ test('a browser that cannot draw says so', async ({ page }) => {
   });
   await page.goto('/');
   await expect(page.locator('.lead')).toContainText('needs WebGL 2');
+});
+
+/** One blow from winning Landfall. */
+const nearlyWon = async (page: Page): Promise<void> => {
+  await open(page);
+  await newGame(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...play.battle, waves: {}, marks: [], units: [...play.battle.units.filter(({ side }) => side === 'crew'), { ...shuck, x: mara.x, y: mara.y - 1, hp: 1, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: mara.x, y: mara.y - 1 } });
+  });
+};
+
+test('a win counts from the last blow, not from the last picture', async ({ page }) => {
+  await nearlyWon(page);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('The Salt Road');
+});
+
+test('a battle that was left does not come back', async ({ page }) => {
+  await nearlyWon(page);
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Start this mission again' }).tap();
+  await page.waitForTimeout(2500);
+  await expect(page.locator('.screens.open')).toHaveCount(0);
+  await expect(page.locator('.goal')).toContainText('Turn 1');
+});
+
+test('a night watch and a mission are kept side by side', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Raking Floors');
+  await page.reload();
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await settled(page);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('The Raking Floors, turn 1');
+  await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Go on, turn 1');
+});
+
+test('a deadly end of turn asks also while an attack is being aimed', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...play.battle, units: [...play.battle.units.filter(({ side }) => side === 'crew').map((one) => (one.kind === 'mara' ? { ...one, hp: 1 } : one)), { ...shuck, x: mara.x, y: mara.y - 1, intents: [{ attack: 'pinch', aim: { dir: 2 } }] }] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  const mara = await unit(page, 'mara');
+  await tapCell(page, mara.x, mara.y - 1);
+  await expect(page.locator('.hint')).toContainText('Boat hook:');
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('Mara will fall.');
 });

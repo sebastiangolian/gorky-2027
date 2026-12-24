@@ -84,13 +84,14 @@ class Turn {
     if (unit.hp <= 0) this.die(unit, false);
   }
 
-  private die(unit: Unit, drowned: boolean): void {
+  /** `spent` is for a creature that has just blown itself up: it does not do so twice. */
+  private die(unit: Unit, drowned: boolean, spent = false): void {
     unit.hp = 0;
     if (!this.b.units.includes(unit)) return;
     this.b.units.splice(this.b.units.indexOf(unit), 1);
     this.say({ t: 'die', id: unit.id, drowned });
     if (unit.side === 'crew') this.b.fallen.push(unit.kind as CrewKind);
-    else if (FOES[unit.kind as FoeKind].bursts && !drowned) this.blast(unit, 0);
+    else if (FOES[unit.kind as FoeKind].bursts && !drowned && !spent) this.blast(unit, 0);
     this.relight();
   }
 
@@ -246,7 +247,7 @@ class Turn {
       // The crew know better than to break their own lamps.
       if (prop && attack.damage > 0) this.strikeProp(prop, unit.side === 'foe');
     }
-    if (attack.last) this.die(unit, false);
+    if (attack.last) this.die(unit, false, true);
   }
 
   kindle(unit: Unit, lamp: Prop): void {
@@ -352,8 +353,9 @@ class Turn {
         unit.x = dry.x;
         unit.y = dry.y;
         this.say({ t: 'push', id: unit.id, to: dry, drag: true });
-      }
-      this.hurt(unit, 2);
+        this.open(unit);
+        this.hurt(unit, 2);
+      } else this.die(unit, true);
     }
     this.relight();
   }
@@ -381,8 +383,9 @@ class Turn {
       if (unit.side !== 'foe') continue;
       const heals = FOES[unit.kind as FoeKind].heals ?? 0;
       if (heals > 0 && unit.hp < unit.maxHp && !isLit(this.b, unit, this.light)) {
-        unit.hp += heals;
-        this.say({ t: 'heal', id: unit.id, amount: heals, hp: unit.hp });
+        const amount = Math.min(heals, unit.maxHp - unit.hp);
+        unit.hp += amount;
+        this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });
       }
     }
   }
@@ -445,7 +448,8 @@ export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
   const late = b.goal.kind === 'watch' ? Math.floor(b.turn / 4) : 0;
   const hp = info.hp + (b.grim ? (info.boss ? 4 : 1) : 0) + late;
   const mods: Unit['mods'] = {};
-  if (late > 1) for (const id of info.attacks) mods[id] = { damage: ATTACKS[id].damage + late - 1 };
+  const harder = Math.max(0, late - 1) + (b.grim ? 1 : 0);
+  if (harder > 0) for (const id of info.attacks) mods[id] = { damage: ATTACKS[id].damage + harder };
   return {
     id: b.nextId++, side: 'foe', kind, x, y, size: info.size ?? 1, hp, maxHp: hp, move: info.move, attacks: [...info.attacks],
     mods, charges: {}, moved: false, acted: false, facing: 2, intents: [], count: 0,

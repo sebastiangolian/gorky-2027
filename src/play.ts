@@ -21,6 +21,9 @@ export interface PlayOptions {
   /** Creatures the player knows. New ones are introduced and added. */
   met: FoeKind[];
   onPause: () => void;
+  /** The moment the battle is decided, before anything is shown, so that closing the page cannot take it away. */
+  onDecided: (battle: Battle) => void;
+  /** Later, when the last blow has been shown. */
   onEnd: (battle: Battle) => void;
   /** Called after everything that changes the battle, so that it can be kept. */
   onChange: (battle: Battle, rewinds: number) => void;
@@ -44,6 +47,8 @@ export class Play {
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
   private over = false;
+  /** This battle has been left. Whatever is still being shown must not touch the game any more. */
+  private gone = false;
   /** The cell chosen with the arrow keys. Nobody sees it until the first arrow. */
   private cursor: Cell | null = null;
   /** The creatures are having their turn. */
@@ -83,6 +88,8 @@ export class Play {
     this.hud.announce(FOES[boss.kind as FoeKind].name, 'foes slow');
     this.options.sound(boss.kind === 'toll' ? 'use-peal' : boss.kind === 'choir' ? 'use-hymn' : 'use-surge');
     await this.view.entrance(boss);
+    if (this.gone) return;
+    this.view.speed = 1;
     this.busy = false;
     this.refresh();
   }
@@ -129,7 +136,7 @@ export class Play {
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
       else if (unit && !unit.moved && this.looked === null) marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
-      if (!this.pending || this.pending.do === 'end') this.foresee();
+      if (!this.pending || this.pending.do === 'end') this.forecast = this.foresee();
       const looked = this.looked === null ? undefined : unitById(battle, this.looked);
       // Where the creature could go after its attack.
       if (looked && !this.pending) marks.reach = reachable(battle, looked).filter(({ path: way }) => way.length > 0).flatMap((cell) => cellsOf({ ...cell, size: looked.size })).map((cell) => at(battle, cell));
@@ -141,13 +148,15 @@ export class Play {
   }
 
   /** What the creatures' turn will do to people where they stand now. */
-  private foresee(): void {
+  private foresee(): Map<number, Forecast> {
+    const coming = new Map<number, Forecast>();
     const { battle: after } = run(this.battle, { do: 'end' });
     for (const unit of this.crew()) {
       const later = unitById(after, unit.id);
       const loss = unit.hp - (later?.hp ?? 0);
-      if (loss > 0) this.forecast.set(unit.id, { loss, dies: !later, heal: 0, threat: true });
+      if (loss > 0) coming.set(unit.id, { loss, dies: !later, heal: 0, threat: true });
     }
+    return coming;
   }
 
   private aimAt(command: Command, marks: Marks): void {
@@ -191,7 +200,7 @@ export class Play {
     } else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: attackOf(unit, this.attack).text };
     else if (this.options.tips?.[battle.turn]) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy, canUndo: this.undos.length > 0, rewinds: this.rewinds };
+    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0] };
   }
 
   private advice(unit: Unit): string {
@@ -263,7 +272,8 @@ export class Play {
   /** Ends the turn, but asks first when that would cost a life. */
   private end(): void {
     if (this.busy || this.over) return;
-    const falls = [...this.forecast.values()].some(({ dies, threat }) => dies && threat);
+    // Worked out again: while an attack is being aimed, the numbers on the board are about that attack.
+    const falls = [...this.foresee().values()].some(({ dies }) => dies);
     if (falls && this.pending?.do !== 'end') {
       this.options.sound('tap');
       this.attack = null;
@@ -278,14 +288,15 @@ export class Play {
   }
 
   undo(): void {
+    if (this.busy || this.over) return;
     const before = this.undos.pop();
-    if (this.busy || !before) return;
+    if (!before) return;
     this.options.sound('undo');
     this.restore(before);
   }
 
   rewind(): void {
-    if (this.busy || this.rewinds === 0) return;
+    if (this.busy || this.over || this.rewinds === 0) return;
     const start = this.turns.at(-1)!;
     // Nothing done this turn yet: go back to the one before.
     const fresh = this.battle === start;
@@ -296,6 +307,17 @@ export class Play {
     this.options.sound('undo');
     this.restore(this.turns.at(-1)!);
     this.hud.announce('Turn taken back', 'calm');
+  }
+
+  /** Goes back to the start of the turn that lost the battle. */
+  revive(): void {
+    if (this.gone || this.battle.result !== 'lost' || this.rewinds === 0) return;
+    this.over = false;
+    this.rewind();
+  }
+
+  get canRevive(): boolean {
+    return this.rewinds > 0;
   }
 
   private restore(battle: Battle): void {
@@ -311,11 +333,11 @@ export class Play {
 
   /** A tap or click on the board. */
   tap(x: number, y: number): void {
-    if (this.over) return;
     if (this.busy) {
       this.view.speed = 3;
       return;
     }
+    if (this.over) return;
     this.cursor = null;
     this.point(this.stage.pick(x, y), this.view.unitUnder(x, y));
   }
@@ -431,6 +453,10 @@ export class Play {
     this.battle = battle;
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds);
+    if (battle.result !== 'playing') {
+      this.over = true;
+      this.options.onDecided(battle);
+    }
     this.busy = true;
     this.theirs = command.do === 'end';
     this.attack = null;
@@ -443,16 +469,16 @@ export class Play {
       await this.view.wait(0.35);
     }
     await this.view.play(events);
+    if (this.gone) return;
     this.view.speed = 1;
     this.view.show(battle);
     this.busy = false;
     if (battle.result !== 'playing') {
-      this.over = true;
       this.refresh();
       await this.view.wait(0.3);
       if (battle.result === 'won') await this.view.cheer();
       else await this.view.wait(0.5);
-      this.options.onEnd(battle);
+      if (!this.gone) this.options.onEnd(battle);
       return;
     }
     if (command.do === 'end') {
@@ -517,6 +543,7 @@ export class Play {
   }
 
   dispose(): void {
+    this.gone = true;
     this.view.dispose();
     this.hud.dispose();
   }

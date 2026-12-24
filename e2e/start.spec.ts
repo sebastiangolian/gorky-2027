@@ -474,3 +474,25 @@ test('an empty turn asks first, and a target out of reach keeps the attack in ha
   await expect(page.locator('.hint')).toContainText('Boat hook cannot hit The Toll from here.');
   await expect(page.getByRole('button', { name: /^Boat hook/ })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('whoever talks moves, and stops when the line is over or motion is not wanted', async ({ page }) => {
+  await open(page, veteran());
+  const talk = async () => {
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.getByRole('button', { name: /^\d+\. The Causeway/ }).tap();
+    await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+    await expect(page.locator('.say img')).toBeVisible();
+    return page.evaluate(async () => {
+      const seen = new Set<string>();
+      for (let i = 0; i < 20; i++) {
+        seen.add(document.querySelector<HTMLImageElement>('.say img')!.src);
+        await new Promise((done) => setTimeout(done, 60));
+      }
+      return seen.size;
+    });
+  };
+  expect(await talk()).toBeGreaterThan(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  expect(await talk()).toBe(1);
+});

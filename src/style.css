@@ -197,7 +197,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .talk .page { justify-content: flex-end; }
 .skip { align-self: flex-end; margin-bottom: auto; min-height: 48px; padding: 0 18px; border-radius: 24px; background: var(--panel); border: 1px solid var(--line); }
 .say { position: relative; min-height: 210px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 20px 34px; display: grid; align-content: start; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; }
-.say img { width: 84px; height: 84px; border-radius: 16px; background: #17363f; }
+.say img { width: 156px; height: 156px; margin: -86px -6px -10px -10px; border-radius: 0 0 22px 22px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 45%)); }
 .say b { font: 600 20px/1.1 var(--serif); }
 .say b small { display: block; font: 14px system-ui; color: var(--dim); }
 .say .text { grid-column: 1 / -1; font: 19px/1.42 var(--serif); }
@@ -255,6 +255,7 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .levels .stack button:last-child { grid-column: 1 / -1; }
   .result .page { justify-content: flex-start; }
   .say { min-height: 0; }
+  .say img { width: 120px; height: 120px; margin-top: -62px; }
   .chart .page { max-width: none; display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr auto auto; gap: 8px 16px; }
   .chart header { grid-column: 2; }
   .chart .sheet { grid-column: 1; grid-row: 1 / -1; min-height: 0; }

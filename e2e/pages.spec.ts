@@ -1,0 +1,61 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { open, settled, veteran } from './helpers';
+
+/** Every page, in the order a player opens them. */
+const PAGES: [string, (page: Page) => Promise<void>][] = [
+  ['title', async () => undefined],
+  ['settings', (page) => page.getByRole('button', { name: 'Settings' }).tap()],
+  ['help', (page) => page.getByRole('button', { name: 'How to play' }).tap()],
+  ['difficulty', async (page) => {
+    await page.getByRole('button', { name: 'Got it' }).tap();
+    await page.getByRole('button', { name: 'Back', exact: true }).tap();
+    await page.getByRole('button', { name: 'New game' }).tap();
+  }],
+  ['chart', async (page) => {
+    await page.getByRole('button', { name: 'Back', exact: true }).tap();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  }],
+  ['camp', (page) => page.getByRole('button', { name: /^Camp/ }).tap()],
+  ['talk', async (page) => {
+    await page.getByRole('button', { name: /^Back/ }).tap();
+    await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  }],
+  ['battle', async (page) => {
+    await page.getByRole('button', { name: 'Skip' }).tap();
+    await settled(page);
+  }],
+];
+
+test('no page has accessibility problems', async ({ page }) => {
+  await open(page, veteran());
+  for (const [name, next] of PAGES) {
+    await next(page);
+    // Colours of buttons fade when they change.
+    await page.waitForTimeout(250);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`), name).toEqual([]);
+  }
+});
+
+/** Pages that have to be seen whole, without scrolling. */
+const WHOLE = ['title', 'chart', 'talk', 'battle'];
+
+for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
+  test(`pages fit on ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, veteran());
+    for (const [name, next] of PAGES) {
+      await next(page);
+      const room = await page.evaluate(() => {
+        const open_ = document.querySelector('.page');
+        const buttons = [...document.querySelectorAll<HTMLElement>('.page button')].map((button) => button.getBoundingClientRect());
+        return { wide: document.documentElement.scrollWidth, over: open_ ? open_.scrollHeight - open_.clientHeight : 0, sideways: open_ ? open_.scrollWidth - open_.clientWidth : 0, small: buttons.filter((box) => box.height < 44 || box.width < 44).length };
+      });
+      expect(room.wide, name).toBeLessThanOrEqual(width);
+      expect(room.sideways, name).toBeLessThanOrEqual(0);
+      expect(room.small, `${name}: buttons too small for a finger`).toBe(0);
+      if (WHOLE.includes(name)) expect(room.over, name).toBeLessThanOrEqual(1);
+    }
+  });
+}

@@ -39,7 +39,7 @@ export const newGame = async (page: Page): Promise<void> => {
 /** From the title straight into a mission. */
 export const go = async (page: Page, mission: string): Promise<void> => {
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  await page.getByRole('button', { name: new RegExp(`^${mission}`) }).tap();
+  await page.getByRole('button', { name: new RegExp(`^\\d+\\. ${mission}`) }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await page.getByRole('button', { name: 'Skip' }).tap();
   await settled(page);

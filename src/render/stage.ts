@@ -117,7 +117,7 @@ export class Stage {
 
   private place(distance: number, dx: number, dy: number): void {
     this.aim.set((this.board.w - 1) / 2, 0, (this.board.h - 1) / 2);
-    this.aim.lerp(this.focus, this.zoom * 0.45);
+    this.aim.lerp(this.focus, this.zoom * 0.2);
     const flat = Math.cos(PITCH) * distance;
     const x = this.sideways ? -flat : 0;
     const z = this.sideways ? 0 : flat;
@@ -135,7 +135,7 @@ export class Stage {
     this.zoom += (this.zoomGoal - this.zoom) * Math.min(1, dt * 5);
     const time = shared.uTime.value;
     const shake = this.shake;
-    this.place(this.distance * (1 - this.zoom * 0.13), Math.sin(time * 71) * shake * 0.5, Math.cos(time * 59) * shake * 0.5);
+    this.place(this.distance * (1 - this.zoom * 0.07), Math.sin(time * 71) * shake * 0.5, Math.cos(time * 59) * shake * 0.5);
     this.renderer.render(this.scene, this.camera);
   }
 

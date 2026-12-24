@@ -1,0 +1,228 @@
+import type { Vector3 } from 'three';
+import type { AttackId } from '../game/attacks';
+import { attackOf } from '../game/board';
+import { CREW, type CrewKind } from '../game/kinds';
+import type { Battle, Unit } from '../game/state';
+import { portrait } from '../render/portraits';
+import type { Stage } from '../render/stage';
+import type { UnitView } from '../render/view';
+import { attackIcon, ICONS } from './icons';
+
+/** What will happen to a unit, shown above its head before the player decides. */
+export interface Forecast {
+  loss: number;
+  dies: boolean;
+  heal: number;
+  /** A lasting forecast of the creatures' turn, as opposed to the attack being aimed. */
+  threat: boolean;
+}
+
+export interface HudState {
+  battle: Battle;
+  selected: Unit | null;
+  attack: AttackId | null;
+  hint: { title: string; text: string; picture?: string } | null;
+  confirm: string | null;
+  busy: boolean;
+  canUndo: boolean;
+  rewinds: number;
+}
+
+export interface HudActions {
+  select: (id: number) => void;
+  choose: (attack: AttackId) => void;
+  confirm: () => void;
+  cancel: () => void;
+  undo: () => void;
+  rewind: () => void;
+  end: () => void;
+  pause: () => void;
+}
+
+const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, parent: HTMLElement, label?: string): HTMLElementTagNameMap[K] => {
+  const element = document.createElement(tag);
+  element.className = name;
+  if (label) element.setAttribute('aria-label', label);
+  if (element instanceof HTMLButtonElement) element.type = 'button';
+  parent.append(element);
+  return element;
+};
+
+const pips = (hp: number, most: number): string => Array.from({ length: most }, (_, i) => `<i class="${i < hp ? 'on' : ''}"></i>`).join('');
+
+interface Label {
+  root: HTMLElement;
+  html: string;
+}
+
+export class Hud {
+  readonly root: HTMLElement;
+  private readonly goal: HTMLElement;
+  private readonly turn: HTMLElement;
+  private readonly hint: HTMLElement;
+  private readonly crew: HTMLElement;
+  private readonly attacks: HTMLElement;
+  private readonly end: HTMLButtonElement;
+  private readonly undo: HTMLButtonElement;
+  private readonly rewind: HTMLButtonElement;
+  private readonly labels: HTMLElement;
+  private readonly shown = new Map<number, Label>();
+  private readonly banner: HTMLElement;
+  private readonly panel: HTMLElement;
+  private readonly top: HTMLElement;
+  private old = '';
+
+  constructor(parent: HTMLElement, actions: HudActions) {
+    this.root = make('div', 'hud', parent);
+    this.labels = make('div', 'labels', this.root);
+    this.labels.setAttribute('aria-hidden', 'true');
+    this.top = make('header', 'top', this.root);
+    const pause = make('button', 'round pause', this.top, 'Pause');
+    pause.innerHTML = ICONS.pause;
+    pause.onclick = actions.pause;
+    const middle = make('div', 'goal', this.top);
+    this.goal = make('strong', '', middle);
+    this.turn = make('span', '', middle);
+    this.rewind = make('button', 'round rewind', this.top, 'Take back a turn');
+    this.rewind.onclick = actions.rewind;
+    this.panel = make('section', 'panel', this.root, 'Orders');
+    this.hint = make('div', 'hint', this.panel);
+    this.hint.setAttribute('role', 'status');
+    this.attacks = make('div', 'attacks', this.panel);
+    const row = make('div', 'row', this.panel);
+    this.crew = make('div', 'crew', row);
+    const side = make('div', 'side', row);
+    this.undo = make('button', 'undo', side, 'Undo move');
+    this.undo.innerHTML = ICONS.undo;
+    this.undo.onclick = actions.undo;
+    this.end = make('button', 'end', side);
+    this.end.onclick = actions.end;
+    this.banner = make('div', 'banner', this.root);
+    this.banner.setAttribute('role', 'alert');
+
+    // One listener for buttons that are drawn again and again.
+    this.panel.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
+      if (!button || button.disabled) return;
+      const { do: what, value = '' } = button.dataset;
+      if (what === 'select') actions.select(Number(value));
+      if (what === 'choose') actions.choose(value as AttackId);
+      if (what === 'confirm') actions.confirm();
+      if (what === 'cancel') actions.cancel();
+    });
+  }
+
+  set goalText(text: string) {
+    this.goal.textContent = text;
+  }
+
+  draw(state: HudState): void {
+    const { battle, selected, attack, hint, confirm, busy } = state;
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.units.filter((unit) => unit.side === 'crew'), battle.goal, selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds]);
+    if (key === this.old) return;
+    this.old = key;
+    this.root.classList.toggle('busy', busy);
+    const { goal } = battle;
+    this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}`;
+    if (battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
+
+    this.hint.innerHTML = hint
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      : '';
+    this.attacks.innerHTML = selected
+      ? selected.attacks.map((id) => {
+        const info = attackOf(selected, id);
+        const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
+        const off = busy || selected.acted || left === 0;
+        const what = info.damage > 0 ? `${info.damage} damage` : info.heal ? `+${info.heal} health` : info.push ? `push ${info.push}` : 'light';
+        return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
+          ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${left} left">${left}</em>`}</button>`;
+      }).join('')
+      : '';
+    const people = battle.units.filter((unit) => unit.side === 'crew');
+    this.crew.innerHTML = people.map((unit) => {
+      const { name } = CREW[unit.kind as CrewKind];
+      const done = unit.moved && unit.acted;
+      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${unit.hp} of ${unit.maxHp} health">
+        <img src="${portrait(unit.kind)}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
+        <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span></button>`;
+    }).join('');
+    const idle = people.filter((unit) => !unit.acted).length;
+    this.end.disabled = busy;
+    this.end.innerHTML = `${ICONS.end}<span>End turn</span>`;
+    this.end.classList.toggle('ready', idle === 0 && !busy);
+    this.undo.disabled = busy || !state.canUndo;
+    this.rewind.innerHTML = `${ICONS.rewind}<em>${state.rewinds}</em>`;
+    this.rewind.disabled = busy || state.rewinds === 0;
+  }
+
+  /** Health and intentions above every head. */
+  label(views: Iterable<UnitView>, stage: Stage, forecast: Map<number, Forecast>, marked: number | null): void {
+    const seen = new Set<number>();
+    for (const view of views) {
+      const { unit, figure } = view;
+      seen.add(unit.id);
+      let label = this.shown.get(unit.id);
+      if (!label) {
+        label = { root: make('div', `label ${unit.side}`, this.labels), html: '' };
+        this.shown.set(unit.id, label);
+      }
+      const coming = forecast.get(unit.id);
+      const hits = unit.intents.reduce((most, intent) => Math.max(most, attackOf(unit, intent.attack).damage), 0);
+      const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss) : unit.hp;
+      const bar = unit.maxHp > 9
+        ? `<span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span>`
+        : `<span class="pips">${pips(shown, unit.maxHp)}</span>`;
+      let news = '';
+      if (coming?.dies) news = `<b class="${coming.threat ? 'threat' : 'kill'}">${ICONS.skull}</b>`;
+      else if (coming && coming.loss > 0) news = `<b class="${coming.threat ? 'threat' : 'loss'}">−${coming.loss}</b>`;
+      else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
+      const plans = unit.side === 'foe' && hits > 0 && !news ? `<b class="plan">${hits}</b>` : '';
+      const dark = unit.side === 'foe' && !view.lit ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
+      const html = `<span class="signs">${news}${plans}${dark}</span>${bar}`;
+      if (html !== label.html) {
+        label.root.innerHTML = html;
+        label.html = html;
+      }
+      label.root.classList.toggle('marked', marked === unit.id);
+      const at = stage.toScreen(view.at.clone().setY(figure.height + 0.08));
+      label.root.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+    }
+    for (const [id, label] of this.shown) {
+      if (seen.has(id)) continue;
+      label.root.remove();
+      this.shown.delete(id);
+    }
+  }
+
+  float(at: Vector3, stage: Stage, text: string, kind: string): void {
+    const place = stage.toScreen(at);
+    const element = make('div', `float ${kind}`, this.labels);
+    element.textContent = text;
+    element.style.left = `${place.x}px`;
+    element.style.top = `${place.y}px`;
+    element.addEventListener('animationend', () => element.remove());
+    // Animations never end on a hidden page.
+    setTimeout(() => element.remove(), 2000);
+  }
+
+  announce(text: string, kind: string): void {
+    this.banner.textContent = text;
+    this.banner.className = 'banner';
+    void this.banner.offsetWidth;
+    this.banner.className = `banner show ${kind}`;
+  }
+
+  /** The part of the screen that the panels leave for the board. */
+  free(w: number, h: number): { left: number; top: number; right: number; bottom: number } {
+    const top = this.top.getBoundingClientRect();
+    const panel = this.panel.getBoundingClientRect();
+    const beside = panel.left > w * 0.4;
+    // The labels above the heads in the last row need some room.
+    return { left: beside ? 8 : 4, top: top.bottom + 24, right: beside ? panel.left - 8 : w - 4, bottom: beside ? h - 8 : panel.top - 4 };
+  }
+
+  dispose(): void {
+    this.root.remove();
+  }
+}

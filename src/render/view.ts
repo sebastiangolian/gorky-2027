@@ -501,6 +501,7 @@ export class BattleView {
   private removeUnit({ figure }: UnitView): void {
     this.root.remove(figure.root);
     figure.skin.dispose();
+    figure.ink.dispose();
   }
 
   private removeProp(id: number): void {

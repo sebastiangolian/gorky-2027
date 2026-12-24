@@ -90,6 +90,10 @@ export class Stage {
     // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells.
     this.sideways = lying < upright * 0.87;
     this.distance = this.sideways ? lying : upright;
+    // About a thirtieth of a cell, so that small boards are not drowned in ink.
+    const cell = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.distance);
+    const line = Math.min(2.6, Math.max(1.1, cell * 0.036));
+    shared.uInk.value.set((line * 2) / w, (line * 2) / h);
     const box = this.extent();
     // Shift the picture so that the board is in the middle of the free part.
     this.camera.setViewOffset(w, h, (box.left + box.right) / 2 - (free.left + free.right) / 2, (box.top + box.bottom) / 2 - (free.top + free.bottom) / 2, w, h);

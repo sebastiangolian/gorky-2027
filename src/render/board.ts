@@ -2,7 +2,7 @@ import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBa
 import { Random } from '../core/random';
 import { at, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
-import { LIGHT, shared, surface } from './materials';
+import { inked, LIGHT, shared, surface } from './materials';
 import { Shapes } from './shapes';
 
 export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower';
@@ -85,6 +85,7 @@ const lampView = (): PropView => {
   for (let i = 0; i < 4; i++) post.box(0x6d5326, 0.018, 0.28, 0.018, { at: [Math.cos(i * 1.571 + 0.785) * 0.115, 0.8, Math.sin(i * 1.571 + 0.785) * 0.115] });
   const mesh = new Mesh(post.build(), surface());
   mesh.castShadow = true;
+  inked(mesh);
   const glass = new Mesh(new Shapes().tube(0xffffff, 0.09, 0.09, 0.24, 8, { at: [0, 0.79, 0], shade: 0 }).build(), new MeshBasicMaterial({ color: 0xffd27a }));
   const glow = glowSprite(0xffa040, 1.9, 0.6);
   glow.position.y = 0.8;
@@ -104,7 +105,7 @@ const barrelView = (): PropView => {
     .tube(0xb23b28, 0.24, 0.24, 0.6, 10, { at: [0, 0.3, 0] }).tube(0x4b2a22, 0.255, 0.255, 0.05, 10, { at: [0, 0.12, 0] }).tube(0x4b2a22, 0.255, 0.255, 0.05, 10, { at: [0, 0.48, 0] })
     .tube(0xe9c24b, 0.247, 0.247, 0.13, 10, { at: [0, 0.3, 0], shade: 0 }).tube(0x2a1a17, 0.05, 0.05, 0.04, 6, { at: [0.1, 0.62, 0] }).build(), surface());
   mesh.castShadow = true;
-  root.add(mesh);
+  root.add(inked(mesh));
   return { root, set: () => undefined };
 };
 
@@ -117,7 +118,7 @@ const crateView = (): PropView => {
   mesh.rotation.y = 0.35;
   const glow = glowSprite(0xffd98a, 0.9, 0.22);
   glow.position.y = 0.3;
-  root.add(mesh, glow);
+  root.add(inked(mesh), glow);
   return { root, set: () => undefined };
 };
 
@@ -188,7 +189,7 @@ export class BoardView {
     if (!tall.empty) {
       const mesh = new Mesh(tall.build(), surface());
       mesh.castShadow = mesh.receiveShadow = true;
-      this.solid.add(mesh);
+      this.solid.add(inked(mesh));
     }
   }
 

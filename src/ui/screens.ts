@@ -1,13 +1,15 @@
 import { buy, canSpend, isOffered, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { CREW, CREW_KINDS, type CrewKind } from '../game/kinds';
 import { MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
-import { portrait } from '../render/portraits';
+import { portrait, speaker } from '../render/portraits';
 import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
 
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {
   private readonly root: HTMLElement;
+  /** Moves the face of whoever is talking. */
+  private chatter = 0;
   /** Where "back" leads from the open page. */
   private retreat: (() => void) | null = null;
   /** The mission that was chosen on the chart, until something is won. */
@@ -24,6 +26,7 @@ export class Screens {
 
   close(): void {
     this.root.replaceChildren();
+    window.clearInterval(this.chatter);
     this.root.className = 'screens';
     this.retreat = null;
   }
@@ -40,6 +43,7 @@ export class Screens {
   }
 
   private show(name: string, html: string, actions: Record<string, unknown>, retreat = actions.back): HTMLElement {
+    window.clearInterval(this.chatter);
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     this.root.className = `screens open ${name}`;
     this.root.innerHTML = `<section class="page">${html}</section>`;
@@ -135,7 +139,7 @@ export class Screens {
       this.show(`talk ${who ?? 'nobody'}`, `
         <button type="button" class="skip" data-go="skip">Skip</button>
         <button type="button" class="say" data-go="next" data-first>
-          ${who ? `<img src="${portrait(who)}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
+          ${who ? `<img src="${speaker(who, 'still')}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
           <span class="text">${text}</span><span class="more" aria-hidden="true">${i + 1 < lines.length ? '▾' : '●'}</span>
         </button>`, {
         next: () => {
@@ -145,9 +149,26 @@ export class Screens {
         },
         skip: done, back,
       });
+      if (who) this.speak(who, text);
     };
     if (lines.length === 0) done();
     else draw();
+  }
+
+  /** The mouth moves for as long as it takes to say the line, and the eyes blink now and then. */
+  private speak(who: CrewKind, text: string): void {
+    const image = this.root.querySelector<HTMLImageElement>('.say img');
+    if (!image || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const STEP = 95;
+    let i = 0;
+    this.chatter = window.setInterval(() => {
+      i += 1;
+      const letter = text[Math.floor((i * STEP) / 45)];
+      // Shut between words and at the end of a sentence.
+      const open = letter !== undefined && /[a-z]/i.test(letter) && i % 3 !== 0;
+      const shown = speaker(who, i % 31 === 12 ? 'blink' : open ? 'talk' : 'still');
+      if (image.src !== shown) image.src = shown;
+    }, STEP);
   }
 
   camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara'): void {

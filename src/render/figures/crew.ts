@@ -13,7 +13,7 @@ interface Look {
   tall: number;
   /** Length of the coat below the belt. */
   skirt: number;
-  head: (s: Shapes) => void;
+  head: (s: Shapes, look: Expression) => void;
   back?: (s: Shapes) => void;
   tool: (s: Shapes) => void;
   off?: (s: Shapes) => void;
@@ -24,6 +24,9 @@ const STEEL = 0x8d9ca3;
 const WOOD = 0x7a5232;
 
 const LINE = 0x15131a;
+
+/** Pictures for a conversation: the eyes shut for a moment, the mouth open in the middle of a word. */
+export type Expression = 'still' | 'blink' | 'talk';
 
 interface Face {
   skin: number;
@@ -42,7 +45,7 @@ interface Face {
 }
 
 /** Large eyes, brows, a nose and a mouth. Each part gets its own ink line, so the face reads from afar. */
-const face = (s: Shapes, { skin, lip, brow, iris, y = 0.18, z = 0.145, frown = 0.2, thick = 0.02, nose = [0.032, 0.04, 0.045], mouth = 0.07 }: Face): void => {
+const face = (s: Shapes, { skin, lip, brow, iris, y = 0.18, z = 0.145, frown = 0.2, thick = 0.02, nose = [0.032, 0.04, 0.045], mouth = 0.07 }: Face, look: Expression): void => {
   for (const side of [-1, 1]) {
     const x = side * 0.06;
     // Dark behind white: the line around the eye.
@@ -51,6 +54,7 @@ const face = (s: Shapes, { skin, lip, brow, iris, y = 0.18, z = 0.145, frown = 0
     s.ball(iris, 0.021, 1, { at: [x - side * 0.007, y - 0.006, z + 0.013], size: [1, 1.15, 0.5], shade: 0 });
     s.ball(LINE, 0.012, 1, { at: [x - side * 0.008, y - 0.006, z + 0.021], size: [1, 1.15, 0.5], shade: 0 });
     // The upper lid takes the stare out of it.
+    if (look === 'blink') s.ball(skin, 0.043, 2, { at: [x, y - 0.002, z + 0.004], size: [1.04, 1.12, 0.66], shade: 0 }).box(LINE, 0.066, 0.008, 0.012, { at: [x, y - 0.018, z + 0.032], turn: [0, side * 0.35, 0], shade: 0 });
     s.ball(skin, 0.043, 2, { at: [x, y + 0.026, z - 0.003], size: [1.02, 0.5, 0.66], turn: [0, 0, side * frown * 0.7], shade: 0 });
     s.box(brow, 0.082, thick, 0.026, { at: [x, y + 0.055, z + 0.014], turn: [0, side * 0.3, side * frown], shade: 0 });
     s.ball(skin, 0.036, 1, { at: [side * 0.163, y - 0.02, 0], size: [0.5, 1, 0.8], shade: 0 });
@@ -59,14 +63,15 @@ const face = (s: Shapes, { skin, lip, brow, iris, y = 0.18, z = 0.145, frown = 0
   s.ball(LINE, 1, 2, { at: [0, y - 0.05, z + 0.006], size: [wide + 0.006, high + 0.006, deep * 0.8], shade: 0 });
   s.ball(skin, 1, 2, { at: [0, y - 0.047, z + 0.02], size: [wide, high, deep], shade: 0 });
   // The ink around it is the line of the mouth.
-  if (mouth > 0) s.box(lip, mouth, 0.012, 0.02, { at: [0.004, y - 0.112, z - 0.009], turn: [0.25, 0, 0.09], shade: 0 });
+  if (mouth > 0 && look === 'talk') s.ball(lip, 1, 2, { at: [0.002, y - 0.116, z - 0.02], size: [mouth * 0.46, 0.026, 0.026], shade: 0 }).ball(0x3a1218, 1, 2, { at: [0.002, y - 0.117, z - 0.01], size: [mouth * 0.34, 0.017, 0.022], shade: 0 });
+  else if (mouth > 0) s.box(lip, mouth, 0.012, 0.02, { at: [0.004, y - 0.112, z - 0.009], turn: [0.25, 0, 0.09], shade: 0 });
 };
 
 const LOOKS: Record<CrewKind, Look> = {
   // A yellow oilskin, a dark plait and a flat cap.
   mara: {
     coat: 0xf2b52a, coatDark: 0xb9781a, trousers: 0x2c3f4c, boots: 0x1c2226, skin: 0xd49a70, wide: 1, tall: 1, skirt: 0.2,
-    head: (s) => {
+    head: (s, look) => {
       s.ball(0xd49a70, 0.165, 3, { at: [0, 0.16, 0], size: [1, 1.08, 0.98], shade: 0.2 });
       s.ball(0x3a231b, 0.178, 1, { at: [0, 0.2, -0.035], size: [1.02, 0.95, 0.95] });
       s.tube(0x22384a, 0.19, 0.175, 0.08, 9, { at: [0, 0.31, -0.01] }).box(0x182833, 0.22, 0.025, 0.12, { at: [0, 0.28, 0.17], turn: [0.2, 0, 0] });
@@ -74,7 +79,7 @@ const LOOKS: Record<CrewKind, Look> = {
       for (let i = 0; i < 4; i++) s.ball(0x3a231b, 0.058 - i * 0.007, 1, { at: [0.02, 0.07 - i * 0.075, -0.17 - i * 0.005] });
       // A streak of hair that never stays under the cap.
       s.ball(0x3a231b, 0.05, 1, { at: [-0.13, 0.2, 0.09], size: [0.6, 1.5, 0.7], turn: [0, 0, -0.2] });
-      face(s, { skin: 0xd49a70, lip: 0x8c3b34, brow: 0x2a1710, iris: 0x3f7a58, frown: 0.28, nose: [0.026, 0.042, 0.044] });
+      face(s, { skin: 0xd49a70, lip: 0x8c3b34, brow: 0x2a1710, iris: 0x3f7a58, frown: 0.28, nose: [0.026, 0.042, 0.044] }, look);
     },
     back: (s) => s.tube(WOOD, 0.018, 0.018, 0.95, 5, { at: [0.02, 0.2, -0.17], turn: [0, 0, 0.6] }).cone(STEEL, 0.045, 0.14, 4, { at: [-0.27, 0.6, -0.17], turn: [0, 0, 0.6] }),
     tool: (s) => {
@@ -85,14 +90,16 @@ const LOOKS: Record<CrewKind, Look> = {
   // A big man in a blue-green boiler suit, welding mask pushed up.
   rook: {
     coat: 0x2f959c, coatDark: 0x1f666e, trousers: 0x2a747b, boots: 0x2b2320, skin: 0x7a4c33, wide: 1.28, tall: 1.06, skirt: 0.04,
-    head: (s) => {
+    head: (s, look) => {
       s.ball(0x7a4c33, 0.165, 3, { at: [0, 0.15, 0], size: [1.02, 1.05, 0.98], shade: 0.2 });
       s.ball(0x17110e, 0.13, 1, { at: [0, 0.055, 0.07], size: [1.15, 0.75, 0.85] });
       s.ring(0x4c3b2a, 0.165, 0.016, { at: [0, 0.27, 0], turn: [Math.PI / 2, 0, 0] });
       s.box(0x4a5359, 0.27, 0.2, 0.07, { at: [0, 0.36, 0.1], turn: [-0.95, 0, 0] }).box(0x0e1a1c, 0.18, 0.05, 0.03, { at: [0, 0.39, 0.13], turn: [-0.95, 0, 0] });
-      face(s, { skin: 0x7a4c33, lip: 0x4b221c, brow: 0x130d0b, iris: 0x7a4a20, y: 0.185, frown: 0.12, thick: 0.03, nose: [0.05, 0.042, 0.048], mouth: 0 });
+      face(s, { skin: 0x7a4c33, lip: 0x4b221c, brow: 0x130d0b, iris: 0x7a4a20, y: 0.185, frown: 0.12, thick: 0.03, nose: [0.05, 0.042, 0.048], mouth: 0 }, look);
       // A moustache, and a gap for a smile.
-      s.box(0x1d1512, 0.13, 0.03, 0.04, { at: [0, 0.112, 0.17] }).box(0xf4ead8, 0.055, 0.014, 0.02, { at: [0.004, 0.087, 0.182], shade: 0 });
+      s.box(0x1d1512, 0.13, 0.03, 0.04, { at: [0, 0.112, 0.17] });
+      if (look === 'talk') s.ball(0x4b1a1c, 1, 2, { at: [0.004, 0.078, 0.168], size: [0.036, 0.024, 0.022], shade: 0 }).box(0xf4ead8, 0.048, 0.01, 0.014, { at: [0.004, 0.092, 0.186], shade: 0 });
+      else s.box(0xf4ead8, 0.055, 0.014, 0.02, { at: [0.004, 0.087, 0.182], shade: 0 });
     },
     back: (s) => {
       s.tube(0xb7472e, 0.085, 0.085, 0.34, 8, { at: [-0.09, 0.2, -0.2] }).tube(0x4d6b78, 0.085, 0.085, 0.34, 8, { at: [0.09, 0.2, -0.2] });
@@ -106,12 +113,12 @@ const LOOKS: Record<CrewKind, Look> = {
   // A slim diver: orange suit, brass collar, short red hair.
   juno: {
     coat: 0xe05a2f, coatDark: 0x9c3719, trousers: 0xc94c24, boots: 0x23292d, skin: 0xf0c09c, wide: 0.88, tall: 0.96, skirt: 0.02,
-    head: (s) => {
+    head: (s, look) => {
       s.ball(0xf0c09c, 0.16, 3, { at: [0, 0.17, 0], size: [0.98, 1.08, 0.98], shade: 0.2 });
       s.ball(0x9c3018, 0.172, 1, { at: [0, 0.225, -0.03], size: [1.05, 0.88, 1.02], rough: 0.02 });
       s.box(0x9c3018, 0.17, 0.07, 0.05, { at: [-0.05, 0.27, 0.135], turn: [0.1, 0, 0.25] });
       s.ring(BRASS, 0.15, 0.035, { at: [0, 0.0, 0], turn: [Math.PI / 2, 0, 0] });
-      face(s, { skin: 0xf0c09c, lip: 0xb5483f, brow: 0x7a2616, iris: 0x2f7fa6, y: 0.178, z: 0.142, frown: -0.1, thick: 0.016, nose: [0.022, 0.032, 0.036], mouth: 0.06 });
+      face(s, { skin: 0xf0c09c, lip: 0xb5483f, brow: 0x7a2616, iris: 0x2f7fa6, y: 0.178, z: 0.142, frown: -0.1, thick: 0.016, nose: [0.022, 0.032, 0.036], mouth: 0.06 }, look);
     },
     back: (s) => s.tube(BRASS, 0.09, 0.09, 0.32, 8, { at: [0, 0.2, -0.18] }).ball(BRASS, 0.09, 1, { at: [0, 0.36, -0.18] }).box(0x3a2a20, 0.26, 0.04, 0.04, { at: [0, 0.22, -0.1] }),
     tool: (s) => s.tube(0x2b2320, 0.025, 0.025, 0.12, 6, { at: [0, 0, 0.02], turn: [Math.PI / 2, 0, 0] }).box(BRASS, 0.09, 0.025, 0.02, { at: [0, 0, 0.09] }).taper(0xc4d2d6, 0.05, 0.27, 0.018, 0.2, { at: [0, 0, 0.23], turn: [Math.PI / 2, 0, 0] }),
@@ -120,13 +127,14 @@ const LOOKS: Record<CrewKind, Look> = {
   // An old man in a long navy coat with a white beard and a mirror on a pole.
   hessel: {
     coat: 0x3d5590, coatDark: 0x283a68, trousers: 0x2e3850, boots: 0x1a1b20, skin: 0xdcae8c, wide: 1.04, tall: 1, skirt: 0.27,
-    head: (s) => {
+    head: (s, look) => {
       s.ball(0xdcae8c, 0.16, 3, { at: [0, 0.16, 0], size: [1, 1.05, 0.98], shade: 0.2 });
       s.ball(0xe9e6dc, 0.14, 1, { at: [0, 0.055, 0.075], size: [1.1, 1.15, 0.75], rough: 0.012 });
       s.ball(0xe9e6dc, 0.168, 1, { at: [0, 0.17, -0.05], size: [1.02, 0.85, 0.9] });
       s.ball(0x55657a, 0.17, 1, { at: [0, 0.27, -0.01], size: [1.02, 0.7, 1.02] }).tube(0x414f63, 0.18, 0.18, 0.055, 9, { at: [0, 0.235, 0] });
-      face(s, { skin: 0xdcae8c, lip: 0x7b3b33, brow: 0xf4f1e8, iris: 0x4f6f8c, y: 0.178, frown: -0.22, thick: 0.034, nose: [0.042, 0.05, 0.056], mouth: 0 });
+      face(s, { skin: 0xdcae8c, lip: 0x7b3b33, brow: 0xf4f1e8, iris: 0x4f6f8c, y: 0.178, frown: -0.22, thick: 0.034, nose: [0.042, 0.05, 0.056], mouth: 0 }, look);
       for (const side of [-1, 1]) s.ball(0xf4f1e8, 0.05, 1, { at: [side * 0.045, 0.098, 0.155], size: [1.25, 0.55, 0.6], turn: [0, 0, side * -0.35], shade: 0 });
+      if (look === 'talk') s.ball(0x4b1a1c, 1, 2, { at: [0, 0.066, 0.168], size: [0.034, 0.024, 0.024], shade: 0 });
     },
     tool: (s) => {
       s.tube(WOOD, 0.02, 0.024, 1.05, 6, { at: [0, 0.12, 0.02] }).ring(BRASS, 0.16, 0.025, { at: [0, 0.74, 0.02] });
@@ -135,9 +143,9 @@ const LOOKS: Record<CrewKind, Look> = {
   },
 };
 
-export const crewFigure = (kind: CrewKind): Figure => {
+export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Figure => {
   const look = LOOKS[kind];
-  const rig = new Rig(kind);
+  const rig = new Rig(expression === 'still' ? kind : `${kind}-${expression}`);
   const { wide } = look;
   const hips = rig.part((s) => s.box(look.coatDark, 0.25 * wide, 0.1, 0.18), [0, 0.36, 0]);
   const leg = (side: number): Group =>
@@ -158,7 +166,7 @@ export const crewFigure = (kind: CrewKind): Figure => {
     // The lantern on the belt.
     s.tube(BRASS, 0.035, 0.045, 0.03, 6, { at: [-0.19 * wide, 0.06, 0.08] }).tube(0xffd98a, 0.036, 0.036, 0.07, 6, { at: [-0.19 * wide, 0.01, 0.08], shade: 0 }).tube(BRASS, 0.045, 0.045, 0.02, 6, { at: [-0.19 * wide, -0.03, 0.08] });
   }, [0, 0.05, 0], hips);
-  const head = rig.part(look.head, [0, 0.41, 0.01], chest);
+  const head = rig.part((s) => look.head(s, expression), [0, 0.41, 0.01], chest);
   // Drawn people have large heads. On a phone it is the face that tells them apart.
   head.scale.setScalar(1.22);
   const arm = (side: number, holds?: (s: Shapes) => void): { arm: Group; hand: Group } => {

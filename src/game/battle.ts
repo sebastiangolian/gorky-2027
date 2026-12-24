@@ -1,9 +1,10 @@
 import { DIRS, opposite, same, spread, step, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
-import type { AttackId } from './attacks';
+import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, type Hit } from './board';
 import { plan } from './foes';
 import { FOES, type CrewKind, type FoeKind } from './kinds';
+import { waveFor } from './watch';
 import type { Aim, Battle, Command, Event, Prop, Unit } from './state';
 
 const SPIKE_DAMAGE = 2;
@@ -65,6 +66,12 @@ class Turn {
       if (most !== undefined) unit.charges[id] = Math.min(most, (unit.charges[id] ?? 0) + 1);
     }
     this.say({ t: 'pickup', id: unit.id, prop: crate.id });
+    if (this.b.goal.kind === 'watch' && unit.hp < unit.maxHp) {
+      // Nobody rests during the watch, so crates hold bandages too.
+      const amount = Math.min(2, unit.maxHp - unit.hp);
+      unit.hp += amount;
+      this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });
+    }
   }
 
   /** Damage to one unit. Creatures in the dark have a hard crust, which halves it. */
@@ -387,13 +394,19 @@ class Turn {
     b.random = random.int(0, 2 ** 30);
     const free = (cell: Cell): boolean =>
       ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !b.marks.some((mark) => same(mark, cell));
-    const coming = b.waves[b.turn] ?? [];
+    const coming = b.goal.kind === 'watch' ? waveFor(b.turn, random) : b.waves[b.turn] ?? [];
     const foes = (): number => b.units.filter((unit) => unit.side === 'foe').length + b.marks.length;
     for (const foe of coming) {
       const gates = b.gates.filter(free);
       const anywhere = b.terrain.map((_, i) => cellOf(b, i)).filter(free);
       const cell = gates.length > 0 ? random.pick(gates) : anywhere.length > 0 ? random.pick(anywhere) : undefined;
       if (cell && foes() < FOE_LIMIT) b.marks.push({ x: cell.x, y: cell.y, foe });
+    }
+    if (b.goal.kind === 'watch' && b.turn % 4 === 0 && b.props.filter((prop) => prop.kind === 'crate').length < 2) {
+      const cell = random.pick(b.terrain.map((_, i) => cellOf(b, i)).filter(free));
+      const crate: Prop = { id: b.nextId++, kind: 'crate', x: cell.x, y: cell.y, lit: false };
+      b.props.push(crate);
+      this.say({ t: 'prop', prop: crate });
     }
     for (const unit of b.units) {
       const calls = unit.side === 'foe' ? FOES[unit.kind as FoeKind].calls : undefined;
@@ -426,10 +439,14 @@ export const floodRow = (b: Battle): number | null => {
 
 export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
   const info = FOES[kind];
-  const hp = info.hp + (b.grim ? (info.boss ? 4 : 1) : 0);
+  // The longer the watch, the thicker the crust and the harder the blow.
+  const late = b.goal.kind === 'watch' ? Math.floor(b.turn / 4) : 0;
+  const hp = info.hp + (b.grim ? (info.boss ? 4 : 1) : 0) + late;
+  const mods: Unit['mods'] = {};
+  if (late > 1) for (const id of info.attacks) mods[id] = { damage: ATTACKS[id].damage + late - 1 };
   return {
     id: b.nextId++, side: 'foe', kind, x, y, size: info.size ?? 1, hp, maxHp: hp, move: info.move, attacks: [...info.attacks],
-    mods: {}, charges: {}, moved: false, acted: false, facing: 2, intents: [], count: 0,
+    mods, charges: {}, moved: false, acted: false, facing: 2, intents: [], count: 0,
   };
 };
 

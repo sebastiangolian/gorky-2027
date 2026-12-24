@@ -40,7 +40,7 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, actions: { go: () => void; fresh: () => void; settings: () => void }): void {
+  title(campaign: Campaign | null, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     this.show('title', `
       <h1>Saltlight</h1>
@@ -48,6 +48,7 @@ export class Screens {
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${next ? next.name : 'The light is burning'}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
+        ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">Night watch<small>${campaign.watch > 0 ? `Best: ${campaign.watch} turns` : 'How long can you hold?'}</small></button>` : ''}
         <button type="button" data-go="settings">Settings</button>
       </div>`, actions);
   }
@@ -175,6 +176,12 @@ export class Screens {
     this.show('result lost', `
       <h2>The dark closes in</h2><p class="lead">${reason}</p>
       <div class="stack"><button type="button" class="big" data-go="again" data-first>Try again</button><button type="button" data-go="back">Leave</button></div>`, actions);
+  }
+
+  watched(turns: number, best: boolean, actions: { again: () => void; back: () => void }): void {
+    this.show('result', `
+      <h2>${best ? 'Your longest watch' : 'The watch is over'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
+      <div class="stack"><button type="button" class="big" data-go="again" data-first>Another place</button><button type="button" data-go="back">Leave</button></div>`, actions);
   }
 
   pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {

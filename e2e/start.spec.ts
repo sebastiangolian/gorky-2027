@@ -99,3 +99,23 @@ for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on i
     }
   });
 }
+
+test('the night watch ends with a result and keeps the best one', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await settled(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const [mara] = play.battle.units.filter(({ kind }) => kind === 'mara');
+    const shuck = { ...mara!, id: 999, side: 'foe' as const, kind: 'shuck' as const, x: mara!.x, y: mara!.y - 1, hp: 3, maxHp: 3, facing: 2 as const, attacks: ['pinch' as const], intents: [{ attack: 'pinch' as const, aim: { dir: 2 as const } }] };
+    play.battle = { ...play.battle, turn: 6, marks: [], units: [{ ...mara!, hp: 1 }, shuck] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Best: 5 turns');
+  expect(errors).toEqual([]);
+});

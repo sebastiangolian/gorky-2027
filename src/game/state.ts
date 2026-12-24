@@ -47,7 +47,9 @@ export type Goal =
   | { kind: 'exit' }
   | { kind: 'survive'; turns: number }
   | { kind: 'lamps' }
-  | { kind: 'hunt'; foe: FoeKind };
+  | { kind: 'hunt'; foe: FoeKind }
+  /** Never won. The question is how long. */
+  | { kind: 'watch' };
 
 export interface Mark extends Cell {
   foe: FoeKind;

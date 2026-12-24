@@ -19,12 +19,12 @@ interface Palette {
 }
 
 export const PALETTES: Record<Theme, Palette> = {
-  pier: { floor: [0x6d5a48, 0x75604c, 0x625141], wall: 0x7b5238, trim: 0xa58a5c, rubble: 0x5b4a3a, around: 'sea', ground: 0x3b4a4c, water: 0x0d3440 },
-  town: { floor: [0x717a7a, 0x788281, 0x687171], wall: 0x7d5146, trim: 0x9aa8a8, rubble: 0x6b6d6a, around: 'land', ground: 0x566064, water: 0x0f3a42 },
-  works: { floor: [0x8b979a, 0x94a0a2, 0x808c90], wall: 0x6a4a38, trim: 0x9b5f36, rubble: 0x9c8258, around: 'land', ground: 0x7e8b8e, water: 0x13444c },
-  chapel: { floor: [0x5e6470, 0x697080, 0x545a66], wall: 0x767c86, trim: 0xc4cbc9, rubble: 0x6a5240, around: 'sea', ground: 0x434b55, water: 0x0c2f3e },
-  mine: { floor: [0x4d5561, 0x555e6b, 0x464d59], wall: 0x59616e, trim: 0xcfe0e2, rubble: 0x6a5842, around: 'land', ground: 0x333a45, water: 0x0a2c3b },
-  tower: { floor: [0x7f7a70, 0x8a857a, 0x746f66], wall: 0x8f3d33, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },
+  pier: { floor: [0x8a6644, 0x956f4a, 0x7c5a3b], wall: 0x96582f, trim: 0xc9a25a, rubble: 0x5b4a3a, around: 'sea', ground: 0x3b4a4c, water: 0x0d3440 },
+  town: { floor: [0x7b8580, 0x858f88, 0x707a77], wall: 0xa0533f, trim: 0xa9b8b2, rubble: 0x6b6d6a, around: 'land', ground: 0x566064, water: 0x0f3a42 },
+  works: { floor: [0x93a3a0, 0x9dada8, 0x879694], wall: 0x85502f, trim: 0xb86a32, rubble: 0x9c8258, around: 'land', ground: 0x7e8b8e, water: 0x13444c },
+  chapel: { floor: [0x686a86, 0x737595, 0x5d5f79], wall: 0x858aa0, trim: 0xc4cbc9, rubble: 0x6a5240, around: 'sea', ground: 0x434b55, water: 0x0c2f3e },
+  mine: { floor: [0x4f5c74, 0x586780, 0x475369], wall: 0x5d6c86, trim: 0xcfe0e2, rubble: 0x6a5842, around: 'land', ground: 0x333a45, water: 0x0a2c3b },
+  tower: { floor: [0x8f8468, 0x9b9073, 0x81775e], wall: 0xb0412f, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },
 };
 
 const waterMaterial = (color: number, deep: number): ShaderMaterial =>
@@ -40,8 +40,12 @@ const waterMaterial = (color: number, deep: number): ShaderMaterial =>
         float e = 0.06, h = waves(p);
         vec3 n = normalize(vec3(h - waves(p + vec2(e, 0.0)), 0.2, h - waves(p + vec2(0.0, e))));
         vec3 lamps = lampLight(vAt, n);
-        float glint = pow(max(dot(n, normalize(vec3(-0.35, 0.8, -0.5))), 0.0), 90.0) * smoothstep(0.45, 0.8, vnoise(p * 0.5 + uTime * 0.05));
-        vec3 color = uColor * (0.65 + 0.45 * h) + vec3(0.45, 0.65, 0.7) * glint * 0.16 + lamps * (uColor * 1.8 + 0.14 * smoothstep(1.0, 1.35, h));
+        // Drawn water: three flat tones, and a thin broken line along the crest of a wave.
+        float tone = 0.72 + 0.26 * smoothstep(0.62, 0.65, h) + 0.3 * smoothstep(0.98, 1.01, h);
+        float crest = smoothstep(0.022, 0.008, abs(h - 1.0)) * smoothstep(0.52, 0.6, vnoise(p * 0.8 + uTime * 0.06));
+        float bright = max(lamps.r, max(lamps.g, lamps.b));
+        float lit = 0.5 * smoothstep(0.2, 0.24, bright) + 0.6 * smoothstep(0.55, 0.6, bright);
+        vec3 color = uColor * tone * (1.35 + lit * 1.6) + vec3(0.5, 0.72, 0.74) * crest * (0.22 + lit * 0.5);
         color = mist(color, vAt, lamps);
         color *= mix(1.0, smoothstep(17.0, 6.0, length(p - vec2(3.0, 4.5))), uDeep);
         gl_FragColor = vec4(color, 1.0);
@@ -185,7 +189,7 @@ export class BoardView {
     this.surroundings(ground, tall, battle);
     const floorMesh = new Mesh(ground.build(), surface());
     floorMesh.receiveShadow = true;
-    this.solid.add(floorMesh);
+    this.solid.add(inked(floorMesh));
     if (!tall.empty) {
       const mesh = new Mesh(tall.build(), surface());
       mesh.castShadow = mesh.receiveShadow = true;

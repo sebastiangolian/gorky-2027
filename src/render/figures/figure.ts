@@ -1,0 +1,60 @@
+import { Group, Mesh, type Object3D } from 'three';
+import { surface, type Surface } from '../materials';
+import { Shapes } from '../shapes';
+
+export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst';
+
+export interface Mood {
+  time: number;
+  /** 0 standing, 1 walking. */
+  walk: number;
+  /** Distance walked, which drives the legs. */
+  stride: number;
+  action: Action;
+  /** 0 to 1 through the action. */
+  k: number;
+  /** A creature about to attack is restless. */
+  tense: number;
+}
+
+export interface Figure {
+  root: Group;
+  /** Moves inside the root: breathing, leaning, recoil. */
+  body: Group;
+  skin: Surface;
+  height: number;
+  pose: (mood: Mood) => void;
+}
+
+/** Builds the parts of one figure, all with the same material. */
+export class Rig {
+  readonly root = new Group();
+  readonly body = new Group();
+  readonly skin = surface();
+
+  constructor() {
+    this.root.add(this.body);
+  }
+
+  part(draw: (shapes: Shapes) => void, at: readonly [number, number, number] = [0, 0, 0], parent: Object3D = this.body, seed = 1): Group {
+    const joint = new Group();
+    joint.position.set(...at);
+    const shapes = new Shapes(seed);
+    draw(shapes);
+    if (!shapes.empty) {
+      const mesh = new Mesh(shapes.build(), this.skin);
+      mesh.castShadow = true;
+      joint.add(mesh);
+    }
+    parent.add(joint);
+    return joint;
+  }
+
+  done(height: number, pose: (mood: Mood) => void): Figure {
+    return { root: this.root, body: this.body, skin: this.skin, height, pose };
+  }
+}
+
+/** Fast out, slow back: the shape of a blow. */
+export const blow = (k: number): number => (k < 0.28 ? -Math.sin((k / 0.28) * Math.PI * 0.5) * 0.35 : k < 0.45 ? -0.35 + ((k - 0.28) / 0.17) * 1.35 : Math.cos(((k - 0.45) / 0.55) * Math.PI * 0.5));
+export const bump = (k: number): number => Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);

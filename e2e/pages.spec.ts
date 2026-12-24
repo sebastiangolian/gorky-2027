@@ -59,3 +59,11 @@ for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
     }
   });
 }
+
+test('the way out of a long page is always in sight', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: 'How to play' }).tap();
+  await expect(page.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
+});

@@ -1,5 +1,13 @@
 import type { Quality } from './render/stage';
 
+/** Shortest time between two pictures, in ms. Fast screens ask for 120 a second, which only warms the phone. */
+const MOVING = 10;
+/** While somebody thinks, only water, light and breathing move. Half the pictures do, and the battery lasts longer. */
+const RESTING = 29;
+
+/** Is it time for the next picture? */
+export const due = (since: number, moving: boolean): boolean => since >= (moving ? MOVING : RESTING);
+
 const WINDOW = 90;
 const SLOW = 1 / 38;
 

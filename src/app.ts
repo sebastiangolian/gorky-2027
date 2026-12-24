@@ -6,7 +6,7 @@ import { ALL_MISSIONS, MISSIONS, missionById, type Mission } from './game/missio
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
-import { Pace } from './pace';
+import { due, Pace } from './pace';
 import { Play } from './play';
 import { Beacon } from './render/beacon';
 import { PALETTES, type Theme } from './render/board';
@@ -47,6 +47,8 @@ export class App {
   private readonly awake = new Awake();
   private readonly pace = new Pace();
   private last = performance.now();
+  /** When the screen was last touched, or a key pressed. */
+  private touched = performance.now();
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly root: HTMLElement) {
@@ -74,6 +76,7 @@ export class App {
       if (event.isPrimary && !this.paused) this.play?.tap(event.clientX, event.clientY);
     });
     window.addEventListener('keydown', (event) => {
+      this.touched = performance.now();
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.screens.open) return;
       // A focused button answers to Enter by itself.
       if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return;
@@ -88,6 +91,7 @@ export class App {
       else history.back();
     });
     window.addEventListener('pointerdown', () => {
+      this.touched = performance.now();
       if (this.play) this.awake.touch();
     }, true);
     this.title();
@@ -119,9 +123,12 @@ export class App {
   };
 
   private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const moving = this.play?.busy === true || now - this.touched < 1500;
+    if (!due(now - this.last, moving)) return;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     // Lowered for this visit only. What the player chose stays in the settings.
-    const lower = this.paused ? null : this.pace.add((now - this.last) / 1000, this.quality);
+    const lower = this.paused || !moving ? null : this.pace.add((now - this.last) / 1000, this.quality);
     if (lower) this.show(lower);
     this.last = now;
     if (!this.paused) {
@@ -133,7 +140,6 @@ export class App {
       this.stage.update(dt);
       this.play?.update(dt);
     }
-    requestAnimationFrame(this.frame);
   };
 
   private show(quality: Quality): void {

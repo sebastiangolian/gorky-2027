@@ -1,6 +1,6 @@
 import { step, DIRS, type Cell } from './core/grid';
 import { at, blockAt, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
-import type { Battle, Terrain } from './game/state';
+import type { Battle, Event, Terrain } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
 
@@ -33,6 +33,33 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them.', when: (b) => foesBy(b, 'spikes') },
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
+
+/** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1". */
+export const reasons = (b: Battle, events: readonly Event[], id: number): string => {
+  const parts: string[] = [];
+  const own = b.units.find((unit) => unit.id === id);
+  // Between the attacks of the creatures only the ground hurts: first the fire, then the rings.
+  const ground = own ? [...(b.fire[at(b, own)]! > 0 ? ['fire'] : []), 'ring'] : [];
+  let source: string | null = null;
+  // Something that explains only the next hurts, such as a crash, which costs both sides 1.
+  let once = { name: '', left: 0 };
+  for (const event of events) {
+    if (event.t === 'attack') {
+      const foe = b.units.find((unit) => unit.id === event.id);
+      source = foe ? attackOf(foe, event.attack).name : null;
+    } else if (event.t === 'intents') source = null;
+    else if (event.t === 'boom') source = 'explosion';
+    if (event.t === 'bump') once = { name: 'crash', left: 2 };
+    else if (event.t === 'splash') once = { name: 'water', left: 1 };
+    else if (event.t === 'push') once = terrain(b, event.to) === 'spikes' ? { name: 'spikes', left: 1 } : event.drag && once.name === 'water' ? once : { name: '', left: 0 };
+    else if (event.t === 'hurt') {
+      const name = once.left > 0 ? once.name : source ?? (event.id === id ? ground.shift() : undefined) ?? '';
+      once.left -= 1;
+      if (event.id === id) parts.push(`${name} ${event.amount}`.trim());
+    } else if (event.t !== 'light') once = { name: '', left: 0 };
+  }
+  return parts.join(', ');
+};
 
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {

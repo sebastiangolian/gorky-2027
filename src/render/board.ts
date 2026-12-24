@@ -213,8 +213,10 @@ export class BoardView {
     const { wall, trim } = PALETTES[theme];
     // Walls in the front rows are lower, so that nobody disappears behind them.
     const front = y >= battle.h - 3 && y < battle.h;
-    const h = front ? 0.3 : 0.72 + random.range(0, 0.12);
     const open = (dx: number, dy: number): boolean => terrain(battle, { x: x + dx, y: y + dy }) !== 'wall';
+    // The same goes for a wall with a cell behind it that somebody can stand on.
+    const hides = y > 0 && open(0, -1);
+    const h = front ? 0.3 : (hides ? 0.44 : 0.72) + random.range(0, hides ? 0.06 : 0.12);
     if (theme === 'pier') {
       // Stacked cargo.
       s.box(wall, 0.84, 0.46, 0.84, { at: [x, 0.23, y], turn: [0, random.range(-0.06, 0.06), 0] });
@@ -225,7 +227,8 @@ export class BoardView {
       return;
     }
     if (theme === 'mine') {
-      s.taper(wall, 1.02, h + 0.25, 1.02, front ? 0.85 : 0.72, { at: [x, (h + 0.25) / 2, y], rough: 0.09, shade: 0.55 });
+      const high = h + (hides && !front ? 0.1 : 0.25);
+      s.taper(wall, 1.02, high, 1.02, front ? 0.85 : 0.72, { at: [x, high / 2, y], rough: 0.09, shade: 0.55 });
       if (random.chance(0.55)) s.crystals(trim, 5, 0.22, 0.4, [x + random.range(-0.15, 0.15), h + 0.1, y]);
       return;
     }

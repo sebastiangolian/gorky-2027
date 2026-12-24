@@ -27,7 +27,8 @@ they showed: red cells will be hit, and the number above a person is the health 
 Twelve missions, three bosses, 16 upgrades, three difficulties, and an endless night watch after the first
 boss. The game saves itself after every move, can be put on the home screen and then works offline.
 
-On a computer: mouse, or `1`–`4` people, `Q` `W` `E` attacks, `Enter` confirm or end the turn, `U` undo, `Esc` back or pause.
+On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,
+`Enter` confirm or end the turn, `U` undo, `Esc` back or pause.
 
 ## How it is made
 

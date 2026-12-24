@@ -179,3 +179,32 @@ test('the story ends with the lamp burning', async ({ page }) => {
   await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
   expect(errors).toEqual([]);
 });
+
+test('a turn can be played with the keyboard alone', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  const start = await unit(page, 'mara');
+  await page.keyboard.press('1');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press(' ');
+  await settled(page);
+  expect(await unit(page, 'mara')).toMatchObject({ x: start.x - 1, y: start.y - 1 });
+  await page.keyboard.press('2');
+  await page.keyboard.press('q');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press(' ');
+  await expect(page.locator('.hint')).toContainText('Rivet gun:');
+  await page.keyboard.press('Enter');
+  await settled(page);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.goal')).toContainText('Turn 2');
+});
+
+test('a browser that cannot draw says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto('/');
+  await expect(page.locator('.lead')).toContainText('needs WebGL 2');
+});

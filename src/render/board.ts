@@ -294,9 +294,11 @@ export interface Marks {
   path?: Iterable<number>;
   /** Where a creature could go. */
   reach?: Iterable<number>;
+  /** The cell chosen with the keyboard. */
+  cursor?: Iterable<number>;
 }
 
-const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach'] as const;
+const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor'] as const;
 
 export class Overlay {
   readonly mesh: Mesh;
@@ -335,6 +337,7 @@ export class Overlay {
           }
           if (has(bits, 2.0)) c = mix(c, vec4(1.0, 0.76, 0.3, 1.0), max(frame * 0.8, inside * 0.2));
           if (has(bits, 4.0)) c = mix(c, vec4(1.0, 0.95, 0.75, 1.0), max(frame, inside * (0.22 + 0.16 * beat)));
+          if (has(bits, 512.0)) c = mix(c, vec4(1.0), inside * step(0.3, edge) * step(0.2, min(q.x, q.y)));
           gl_FragColor = c;
           #include <colorspace_fragment>
         }`,

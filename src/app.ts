@@ -48,15 +48,22 @@ export class App {
     this.audio.set(this.settings.sound, this.settings.music);
     this.screens = new Screens(root, this.audio.play);
     window.addEventListener('resize', this.resize);
-    // Phones may take the graphics card away from a page in the background. The rules are safe, only the picture is gone.
-    canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+    // Phones may take the graphics card away from a page in the background. The battle is saved, so a fresh page brings all back.
+    canvas.addEventListener('webglcontextlost', () => {
+      const again = (): void => {
+        if (!document.hidden) location.reload();
+      };
+      if (document.hidden) document.addEventListener('visibilitychange', again);
+      else again();
+    });
     canvas.addEventListener('pointerup', (event) => {
       if (event.isPrimary && !this.paused) this.play?.tap(event.clientX, event.clientY);
     });
     window.addEventListener('keydown', (event) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.screens.open) return;
       // A focused button answers to Enter by itself.
-      if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
+      if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return;
+      if (event.key === ' ' || event.key.startsWith('Arrow')) event.preventDefault();
       this.play?.key(event.key);
     });
     this.title();

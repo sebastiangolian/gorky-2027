@@ -34,6 +34,11 @@ const value = (b: Battle, player: Player, caution: number): number => {
     const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
     for (const lamp of dark) score -= Math.min(...people.map((one) => walk(one, lamp)));
   }
+  if (b.goal.kind === 'gather') {
+    const crates = b.props.filter((prop) => prop.kind === 'crate');
+    score -= crates.length * 30;
+    for (const crate of crates) score -= Math.min(...people.map((one) => walk(one, crate))) * 1.5;
+  }
   if (b.goal.kind === 'exit') {
     const exits = b.terrain.flatMap((kind, i): Cell[] => (kind === 'exit' ? [cellOf(b, i)] : []));
     for (const one of people) {

@@ -24,7 +24,7 @@ they showed: red cells will be hit, and the number above a person is the health 
 - **Purple rings** show where something comes up. Stand there to keep it down.
 - Moves can be undone. One whole turn in a mission can be taken back.
 
-Twelve missions, three bosses, 16 upgrades, three difficulties, and an endless night watch after the first
+Twelve missions and four side missions, three bosses, 16 upgrades, three difficulties, and an endless night watch after the first
 boss. The game saves itself after every move, can be put on the home screen and then works offline.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,

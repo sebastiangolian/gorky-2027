@@ -47,6 +47,8 @@ export type Goal =
   | { kind: 'exit' }
   | { kind: 'survive'; turns: number }
   | { kind: 'lamps' }
+  /** Open every crate. */
+  | { kind: 'gather' }
   | { kind: 'hunt'; foe: FoeKind }
   /** Never won. The question is how long. */
   | { kind: 'watch' };

@@ -47,7 +47,7 @@ export interface Member {
 export interface Campaign {
   difficulty: Difficulty;
   salvage: number;
-  /** Stars for every finished mission: 1 for the goal, 1 if nobody fell, 1 for all crates. */
+  /** Stars for every finished mission: 1 for the goal, 1 if nobody fell, 1 for all crates or for being quick. */
   stars: Record<string, number>;
   crew: Partial<Record<CrewKind, Member>>;
   /** Longest night watch. */
@@ -82,6 +82,7 @@ export const fighter = (campaign: Campaign, kind: CrewKind): Fighter => {
 export const crewFor = (campaign: Campaign, mission: Mission): Fighter[] => mission.crew.map((kind) => fighter(campaign, kind));
 
 export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
+  if (mission.opens) return campaign.stars[mission.opens] !== undefined;
   const i = MISSIONS.indexOf(mission);
   return i <= 0 || campaign.stars[MISSIONS[i - 1]!.id] !== undefined;
 };
@@ -90,7 +91,8 @@ export const nextMission = (campaign: Campaign): Mission | undefined => MISSIONS
 export interface Reward {
   stars: number;
   nobodyFell: boolean;
-  allCrates: boolean;
+  /** All crates open, or in time where the crates are the goal. */
+  extra: boolean;
   salvage: number;
   joined: CrewKind | null;
 }
@@ -101,8 +103,8 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   const first = campaign.stars[mission.id] === undefined;
   const crates = mission.map.join('').split('$').length - 1;
   const nobodyFell = battle.fallen.length === 0;
-  const allCrates = battle.crates >= crates;
-  const stars = 1 + Number(nobodyFell) + Number(allCrates);
+  const extra = mission.par ? battle.turn <= mission.par : battle.crates >= crates;
+  const stars = 1 + Number(nobodyFell) + Number(extra);
   const before = campaign.stars[mission.id] ?? 0;
   // Playing a mission again pays only for new stars.
   const salvage = (first ? 2 + battle.salvage : 0) + Math.max(0, stars - Math.max(1, before));
@@ -116,7 +118,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     // Everyone rests a little. Whoever fell comes back with half their health.
     after.crew[kind]!.hp = after.difficulty === 'calm' ? most : unit ? Math.min(most, Math.max(Math.ceil(most / 2), unit.hp + 2)) : Math.ceil(most / 2);
   }
-  return { campaign: after, reward: { stars, nobodyFell, allCrates, salvage, joined } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, joined } };
 };
 
 export const buy = (campaign: Campaign, id: string): Campaign => {

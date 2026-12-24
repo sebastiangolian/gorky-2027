@@ -169,6 +169,12 @@ describe('a creature', () => {
     b.terrain[at(b, { x: 2, y: 3 })] = 'wall';
     expect(distances(b, find(b, 'toll'), [{ x: 5, y: 2 }])[at(b, { x: 0, y: 0 })]).toBe(Infinity);
   });
+
+  it('as big as The Toll finds people who stand in the last row', () => {
+    const b = scene(['.......', '.......', '.......', '.......', '...M...']);
+    b.units.push({ ...find(b, 'mara'), id: 50, side: 'foe', kind: 'toll', size: 2, x: 0, y: 0 });
+    expect(distances(b, find(b, 'toll'), [{ x: 3, y: 4 }])[at(b, { x: 0, y: 0 })]).toBeLessThan(Infinity);
+  });
 });
 
 describe('the sea', () => {
@@ -230,5 +236,22 @@ describe('the end', () => {
   it('waits for the waves that are still to come', () => {
     const b = scene(['~sM'], { goal: { kind: 'clear' }, waves: { 3: ['shuck'] } });
     expect(attack(b, 'mara', 'hook', { x: 1, y: 0 }).result).toBe('playing');
+  });
+});
+
+describe('a work lamp', () => {
+  const spots = (map: string[]) => {
+    const b = scene(map);
+    return targets(b, find(b, 'rook'), 'worklamp').map(({ x, y }) => `${x},${y}`).sort();
+  };
+
+  it('goes up on any free side', () => {
+    expect(spots(['.....', '..R..', '.....'])).toEqual(['1,1', '2,0', '2,2', '3,1']);
+  });
+
+  it('does not close the only way to a crate, to the way out or to another lamp', () => {
+    expect(spots(['~$~', '~.~', '.R.', '...'])).toEqual(['0,2', '1,3', '2,2']);
+    expect(spots(['~E~', '~.~', '.R.', '...'])).toEqual(['0,2', '1,3', '2,2']);
+    expect(spots(['^l^', '~.~', '.R.', '...'])).toEqual(['0,2', '1,3', '2,2']);
   });
 });

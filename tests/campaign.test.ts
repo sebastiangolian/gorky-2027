@@ -3,7 +3,7 @@ import { buy, crewFor, fighter, finish, isOpen, maxHp, newCampaign, nextMission,
 import { ALL_MISSIONS, MISSIONS, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { distances, terrain } from '../src/game/board';
-import { DEFAULTS, load, loadBattle, save, saveBattle } from '../src/store';
+import { DEFAULTS, load, loadBattle, moveOldWatch, save, saveBattle } from '../src/store';
 
 describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
@@ -178,6 +178,14 @@ describe('an interrupted battle', () => {
   it('comes back exactly as it was', () => {
     const { text, battle } = kept();
     expect(loadBattle('mission', box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle });
+  });
+
+  it('of an older version, kept in the wrong place, is moved to the night watch', () => {
+    const places = new Map([['saltlight-battle', kept().text.replace('"mission":"boilers"', '"mission":null')]]);
+    const storage = { getItem: (key: string) => places.get(key) ?? null, setItem: (key: string, value: string) => void places.set(key, value), removeItem: (key: string) => void places.delete(key) };
+    moveOldWatch(storage);
+    expect(loadBattle('mission', storage)).toBeNull();
+    expect(loadBattle('watch', storage)).toMatchObject({ mission: null, rewinds: 1 });
   });
 
   it('is left out when it is old, over or damaged', () => {

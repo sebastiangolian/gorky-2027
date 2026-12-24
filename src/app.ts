@@ -14,7 +14,7 @@ import { shared } from './render/materials';
 import { takePortraits } from './render/portraits';
 import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
-import { load, loadBattle, save, saveBattle, type BattleKind, type Settings } from './store';
+import { load, loadBattle, moveOldWatch, save, saveBattle, type BattleKind, type Settings } from './store';
 import { Screens } from './ui/screens';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -27,6 +27,8 @@ interface Fight {
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
 }
+
+const mood = (battle: Battle): 'boss' | 'danger' => (battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : 'danger');
 
 export class App {
   play: Play | null = null;
@@ -46,6 +48,7 @@ export class App {
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly root: HTMLElement) {
+    moveOldWatch();
     ({ campaign: this.campaign, settings: this.settings } = load());
     const canvas = document.createElement('canvas');
     canvas.setAttribute('role', 'img');
@@ -234,9 +237,10 @@ export class App {
 
   private won(mission: Mission, reward: Reward, first: boolean): void {
     this.screens.won(mission, reward, { go: () => {
-      const over = !nextMission(this.campaign!);
-      if (first && over) this.ashore();
-      this.screens.talk(first ? mission.after : [], () => (first && over ? this.title() : this.chart()));
+      // Side missions can be left for after the end. They lead back to the chart.
+      const ending = first && MISSIONS.includes(mission) && !nextMission(this.campaign!);
+      if (ending) this.ashore();
+      this.screens.talk(first ? mission.after : [], () => (ending ? this.title() : this.chart()));
     } });
   }
 
@@ -247,7 +251,7 @@ export class App {
     return () => {
       this.screens.close();
       play.revive();
-      this.audio.place('danger');
+      this.audio.place(mood(play.battle));
     };
   }
 
@@ -298,7 +302,7 @@ export class App {
     this.clear();
     this.paused = false;
     this.screens.close();
-    this.audio.place(battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : 'danger');
+    this.audio.place(mood(battle));
     const kind: BattleKind = mission === null ? 'watch' : 'mission';
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
@@ -309,7 +313,6 @@ export class App {
         this.keep();
       },
     });
-    keep(battle, rewinds);
     this.resize();
   }
 

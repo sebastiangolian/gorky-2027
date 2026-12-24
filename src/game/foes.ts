@@ -1,6 +1,6 @@
 import { DIRS, spread, type Cell } from '../core/grid';
 import { Random } from '../core/random';
-import { at, attackOf, blockAt, cellsOf, covered, distances, lightOf, reachable, struck, terrain, unitAt } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, lightOf, reachable, struck, terrain, unitAt } from './board';
 import { FOES, type FoeKind } from './kinds';
 import type { Aim, Battle, Intent, Unit } from './state';
 
@@ -79,6 +79,8 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   // Nothing to attack yet: come closer.
   const goals = info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : b.units.filter((unit) => unit.side === 'crew');
   const far = distances(b, foe, goals.map(({ x, y }) => ({ x, y })));
+  // Nobody can be reached on foot: stand as near as possible.
+  if (far[at(b, foe)] === Infinity) for (let i = 0; i < far.length; i++) far[i] = Math.min(...goals.map((goal) => spread(goal, cellOf(b, i))));
   let near = { score: far[at(b, foe)]!, path: [] as Cell[] };
   for (const cell of reachable(b, foe, steps)) {
     const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? 3 : 0;

@@ -76,7 +76,8 @@ export const reachable = (b: Battle, unit: Unit, steps = unit.move): Reach[] => 
 /** Steps from every cell to the nearest target, for creatures that are too far away to attack. */
 export const distances = (b: Battle, unit: Unit, targets: Cell[]): number[] => {
   const far = Array<number>(b.terrain.length).fill(Infinity);
-  let edge = targets.filter((cell) => inside(b, cell));
+  // A big creature is there as soon as any part of it is.
+  let edge = targets.flatMap((cell) => cellsOf({ x: cell.x + 1 - unit.size, y: cell.y + 1 - unit.size, size: unit.size })).filter((cell) => inside(b, cell));
   for (const cell of edge) far[at(b, cell)] = 0;
   while (edge.length > 0) {
     const next: Cell[] = [];
@@ -197,6 +198,27 @@ export interface Target extends Cell {
   aim: Aim;
 }
 
+/** Would something standing here for good cut off a part of the place? A lamp must not lock away a crate, another lamp or the way out. */
+const closes = (b: Battle, unit: Unit, cell: Cell): boolean => {
+  const open = (to: Cell): boolean => walkable(b, unit, to);
+  const seen = new Set<number>([at(b, cell)]);
+  const around = DIRS.map((dir) => step(cell, dir));
+  if (around.some((side) => blockAt(b, side)?.kind === 'lamp' && !DIRS.some((dir) => open(step(side, dir)) && !same(step(side, dir), cell)))) return true;
+  const sides = around.filter(open);
+  if (sides.length < 2) return false;
+  const edge = [sides[0]!];
+  seen.add(at(b, sides[0]!));
+  for (const from of edge) {
+    for (const dir of DIRS) {
+      const to = step(from, dir);
+      if (!open(to) || seen.has(at(b, to))) continue;
+      seen.add(at(b, to));
+      edge.push(to);
+    }
+  }
+  return sides.some((side) => !seen.has(at(b, side)));
+};
+
 /** Every cell a player may point at with this attack. */
 export const targets = (b: Battle, unit: Unit, id: AttackId): Target[] => {
   const attack = attackOf(unit, id);
@@ -217,7 +239,7 @@ export const targets = (b: Battle, unit: Unit, id: AttackId): Target[] => {
     const friend = unitAt(b, cell);
     return friend?.side === 'crew' && friend.hp < friend.maxHp;
   });
-  if (attack.lamp) return cells.filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)));
+  if (attack.lamp) return cells.filter((cell) => ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !closes(b, unit, cell));
   return cells;
 };
 

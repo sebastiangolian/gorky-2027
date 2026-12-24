@@ -1,5 +1,5 @@
 import { step, DIRS, type Cell } from './core/grid';
-import { at, blockAt, covered, attackOf, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
+import { at, blockAt, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
 import type { Battle, Terrain } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
@@ -16,7 +16,8 @@ const dangerous = (b: Battle): Cell[] =>
     return struck(attack, covered(b, foe, attack, intent.aim));
   }));
 
-const foesBy = (b: Battle, kind: Terrain): boolean => b.units.some((unit) => unit.side === 'foe' && unit.size === 1 && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
+/** Creatures next to such ground that can be pushed onto it, and would mind. */
+const foesBy = (b: Battle, kind: Terrain): boolean => b.units.some((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
 
 export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Tap a blue cell to walk. Tap a creature in reach to see what an attack would do, and tap again to do it.', when: () => true },
@@ -26,7 +27,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.length > 0 },
   { id: 'sea', text: 'That creature stands next to the water. Push or drag it in, and it drowns.', when: (b) => foesBy(b, 'water') },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
-  { id: 'lampout', text: 'A lamp stands on a red cell. It will go out, unless you push the creature away.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
+  { id: 'lampout', text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
   { id: 'lamp', text: 'Tap a dark lamp next to you to light it. That is the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them.', when: (b) => foesBy(b, 'spikes') },
@@ -37,13 +38,13 @@ export const LESSONS: readonly Lesson[] = [
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
   if (b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y)) return { title: 'Purple ring.', text: 'Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.' };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
-  if (prop?.kind === 'crate') return { title: 'Crate.', text: 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
+  if (prop?.kind === 'crate') return { title: 'Crate.', text: b.goal.kind === 'watch' ? 'Walk onto it to open it: 2 health, and one spent use back for every skill.' : 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
   if (prop?.kind === 'barrel') return { title: 'Barrel.', text: 'Blows up when it is hit: 2 damage all around, and fire.' };
   if (prop?.kind === 'lamp') return prop.lit ? { title: 'Lamp.', text: 'Creatures in its light take full damage. They can put it out.' } : { title: 'Dark lamp.', text: 'Stand next to it and tap it to light it.' };
-  if (b.fire[at(b, cell)]! > 0) return { title: 'Fire.', text: 'Whoever is in it when the turn ends loses 1 health.' };
+  if (b.fire[at(b, cell)]! > 0) return { title: 'Fire.', text: 'Whoever is in it when the turn ends loses 1 health, unless they fly.' };
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {
-    water: { title: 'Water.', text: 'Creatures pushed in drown. People are hauled out and lose 2 health.' },
-    spikes: { title: 'Salt spikes.', text: '2 damage to whatever is pushed onto them.' },
+    water: { title: 'Water.', text: 'Creatures pushed in drown, unless they fly. People are hauled out and lose 2 health.' },
+    spikes: { title: 'Salt spikes.', text: '2 damage to whatever is pushed onto them, unless it flies.' },
     brine: { title: 'Brine.', text: 'Carries the arc welder to everyone in the pool.' },
     rubble: { title: 'Rubble.', text: 'Blocks the way, not the light. Whoever is pushed into it loses 1 health.' },
     wall: { title: 'Wall.', text: 'Blocks the way, shots and light. Whoever is pushed into it loses 1 health.' },

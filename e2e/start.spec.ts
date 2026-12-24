@@ -343,3 +343,23 @@ test('a tap on the ground says what is there', async ({ page }) => {
   await tapCell(page, place.x, place.y);
   await expect(page.locator('.hint')).toContainText('Barrel.');
 });
+
+test('a page closed during the conversation starts with the conversation again', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Steady/ }).tap();
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^1\. Landfall/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+});
+
+test('an explanation waits while a new creature is introduced', async ({ page }) => {
+  await open(page, veteran({ learned: ['walk'] }));
+  await go(page, 'The Boiler House');
+  await expect(page.locator('.hint')).toContainText('New: ');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned)).toEqual(['walk']);
+});

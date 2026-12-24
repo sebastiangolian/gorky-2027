@@ -1,7 +1,7 @@
 import { same, step, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodRow, run } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
 import { about, LESSONS } from './lessons';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
@@ -111,10 +111,17 @@ export class Play {
     const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
     if (boss && this.battle.turn === 1) void this.meet(boss);
     else {
-      this.introduce();
-      this.teach();
+      this.explain();
       this.refresh();
     }
+    // Kept only now: a page closed during the conversation starts with the conversation again.
+    this.options.onChange(this.battle, this.rewinds);
+  }
+
+  /** One explanation at a time, and none on top of a new creature. */
+  private explain(): void {
+    this.introduce();
+    if (this.looked === null) this.teach();
   }
 
   /** Picks the next thing to explain, if there is one on the board. */
@@ -135,7 +142,7 @@ export class Play {
     if (this.gone) return;
     this.view.speed = 1;
     this.busy = false;
-    this.introduce();
+    this.explain();
     this.refresh();
   }
 
@@ -285,7 +292,7 @@ export class Play {
       const who = other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
       const drowned = events.some((event) => event.t === 'die' && event.id === id && event.drowned);
       const crash = events.some((event) => event.t === 'bump' && event.id === id);
-      const spikes = events.some((event) => event.t === 'push' && event.id === id && terrain(this.battle, event.to) === 'spikes');
+      const spikes = events.some((event) => event.t === 'push' && event.id === id && terrain(this.battle, event.to) === 'spikes' && !flies(other));
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? ' on the spikes' : crash ? ' with the crash' : moved ? (moved.drag ? ' and dragged' : ' and pushed') : '';
       parts.push(drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`);

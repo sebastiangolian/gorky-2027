@@ -1,0 +1,142 @@
+import type { Attack, AttackId } from './attacks';
+import { CREW, CREW_KINDS, type CrewKind } from './kinds';
+import { MISSIONS, type Mission } from './missions';
+import { recruit, type Fighter } from './setup';
+import type { Battle } from './state';
+
+export type Difficulty = 'calm' | 'steady' | 'grim';
+
+export interface Upgrade {
+  id: string;
+  who: CrewKind;
+  name: string;
+  text: string;
+  cost: number;
+  hp?: number;
+  move?: number;
+  learns?: AttackId;
+  mod?: readonly [AttackId, Partial<Attack>];
+}
+
+const life = (who: CrewKind): Upgrade => ({ id: `${who}-life`, who, name: 'Thick coat', text: '+2 health', cost: 3, hp: 2 });
+
+export const UPGRADES: readonly Upgrade[] = [
+  { id: 'mara-anchor', who: 'mara', name: 'Anchor swing', text: 'New attack: hits and pushes everything around her', cost: 3, learns: 'anchor' },
+  { id: 'mara-hook', who: 'mara', name: 'Long hook', text: 'Boat hook pushes 2', cost: 3, mod: ['hook', { push: 2 }] },
+  { id: 'mara-harpoon', who: 'mara', name: 'Barbed head', text: 'Harpoon: 3 damage', cost: 4, mod: ['harpoon', { damage: 3 }] },
+  life('mara'),
+  { id: 'rook-worklamp', who: 'rook', name: 'Work lamp', text: 'New skill: puts up a lamp anywhere', cost: 3, learns: 'worklamp' },
+  { id: 'rook-arc', who: 'rook', name: 'Second battery', text: 'Arc welder: 5 uses', cost: 3, mod: ['arc', { charges: 5 }] },
+  { id: 'rook-rivet', who: 'rook', name: 'Hot rivets', text: 'Rivet gun: 3 damage', cost: 5, mod: ['rivet', { damage: 3 }] },
+  life('rook'),
+  { id: 'juno-patch', who: 'juno', name: 'First aid', text: 'New skill: gives back 3 health', cost: 2, learns: 'patch' },
+  { id: 'juno-flare', who: 'juno', name: 'Flare belt', text: 'Flare: 5 uses', cost: 3, mod: ['flare', { charges: 5 }] },
+  { id: 'juno-knife', who: 'juno', name: 'Whetstone', text: 'Dive knife: 3 damage', cost: 4, mod: ['knife', { damage: 3 }] },
+  { id: 'juno-fins', who: 'juno', name: 'Light boots', text: 'Moves 5 cells', cost: 3, move: 1 },
+  { id: 'hessel-foghorn', who: 'hessel', name: 'Foghorn', text: 'New skill: pushes everything around him 2 cells', cost: 3, learns: 'foghorn' },
+  { id: 'hessel-oil', who: 'hessel', name: 'Good oil', text: 'Lamp oil: 2 damage', cost: 4, mod: ['oil', { damage: 2 }] },
+  { id: 'hessel-mirror', who: 'hessel', name: 'Silvered glass', text: 'Mirror: 3 damage', cost: 5, mod: ['mirror', { damage: 3 }] },
+  life('hessel'),
+];
+
+export interface Member {
+  hp: number;
+  upgrades: string[];
+}
+
+export interface Campaign {
+  difficulty: Difficulty;
+  salvage: number;
+  /** Stars for every finished mission: 1 for the goal, 1 if nobody fell, 1 for all crates. */
+  stars: Record<string, number>;
+  crew: Partial<Record<CrewKind, Member>>;
+  /** Longest night watch. */
+  watch: number;
+}
+
+const member = (kind: CrewKind): Member => ({ hp: CREW[kind].hp, upgrades: [] });
+
+export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara'), rook: member('rook') }, watch: 0 });
+
+export const upgradesOf = (campaign: Campaign, kind: CrewKind): Upgrade[] => UPGRADES.filter(({ id }) => campaign.crew[kind]?.upgrades.includes(id));
+
+export const maxHp = (campaign: Campaign, kind: CrewKind): number =>
+  CREW[kind].hp + (campaign.difficulty === 'calm' ? 3 : 0) + upgradesOf(campaign, kind).reduce((sum, { hp = 0 }) => sum + hp, 0);
+
+export const fighter = (campaign: Campaign, kind: CrewKind): Fighter => {
+  const base = recruit(kind);
+  const most = maxHp(campaign, kind);
+  const one: Fighter = { ...base, maxHp: most, hp: Math.min(most, campaign.crew[kind]?.hp ?? most) };
+  for (const { move = 0, learns, mod } of upgradesOf(campaign, kind)) {
+    one.move += move;
+    if (learns) one.attacks.push(learns);
+    if (mod) one.mods[mod[0]] = { ...one.mods[mod[0]], ...mod[1] };
+  }
+  return one;
+};
+
+export const crewFor = (campaign: Campaign, mission: Mission): Fighter[] => mission.crew.map((kind) => fighter(campaign, kind));
+
+export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
+  const i = MISSIONS.indexOf(mission);
+  return i <= 0 || campaign.stars[MISSIONS[i - 1]!.id] !== undefined;
+};
+export const nextMission = (campaign: Campaign): Mission | undefined => MISSIONS.find((mission) => campaign.stars[mission.id] === undefined);
+
+export interface Reward {
+  stars: number;
+  nobodyFell: boolean;
+  allCrates: boolean;
+  salvage: number;
+  joined: CrewKind | null;
+}
+
+/** Works out what a won mission brings, and writes it down. */
+export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { campaign: Campaign; reward: Reward } => {
+  const after = structuredClone(campaign);
+  const first = campaign.stars[mission.id] === undefined;
+  const crates = mission.map.join('').split('$').length - 1;
+  const nobodyFell = battle.fallen.length === 0;
+  const allCrates = battle.crates >= crates;
+  const stars = 1 + Number(nobodyFell) + Number(allCrates);
+  const before = campaign.stars[mission.id] ?? 0;
+  // Playing a mission again pays only for new stars.
+  const salvage = (first ? 2 + battle.salvage : 0) + Math.max(0, stars - Math.max(1, before));
+  after.stars[mission.id] = Math.max(before, stars);
+  after.salvage += salvage;
+  const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
+  if (joined) after.crew[joined] = member(joined);
+  for (const kind of mission.crew) {
+    const unit = battle.units.find((one) => one.kind === kind);
+    const most = maxHp(after, kind);
+    // Everyone rests a little. Whoever fell comes back with half their health.
+    after.crew[kind]!.hp = after.difficulty === 'calm' ? most : unit ? Math.min(most, Math.max(Math.ceil(most / 2), unit.hp + 2)) : Math.ceil(most / 2);
+  }
+  return { campaign: after, reward: { stars, nobodyFell, allCrates, salvage, joined } };
+};
+
+export const buy = (campaign: Campaign, id: string): Campaign => {
+  const upgrade = UPGRADES.find((one) => one.id === id);
+  if (!upgrade || !campaign.crew[upgrade.who] || campaign.crew[upgrade.who]!.upgrades.includes(id) || campaign.salvage < upgrade.cost) return campaign;
+  const after = structuredClone(campaign);
+  after.salvage -= upgrade.cost;
+  const one = after.crew[upgrade.who]!;
+  one.upgrades.push(id);
+  one.hp += upgrade.hp ?? 0;
+  return after;
+};
+
+export const TREAT_COST = 1;
+export const treat = (campaign: Campaign, kind: CrewKind): Campaign => {
+  const one = campaign.crew[kind];
+  if (!one || campaign.salvage < TREAT_COST || one.hp >= maxHp(campaign, kind)) return campaign;
+  const after = structuredClone(campaign);
+  after.salvage -= TREAT_COST;
+  after.crew[kind]!.hp = maxHp(campaign, kind);
+  return after;
+};
+
+/** Is there anything worth doing in the camp? */
+export const canSpend = (campaign: Campaign): boolean =>
+  UPGRADES.some(({ id, who, cost }) => campaign.crew[who] && !campaign.crew[who]!.upgrades.includes(id) && cost <= campaign.salvage) ||
+  (campaign.salvage >= TREAT_COST && CREW_KINDS.some((kind) => campaign.crew[kind] && campaign.crew[kind]!.hp < maxHp(campaign, kind)));

@@ -10,6 +10,13 @@ const SPIKE_DAMAGE = 2;
 const BLAST_DAMAGE = 2;
 const FOE_LIMIT = 9;
 
+const copyUnit = (unit: Unit): Unit => ({ ...unit, charges: { ...unit.charges }, intents: [...unit.intents] });
+
+/** A copy that can be played on. Whatever the rules never change in place is shared with the original. */
+const copy = (b: Battle): Battle => ({
+  ...b, terrain: [...b.terrain], fire: [...b.fire], units: b.units.map(copyUnit), props: b.props.map((prop) => ({ ...prop })), glows: [...b.glows], marks: [...b.marks], fallen: [...b.fallen],
+});
+
 /** Runs commands on a copy of the battle and writes down what happened, for the screen to show. */
 class Turn {
   readonly events: Event[] = [];
@@ -19,8 +26,13 @@ class Turn {
     this.light = lightOf(b);
   }
 
+  /** Events keep what they say even when the battle goes on changing. */
   private say(event: Event): void {
-    this.events.push(structuredClone(event));
+    if (event.t === 'fire') this.events.push({ ...event, fire: [...event.fire] });
+    else if (event.t === 'marks') this.events.push({ ...event, marks: [...event.marks] });
+    else if (event.t === 'prop') this.events.push({ ...event, prop: { ...event.prop } });
+    else if (event.t === 'emerge') this.events.push({ ...event, unit: copyUnit(event.unit) });
+    else this.events.push(event);
   }
 
   /** Light changes with every step, so it is worked out again after each change. */
@@ -394,12 +406,10 @@ class Turn {
     if (b.marks.length > 0) this.say({ t: 'marks', marks: b.marks });
   }
 
-  /** Before the first turn the creatures show their first attacks without moving in. */
+  /** Before the first turn the creatures stay where they are and only attack what is in reach. */
   start(): void {
     for (const foe of this.b.units.filter((unit) => unit.side === 'foe')) {
-      const { path, intents } = plan(this.b, foe);
-      this.move(foe, path);
-      foe.intents = intents;
+      foe.intents = plan(this.b, foe, 0).intents;
     }
     this.call();
   }
@@ -439,7 +449,7 @@ export const allowed = (b: Battle, command: Command): boolean => {
 /** Runs one command. The battle that comes in stays as it was. */
 export const run = (before: Battle, command: Command): { battle: Battle; events: Event[] } => {
   if (!allowed(before, command)) return { battle: before, events: [] };
-  const battle = structuredClone(before);
+  const battle = copy(before);
   const turn = new Turn(battle);
   if (command.do === 'end') {
     turn.end();
@@ -465,7 +475,7 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
 
 /** Lets the creatures declare their first attacks. */
 export const open = (before: Battle): Battle => {
-  const battle = structuredClone(before);
+  const battle = copy(before);
   new Turn(battle).start();
   return battle;
 };

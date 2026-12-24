@@ -57,7 +57,6 @@ export class Stage {
     this.size = { w, h };
     this.board = board;
     this.renderer.setSize(w, h, false);
-    this.sideways = free.right - free.left > (free.bottom - free.top) * 1.15;
     const cx = (board.w - 1) / 2;
     const cz = (board.h - 1) / 2;
     this.moon.position.set(cx - 5, 12, cz - 5);
@@ -69,20 +68,30 @@ export class Stage {
     this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
 
-    // Move back until the whole board, with heads in the last row, fits into the free part.
+    this.sideways = true;
+    const lying = this.closest(free);
+    this.sideways = false;
+    const upright = this.closest(free);
+    // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells.
+    this.sideways = lying < upright * 0.87;
+    this.distance = this.sideways ? lying : upright;
+    const box = this.extent();
+    // Shift the picture so that the board is in the middle of the free part.
+    this.camera.setViewOffset(w, h, (box.left + box.right) / 2 - (free.left + free.right) / 2, (box.top + box.bottom) / 2 - (free.top + free.bottom) / 2, w, h);
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** How near the camera can come with the whole board, heads in the last row included, in the free part. */
+  private closest(free: Free): number {
     let near = 6;
     let far = 70;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 20; i++) {
       this.distance = (near + far) / 2;
       const { width, height } = this.extent();
       if (width > free.right - free.left || height > free.bottom - free.top) near = this.distance;
       else far = this.distance;
     }
-    this.distance = far;
-    const box = this.extent();
-    // Shift the picture so that the board is in the middle of the free part.
-    this.camera.setViewOffset(w, h, (box.left + box.right) / 2 - (free.left + free.right) / 2, (box.top + box.bottom) / 2 - (free.top + free.bottom) / 2, w, h);
-    this.camera.updateProjectionMatrix();
+    return far;
   }
 
   private extent(): { left: number; right: number; top: number; bottom: number; width: number; height: number } {

@@ -38,7 +38,7 @@ const worth = (b: Battle, foe: Unit, intent: Intent, expected: Map<number, numbe
   return score;
 };
 
-export const plan = (b: Battle, foe: Unit): { path: Cell[]; intents: Intent[] } => {
+export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; intents: Intent[] } => {
   const info = FOES[foe.kind as FoeKind];
   const random = new Random(b.random + foe.id * 7919 + b.turn * 104729);
   const light = lightOf(b);
@@ -56,7 +56,7 @@ export const plan = (b: Battle, foe: Unit): { path: Cell[]; intents: Intent[] } 
 
   const home = { x: foe.x, y: foe.y };
   let best: { score: number; path: Cell[]; intents: Intent[] } = { score: 0, path: [], intents: [] };
-  for (const cell of reachable(b, foe)) {
+  for (const cell of reachable(b, foe, steps)) {
     foe.x = cell.x;
     foe.y = cell.y;
     const ranked = foe.attacks
@@ -80,7 +80,7 @@ export const plan = (b: Battle, foe: Unit): { path: Cell[]; intents: Intent[] } 
   const goals = info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : b.units.filter((unit) => unit.side === 'crew');
   const far = distances(b, foe, goals.map(({ x, y }) => ({ x, y })));
   let near = { score: far[at(b, foe)]!, path: [] as Cell[] };
-  for (const cell of reachable(b, foe)) {
+  for (const cell of reachable(b, foe, steps)) {
     const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? 3 : 0;
     const wet = terrain(b, cell) === 'brine' ? 0.2 : 0;
     const score = far[at(b, cell)]! + burning + wet + random.range(0, 0.3);

@@ -18,7 +18,10 @@ export const cellsOf = (unit: Pick<Unit, 'x' | 'y' | 'size'>): Cell[] => {
   return [0, 1].flatMap((dy) => [0, 1].map((dx) => ({ x: unit.x + dx, y: unit.y + dy })));
 };
 
-export const unitAt = (b: Battle, cell: Cell): Unit | undefined => b.units.find((unit) => cellsOf(unit).some((own) => same(own, cell)));
+export const unitAt = (b: Battle, { x, y }: Cell): Unit | undefined => {
+  for (const unit of b.units) if (x >= unit.x && y >= unit.y && x < unit.x + unit.size && y < unit.y + unit.size) return unit;
+  return undefined;
+};
 export const unitById = (b: Battle, id: number): Unit | undefined => b.units.find((unit) => unit.id === id);
 /** Something that stands in the way. Crates do not: people walk up and open them. */
 export const blockAt = (b: Battle, cell: Cell): Prop | undefined => b.props.find((prop) => prop.kind !== 'crate' && same(prop, cell));
@@ -90,15 +93,19 @@ export const distances = (b: Battle, unit: Unit, targets: Cell[]): number[] => {
   return far;
 };
 
-const sees = (b: Battle, from: Cell, to: Cell): boolean => between(from, to).every((cell) => terrain(b, cell) !== 'wall');
+const sees = (b: Battle, from: Cell, to: Cell): boolean =>
+  (Math.abs(from.x - to.x) <= 1 && Math.abs(from.y - to.y) <= 1) || between(from, to).every((cell) => terrain(b, cell) !== 'wall');
 
 /** 1 for every lit cell. */
 export const lightOf = (b: Battle): number[] => {
   const light = Array<number>(b.terrain.length).fill(0);
   const shine = (from: Cell, reach: number): void => {
-    for (let i = 0; i < light.length; i++) {
-      const cell = cellOf(b, i);
-      if (spread(from, cell) <= reach && sees(b, from, cell)) light[i] = 1;
+    const far = Math.floor(Math.sqrt(reach));
+    for (let y = Math.max(0, from.y - far); y <= Math.min(b.h - 1, from.y + far); y++) {
+      for (let x = Math.max(0, from.x - far); x <= Math.min(b.w - 1, from.x + far); x++) {
+        const i = y * b.w + x;
+        if (light[i] === 0 && spread(from, { x, y }) <= reach && sees(b, from, { x, y })) light[i] = 1;
+      }
     }
   };
   for (const prop of b.props) if (prop.kind === 'lamp' && prop.lit) shine(prop, LAMP_REACH);

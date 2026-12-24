@@ -1,9 +1,10 @@
 import { expect, type Page } from '@playwright/test';
-import type { Play } from '../src/play';
+import type { App } from '../src/app';
+import type { Campaign } from '../src/game/campaign';
 
 declare global {
   interface Window {
-    play: Play;
+    app: App;
   }
 }
 
@@ -14,18 +15,49 @@ export const watch = (page: Page): string[] => {
   return errors;
 };
 
-export const settled = (page: Page) => page.waitForFunction(() => window.play && !window.play.busy, null, { timeout: 60_000 });
+/** A saved game that is far enough to have everything open. */
+export const veteran = (rest: Partial<Campaign> = {}): Campaign => ({
+  difficulty: 'steady', salvage: 9, watch: 0,
+  stars: { landfall: 3, road: 2, infirmary: 3, boilers: 1, toll: 2, raking: 1, engine: 3, cottage: 2, choir: 2, cisterns: 1, causeway: 2 },
+  crew: { mara: { hp: 5, upgrades: ['mara-anchor'] }, rook: { hp: 8, upgrades: ['rook-worklamp'] }, juno: { hp: 6, upgrades: ['juno-patch'] }, hessel: { hp: 6, upgrades: ['hessel-foghorn'] } },
+  ...rest,
+});
 
-/** A finger on the middle of a cell. */
-export const tapCell = async (page: Page, x: number, y: number): Promise<void> => {
-  const place = await page.evaluate(([cx, cy]) => window.play.screen({ x: cx!, y: cy! }), [x, y]);
-  await page.touchscreen.tap(place.x, place.y);
+export const open = async (page: Page, campaign?: Campaign): Promise<void> => {
+  if (campaign) await page.addInitScript((saved) => { if (!localStorage.getItem('saltlight')) localStorage.setItem('saltlight', JSON.stringify({ campaign: saved, settings: {} })); }, campaign);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Saltlight' })).toBeVisible();
+};
+
+export const newGame = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Steady/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
   await settled(page);
 };
 
-export const units = (page: Page) => page.evaluate(() => window.play.battle.units.map(({ kind, side, x, y, hp }) => ({ kind, side, x, y, hp })));
+/** From the title straight into a mission. */
+export const go = async (page: Page, mission: string): Promise<void> => {
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: new RegExp(`^${mission}`) }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await settled(page);
+};
+
+export const settled = (page: Page) => page.waitForFunction(() => window.app?.play && !window.app.play.busy, null, { timeout: 60_000 });
+
+/** A finger on the middle of a cell. */
+export const tapCell = async (page: Page, x: number, y: number): Promise<void> => {
+  const place = await page.evaluate(([cx, cy]) => window.app.play!.screen({ x: cx!, y: cy! }), [x, y]);
+  await page.touchscreen.tap(place.x, place.y);
+};
+
 export const unit = async (page: Page, kind: string) => {
-  const found = (await units(page)).find((one) => one.kind === kind);
-  expect(found, kind).toBeDefined();
+  const found = await page.evaluate((wanted) => {
+    const one = window.app.play!.battle.units.find((candidate) => candidate.kind === wanted);
+    return one ? { x: one.x, y: one.y, hp: one.hp } : null;
+  }, kind);
+  expect(found, kind).not.toBeNull();
   return found!;
 };

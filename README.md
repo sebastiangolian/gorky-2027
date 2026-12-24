@@ -56,6 +56,7 @@ npm run dev      # add -- --host to open it on a phone in the same network
 npm test
 npm run build
 npm run e2e      # needs the build and `npx playwright install chromium`
+E2E_BROWSER=webkit npm run e2e   # the same in the engine of the iPhone
 npx vite-node scripts/measure.ts 5 choir   # how players of different care do in a mission
 ```
 

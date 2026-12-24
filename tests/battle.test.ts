@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { at, lightOf, reachable, targets } from '../src/game/board';
+import { at, distances, lightOf, reachable, targets } from '../src/game/board';
 import { attack, declare, find, has, play, scene } from './helpers';
 
 const END = { do: 'end' } as const;
@@ -146,6 +146,41 @@ describe('creatures', () => {
     expect(find(play(b, END), 'choir').hp).toBe(5);
     b.props.push({ id: 99, kind: 'lamp', x: 1, y: 0, lit: true });
     expect(find(play(b, END), 'choir').hp).toBe(3);
+  });
+});
+
+describe('a creature', () => {
+  it('that blows itself up hurts people once', () => {
+    const b = play(declare(scene(['bR']), 'burr', 'burst', { dir: 1 }), END);
+    expect(find(b, 'rook').hp).toBe(6);
+  });
+
+  it('of the choir never has more health than at the start', () => {
+    const b = scene(['C....', '.....', '....M']);
+    find(b, 'choir').hp = 8;
+    expect(find(play(b, END), 'choir').hp).toBe(9);
+  });
+
+  it('as big as The Toll looks for a way that is wide enough', () => {
+    const b = scene(['..#....', '..#....', '..#..M.', '.......', '.......']);
+    b.units.push({ ...find(b, 'mara'), id: 50, side: 'foe', kind: 'toll', size: 2, x: 0, y: 0 });
+    const far = distances(b, find(b, 'toll'), [{ x: 5, y: 2 }]);
+    expect(far[at(b, { x: 0, y: 0 })]).toBeLessThan(Infinity);
+    b.terrain[at(b, { x: 2, y: 3 })] = 'wall';
+    expect(distances(b, find(b, 'toll'), [{ x: 5, y: 2 }])[at(b, { x: 0, y: 0 })]).toBe(Infinity);
+  });
+});
+
+describe('the sea', () => {
+  it('takes whoever has no dry place left', () => {
+    const b = scene(['E#', 'MR'], { flood: 1 });
+    const after = play(b, END);
+    expect(after.units.filter(({ side }) => side === 'crew')).toHaveLength(1);
+    expect(after.fallen).toHaveLength(1);
+  });
+
+  it('may carry somebody onto a crate, which is then open', () => {
+    expect(play(scene(['$#', 'M#'], { flood: 1 }), END).salvage).toBe(1);
   });
 });
 

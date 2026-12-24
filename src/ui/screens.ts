@@ -40,16 +40,16 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, kept: Interrupted | null, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
+  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
-    const where = kept ? `${kept.mission === null ? 'Night watch' : missionById(kept.mission)?.name ?? ''}, turn ${kept.battle.turn}` : next ? next.name : 'The light is burning';
+    const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, turn ${kept.mission.battle.turn}` : next ? next.name : 'The light is burning';
     this.show(campaign && !next ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
       <p class="lead">${campaign && !next ? 'The light on Varn Skerry is burning.' : 'The light on Varn Skerry has gone out.'}</p>
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
-        ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">Night watch<small>${campaign.watch > 0 ? `Best: ${campaign.watch} turns` : 'How long can you hold?'}</small></button>` : ''}
+        ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">Night watch<small>${kept.watch ? `Go on, turn ${kept.watch.battle.turn}` : campaign.watch > 0 ? `Best: ${campaign.watch} turns` : 'How long can you hold?'}</small></button>` : ''}
         <button type="button" data-go="settings">Settings</button>
       </div>`, actions);
   }
@@ -58,7 +58,7 @@ export class Screens {
     const levels: [Difficulty, string, string][] = [
       ['calm', 'Calm', 'More health, everyone rests between missions, three turns can be taken back.'],
       ['steady', 'Steady', 'The way the game was made. One turn can be taken back.'],
-      ['grim', 'Grim', 'Creatures are tougher, more of them come, and no turn can be taken back.'],
+      ['grim', 'Grim', 'Creatures are tougher and hit harder, more of them come, and no turn can be taken back.'],
     ];
     this.show('choice', `
       <h2>How dark is the night?</h2>
@@ -173,16 +173,16 @@ export class Screens {
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 
-  lost(reason: string, actions: { again: () => void; back: () => void }): void {
+  lost(reason: string, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
     this.show('result lost', `
       <h2>The dark closes in</h2><p class="lead">${reason}</p>
-      <div class="stack"><button type="button" class="big" data-go="again" data-first>Try again</button><button type="button" data-go="back">Leave</button></div>`, actions);
+      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, actions);
   }
 
-  watched(turns: number, best: boolean, actions: { again: () => void; back: () => void }): void {
+  watched(turns: number, best: boolean, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
     this.show('result', `
       <h2>${best ? 'Your longest watch' : 'The watch is over'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
-      <div class="stack"><button type="button" class="big" data-go="again" data-first>Another place</button><button type="button" data-go="back">Leave</button></div>`, actions);
+      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Another place</button><button type="button" data-go="back">Leave</button></div>`, actions);
   }
 
   pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {

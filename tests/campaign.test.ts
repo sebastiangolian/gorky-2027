@@ -24,6 +24,8 @@ describe.each(MISSIONS.map((mission) => [mission.name, mission] as const))('%s',
     if (mission.goal.kind === 'exit') {
       const exits = battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : []));
       expect(exits.length).toBeGreaterThanOrEqual(mission.crew.length);
+      // The highest row never goes under, so it alone has to hold everybody.
+      if (mission.flood) expect(exits.filter((i) => i < battle.w).length).toBeGreaterThanOrEqual(mission.crew.length);
       for (const i of exits) expect(far[i]).toBeLessThan(Infinity);
     }
   });
@@ -43,6 +45,12 @@ describe('the campaign', () => {
     const mission = missionById(id)!;
     return { mission, battle: { ...createBattle(mission, mission.crew.map(recruit), 1), result: 'won' as const, ...change } };
   };
+
+  it('starts everybody in full health, on every setting', () => {
+    for (const level of ['calm', 'steady', 'grim'] as const) {
+      for (const { hp, maxHp: most } of crewFor(newCampaign(level), MISSIONS[0]!)) expect(hp, level).toBe(most);
+    }
+  });
 
   it('opens missions one after another', () => {
     let campaign = newCampaign('steady');
@@ -127,19 +135,19 @@ describe('an interrupted battle', () => {
     let text = '';
     const mission = MISSIONS[3]!;
     const battle = createBattle(mission, mission.crew.map(recruit), 1);
-    saveBattle({ mission: mission.id, theme: mission.theme, battle, rewinds: 1 }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
+    saveBattle('mission', { mission: mission.id, theme: mission.theme, battle, rewinds: 1 }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
     return { text, battle };
   };
 
   it('comes back exactly as it was', () => {
     const { text, battle } = kept();
-    expect(loadBattle(box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle });
+    expect(loadBattle('mission', box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle });
   });
 
   it('is left out when it is old, over or damaged', () => {
     const { text } = kept();
     for (const bad of [null, '{', '{}', text.replace('"version":1', '"version":0'), text.replace('"result":"playing"', '"result":"won"'), text.replace('"w":7', '"w":9'), text.replace(/"units":\[.*\],"props"/, '"units":[],"props"')]) {
-      expect(loadBattle(box(bad))).toBeNull();
+      expect(loadBattle('mission', box(bad))).toBeNull();
     }
   });
 });

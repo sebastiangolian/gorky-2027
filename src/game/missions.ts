@@ -132,7 +132,7 @@ export const MISSIONS: readonly Mission[] = [
       '~.*.*.~',
       '..T..s.',
       '.......',
-      'L.%.%.L',
+      'L%...%L',
       '.s.....',
       '.......',
       '$..o...',
@@ -245,7 +245,7 @@ export const MISSIONS: readonly Mission[] = [
     id: 'cisterns', name: 'The Cisterns', theme: 'mine', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
     goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['drudge'], 4: ['shuck', 'shuck'], 5: ['burr'] },
     map: [
-      '##EEE##',
+      '#EEEEE#',
       '#.EEE.#',
       '*.%.%.*',
       'a.....$',

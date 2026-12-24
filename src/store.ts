@@ -75,12 +75,14 @@ export interface Interrupted {
   rewinds: number;
 }
 
-const BATTLE_KEY = 'saltlight-battle';
+/** A mission and a night watch are kept side by side: starting one must not throw away the other. */
+export type BattleKind = 'mission' | 'watch';
+const BATTLE_KEYS: Record<BattleKind, string> = { mission: 'saltlight-battle', watch: 'saltlight-watch' };
 export const BATTLE_VERSION = 1;
 
-export const loadBattle = (storage: Pick<Storage, 'getItem'> = localStorage): Interrupted | null => {
+export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> = localStorage): Interrupted | null => {
   try {
-    const value: unknown = JSON.parse(storage.getItem(BATTLE_KEY) ?? 'null');
+    const value: unknown = JSON.parse(storage.getItem(BATTLE_KEYS[kind]) ?? 'null');
     if (!isRecord(value) || value.version !== BATTLE_VERSION || !isRecord(value.battle) || !count(value.rewinds)) return null;
     const { battle } = value as unknown as Interrupted;
     const whole = battle.result === 'playing' && battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length && battle.units.some((unit) => unit.side === 'crew');
@@ -90,10 +92,10 @@ export const loadBattle = (storage: Pick<Storage, 'getItem'> = localStorage): In
   }
 };
 
-export const saveBattle = (battle: Omit<Interrupted, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = localStorage): void => {
+export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = localStorage): void => {
   try {
-    if (battle) storage.setItem(BATTLE_KEY, JSON.stringify({ version: BATTLE_VERSION, ...battle }));
-    else storage.removeItem(BATTLE_KEY);
+    if (battle) storage.setItem(BATTLE_KEYS[kind], JSON.stringify({ version: BATTLE_VERSION, ...battle }));
+    else storage.removeItem(BATTLE_KEYS[kind]);
   } catch {
     // Without storage an interrupted battle is lost, as before.
   }

@@ -148,7 +148,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'raking', name: 'The Raking Floors', theme: 'works', goalText: 'Hold out until dawn', crew: ['mara', 'rook', 'juno'], spot: [80, 45],
-    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['drudge', 'shuck'], 4: ['burr', 'burr'], 5: ['angler'] },
+    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['drudge', 'burr'], 4: ['angler', 'burr'], 5: ['shuck', 'shuck'] },
     map: [
       '*..*..*',
       '...s...',

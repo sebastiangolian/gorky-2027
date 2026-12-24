@@ -33,7 +33,7 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'rook-rivet', who: 'rook', name: 'Hot rivets', text: 'Rivet gun: 3 damage', cost: 5, mod: ['rivet', { damage: 3 }] },
   { id: 'rook-worklamp2', who: 'rook', name: 'Heavy stand', text: 'Work lamp: 4 uses', cost: 4, needs: 'rook-worklamp', mod: ['worklamp', { charges: 4 }] },
   life('rook'),
-  { id: 'juno-patch', who: 'juno', name: 'First aid', text: 'New skill: gives back 3 health', cost: 2, learns: 'patch' },
+  { id: 'juno-patch', who: 'juno', name: 'First aid', text: 'New skill, Patch up: gives back 3 health', cost: 2, learns: 'patch' },
   { id: 'juno-patch2', who: 'juno', name: 'Field kit', text: 'Patch up: gives back 5 health', cost: 5, needs: 'juno-patch', mod: ['patch', { heal: 5, text: 'Gives back 5 health to a friend next to you, or to yourself.' }] },
   { id: 'juno-flare', who: 'juno', name: 'Flare belt', text: 'Flare: 5 uses', cost: 3, mod: ['flare', { charges: 5 }] },
   { id: 'juno-knife', who: 'juno', name: 'Whetstone', text: 'Dive knife: 3 damage', cost: 4, mod: ['knife', { damage: 3 }] },

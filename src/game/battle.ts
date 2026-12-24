@@ -399,8 +399,9 @@ class Turn {
     const free = (cell: Cell): boolean =>
       ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !b.marks.some((mark) => same(mark, cell));
     const wave = b.goal.kind === 'watch' ? waveFor(b.turn, random) : b.waves[b.turn] ?? [];
-    // On the hardest setting nobody comes alone.
-    const coming: FoeKind[] = b.grim && wave.length > 0 ? [...wave, 'shuck'] : wave;
+    // On the hardest setting nobody comes alone, except to a crew of two, who would drown in them.
+    const crew = b.units.filter((unit) => unit.side === 'crew').length + b.fallen.length;
+    const coming: FoeKind[] = b.grim && crew > 2 && wave.length > 0 ? [...wave, 'shuck'] : wave;
     const foes = (): number => b.units.filter((unit) => unit.side === 'foe').length + b.marks.length;
     for (const foe of coming) {
       const gates = b.gates.filter(free);

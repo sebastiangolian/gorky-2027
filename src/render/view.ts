@@ -39,6 +39,8 @@ export interface Signals {
   float: (at: Vector3, text: string, kind: 'hurt' | 'weak' | 'heal' | 'good') => void;
 }
 
+/** From the ground to the top of a lamp. */
+const LAMP_HEIGHT = 1.1;
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
 const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3 };
 
@@ -175,6 +177,8 @@ export class BattleView {
 
   /** Everybody still standing is glad. */
   async cheer(): Promise<void> {
+    // Whatever is left goes back down.
+    for (const view of this.units.values()) if (view.unit.side === 'foe') void this.glide(view, view.at.clone().setY(-view.figure.height - 0.3), 1.1);
     for (const view of this.units.values()) {
       if (view.unit.side !== 'crew') continue;
       this.act(view, 'raise', 0.9);
@@ -566,6 +570,15 @@ export class BattleView {
       if (!best || far < best.far) best = { unit: view.unit, far };
     }
     return best;
+  }
+
+  /** Is this point of the screen on a lamp, from its foot to its light? */
+  onLamp(lamp: Cell, x: number, y: number): boolean {
+    const foot = this.screen(lamp);
+    const top = this.stage.toScreen(new Vector3(lamp.x, LAMP_HEIGHT, lamp.y));
+    const tall = Math.hypot(top.x - foot.x, top.y - foot.y);
+    const along = Math.min(1, Math.max(0, ((x - foot.x) * (top.x - foot.x) + (y - foot.y) * (top.y - foot.y)) / Math.max(1, tall * tall)));
+    return Math.hypot(x - foot.x - (top.x - foot.x) * along, y - foot.y - (top.y - foot.y) * along) < tall * 0.3 + 4;
   }
 
   /** The top of a figure on the screen. */

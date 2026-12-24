@@ -179,7 +179,7 @@ export class Hud {
       const hits = unit.intents.reduce((most, intent) => Math.max(most, attackOf(unit, intent.attack).damage), 0);
       const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss) : unit.hp;
       const bar = unit.maxHp > 9
-        ? `<span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span>`
+        ? `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`
         : `<span class="pips">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
       const kind = !coming?.threat ? 'loss' : unit.side === 'foe' ? 'own' : 'threat';

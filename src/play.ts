@@ -64,6 +64,8 @@ export class Play {
   private turns: Battle[];
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
+  /** Where the creatures' turn would throw people. */
+  private thrown: Pushed[] = [];
   private over = false;
   /** This battle has been left. Whatever is still being shown must not touch the game any more. */
   private gone = false;
@@ -77,6 +79,8 @@ export class Play {
   private asking = false;
   /** The creatures are having their turn. */
   private theirs = false;
+  /** An attack that was swapped for one that reaches. */
+  private swapped: { command: Command; from: AttackId } | null = null;
   /** The screen the board was last fitted to, and where the panel began. */
   private fitted = { w: 0, h: 0, bottom: -Infinity };
 
@@ -149,6 +153,9 @@ export class Play {
   /** Shows one creature the player has not seen before, but not before the player knows how to walk. */
   private introduce(): void {
     if (!this.options.learned.includes('walk')) return;
+    // Nobody needs to know what will be gone in a moment.
+    const { goal, turn } = this.battle;
+    if (goal.kind === 'survive' && turn >= goal.turns) return;
     const foe = this.battle.units.find((unit) => unit.side === 'foe' && !this.options.met.includes(unit.kind as FoeKind));
     if (!foe) return;
     this.options.met.push(foe.kind as FoeKind);
@@ -188,7 +195,11 @@ export class Play {
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
       else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
-      if (!this.pending || this.pending.do === 'end') this.forecast = this.foresee();
+      if (!this.pending || this.pending.do === 'end') {
+        this.forecast = this.foresee();
+        // Where people would be thrown or dragged.
+        marks.pushed = this.thrown;
+      }
       const looked = this.looked === null ? undefined : unitById(battle, this.looked);
       // Where the creature could go after its attack.
       if (looked && !this.pending) marks.reach = reachable(battle, looked).filter(({ path: way }) => way.length > 0).flatMap((cell) => cellsOf({ ...cell, size: looked.size })).map((cell) => at(battle, cell));
@@ -205,7 +216,8 @@ export class Play {
   /** What the creatures' turn will do to people where they stand now. */
   private foresee(): Map<number, Forecast> {
     const coming = new Map<number, Forecast>();
-    const { battle: after } = run(this.battle, { do: 'end' });
+    const { battle: after, events } = run(this.battle, { do: 'end' });
+    this.thrown = pushes(events.filter((event) => (event.t === 'push' || event.t === 'bump') && unitById(this.battle, event.id)?.side === 'crew'), this.battle);
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
@@ -299,7 +311,8 @@ export class Play {
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
     if (parts.length === 0) parts.push(after.props.length > this.battle.props.length ? 'a new lamp here' : 'nobody is hit');
-    return { title: `${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
+    const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
+    return { title: `${instead}${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
   }
 
   select(id: number): void {
@@ -430,17 +443,20 @@ export class Play {
     }
     if (this.over) return;
     this.cursor = null;
-    const cell = this.stage.pick(x, y);
+    const picked = this.stage.pick(x, y);
     const body = this.view.unitUnder(x, y);
-    const middle = cell && this.view.screen(cell);
+    const middle = picked && this.view.screen(picked);
     // The finger is on somebody's head, although the ground behind it belongs to the next cell.
     const onBody = body && (!middle || body.far < Math.hypot(x - middle.x, y - middle.y) * 0.45);
-    this.point(cell, body?.unit ?? null, Boolean(onBody));
+    // A lamp that can be lit is as tall as a person, and its head stands in front of the next cell.
+    const lamp = this.unit && !this.unit.acted && !onBody ? lampsBy(this.battle, this.unit).find((one) => this.view.onLamp(one, x, y)) : undefined;
+    this.point(lamp ? { x: lamp.x, y: lamp.y } : picked, body?.unit ?? null, Boolean(onBody));
   }
 
   /** Somebody points at a cell, with a finger or with the keyboard. */
   private point(cell: Cell | null, under: Unit | null, onBody = false): void {
     const { unit, battle } = this;
+    let tried: AttackId | null = null;
     // An introduction must not swallow the first tap.
     if (this.fresh !== null) this.looked = null;
     this.fresh = null;
@@ -478,6 +494,7 @@ export class Play {
         this.refresh();
         return;
       }
+      tried = this.attack;
       this.attack = null;
     }
     const target = (cell ? unitAt(battle, cell) : undefined) ?? undefined;
@@ -501,6 +518,7 @@ export class Play {
       if (quick) {
         this.attack = quick.attack;
         this.pending = quick;
+        this.swapped = tried && tried !== quick.attack ? { command: quick, from: tried } : null;
         this.looked = null;
       } else this.looked = again ? null : who.id;
       this.refresh();

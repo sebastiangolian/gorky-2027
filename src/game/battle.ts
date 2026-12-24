@@ -1,0 +1,471 @@
+import { DIRS, opposite, same, spread, step, type Cell, type Dir } from '../core/grid';
+import { Random } from '../core/random';
+import type { AttackId } from './attacks';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, type Hit } from './board';
+import { plan } from './foes';
+import { FOES, type CrewKind, type FoeKind } from './kinds';
+import type { Aim, Battle, Command, Event, Prop, Unit } from './state';
+
+const SPIKE_DAMAGE = 2;
+const BLAST_DAMAGE = 2;
+const FOE_LIMIT = 9;
+
+/** Runs commands on a copy of the battle and writes down what happened, for the screen to show. */
+class Turn {
+  readonly events: Event[] = [];
+  private light: number[];
+
+  constructor(readonly b: Battle) {
+    this.light = lightOf(b);
+  }
+
+  private say(event: Event): void {
+    this.events.push(structuredClone(event));
+  }
+
+  /** Light changes with every step, so it is worked out again after each change. */
+  private relight(): void {
+    const light = lightOf(this.b);
+    if (light.some((value, i) => value !== this.light[i])) this.say({ t: 'light', light });
+    this.light = light;
+  }
+
+  move(unit: Unit, path: Cell[]): void {
+    if (path.length === 0) return;
+    const end = path.at(-1)!;
+    const before = path.at(-2) ?? { x: unit.x, y: unit.y };
+    unit.facing = DIRS.find((dir) => same(step(before, dir), end)) ?? unit.facing;
+    unit.x = end.x;
+    unit.y = end.y;
+    this.say({ t: 'move', id: unit.id, path });
+    if (unit.side === 'crew') this.open(unit);
+    this.relight();
+  }
+
+  private open(unit: Unit): void {
+    const crate = this.b.props.find((prop) => prop.kind === 'crate' && same(prop, unit));
+    if (!crate) return;
+    this.b.props.splice(this.b.props.indexOf(crate), 1);
+    this.b.salvage += 1;
+    this.b.crates += 1;
+    for (const id of unit.attacks) {
+      const most = attackOf(unit, id).charges;
+      if (most !== undefined) unit.charges[id] = Math.min(most, (unit.charges[id] ?? 0) + 1);
+    }
+    this.say({ t: 'pickup', id: unit.id, prop: crate.id });
+  }
+
+  /** Damage to one unit. Creatures in the dark have a hard crust, which halves it. */
+  private hurt(unit: Unit, damage: number, blunt = false): void {
+    if (damage <= 0 || unit.hp <= 0) return;
+    const dark = !blunt && unit.side === 'foe' && !isLit(this.b, unit, this.light);
+    const amount = Math.min(unit.hp, dark ? Math.ceil(damage / 2) : damage);
+    unit.hp -= amount;
+    this.say({ t: 'hurt', id: unit.id, amount, hp: unit.hp, dark });
+    if (unit.hp <= 0) this.die(unit, false);
+  }
+
+  private die(unit: Unit, drowned: boolean): void {
+    unit.hp = 0;
+    if (!this.b.units.includes(unit)) return;
+    this.b.units.splice(this.b.units.indexOf(unit), 1);
+    this.say({ t: 'die', id: unit.id, drowned });
+    if (unit.side === 'crew') this.b.fallen.push(unit.kind as CrewKind);
+    else if (FOES[unit.kind as FoeKind].bursts && !drowned) this.blast(unit, 0);
+    this.relight();
+  }
+
+  private ignite(cell: Cell, turns: number): boolean {
+    if (!inside(this.b, cell) || !['floor', 'exit', 'spikes'].includes(terrain(this.b, cell))) return false;
+    this.b.fire[at(this.b, cell)] = Math.max(this.b.fire[at(this.b, cell)]!, turns);
+    return true;
+  }
+
+  private blast(centre: Cell, fire: number): void {
+    this.say({ t: 'boom', at: { x: centre.x, y: centre.y } });
+    if (fire > 0) {
+      for (const cell of [centre, ...DIRS.map((dir) => step(centre, dir))]) this.ignite(cell, fire);
+      this.say({ t: 'fire', fire: this.b.fire });
+      this.relight();
+    }
+    const near = (cell: Cell): boolean => spread(cell, centre) <= 2;
+    for (const unit of [...this.b.units]) if (cellsOf(unit).some(near)) this.hurt(unit, BLAST_DAMAGE);
+    for (const prop of this.b.props.filter(near)) this.strikeProp(prop);
+  }
+
+  private strikeProp(prop: Prop, snuffs = true): void {
+    if (!this.b.props.includes(prop)) return;
+    if (prop.kind === 'barrel') {
+      this.b.props.splice(this.b.props.indexOf(prop), 1);
+      this.say({ t: 'gone', id: prop.id });
+      this.blast(prop, 2);
+    } else if (prop.kind === 'lamp' && prop.lit && snuffs) {
+      prop.lit = false;
+      this.say({ t: 'prop', prop });
+      this.relight();
+    }
+  }
+
+  private push(unit: Unit, dir: Dir, times: number, drag = false): void {
+    if (heavy(unit)) return;
+    for (let i = 0; i < times && unit.hp > 0; i++) {
+      const to = step(unit, dir);
+      const kind = terrain(this.b, to);
+      const other = unitAt(this.b, to);
+      const prop = blockAt(this.b, to);
+      if (kind === 'wall' || kind === 'rubble' || other || prop) {
+        // Dragged things stop next to whoever drags them. That is not a collision.
+        if (drag && other) return;
+        this.say({ t: 'bump', id: unit.id, dir });
+        this.hurt(unit, 1, true);
+        if (other) this.hurt(other, 1, true);
+        if (prop) this.strikeProp(prop, unit.side === 'foe');
+        return;
+      }
+      const from = { x: unit.x, y: unit.y };
+      unit.x = to.x;
+      unit.y = to.y;
+      this.say({ t: 'push', id: unit.id, to, drag });
+      if (kind === 'water' && !flies(unit)) {
+        this.say({ t: 'splash', id: unit.id, at: to });
+        if (unit.side === 'foe') {
+          this.die(unit, true);
+          return;
+        }
+        // The crew are roped together: whoever falls in is hauled out, cold and hurt.
+        unit.x = from.x;
+        unit.y = from.y;
+        this.say({ t: 'push', id: unit.id, to: from, drag: true });
+        this.hurt(unit, 2);
+        return;
+      }
+      this.relight();
+      if (kind === 'spikes' && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE);
+      if (unit.side === 'crew' && unit.hp > 0) this.open(unit);
+    }
+  }
+
+  /** Cells joined by brine, starting from any of the given ones. */
+  private pool(cells: Cell[]): Cell[] {
+    const pool = cells.filter((cell) => terrain(this.b, cell) === 'brine');
+    for (const cell of pool) {
+      for (const dir of DIRS) {
+        const next = step(cell, dir);
+        if (terrain(this.b, next) === 'brine' && !pool.some((seen) => same(seen, next))) pool.push(next);
+      }
+    }
+    return pool;
+  }
+
+  attack(unit: Unit, id: AttackId, aim: Aim): void {
+    const { b } = this;
+    const attack = attackOf(unit, id);
+    const cells = covered(b, unit, attack, aim);
+    const hits: Hit[] = struck(attack, cells);
+    if ('dir' in aim && attack.shape !== 'around' && attack.shape !== 'ring') unit.facing = aim.dir;
+    else if ('dx' in aim && (aim.dx || aim.dy)) unit.facing = Math.abs(aim.dx) > Math.abs(aim.dy) ? (aim.dx > 0 ? 1 : 3) : aim.dy > 0 ? 2 : 0;
+    this.say({ t: 'attack', id: unit.id, attack: id, cells: cells.map(({ x, y }) => ({ x, y })), aim });
+
+    if (attack.shape === 'charge' && 'dir' in aim) {
+      const path = cells.map(({ x, y }) => ({ x, y })).filter((cell) => !unitAt(b, cell) && !blockAt(b, cell));
+      this.move(unit, path);
+    }
+    if (attack.light) {
+      const middle = hits[0];
+      const lit = attack.shape === 'lob' && middle ? [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: middle.x + dx, y: middle.y + dy }))) : hits;
+      for (const { x, y } of lit) if (terrain(b, { x, y }) !== 'wall') b.glows.push({ x, y, turns: attack.light });
+      this.relight();
+    }
+    if (attack.brine) {
+      const wet = hits.filter((cell) => terrain(b, cell) === 'floor' && !blockAt(b, cell)).map(({ x, y }) => ({ x, y }));
+      if (wet.length > 0) {
+        for (const cell of wet) {
+          b.terrain[at(b, cell)] = 'brine';
+          b.fire[at(b, cell)] = 0;
+        }
+        this.say({ t: 'terrain', cells: wet, terrain: 'brine' });
+        this.relight();
+      }
+    }
+    if (attack.fire) {
+      for (const cell of hits) this.ignite(cell, attack.fire);
+      this.say({ t: 'fire', fire: b.fire });
+      this.relight();
+    }
+    if (attack.lamp && hits[0]) {
+      const lamp: Prop = { id: b.nextId++, kind: 'lamp', x: hits[0].x, y: hits[0].y, lit: true };
+      b.props.push(lamp);
+      this.say({ t: 'prop', prop: lamp });
+      this.relight();
+      return;
+    }
+    if (attack.heal) {
+      const friend = unitAt(b, hits[0] ?? unit) ?? unit;
+      const amount = Math.min(attack.heal, friend.maxHp - friend.hp);
+      friend.hp += amount;
+      this.say({ t: 'heal', id: friend.id, amount, hp: friend.hp });
+      return;
+    }
+
+    const struckUnits = new Map<Unit, Hit>();
+    for (const hit of hits) {
+      const other = unitAt(b, hit);
+      if (other && other !== unit && !struckUnits.has(other)) struckUnits.set(other, hit);
+    }
+    const shocked = attack.shock ? this.pool(hits).map((cell) => unitAt(b, cell)).filter((other): other is Unit => Boolean(other) && other !== unit && !struckUnits.has(other!)) : [];
+    // The farthest go first, so that a pushed row does not trip over itself.
+    const order = [...struckUnits].sort(([, one], [, two]) => spread(two, unit) - spread(one, unit));
+    for (const [other, hit] of order) {
+      this.hurt(other, attack.damage);
+      if (other.hp <= 0) continue;
+      if (attack.pull) this.push(other, opposite(hit.dir), Math.max(0, Math.abs(other.x - unit.x) + Math.abs(other.y - unit.y) - 1), true);
+      else if (attack.push) this.push(other, hit.dir, attack.push);
+    }
+    for (const other of new Set(shocked)) this.hurt(other, attack.damage);
+    for (const hit of hits) {
+      const prop = blockAt(b, hit);
+      // The crew know better than to break their own lamps.
+      if (prop && attack.damage > 0) this.strikeProp(prop, unit.side === 'foe');
+    }
+    if (attack.last) this.die(unit, false);
+  }
+
+  kindle(unit: Unit, lamp: Prop): void {
+    lamp.lit = true;
+    unit.facing = DIRS.find((dir) => same(step(unit, dir), lamp)) ?? unit.facing;
+    this.say({ t: 'prop', prop: lamp });
+    this.relight();
+  }
+
+  /** Is the mission over? */
+  check(turnOver = false): void {
+    const { b } = this;
+    if (b.result !== 'playing') return;
+    const crew = b.units.filter((unit) => unit.side === 'crew');
+    const foes = b.units.filter((unit) => unit.side === 'foe');
+    const { goal } = b;
+    let won = false;
+    if (goal.kind === 'clear') won = foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn);
+    if (goal.kind === 'exit') won = crew.every((unit) => terrain(b, unit) === 'exit');
+    if (goal.kind === 'lamps') won = b.props.every((prop) => prop.kind !== 'lamp' || prop.lit);
+    if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
+    if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
+    if (crew.length === 0) b.result = 'lost';
+    else if (won) b.result = 'won';
+    if (b.result !== 'playing') this.say({ t: 'end', result: b.result });
+  }
+
+  /** The creatures' half of the turn: declared attacks land, the board changes, new attacks are declared. */
+  end(): void {
+    const { b } = this;
+    this.say({ t: 'phase', side: 'foe', turn: b.turn });
+    for (const { id } of b.units.filter((unit) => unit.side === 'foe')) {
+      const intents = unitById(b, id)?.intents ?? [];
+      for (const intent of intents) {
+        const foe = unitById(b, id);
+        if (foe) this.attack(foe, intent.attack, intent.aim);
+      }
+      const foe = unitById(b, id);
+      if (foe) {
+        foe.intents = [];
+        this.say({ t: 'intents', id, intents: [] });
+      }
+    }
+    this.burn();
+    this.rise();
+    this.check();
+    if (b.result !== 'playing') return;
+    this.emerge();
+    this.heal();
+    this.check(true);
+    if (b.result !== 'playing') return;
+
+    b.turn += 1;
+    for (const foe of b.units.filter((unit) => unit.side === 'foe')) {
+      const { path, intents } = plan(b, foe);
+      this.move(foe, path);
+      foe.intents = intents;
+      if (intents[0] && 'dir' in intents[0].aim) foe.facing = intents[0].aim.dir;
+      this.say({ t: 'intents', id: foe.id, intents });
+    }
+    this.call();
+    for (const unit of b.units) unit.moved = unit.acted = false;
+    this.say({ t: 'phase', side: 'crew', turn: b.turn });
+  }
+
+  private burn(): void {
+    const { b } = this;
+    for (const unit of [...b.units]) if (!flies(unit) && cellsOf(unit).some((cell) => b.fire[at(b, cell)]! > 0)) this.hurt(unit, 1, true);
+    if (b.fire.some((turns) => turns > 0)) {
+      b.fire = b.fire.map((turns) => Math.max(0, turns - 1));
+      this.say({ t: 'fire', fire: b.fire });
+    }
+    b.glows = b.glows.map((glow) => ({ ...glow, turns: glow.turns - 1 })).filter(({ turns }) => turns > 0);
+    this.relight();
+  }
+
+  /** The sea takes the lowest dry row. */
+  private rise(): void {
+    const { b } = this;
+    const y = floodRow(b);
+    if (y === null || b.turn < b.flood!) return;
+    const cells = Array.from({ length: b.w }, (_, x) => ({ x, y })).filter((cell) => terrain(b, cell) !== 'wall' && terrain(b, cell) !== 'water');
+    for (const cell of cells) {
+      b.terrain[at(b, cell)] = 'water';
+      b.fire[at(b, cell)] = 0;
+    }
+    this.say({ t: 'terrain', cells, terrain: 'water' });
+    for (const prop of b.props.filter((other) => cells.some((cell) => same(cell, other)))) {
+      b.props.splice(b.props.indexOf(prop), 1);
+      this.say({ t: 'gone', id: prop.id });
+    }
+    for (const unit of [...b.units]) {
+      if (flies(unit) || !cells.some((cell) => cellsOf(unit).some((own) => same(own, cell)))) continue;
+      this.say({ t: 'splash', id: unit.id, at: { x: unit.x, y: unit.y } });
+      if (unit.side === 'foe') {
+        this.die(unit, true);
+        continue;
+      }
+      const dry = b.terrain.map((_, i) => cellOf(b, i))
+        .filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !blockAt(b, cell))
+        .sort((one, two) => spread(one, unit) - spread(two, unit))[0];
+      if (dry) {
+        unit.x = dry.x;
+        unit.y = dry.y;
+        this.say({ t: 'push', id: unit.id, to: dry, drag: true });
+      }
+      this.hurt(unit, 2);
+    }
+    this.relight();
+  }
+
+  private emerge(): void {
+    const { b } = this;
+    for (const mark of b.marks) {
+      const other = unitAt(b, mark);
+      if (other) {
+        // Standing on the crack keeps it shut, at a price.
+        this.hurt(other, 1, true);
+        continue;
+      }
+      if (blockAt(b, mark) || !['floor', 'brine', 'exit'].includes(terrain(b, mark))) continue;
+      const unit = createFoe(b, mark.foe, mark);
+      b.units.push(unit);
+      this.say({ t: 'emerge', unit });
+    }
+    b.marks = [];
+    this.say({ t: 'marks', marks: [] });
+  }
+
+  private heal(): void {
+    for (const unit of this.b.units) {
+      if (unit.side !== 'foe') continue;
+      const heals = FOES[unit.kind as FoeKind].heals ?? 0;
+      if (heals > 0 && unit.hp < unit.maxHp && !isLit(this.b, unit, this.light)) {
+        unit.hp += heals;
+        this.say({ t: 'heal', id: unit.id, amount: heals, hp: unit.hp });
+      }
+    }
+  }
+
+  /** Shows where creatures will come up at the end of the turn that starts now. */
+  private call(): void {
+    const { b } = this;
+    const random = new Random(b.random);
+    b.random = random.int(0, 2 ** 30);
+    const free = (cell: Cell): boolean =>
+      ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !b.marks.some((mark) => same(mark, cell));
+    const coming = b.waves[b.turn] ?? [];
+    const foes = (): number => b.units.filter((unit) => unit.side === 'foe').length + b.marks.length;
+    for (const foe of coming) {
+      const gates = b.gates.filter(free);
+      const anywhere = b.terrain.map((_, i) => cellOf(b, i)).filter(free);
+      const cell = gates.length > 0 ? random.pick(gates) : anywhere.length > 0 ? random.pick(anywhere) : undefined;
+      if (cell && foes() < FOE_LIMIT) b.marks.push({ x: cell.x, y: cell.y, foe });
+    }
+    for (const unit of b.units) {
+      const calls = unit.side === 'foe' ? FOES[unit.kind as FoeKind].calls : undefined;
+      if (!calls) continue;
+      unit.count += 1;
+      if (unit.count % calls.every !== 0 || foes() >= calls.most) continue;
+      const near = b.terrain.map((_, i) => cellOf(b, i)).filter((cell) => free(cell) && spread(cell, unit) <= 8);
+      if (near.length > 0) b.marks.push({ ...random.pick(near), foe: calls.kind });
+    }
+    if (b.marks.length > 0) this.say({ t: 'marks', marks: b.marks });
+  }
+
+  /** Before the first turn the creatures show their first attacks without moving in. */
+  start(): void {
+    for (const foe of this.b.units.filter((unit) => unit.side === 'foe')) {
+      const { path, intents } = plan(this.b, foe);
+      this.move(foe, path);
+      foe.intents = intents;
+    }
+    this.call();
+  }
+}
+
+/** The row that goes under water at the end of this turn or later, or null when the sea is calm. */
+export const floodRow = (b: Battle): number | null => {
+  if (b.flood === null) return null;
+  for (let y = b.h - 1; y > 0; y--) {
+    for (let x = 0; x < b.w; x++) if (!['wall', 'water'].includes(terrain(b, { x, y }))) return y;
+  }
+  return null;
+};
+
+export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
+  const info = FOES[kind];
+  const hp = info.hp + (b.grim ? (info.boss ? 4 : 1) : 0);
+  return {
+    id: b.nextId++, side: 'foe', kind, x, y, size: info.size ?? 1, hp, maxHp: hp, move: info.move, attacks: [...info.attacks],
+    mods: {}, charges: {}, moved: false, acted: false, facing: 2, intents: [], count: 0,
+  };
+};
+
+/** Is this command allowed? */
+export const allowed = (b: Battle, command: Command): boolean => {
+  if (b.result !== 'playing') return false;
+  if (command.do === 'end') return true;
+  const unit = unitById(b, command.id);
+  if (unit?.side !== 'crew') return false;
+  if (command.do === 'move') return !unit.moved && reachable(b, unit).some((cell) => cell.path.length > 0 && same(cell, command.to));
+  if (unit.acted) return false;
+  if (command.do === 'kindle') return lampsBy(b, unit).some(({ id }) => id === command.lamp);
+  if (!unit.attacks.includes(command.attack) || (attackOf(unit, command.attack).charges !== undefined && !unit.charges[command.attack])) return false;
+  return targets(b, unit, command.attack).some((cell) => same(cell, command.at));
+};
+
+/** Runs one command. The battle that comes in stays as it was. */
+export const run = (before: Battle, command: Command): { battle: Battle; events: Event[] } => {
+  if (!allowed(before, command)) return { battle: before, events: [] };
+  const battle = structuredClone(before);
+  const turn = new Turn(battle);
+  if (command.do === 'end') {
+    turn.end();
+    return { battle, events: turn.events };
+  }
+  const unit = unitById(battle, command.id)!;
+  if (command.do === 'move') {
+    unit.moved = true;
+    turn.move(unit, reachable(battle, unit).find((cell) => same(cell, command.to))!.path);
+  }
+  if (command.do === 'attack') {
+    unit.acted = true;
+    if (unit.charges[command.attack] !== undefined) unit.charges[command.attack]! -= 1;
+    turn.attack(unit, command.attack, targets(battle, unit, command.attack).find((cell) => same(cell, command.at))!.aim);
+  }
+  if (command.do === 'kindle') {
+    unit.acted = true;
+    turn.kindle(unit, battle.props.find(({ id }) => id === command.lamp)!);
+  }
+  turn.check();
+  return { battle, events: turn.events };
+};
+
+/** Lets the creatures declare their first attacks. */
+export const open = (before: Battle): Battle => {
+  const battle = structuredClone(before);
+  new Turn(battle).start();
+  return battle;
+};

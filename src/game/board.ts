@@ -1,0 +1,218 @@
+import { between, DIRS, same, spread, step, type Cell, type Dir } from '../core/grid';
+import { ATTACKS, type Attack, type AttackId } from './attacks';
+import { FOES, type FoeKind } from './kinds';
+import type { Aim, Battle, Prop, Terrain, Unit } from './state';
+
+/** Questions about the board. Nothing here changes it. */
+
+export const LAMP_REACH = 5;
+const LANTERN_REACH = 2;
+
+export const inside = (b: Battle, { x, y }: Cell): boolean => x >= 0 && y >= 0 && x < b.w && y < b.h;
+export const at = (b: Battle, { x, y }: Cell): number => y * b.w + x;
+export const cellOf = (b: Battle, index: number): Cell => ({ x: index % b.w, y: Math.floor(index / b.w) });
+export const terrain = (b: Battle, cell: Cell): Terrain => (inside(b, cell) ? b.terrain[at(b, cell)]! : 'wall');
+
+export const cellsOf = (unit: Pick<Unit, 'x' | 'y' | 'size'>): Cell[] => {
+  if (unit.size === 1) return [{ x: unit.x, y: unit.y }];
+  return [0, 1].flatMap((dy) => [0, 1].map((dx) => ({ x: unit.x + dx, y: unit.y + dy })));
+};
+
+export const unitAt = (b: Battle, cell: Cell): Unit | undefined => b.units.find((unit) => cellsOf(unit).some((own) => same(own, cell)));
+export const unitById = (b: Battle, id: number): Unit | undefined => b.units.find((unit) => unit.id === id);
+/** Something that stands in the way. Crates do not: people walk up and open them. */
+export const blockAt = (b: Battle, cell: Cell): Prop | undefined => b.props.find((prop) => prop.kind !== 'crate' && same(prop, cell));
+
+export const flies = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].flies);
+export const heavy = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].heavy);
+
+export const attackOf = (unit: Unit, id: AttackId): Attack => ({ ...ATTACKS[id], ...unit.mods[id] });
+
+const solid = (kind: Terrain): boolean => kind === 'wall' || kind === 'rubble';
+
+/** Can this unit walk here, as far as the ground is concerned? */
+export const walkable = (b: Battle, unit: Unit, cell: Cell): boolean => {
+  const kind = terrain(b, cell);
+  if (solid(kind) || blockAt(b, cell)) return false;
+  return flies(unit) || (kind !== 'water' && kind !== 'spikes');
+};
+
+const fits = (b: Battle, unit: Unit, cell: Cell): boolean =>
+  cellsOf({ ...cell, size: unit.size }).every((own) => {
+    const other = unitAt(b, own);
+    return walkable(b, unit, own) && (!other || other.id === unit.id);
+  });
+
+export interface Reach extends Cell {
+  path: Cell[];
+}
+
+/** Where a unit can walk. People step past friends but cannot stop on them. */
+export const reachable = (b: Battle, unit: Unit, steps = unit.move): Reach[] => {
+  const seen = new Map<number, Reach>([[at(b, unit), { x: unit.x, y: unit.y, path: [] }]]);
+  let edge = [...seen.values()];
+  for (let i = 0; i < steps; i++) {
+    const next: Reach[] = [];
+    for (const from of edge) {
+      for (const dir of DIRS) {
+        const to = step(from, dir);
+        if (!inside(b, to) || seen.has(at(b, to))) continue;
+        const other = unitAt(b, to);
+        const passes = unit.size === 1 && other?.side === unit.side && walkable(b, unit, to);
+        if (!passes && !fits(b, unit, to)) continue;
+        const reach = { ...to, path: [...from.path, to] };
+        seen.set(at(b, to), reach);
+        next.push(reach);
+      }
+    }
+    edge = next;
+  }
+  return [...seen.values()].filter((cell) => fits(b, unit, cell));
+};
+
+/** Steps from every cell to the nearest target, for creatures that are too far away to attack. */
+export const distances = (b: Battle, unit: Unit, targets: Cell[]): number[] => {
+  const far = Array<number>(b.terrain.length).fill(Infinity);
+  let edge = targets.filter((cell) => inside(b, cell));
+  for (const cell of edge) far[at(b, cell)] = 0;
+  while (edge.length > 0) {
+    const next: Cell[] = [];
+    for (const from of edge) {
+      for (const dir of DIRS) {
+        const to = step(from, dir);
+        if (!inside(b, to) || !walkable(b, unit, to) || far[at(b, to)]! <= far[at(b, from)]! + 1) continue;
+        far[at(b, to)] = far[at(b, from)]! + 1;
+        next.push(to);
+      }
+    }
+    edge = next;
+  }
+  return far;
+};
+
+const sees = (b: Battle, from: Cell, to: Cell): boolean => between(from, to).every((cell) => terrain(b, cell) !== 'wall');
+
+/** 1 for every lit cell. */
+export const lightOf = (b: Battle): number[] => {
+  const light = Array<number>(b.terrain.length).fill(0);
+  const shine = (from: Cell, reach: number): void => {
+    for (let i = 0; i < light.length; i++) {
+      const cell = cellOf(b, i);
+      if (spread(from, cell) <= reach && sees(b, from, cell)) light[i] = 1;
+    }
+  };
+  for (const prop of b.props) if (prop.kind === 'lamp' && prop.lit) shine(prop, LAMP_REACH);
+  for (const unit of b.units) if (unit.side === 'crew') shine(unit, LANTERN_REACH);
+  for (const glow of b.glows) shine(glow, 0);
+  b.fire.forEach((turns, i) => {
+    if (turns > 0) shine(cellOf(b, i), 1);
+  });
+  return light;
+};
+
+export const isLit = (b: Battle, unit: Unit, light = lightOf(b)): boolean => cellsOf(unit).some((cell) => light[at(b, cell)] === 1);
+
+export interface Hit extends Cell {
+  /** The way things on this cell are pushed. */
+  dir: Dir;
+}
+
+const front = (unit: Unit, dir: Dir): Cell[] => cellsOf(unit).filter((cell) => !cellsOf(unit).some((own) => same(own, step(cell, dir))));
+
+const chebyshev = (unit: Unit, cell: Cell): number => Math.min(...cellsOf(unit).map((own) => Math.max(Math.abs(own.x - cell.x), Math.abs(own.y - cell.y))));
+
+const away = (unit: Unit, cell: Cell): Dir => {
+  const half = (unit.size - 1) / 2;
+  const dx = cell.x - unit.x - half;
+  const dy = cell.y - unit.y - half;
+  if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 1 : 3;
+  return dy > 0 ? 2 : 0;
+};
+
+/** What stops a shot. */
+const stops = (b: Battle, cell: Cell): boolean => Boolean(unitAt(b, cell) ?? blockAt(b, cell));
+
+/** Cells covered by an attack made from where the unit stands now. */
+export const covered = (b: Battle, unit: Unit, attack: Attack, aim: Aim): Hit[] => {
+  const hits: Hit[] = [];
+  const add = (cell: Cell, dir: Dir): void => {
+    if (terrain(b, cell) !== 'wall' && !hits.some((hit) => same(hit, cell))) hits.push({ ...cell, dir });
+  };
+  const everywhere = (distance: number): void => {
+    for (let i = 0; i < b.terrain.length; i++) {
+      const cell = cellOf(b, i);
+      if (chebyshev(unit, cell) === distance) add(cell, away(unit, cell));
+    }
+  };
+  if (attack.shape === 'around') everywhere(1);
+  if (attack.shape === 'ring') everywhere(attack.range);
+  if ('dx' in aim) {
+    if (attack.shape !== 'lob') return hits;
+    const target = { x: unit.x + aim.dx, y: unit.y + aim.dy };
+    add(target, away(unit, target));
+    if (attack.splash) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add({ x: target.x + dx, y: target.y + dy }, away({ ...unit, ...target, size: 1 }, { x: target.x + dx, y: target.y + dy }));
+    }
+    return hits;
+  }
+  const { dir } = aim;
+  const row = front(unit, dir).map((cell) => step(cell, dir));
+  if (attack.shape === 'touch' || attack.shape === 'sweep') row.forEach((cell) => add(cell, dir));
+  if (attack.shape === 'sweep') {
+    const side = ((dir + 1) % 4) as Dir;
+    const other = ((dir + 3) % 4) as Dir;
+    for (const cell of [...row]) {
+      add(step(cell, side), dir);
+      add(step(cell, other), dir);
+    }
+  }
+  if (attack.shape === 'line' || attack.shape === 'beam' || attack.shape === 'charge') {
+    for (const start of row) {
+      for (let i = 0; i < attack.range; i++) {
+        const cell = step(start, dir, i);
+        const kind = terrain(b, cell);
+        if (kind === 'wall' || (attack.shape === 'charge' && kind !== 'floor' && kind !== 'brine' && kind !== 'exit')) break;
+        add(cell, dir);
+        if (attack.shape !== 'beam' && stops(b, cell)) break;
+      }
+    }
+  }
+  return hits;
+};
+
+/** The cells where the attack really lands: a shot flies over empty cells and hits only the last one. */
+export const struck = (attack: Attack, hits: Hit[]): Hit[] => {
+  if (attack.shape !== 'line' && attack.shape !== 'charge') return hits;
+  return hits.slice(-1);
+};
+
+export interface Target extends Cell {
+  aim: Aim;
+}
+
+/** Every cell a player may point at with this attack. */
+export const targets = (b: Battle, unit: Unit, id: AttackId): Target[] => {
+  const attack = attackOf(unit, id);
+  if (attack.shape === 'lob') {
+    const cells: Target[] = [];
+    for (let i = 0; i < b.terrain.length; i++) {
+      const cell = cellOf(b, i);
+      const far = Math.abs(cell.x - unit.x) + Math.abs(cell.y - unit.y);
+      if (far > 0 && far <= attack.range && terrain(b, cell) !== 'wall') cells.push({ ...cell, aim: { dx: cell.x - unit.x, dy: cell.y - unit.y } });
+    }
+    return cells;
+  }
+  if (attack.shape === 'around' || attack.shape === 'ring') {
+    return covered(b, unit, attack, { dir: 0 }).map(({ x, y }) => ({ x, y, aim: { dir: 0 } }));
+  }
+  const cells = DIRS.flatMap((dir) => covered(b, unit, attack, { dir }).map(({ x, y }): Target => ({ x, y, aim: { dir } })));
+  if (attack.heal) return [...cells, { x: unit.x, y: unit.y, aim: { dx: 0, dy: 0 } }].filter((cell) => {
+    const friend = unitAt(b, cell);
+    return friend?.side === 'crew' && friend.hp < friend.maxHp;
+  });
+  if (attack.lamp) return cells.filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)));
+  return cells;
+};
+
+/** Lamps next to a person that could be lit. */
+export const lampsBy = (b: Battle, unit: Unit): Prop[] => b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit && Math.abs(prop.x - unit.x) + Math.abs(prop.y - unit.y) === 1);

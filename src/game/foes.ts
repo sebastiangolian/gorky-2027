@@ -1,0 +1,90 @@
+import { DIRS, spread, type Cell } from '../core/grid';
+import { Random } from '../core/random';
+import { at, attackOf, blockAt, cellsOf, covered, distances, lightOf, reachable, struck, terrain, unitAt } from './board';
+import { FOES, type FoeKind } from './kinds';
+import type { Aim, Battle, Intent, Unit } from './state';
+
+/** How a creature decides where to go and what to attack. */
+
+const aims = (b: Battle, foe: Unit, id: Intent['attack']): Aim[] => {
+  const attack = attackOf(foe, id);
+  if (attack.shape === 'around' || attack.shape === 'ring') return [{ dir: foe.facing }];
+  if (attack.shape !== 'lob') return DIRS.map((dir) => ({ dir }));
+  return b.units.filter((unit) => unit.side === 'crew' && spread(unit, foe) <= attack.range ** 2).map((unit) => ({ dx: unit.x - foe.x, dy: unit.y - foe.y }));
+};
+
+/** How good an attack looks, counting what other creatures have already declared. */
+const worth = (b: Battle, foe: Unit, intent: Intent, expected: Map<number, number>): number => {
+  const attack = attackOf(foe, intent.attack);
+  const info = FOES[foe.kind as FoeKind];
+  let score = 0;
+  const seen = new Set<Unit>();
+  for (const hit of struck(attack, covered(b, foe, attack, intent.aim))) {
+    const unit = unitAt(b, hit);
+    if (unit && unit !== foe && !seen.has(unit)) {
+      seen.add(unit);
+      if (unit.side === 'foe') score -= attack.damage * 6;
+      else {
+        score += Math.min(attack.damage, unit.hp) * 10;
+        // Not everyone at once at the same person.
+        const already = expected.get(unit.id) ?? 0;
+        if (already >= unit.hp) score -= 14;
+        else if (already + attack.damage >= unit.hp) score += 5;
+      }
+    }
+    const prop = blockAt(b, hit);
+    if (prop?.kind === 'lamp' && prop.lit && attack.snuff) score += info.hatesLight ? 24 : 4;
+  }
+  return score;
+};
+
+export const plan = (b: Battle, foe: Unit): { path: Cell[]; intents: Intent[] } => {
+  const info = FOES[foe.kind as FoeKind];
+  const random = new Random(b.random + foe.id * 7919 + b.turn * 104729);
+  const light = lightOf(b);
+  const expected = new Map<number, number>();
+  for (const other of b.units) {
+    if (other === foe || other.side !== 'foe') continue;
+    for (const intent of other.intents) {
+      const attack = attackOf(other, intent.attack);
+      for (const hit of struck(attack, covered(b, other, attack, intent.aim))) {
+        const unit = unitAt(b, hit);
+        if (unit?.side === 'crew') expected.set(unit.id, (expected.get(unit.id) ?? 0) + attack.damage);
+      }
+    }
+  }
+
+  const home = { x: foe.x, y: foe.y };
+  let best: { score: number; path: Cell[]; intents: Intent[] } = { score: 0, path: [], intents: [] };
+  for (const cell of reachable(b, foe)) {
+    foe.x = cell.x;
+    foe.y = cell.y;
+    const ranked = foe.attacks
+      .flatMap((attack) => aims(b, foe, attack).map((aim) => ({ attack, aim })))
+      .map((intent) => ({ intent, score: worth(b, foe, intent, expected) }))
+      .filter(({ score }) => score > 0)
+      .sort((one, two) => two.score - one.score);
+    const chosen = ranked.filter(({ intent }, i) => ranked.findIndex((other) => other.intent.attack === intent.attack) === i).slice(0, info.strikes ?? 1);
+    if (chosen.length === 0) continue;
+    // They like the dark, keep out of fire and do not walk farther than they need to.
+    const dark = cellsOf(foe).every((own) => light[at(b, own)] === 0) ? 3 : 0;
+    const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? -8 : 0;
+    const score = chosen.reduce((sum, one) => sum + one.score, 0) + dark + burning - cell.path.length * 0.4 + random.range(0, 2.5);
+    if (score > best.score) best = { score, path: cell.path, intents: chosen.map(({ intent }) => intent) };
+  }
+  foe.x = home.x;
+  foe.y = home.y;
+  if (best.intents.length > 0) return best;
+
+  // Nothing to attack yet: come closer.
+  const goals = info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : b.units.filter((unit) => unit.side === 'crew');
+  const far = distances(b, foe, goals.map(({ x, y }) => ({ x, y })));
+  let near = { score: far[at(b, foe)]!, path: [] as Cell[] };
+  for (const cell of reachable(b, foe)) {
+    const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? 3 : 0;
+    const wet = terrain(b, cell) === 'brine' ? 0.2 : 0;
+    const score = far[at(b, cell)]! + burning + wet + random.range(0, 0.3);
+    if (score < near.score) near = { score, path: cell.path };
+  }
+  return { path: near.path, intents: [] };
+};

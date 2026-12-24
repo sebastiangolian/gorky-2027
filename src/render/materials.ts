@@ -108,6 +108,11 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
         vec3 hue = fall / max(bright, 0.001);
         // Less of the colour of the light, more of the paint.
         outgoingLight = diffuseColor.rgb * mix(vec3(1.0), hue, 0.62) * tone * 1.25;
+        // The ground is a painted background: broad strokes, a little lighter and a little darker.
+        if (vUp.y > 0.9) {
+          float stroke = vnoise(vAt.xz * vec2(0.9, 3.1) + 7.0) * 0.7 + vnoise(vAt.xz * vec2(2.6, 9.0)) * 0.3;
+          outgoingLight *= 0.93 + 0.08 * smoothstep(0.44, 0.5, stroke) + 0.08 * smoothstep(0.62, 0.66, stroke);
+        }
         float frost = uCrust * smoothstep(0.2, 0.9, grain) * 0.42;
         outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.7) * (0.35 + 0.4 * max(vUp.y, 0.0)), frost);
         outgoingLight = mist(outgoingLight, vAt, lamps);

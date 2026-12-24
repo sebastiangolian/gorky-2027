@@ -6,6 +6,8 @@ The lighthouse on Varn Skerry has gone out. The crew of the salvage tug *Petrel*
 out why, and meets what the salt has made of the sea. In the dark the creatures wear a hard crust.
 Bring light, and it breaks.
 
+**Play: https://sebastiangolian.github.io/gorky-2027/** (on a phone, add it to the home screen)
+
 | | | | |
 |---|---|---|---|
 | ![Title](docs/pictures/title.jpg) | ![Beams of The Choir cross the board](docs/pictures/battle.jpg) | ![The Undertow, wrapped around the great lamp](docs/pictures/boss.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
@@ -61,5 +63,4 @@ E2E_BROWSER=webkit npm run e2e   # the same in the engine of the iPhone
 npx vite-node scripts/measure.ts 5 choir   # how players of different care do in a mission
 ```
 
-A pull request runs all tests. When GitHub Pages is on (Settings > Pages > Source: GitHub Actions), a merge
-to `main` publishes the game.
+A pull request runs all tests. A merge to `main` publishes the game to GitHub Pages.

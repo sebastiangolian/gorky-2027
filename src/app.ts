@@ -107,6 +107,11 @@ export class App {
     this.pace.reset();
   }
 
+  /** Shapes held by the graphics card. A test watches that they do not pile up. */
+  get shapes(): number {
+    return this.stage.renderer.info.memory.geometries;
+  }
+
   private keep(campaign = this.campaign): void {
     this.campaign = campaign;
     save({ campaign, settings: this.settings });

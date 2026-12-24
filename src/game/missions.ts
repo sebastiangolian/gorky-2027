@@ -16,6 +16,10 @@ export interface Mission extends MissionMap {
   before: readonly (readonly [Speaker, string])[];
   after: readonly (readonly [Speaker, string])[];
   tips?: Partial<Record<number, string>>;
+  /** A mission off the main way: it opens after the named one, and the story goes on without it. */
+  opens?: string;
+  /** Turns for the third star, where the crates are the goal themselves. */
+  par?: number;
   /** Place on the chart, in percent. */
   spot: readonly [number, number];
 }
@@ -318,4 +322,101 @@ export const MISSIONS: readonly Mission[] = [
   },
 ];
 
-export const missionById = (id: string): Mission | undefined => MISSIONS.find((mission) => mission.id === id);
+/** What the people of the island left behind. Nobody has to go there. */
+export const SIDE_MISSIONS: readonly Mission[] = [
+  {
+    id: 'store', name: 'The Lamp Store', theme: 'works', goalText: 'Open all four crates', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
+    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['wickeater', 'shuck'], 5: ['drudge'] },
+    map: [
+      '#$.#.$#',
+      '...#...',
+      '.l.*.k.',
+      '..%.%..',
+      '*..b..*',
+      '%..L..%',
+      '.$...$.',
+      '.......',
+      '..MRJ..',
+    ],
+    before: [
+      [null, 'A note on the door: "Sold the good oil in March. The company man says the new oil burns just as well. It smells of low tide. E."'],
+      ['rook', 'If there is anything useful left on this rock, it is in here.'],
+      ['mara', 'Four crates. In, out, and nobody stops to admire the shelves.'],
+    ],
+    after: [['juno', 'E is Edda. She ran the store and she counted everything twice. If she wrote that it smelled wrong, it smelled wrong.']],
+    tips: { 1: 'You win when every crate is open. Split up, but not too far.' },
+  },
+  {
+    id: 'office', name: 'The Harbour Office', theme: 'pier', goalText: 'Open all three crates', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
+    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['shuck', 'wheeze'], 4: ['burr', 'shuck'] },
+    map: [
+      '~$...$~',
+      '~.....~',
+      '~~.*.~~',
+      '..a.a..',
+      '*.~~~.*',
+      '..~$~..',
+      '.%...%.',
+      '...L...',
+      '..MRJ..',
+    ],
+    before: [
+      [null, 'The harbour book, last page: "Tide late by an hour. Tide late by two. Tide did not go out. I have told the boats to stay away. I have not told them why."'],
+      ['mara', 'He kept us out on purpose. We got the message four days late, and took it for a broken radio.'],
+      ['rook', 'Would you have stayed away, Captain?'],
+      ['mara', 'No. But I would have packed more rope.'],
+    ],
+    after: [['mara', 'Take the book as well. Somebody will want to know that he tried.']],
+    tips: { 1: 'Anglers drag people into the water, and you can do the same to them.' },
+  },
+  {
+    id: 'gallery', name: 'The Crystal Gallery', theme: 'mine', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [78, 30], opens: 'engine',
+    goal: { kind: 'lamps' }, waves: { 2: ['wickeater'], 3: ['shuck', 'wickeater'], 5: ['drudge'] },
+    map: [
+      '^l...l^',
+      '.^.*.^.',
+      '..d.d..',
+      '*.^$^.*',
+      '..w.w..',
+      '.l...l.',
+      '^.....^',
+      '..$.o..',
+      '.MRJ...',
+    ],
+    before: [
+      ['juno', 'On Sundays they let the children in here with candles. You held yours up and the whole ceiling answered.'],
+      ['rook', 'It is a lot of sharp edges for a children\'s outing.'],
+      ['juno', 'Nobody ever got hurt. We were told the salt liked us.'],
+    ],
+    after: [['juno', 'There. That is how it looked. I wanted you to see it once the way it was.']],
+    tips: { 1: 'Every spike is a weapon: 2 damage to whatever you push onto it.' },
+  },
+  {
+    id: 'rope', name: 'The Bell Rope', theme: 'chapel', goalText: 'Hold the tower for 7 turns', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
+    goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge'], 3: ['burr', 'burr'], 4: ['angler', 'wheeze'], 5: ['hullback'], 6: ['shuck', 'shuck', 'wickeater'] },
+    map: [
+      '*.#.#.*',
+      '.......',
+      '.%.l.%.',
+      '*.....*',
+      '..%.%..',
+      '$.....$',
+      'o..L..o',
+      '.......',
+      '.MRJH..',
+      '#.....#',
+    ],
+    before: [
+      ['hessel', 'There is a second bell. A small one, for weddings. If I ring it for a while, anybody who is still themselves will know which way to walk.'],
+      ['mara', 'And everything else will know it too.'],
+      ['hessel', 'Yes. I did not say it was a clever idea. I said it was a kind one.'],
+    ],
+    after: [['hessel', 'Eleven came. I counted them down the stairs. Eleven!'], ['mara', 'Then it was a clever idea after all.']],
+    tips: { 1: 'Nothing has to be killed. Keep together, near the light, and mind the barrels.' },
+  },
+];
+
+/** Everything on the chart. */
+export const ALL_MISSIONS: readonly Mission[] = [...MISSIONS, ...SIDE_MISSIONS];
+
+export const missionById = (id: string): Mission | undefined => ALL_MISSIONS.find((mission) => mission.id === id);

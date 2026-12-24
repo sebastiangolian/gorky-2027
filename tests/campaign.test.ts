@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { buy, crewFor, fighter, finish, isOpen, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
-import { MISSIONS, missionById } from '../src/game/missions';
+import { ALL_MISSIONS, MISSIONS, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { distances, terrain } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, save, saveBattle } from '../src/store';
 
-describe.each(MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
+describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
 
   it('has a place for everybody', () => {
@@ -58,6 +58,28 @@ describe('the campaign', () => {
     const { mission, battle } = won('landfall');
     ({ campaign } = finish(campaign, mission, battle));
     expect(nextMission(campaign)?.id).toBe('road');
+  });
+
+  it('opens side missions on the way, and never waits for them', () => {
+    const campaign = newCampaign('steady');
+    expect(SIDE_MISSIONS.some((mission) => isOpen(campaign, mission))).toBe(false);
+    for (const mission of SIDE_MISSIONS) {
+      const at = MISSIONS.findIndex(({ id }) => id === mission.opens);
+      expect(at, mission.id).toBeGreaterThanOrEqual(0);
+      expect(isOpen({ ...campaign, stars: { [mission.opens!]: 1 } }, mission)).toBe(true);
+      // Everybody who goes there has joined by then.
+      const joined = MISSIONS.slice(0, at + 1).flatMap(({ crew }) => crew);
+      for (const kind of mission.crew) expect(joined, mission.id).toContain(kind);
+    }
+    expect(nextMission({ ...campaign, stars: Object.fromEntries(MISSIONS.map(({ id }) => [id, 1])) })).toBeUndefined();
+  });
+
+  it('gives the third star for being quick where the crates are the goal', () => {
+    const { mission, battle } = won('store', { turn: 7, crates: 4 });
+    const campaign = { ...newCampaign('steady') };
+    campaign.crew.juno = { hp: 6, upgrades: [] };
+    expect(finish(campaign, mission, battle).reward.stars).toBe(3);
+    expect(finish(campaign, mission, { ...battle, turn: 8 }).reward.stars).toBe(2);
   });
 
   it('pays for salvage and stars, and only once', () => {

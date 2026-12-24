@@ -2,7 +2,7 @@ import { Sound } from './audio/sound';
 import { crewFor, fighter, finish, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
 import { floodRow } from './game/battle';
 import { CREW_KINDS, FOES, type FoeKind } from './game/kinds';
-import { MISSIONS, missionById, type Mission } from './game/missions';
+import { ALL_MISSIONS, MISSIONS, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
@@ -202,7 +202,7 @@ export class App {
 
   start(mission: Mission): void {
     const campaign = this.campaign!;
-    this.enter(mission, createBattle(mission, crewFor(campaign, mission), MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim'));
+    this.enter(mission, createBattle(mission, crewFor(campaign, mission), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim'));
   }
 
   private enter(mission: Mission, battle: Battle, rewinds?: number): void {

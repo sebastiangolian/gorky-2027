@@ -120,13 +120,15 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.units.filter((unit) => unit.side === 'crew'), battle.goal, selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), battle.goal, selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind]);
     if (key === this.old) return;
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
     this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}`;
-    if (battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
+    const crates = battle.props.filter(({ kind }) => kind === 'crate').length;
+    if (goal.kind === 'gather') this.turn.textContent += ` · ${crates} left`;
+    else if (battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
 
     this.hint.innerHTML = hint
       ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`

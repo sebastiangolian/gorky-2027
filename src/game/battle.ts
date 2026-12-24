@@ -268,6 +268,7 @@ class Turn {
     if (goal.kind === 'clear') won = foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn);
     if (goal.kind === 'exit') won = crew.every((unit) => terrain(b, unit) === 'exit');
     if (goal.kind === 'lamps') won = b.props.every((prop) => prop.kind !== 'lamp' || prop.lit);
+    if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
     if (crew.length === 0) b.result = 'lost';

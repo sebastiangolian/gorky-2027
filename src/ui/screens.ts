@@ -1,6 +1,6 @@
 import { buy, canSpend, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { CREW, CREW_KINDS, type CrewKind } from '../game/kinds';
-import { MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
+import { MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
 import { portrait } from '../render/portraits';
 import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
@@ -81,18 +81,23 @@ export class Screens {
           <path class="land" d="M50 146C20 142 6 118 5 92 3 66 2 40 18 24 34 8 60 2 82 6c16 4 15 30 12 50-3 24 1 40-8 58-8 18-20 34-36 32z"/>
           <path class="hill" d="M16 60c8-9 14-9 22 0M60 74c8-9 16-9 24 0M22 128c6-6 11-6 16 0M58 34c6-6 12-6 17 0"/>
           <path class="way" d="${line}"/>
+          <path class="way aside" d="${SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map(({ spot, opens }) => { const from = missionById(opens!)!.spot; return `M${from[0]} ${from[1] * 1.5}L${spot[0]} ${spot[1] * 1.5}`; }).join('')}"/>
         </svg>
         ${MISSIONS.map((mission, i) => {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
           return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${i + 1}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span></button>`;
         }).join('')}
+        ${SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map((mission) => {
+          const stars = campaign.stars[mission.id];
+          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : ''}"><span></span></button>`;
+        }).join('')}
       </div></div>
       <section class="card about" aria-live="polite"></section>
       <button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button>`, {
       ...actions,
-      pick: (id: string) => describe(MISSIONS.find((mission) => mission.id === id)!),
-      play: (id: string) => actions.play(MISSIONS.find((mission) => mission.id === id)!),
+      pick: (id: string) => describe(missionById(id)!),
+      play: (id: string) => actions.play(missionById(id)!),
     });
     const about = page.querySelector<HTMLElement>('.about')!;
     const describe = (mission: Mission): void => {
@@ -168,7 +173,7 @@ export class Screens {
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
       <h2>${mission.name}</h2>
-      <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.allCrates, 'Every crate opened')}</ul>
+      <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every crate opened')}</ul>
       <p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }

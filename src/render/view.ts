@@ -141,7 +141,7 @@ export class BattleView {
   mark(marks: Marks): void {
     this.overlay.set({
       rise: indexes(this.battle, this.battle.marks),
-      exit: this.battle.goal.kind === 'exit' ? this.battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : [],
+      exit: this.battle.goal.kind === 'exit' ? this.battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : this.battle.goal.kind === 'gather' ? indexes(this.battle, this.battle.props.filter(({ kind }) => kind === 'crate')) : [],
       ...marks,
     });
   }

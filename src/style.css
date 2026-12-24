@@ -175,6 +175,9 @@ svg { width: 24px; height: 24px; flex: none; }
 .spot.done span { background: #d8b36a; border-color: #ffe2a6; color: #2a1a04; }
 .spot.next span { background: var(--amber); border-color: #fff; color: #2a1a04; animation: beat 1.4s infinite; }
 .spot:disabled { opacity: 0.55; }
+.spot.aside span { width: 22px; height: 22px; border-radius: 4px; transform: rotate(45deg); background: #2f6f78; border-color: #a9dcff; }
+.spot.aside.done span { background: #d8b36a; border-color: #ffe2a6; }
+.isle .way.aside { stroke: #a9dcff; stroke-width: 1.5; opacity: 0.5; }
 .spot.chosen span { outline: 3px solid #fff; outline-offset: 2px; }
 .about, .health, .list .card { display: flex; align-items: center; gap: 12px; }
 .about > div, .health > div, .list .card > div { flex: 1; min-width: 0; }

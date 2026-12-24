@@ -233,13 +233,13 @@ export class Screens {
         <dt>Portraits</dt><dd>The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.</dd>
         <dt>Taking back</dt><dd>The arrow undoes steps. The clock takes back a whole turn, as often as its number says.</dd>
         <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it.</dd>
-        <dt>Push and pull</dt><dd>Water drowns creatures. Salt spikes deal 2. A collision costs both sides 1.</dd>
+        <dt>Push and pull</dt><dd>Water drowns creatures and salt spikes deal 2, except to those that fly. A collision costs both sides 1.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
         <dt>Purple rings</dt><dd>Something comes up here. Stand on it to keep it down.</dd>
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt class="keys">Keyboard</dt><dd class="keys">1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.</dd>
         <dt>Crates</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>
-        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every crate.</dd>
+        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every crate or for being quick. The chart says which.</dd>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });
   }

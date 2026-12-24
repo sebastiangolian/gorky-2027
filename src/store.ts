@@ -80,6 +80,19 @@ export type BattleKind = 'mission' | 'watch';
 const BATTLE_KEYS: Record<BattleKind, string> = { mission: 'saltlight-battle', watch: 'saltlight-watch' };
 export const BATTLE_VERSION = 1;
 
+/** Older versions kept a night watch in the place of a mission. */
+export const moveOldWatch = (storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage): void => {
+  try {
+    const text = storage.getItem(BATTLE_KEYS.mission);
+    const value: unknown = JSON.parse(text ?? 'null');
+    if (!text || !isRecord(value) || value.mission !== null) return;
+    if (storage.getItem(BATTLE_KEYS.watch) === null) storage.setItem(BATTLE_KEYS.watch, text);
+    storage.removeItem(BATTLE_KEYS.mission);
+  } catch {
+    // Damaged or blocked storage has nothing to move.
+  }
+};
+
 export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> = localStorage): Interrupted | null => {
   try {
     const value: unknown = JSON.parse(storage.getItem(BATTLE_KEYS[kind]) ?? 'null');

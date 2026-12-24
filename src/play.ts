@@ -2,7 +2,7 @@ import { same, step, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
-import { about, LESSONS } from './lessons';
+import { about, LESSONS, reasons } from './lessons';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed, Theme } from './render/board';
@@ -66,6 +66,8 @@ export class Play {
   private forecast = new Map<number, Forecast>();
   /** Where the creatures' turn would throw people. */
   private thrown: Pushed[] = [];
+  /** What the creatures' turn would do, step by step. */
+  private ahead: readonly Event[] = [];
   private over = false;
   /** This battle has been left. Whatever is still being shown must not touch the game any more. */
   private gone = false;
@@ -217,6 +219,7 @@ export class Play {
   private foresee(): Map<number, Forecast> {
     const coming = new Map<number, Forecast>();
     const { battle: after, events } = run(this.battle, { do: 'end' });
+    this.ahead = events;
     // The sea lifts people one row up. That is no arrow, the row itself is marked.
     const washed = new Set(events.flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
     this.thrown = pushes(events.filter((event) => (event.t === 'push' || event.t === 'bump') && !washed.has(event.id) && unitById(this.battle, event.id)?.side === 'crew'), this.battle);
@@ -282,6 +285,13 @@ export class Play {
   }
 
   private advice(unit: Unit): string {
+    const coming = this.forecast.get(unit.id);
+    const what = coming?.threat ? reasons(this.battle, this.ahead, unit.id) : '';
+    // One number needs no sum.
+    return `${what.includes(',') ? `Would lose ${coming!.loss}: ${what}. ` : ''}${this.next(unit)}`;
+  }
+
+  private next(unit: Unit): string {
     if (!unit.acted && lampsBy(this.battle, unit).length > 0) return 'Tap the lamp to light it.';
     if (!unit.moved && !unit.acted) return 'Tap a blue cell to move, or choose an attack.';
     if (!unit.acted) return 'Choose an attack, or tap a creature in reach.';

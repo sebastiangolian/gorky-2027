@@ -1,7 +1,7 @@
 import { same, type Cell } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodRow, run } from './game/battle';
-import { at, attackOf, blockAt, covered, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Unit } from './game/state';
 import type { Marks, Theme } from './render/board';
@@ -18,6 +18,8 @@ export interface PlayOptions {
   sound: (name: string) => void;
   /** Lines that teach, by turn. */
   tips?: Partial<Record<number, string>>;
+  /** Creatures the player knows. New ones are introduced and added. */
+  met: FoeKind[];
   onPause: () => void;
   onEnd: (battle: Battle) => void;
   /** Called after everything that changes the battle, so that it can be kept. */
@@ -35,6 +37,8 @@ export class Play {
   /** A command that waits for the second tap. */
   private pending: Command | null = null;
   private looked: number | null = null;
+  /** The creature being introduced, if that is why it is looked at. */
+  private fresh: number | null = null;
   private readonly undos: Battle[] = [];
   private turns: Battle[];
   private rewinds: number;
@@ -52,7 +56,7 @@ export class Play {
       cancel: () => this.cancel(),
       undo: () => this.undo(),
       rewind: () => this.rewind(),
-      end: () => void this.send({ do: 'end' }),
+      end: () => this.end(),
       pause: options.onPause,
     });
     this.hud.goalText = options.goalText;
@@ -61,7 +65,17 @@ export class Play {
       float: (place, text, kind) => this.hud.float(place, stage, text, kind),
     });
     this.selected = this.crew()[0]?.id ?? null;
+    this.introduce();
     this.refresh();
+  }
+
+  /** Shows one creature the player has not seen before. Tips of the first turns go first. */
+  private introduce(): void {
+    if (this.options.tips?.[this.battle.turn] && this.battle.turn === 1) return;
+    const foe = this.battle.units.find((unit) => unit.side === 'foe' && !this.options.met.includes(unit.kind as FoeKind));
+    if (!foe) return;
+    this.options.met.push(foe.kind as FoeKind);
+    this.looked = this.fresh = foe.id;
   }
 
   private crew(): Unit[] {
@@ -94,10 +108,13 @@ export class Play {
       marks.path = path;
       const row = floodRow(battle);
       if (row !== null && battle.turn >= battle.flood! - 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
-      if (this.pending) this.aimAt(this.pending, marks);
+      if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
       else if (unit && !unit.moved && this.looked === null) marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
-      if (!this.pending) this.foresee();
+      if (!this.pending || this.pending.do === 'end') this.foresee();
+      const looked = this.looked === null ? undefined : unitById(battle, this.looked);
+      // Where the creature could go after its attack.
+      if (looked && !this.pending) marks.reach = reachable(battle, looked).filter(({ path: way }) => way.length > 0).flatMap((cell) => cellsOf({ ...cell, size: looked.size })).map((cell) => at(battle, cell));
       if (unit && !this.pending) marks.chosen = [at(battle, unit)];
     }
     this.view.mark(marks);
@@ -147,11 +164,11 @@ export class Play {
     if (this.busy) hint = { title: '', text: '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
-      confirm = this.pending.do === 'kindle' ? 'Light' : 'Go';
+      confirm = { kindle: 'Light', end: 'End', attack: 'Go', move: 'Go' }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${info.name}.`, text: info.text, picture: portrait(foe.kind) };
+      hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: info.text, picture: portrait(foe.kind) };
     } else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: attackOf(unit, this.attack).text };
     else if (this.options.tips?.[battle.turn]) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
@@ -167,6 +184,10 @@ export class Play {
   }
 
   private describe(command: Command): { title: string; text: string } {
+    if (command.do === 'end') {
+      const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
+      return { title: `${falling.join(' and ')} will fall.`, text: 'End the turn anyway?' };
+    }
     if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust.' };
     if (command.do !== 'attack') return { title: '', text: '' };
     const unit = unitById(this.battle, command.id)!;
@@ -216,6 +237,19 @@ export class Play {
     else if (this.attack) this.attack = null;
     else this.looked = null;
     this.refresh();
+  }
+
+  /** Ends the turn, but asks first when that would cost a life. */
+  private end(): void {
+    if (this.busy || this.over) return;
+    const falls = [...this.forecast.values()].some(({ dies, threat }) => dies && threat);
+    if (falls && this.pending?.do !== 'end') {
+      this.options.sound('tap');
+      this.attack = null;
+      this.looked = null;
+      this.pending = { do: 'end' };
+      this.refresh();
+    } else void this.send({ do: 'end' });
   }
 
   async confirm(): Promise<void> {
@@ -277,8 +311,13 @@ export class Play {
         this.refresh();
         return;
       }
+      const asked = this.pending.do === 'end';
       this.pending = null;
       this.attack = null;
+      if (asked) {
+        this.refresh();
+        return;
+      }
     } else if (this.attack && unit) {
       const command = cell ? this.command(unit, this.attack, cell, under) : null;
       if (command) {
@@ -392,6 +431,7 @@ export class Play {
       if (this.turns.length > 3) this.turns.shift();
       this.hud.announce(`Turn ${battle.turn}`, 'ours');
       this.selected = this.crew()[0]?.id ?? null;
+      this.introduce();
     } else if (this.unit?.acted ?? true) {
       // Go on to whoever still has something to do.
       this.selected = (this.unit && !this.unit.moved ? this.unit : this.crew().find((unit) => !unit.acted) ?? this.unit ?? this.crew()[0])?.id ?? null;
@@ -405,7 +445,7 @@ export class Play {
     if (number >= 1 && number <= people.length) this.select(people[number - 1]!.id);
     const attack = this.unit?.attacks[['q', 'w', 'e'].indexOf(key.toLowerCase())];
     if (attack && !(attackOf(this.unit!, attack).charges !== undefined && !this.unit!.charges[attack])) this.choose(attack);
-    if (key === 'Enter') void (this.pending ? this.confirm() : this.send({ do: 'end' }));
+    if (key === 'Enter') void (this.pending ? this.confirm() : this.end());
     if (key === 'u' || key === 'Backspace') this.undo();
     if (key === 'Escape') {
       if (this.pending || this.attack || this.looked !== null) this.cancel();

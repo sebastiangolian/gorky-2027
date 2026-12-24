@@ -209,7 +209,11 @@ export class App {
     const keep = (now: Battle, left: number): void => saveBattle(now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
-      onPause: () => this.pause(again), onEnd, onChange: keep,
+      met: this.campaign!.met, onPause: () => this.pause(again), onEnd,
+      onChange: (now, left) => {
+        keep(now, left);
+        this.keep();
+      },
     });
     keep(battle, rewinds);
     this.resize();

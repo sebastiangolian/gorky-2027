@@ -1,5 +1,5 @@
 import type { Campaign } from './game/campaign';
-import { CREW, CREW_KINDS } from './game/kinds';
+import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
 import type { Battle } from './game/state';
 
 export interface Settings {
@@ -34,7 +34,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   }
   if (!crew.mara || !crew.rook) return null;
   const stars = Object.fromEntries(Object.entries(value.stars).filter((entry): entry is [string, number] => count(entry[1]) && entry[1] <= 3));
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, watch: count(value.watch) ? value.watch : 0 };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [] };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = localStorage): Saved => {

@@ -229,6 +229,7 @@ export class Screens {
         <dt>Push and pull</dt><dd>Water drowns creatures. Salt spikes deal 2. A collision costs both sides 1.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
         <dt>Purple rings</dt><dd>Something comes up here. Stand on it to keep it down.</dd>
+        <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt>Crates</dt><dd>Salvage for the camp, and one spent use back for every skill.</dd>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });

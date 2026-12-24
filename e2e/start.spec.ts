@@ -113,7 +113,10 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
     play.view.show(play.battle);
     play.refresh();
   });
+  // Ending the turn would cost a life, so the game asks once.
   await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('Mara will fall. End the turn anyway?');
+  await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
   await page.getByRole('button', { name: 'Leave' }).tap();
   await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Best: 5 turns');
@@ -139,4 +142,16 @@ test('a battle goes on after the page was closed', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
   expect(errors).toEqual([]);
+});
+
+test('a new creature is introduced once', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Causeway');
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await settled(page);
+  await expect(page.locator('.hint')).toContainText('New: Hullback.');
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await settled(page);
+  await expect(page.locator('.hint')).not.toContainText('Hullback');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.met)).toContain('hullback');
 });

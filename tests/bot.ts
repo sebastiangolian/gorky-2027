@@ -1,0 +1,124 @@
+import { walk, type Cell } from '../src/core/grid';
+import { Random } from '../src/core/random';
+import { allowed, floodRow, run } from '../src/game/battle';
+import { attackOf, cellOf, distances, lampsBy, reachable, targets, terrain, unitById } from '../src/game/board';
+import { FOES, type FoeKind } from '../src/game/kinds';
+import type { Battle, Command, Unit } from '../src/game/state';
+
+/**
+ * Plays the way a person with the previews does: for everybody in turn it looks at what a move and
+ * an attack would lead to, and takes what looks best. `care` is how much of that it notices:
+ * 1 sees everything, 0.4 misses more than half of its options and most of the danger.
+ */
+export interface Player {
+  care: number;
+  random: Random;
+}
+
+const value = (b: Battle, player: Player, caution: number): number => {
+  if (b.result === 'won') return 10_000;
+  if (b.result === 'lost') return -10_000;
+  const people = b.units.filter((unit) => unit.side === 'crew');
+  let score = b.salvage * 5 - b.fallen.length * 60;
+  for (const unit of b.units) {
+    if (unit.side === 'crew') score += unit.hp * 3;
+    else {
+      const info = FOES[unit.kind as FoeKind];
+      const wanted = b.goal.kind === 'hunt' && b.goal.foe === unit.kind ? 2.5 : b.goal.kind === 'exit' ? 0.35 : b.goal.kind === 'hunt' ? 0.6 : 1;
+      score -= (unit.hp * 4 + 7 + (info.boss ? 10 : 0)) * wanted;
+      if (b.goal.kind !== 'exit') score -= Math.min(...people.map((one) => walk(one, unit))) * 0.35 * wanted;
+    }
+  }
+  score += b.props.filter((prop) => prop.kind === 'lamp' && prop.lit).length * (b.goal.kind === 'lamps' ? 30 : 4);
+  if (b.goal.kind === 'lamps') {
+    const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
+    for (const lamp of dark) score -= Math.min(...people.map((one) => walk(one, lamp)));
+  }
+  if (b.goal.kind === 'exit') {
+    const exits = b.terrain.flatMap((kind, i): Cell[] => (kind === 'exit' ? [cellOf(b, i)] : []));
+    for (const one of people) {
+      const far = distances(b, one, exits)[one.y * b.w + one.x]!;
+      score -= Math.min(far, 30) * 4;
+    }
+  }
+  // Walk out of red cells and off the row the sea takes next.
+  const after = run(b, { do: 'end' }).battle;
+  for (const one of people) {
+    const later = unitById(after, one.id);
+    score -= (one.hp - (later?.hp ?? -8)) * 6 * caution;
+    if (floodRow(b) === one.y && terrain(b, one) !== 'exit') score -= 4;
+  }
+  score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp, 0) * 0.5 * caution;
+  return score + player.random.range(0, 0.01);
+};
+
+const options = (b: Battle, unit: Unit): Command[][] => {
+  const stands: Command[][] = [[]];
+  if (!unit.moved) for (const cell of reachable(b, unit)) if (cell.path.length > 0) stands.push([{ do: 'move', id: unit.id, to: { x: cell.x, y: cell.y } }]);
+  const all: Command[][] = [];
+  for (const stand of stands) {
+    all.push(stand);
+    const there = stand[0] ? run(b, stand[0]).battle : b;
+    const one = unitById(there, unit.id);
+    if (!one || one.acted || there.result !== 'playing') continue;
+    for (const lamp of lampsBy(there, one)) all.push([...stand, { do: 'kindle', id: unit.id, lamp: lamp.id }]);
+    for (const attack of one.attacks) {
+      const info = attackOf(one, attack);
+      const seen = new Set<string>();
+      for (const target of targets(there, one, attack)) {
+        const key = JSON.stringify(target.aim);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        // Throwing a flare far from everybody is not worth thinking about.
+        if (info.shape === 'lob' && !there.units.some((other) => other.side === 'foe' && walk(other, target) <= 1)) continue;
+        if (info.lamp && !there.units.some((other) => other.side === 'foe' && walk(other, target) <= 3)) continue;
+        const command: Command = { do: 'attack', id: unit.id, attack, at: { x: target.x, y: target.y } };
+        if (allowed(there, command)) all.push([...stand, command]);
+      }
+    }
+  }
+  return all;
+};
+
+export const playTurn = (start: Battle, player: Player): Battle => {
+  let b = start;
+  const waiting = b.units.filter((unit) => unit.side === 'crew').map(({ id }) => id);
+  while (waiting.length > 0 && b.result === 'playing') {
+    let best: { score: number; id: number; after: Battle } | null = null;
+    // Whoever has the best idea goes first. A careless player goes in the order of the list.
+    for (const id of player.care >= 0.9 ? waiting : waiting.slice(0, 1)) {
+      const unit = unitById(b, id);
+      if (!unit) continue;
+      const all = options(b, unit);
+      for (const commands of all) {
+        if (commands.length > 0 && player.random.next() > player.care) continue;
+        const after = commands.reduce((battle, command) => run(battle, command).battle, b);
+        const score = value(after, player, player.care);
+        if (!best || score > best.score) best = { score, id, after };
+      }
+    }
+    if (!best) break;
+    b = best.after;
+    waiting.splice(waiting.indexOf(best.id), 1);
+  }
+  return b;
+};
+
+export interface Outcome {
+  won: boolean;
+  turns: number;
+  fallen: number;
+  lost: number;
+  end: Battle;
+}
+
+export const playBattle = (start: Battle, player: Player, most = 25): Outcome => {
+  let b = start;
+  const health = (battle: Battle): number => battle.units.filter((unit) => unit.side === 'crew').reduce((sum, unit) => sum + unit.hp, 0);
+  while (b.result === 'playing' && b.turn <= most) {
+    b = playTurn(b, player);
+    if (b.result === 'playing') b = run(b, { do: 'end' }).battle;
+  }
+  return { won: b.result === 'won', turns: b.turn, fallen: b.fallen.length, lost: health(start) - health(b), end: b };
+};
+

@@ -1,0 +1,64 @@
+import type { Campaign } from './game/campaign';
+import { CREW, CREW_KINDS } from './game/kinds';
+
+export interface Settings {
+  sound: boolean;
+  music: boolean;
+  quality: 'low' | 'medium' | 'high';
+}
+
+export interface Saved {
+  campaign: Campaign | null;
+  settings: Settings;
+}
+
+const KEY = 'saltlight';
+export const DEFAULTS: Settings = { sound: true, music: true, quality: 'high' };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+/** Saved games can be old, cut short or edited by hand. Anything that does not fit is left out. */
+export const readCampaign = (value: unknown): Campaign | null => {
+  if (!isRecord(value) || !isRecord(value.crew) || !isRecord(value.stars) || !count(value.salvage)) return null;
+  if (!['calm', 'steady', 'grim'].includes(value.difficulty as string)) return null;
+  const crew: Campaign['crew'] = {};
+  for (const kind of CREW_KINDS) {
+    const one = value.crew[kind];
+    if (!isRecord(one)) continue;
+    crew[kind] = {
+      hp: count(one.hp) && one.hp > 0 ? one.hp : CREW[kind].hp,
+      upgrades: Array.isArray(one.upgrades) ? one.upgrades.filter((id): id is string => typeof id === 'string') : [],
+    };
+  }
+  if (!crew.mara || !crew.rook) return null;
+  const stars = Object.fromEntries(Object.entries(value.stars).filter((entry): entry is [string, number] => count(entry[1]) && entry[1] <= 3));
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, watch: count(value.watch) ? value.watch : 0 };
+};
+
+export const load = (storage: Pick<Storage, 'getItem'> = localStorage): Saved => {
+  let value: unknown;
+  try {
+    value = JSON.parse(storage.getItem(KEY) ?? 'null');
+  } catch {
+    // Damaged or blocked storage starts a new game.
+  }
+  const saved = isRecord(value) ? value : {};
+  const settings = isRecord(saved.settings) ? saved.settings : {};
+  return {
+    campaign: readCampaign(saved.campaign),
+    settings: {
+      sound: typeof settings.sound === 'boolean' ? settings.sound : DEFAULTS.sound,
+      music: typeof settings.music === 'boolean' ? settings.music : DEFAULTS.music,
+      quality: ['low', 'medium', 'high'].includes(settings.quality as string) ? (settings.quality as Settings['quality']) : DEFAULTS.quality,
+    },
+  };
+};
+
+export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+  try {
+    storage.setItem(KEY, JSON.stringify(saved));
+  } catch {
+    // Private windows may refuse. The game goes on without saving.
+  }
+};

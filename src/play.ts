@@ -57,7 +57,6 @@ export class Play {
     this.view = new BattleView(stage, this.battle, options.theme, {
       sound: options.sound,
       float: (place, text, kind) => this.hud.float(place, stage, text, kind),
-      changed: () => undefined,
     });
     this.selected = this.crew()[0]?.id ?? null;
     this.refresh();
@@ -413,6 +412,7 @@ export class Play {
     this.stage.fit(w, h, this.battle, this.hud.free(w, h));
   }
 
+  /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
     this.hud.label(this.view.units.values(), this.stage, this.busy ? new Map() : this.forecast, this.looked);

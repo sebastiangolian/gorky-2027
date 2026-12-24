@@ -1,0 +1,228 @@
+import { buy, canSpend, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
+import { CREW, CREW_KINDS, type CrewKind } from '../game/kinds';
+import { MISSIONS, type Mission, type Speaker } from '../game/missions';
+import { portrait } from '../render/portraits';
+import type { Settings } from '../store';
+import { attackIcon, ICONS } from './icons';
+
+/** Full-screen pages between battles. One is open at a time. */
+export class Screens {
+  private readonly root: HTMLElement;
+
+  constructor(parent: HTMLElement, private readonly sound: (name: string) => void) {
+    this.root = document.createElement('div');
+    this.root.className = 'screens';
+    parent.append(this.root);
+    this.root.addEventListener('click', (event) => {
+      if ((event.target as HTMLElement).closest('button:not(:disabled)')) this.sound('tap');
+    });
+  }
+
+  close(): void {
+    this.root.replaceChildren();
+    this.root.className = 'screens';
+  }
+
+  get open(): boolean {
+    return this.root.childElementCount > 0;
+  }
+
+  private show(name: string, html: string, actions: Record<string, unknown>): HTMLElement {
+    this.root.className = `screens open ${name}`;
+    this.root.innerHTML = `<main class="page">${html}</main>`;
+    const page = this.root.firstElementChild as HTMLElement;
+    page.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
+      const action = button && !button.disabled ? actions[button.dataset.go!] : undefined;
+      if (typeof action === 'function') action(button!.dataset.value ?? '');
+    });
+    (page.querySelector<HTMLElement>('[data-first]') ?? page.querySelector('button'))?.focus({ preventScroll: true });
+    return page;
+  }
+
+  title(campaign: Campaign | null, actions: { go: () => void; fresh: () => void; settings: () => void }): void {
+    const next = campaign ? nextMission(campaign) : undefined;
+    this.show('title', `
+      <h1>Saltlight</h1>
+      <p class="lead">The light on Varn Skerry has gone out.</p>
+      <div class="stack">
+        ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${next ? next.name : 'The light is burning'}</small></button>` : ''}
+        <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
+        <button type="button" data-go="settings">Settings</button>
+      </div>`, actions);
+  }
+
+  difficulty(warn: boolean, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
+    const levels: [Difficulty, string, string][] = [
+      ['calm', 'Calm', 'More health, everyone rests between missions, three turns can be taken back.'],
+      ['steady', 'Steady', 'The way the game was made. One turn can be taken back.'],
+      ['grim', 'Grim', 'Creatures are tougher and no turn can be taken back.'],
+    ];
+    this.show('choice', `
+      <h2>How dark is the night?</h2>
+      ${warn ? '<p class="warn">A new game replaces the one you have.</p>' : ''}
+      <div class="stack">${levels.map(([id, name, text]) => `<button type="button" class="card" data-go="pick" data-value="${id}" ${id === 'steady' ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
+      <button type="button" data-go="back">Back</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
+  }
+
+  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; back: () => void }): void {
+    const next = nextMission(campaign);
+    const points = MISSIONS.map(({ spot }) => spot);
+    const line = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y * 1.5}`).join(' ');
+    const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
+    const page = this.show('chart', `
+      <header><button type="button" class="round" data-go="back" aria-label="Title">${ICONS.undo}</button><h2>Varn Skerry</h2>
+      <span class="purse">${ICONS.star}${total}<span class="gap"></span>${ICONS.salvage}${campaign.salvage}</span></header>
+      <div class="sheet"><div class="isle">
+        <svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
+          <g class="depth"><path d="M50 146C20 142 6 118 5 92 3 66 2 40 18 24 34 8 60 2 82 6c16 4 15 30 12 50-3 24 1 40-8 58-8 18-20 34-36 32z" transform="translate(50 75) scale(1.13 1.07) translate(-50 -75)"/></g>
+          <path class="land" d="M50 146C20 142 6 118 5 92 3 66 2 40 18 24 34 8 60 2 82 6c16 4 15 30 12 50-3 24 1 40-8 58-8 18-20 34-36 32z"/>
+          <path class="hill" d="M16 60c8-9 14-9 22 0M60 74c8-9 16-9 24 0M22 128c6-6 11-6 16 0M58 34c6-6 12-6 17 0"/>
+          <path class="way" d="${line}"/>
+        </svg>
+        ${MISSIONS.map((mission, i) => {
+          const stars = campaign.stars[mission.id];
+          const open = isOpen(campaign, mission);
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span></button>`;
+        }).join('')}
+      </div></div>
+      <section class="card about" aria-live="polite"></section>
+      <button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>There is something to spend salvage on</small>' : ''}</button>`, {
+      ...actions,
+      pick: (id: string) => describe(MISSIONS.find((mission) => mission.id === id)!),
+      play: (id: string) => actions.play(MISSIONS.find((mission) => mission.id === id)!),
+    });
+    const about = page.querySelector<HTMLElement>('.about')!;
+    const describe = (mission: Mission): void => {
+      const stars = campaign.stars[mission.id] ?? 0;
+      page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText}</small><span class="stars" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
+        <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
+    };
+    describe(next ?? MISSIONS.at(-1)!);
+    page.querySelector<HTMLElement>('.about .yes')?.focus({ preventScroll: true });
+  }
+
+  /** A conversation, one line at a time. */
+  talk(lines: readonly (readonly [Speaker, string])[], done: () => void): void {
+    let i = 0;
+    const draw = (): void => {
+      const [who, text] = lines[i]!;
+      this.show(`talk ${who ?? 'nobody'}`, `
+        <button type="button" class="skip" data-go="skip">Skip</button>
+        <button type="button" class="say" data-go="next" data-first>
+          ${who ? `<img src="${portrait(who)}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
+          <span class="text">${text}</span><span class="more" aria-hidden="true">${i + 1 < lines.length ? '▾' : '●'}</span>
+        </button>`, {
+        next: () => {
+          i += 1;
+          if (i < lines.length) draw();
+          else done();
+        },
+        skip: done,
+      });
+    };
+    if (lines.length === 0) done();
+    else draw();
+  }
+
+  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara'): void {
+    const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
+    const one = campaign.crew[who]!;
+    const most = maxHp(campaign, who);
+    const hp = Math.min(one.hp, most);
+    const list = UPGRADES.filter((upgrade) => upgrade.who === who);
+    this.show('camp', `
+      <header><button type="button" class="round" data-go="back" aria-label="Back to the chart">${ICONS.undo}</button><h2>Camp</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
+      <nav class="people">${people.map((kind) => {
+        const own = campaign.crew[kind]!;
+        return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(Math.min(own.hp, maxHp(campaign, kind)) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
+      }).join('')}</nav>
+      <div class="card health"><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${hp} of ${most} health</small></div>
+        <button type="button" class="yes" data-go="treat" ${hp >= most || campaign.salvage < TREAT_COST ? 'disabled' : ''}>${hp >= most ? 'Healthy' : `Treat ${ICONS.salvage}${TREAT_COST}`}</button></div>
+      <div class="list">${list.map((upgrade) => {
+        const has = one.upgrades.includes(upgrade.id);
+        const icon = upgrade.learns ?? upgrade.mod?.[0];
+        return `<div class="card ${has ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}</small></div>
+          <button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? 'Has' : 'Get'} ${upgrade.name}" ${has || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`;
+      }).join('')}</div>`, {
+      back: actions.back,
+      who: (kind: string) => this.camp(campaign, actions, kind as CrewKind),
+      treat: () => {
+        const after = treat(campaign, who);
+        actions.change(after);
+        this.camp(after, actions, who);
+      },
+      buy: (id: string) => {
+        const after = buy(campaign, id);
+        this.sound('buy');
+        actions.change(after);
+        this.camp(after, actions, who);
+      },
+    });
+  }
+
+  won(mission: Mission, reward: Reward, actions: { go: () => void }): void {
+    const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
+    this.show('result won', `
+      <h2>${mission.name}</h2>
+      <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.allCrates, 'Every crate opened')}</ul>
+      <p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p>
+      <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
+  }
+
+  lost(reason: string, actions: { again: () => void; back: () => void }): void {
+    this.show('result lost', `
+      <h2>The dark closes in</h2><p class="lead">${reason}</p>
+      <div class="stack"><button type="button" class="big" data-go="again" data-first>Try again</button><button type="button" data-go="back">Leave</button></div>`, actions);
+  }
+
+  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {
+    this.show('choice', `
+      <h2>Paused</h2>
+      <div class="stack"><button type="button" class="big" data-go="go" data-first>Continue</button>${this.switches(settings)}
+      <button type="button" data-go="help">How to play</button><button type="button" data-go="again">Start this mission again</button><button type="button" data-go="leave">Leave</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions)), help: () => this.help(() => this.pause(settings, actions)),
+    });
+  }
+
+  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void }): void {
+    this.show('choice', `
+      <h2>Settings</h2>
+      <div class="stack">${this.switches(settings)}<button type="button" data-go="help">How to play</button><button type="button" data-go="back">Back</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), help: () => this.help(() => this.settings(settings, actions)),
+    });
+  }
+
+  private switches(settings: Settings): string {
+    const names = { low: 'Fast', medium: 'Balanced', high: 'Best' };
+    return `<button type="button" data-go="sound" aria-pressed="${settings.sound}">Sound<small>${settings.sound ? 'On' : 'Off'}</small></button>
+      <button type="button" data-go="music" aria-pressed="${settings.music}">Music<small>${settings.music ? 'On' : 'Off'}</small></button>
+      <button type="button" data-go="quality">Picture<small>${names[settings.quality]}</small></button>`;
+  }
+
+  private toggles(settings: Settings, change: (settings: Settings) => void, again: (settings: Settings) => void): Record<string, () => void> {
+    const set = (part: Partial<Settings>) => () => {
+      const changed = { ...settings, ...part };
+      change(changed);
+      again(changed);
+    };
+    const levels = ['low', 'medium', 'high'] as const;
+    return { sound: set({ sound: !settings.sound }), music: set({ music: !settings.music }), quality: set({ quality: levels[(levels.indexOf(settings.quality) + 1) % 3]! }) };
+  }
+
+  help(back: () => void): void {
+    this.show('choice help', `
+      <h2>How to play</h2>
+      <dl>
+        <dt>Each turn</dt><dd>Everyone can move once and act once, in any order. Then the creatures do what they showed.</dd>
+        <dt>Red cells</dt><dd>These will be hit. Move away, or push the creature so that it hits something else.</dd>
+        <dt>Light</dt><dd>In the dark creatures have a hard crust (½) and take half damage. Lamps, flares, fire and your own lanterns break it.</dd>
+        <dt>Push and pull</dt><dd>Water drowns creatures. Salt spikes deal 2. A collision costs both sides 1.</dd>
+        <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
+        <dt>Purple rings</dt><dd>Something comes up here. Stand on it to keep it down.</dd>
+        <dt>Crates</dt><dd>Salvage for the camp, and one spent use back for every skill.</dd>
+      </dl>
+      <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });
+  }
+}

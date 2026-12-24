@@ -35,7 +35,6 @@ export interface UnitView {
 export interface Signals {
   sound: (name: string) => void;
   float: (at: Vector3, text: string, kind: 'hurt' | 'weak' | 'heal' | 'good') => void;
-  changed: () => void;
 }
 
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
@@ -216,7 +215,6 @@ export class BattleView {
         effects.shake = Math.max(effects.shake, view.unit.side === 'crew' ? 0.14 : 0.06);
         signals.sound(event.dark ? 'clink' : view.unit.side === 'crew' ? 'ouch' : 'crack');
         signals.float(at, `−${event.amount}`, event.dark ? 'weak' : 'hurt');
-        signals.changed();
         await this.wait(next?.t === 'push' || next?.t === 'die' ? 0.12 : 0.24);
         break;
       }
@@ -227,7 +225,6 @@ export class BattleView {
         effects.spark({ at: this.chest(view), color: view.unit.side === 'crew' ? 0x9dffb0 : 0x9ad8ff, count: 16, speed: 0.6, up: 1.8, size: 0.2, gravity: 0, life: 0.9, spread: 0.3 });
         signals.sound('heal');
         signals.float(this.chest(view), `+${event.amount}`, 'heal');
-        signals.changed();
         await this.wait(0.3);
         break;
       }
@@ -261,7 +258,6 @@ export class BattleView {
         this.units.delete(event.id);
         signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : 'shatter');
         void this.fall(view, event.drowned);
-        signals.changed();
         await this.wait(FOES[view.unit.kind as FoeKind]?.boss ? 1.1 : 0.2);
         break;
       }
@@ -346,7 +342,6 @@ export class BattleView {
         if (view) view.unit = { ...view.unit, intents: event.intents };
         const aim = event.intents[0]?.aim;
         if (view && aim && 'dir' in aim) view.turnGoal = FACING[aim.dir];
-        signals.changed();
         break;
       }
       case 'light':

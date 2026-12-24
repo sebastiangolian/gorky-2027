@@ -1,23 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { settled, tapCell, unit, watch } from './helpers';
+import { go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
 
 test('a turn is played with one finger', async ({ page }) => {
   const errors = watch(page);
-  await page.goto('/');
-  await settled(page);
+  await open(page);
+  await newGame(page);
 
+  const start = await unit(page, 'mara');
   await tapCell(page, 1, 6);
+  await settled(page);
   expect(await unit(page, 'mara')).toMatchObject({ x: 1, y: 6 });
   await page.getByRole('button', { name: 'Undo move' }).tap();
-  expect(await unit(page, 'mara')).toMatchObject({ x: 1, y: 8 });
+  expect(await unit(page, 'mara')).toEqual(start);
 
   // The first tap shows what will happen, the second one does it.
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await page.getByRole('button', { name: /Rivet gun/ }).tap();
-  await tapCell(page, 2, 5);
-  await expect(page.locator('.hint')).toContainText('nobody is hit');
-  await tapCell(page, 2, 5);
-  await expect(page.getByRole('button', { name: /Rivet gun|Mirror|Boat hook/ }).first()).toBeVisible();
+  await tapCell(page, 4, 6);
+  await expect(page.locator('.hint')).toContainText('Rivet gun:');
+  await tapCell(page, 4, 6);
+  await settled(page);
+  expect(await page.evaluate(() => window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.acted)).toBe(true);
 
   await page.getByRole('button', { name: 'End turn' }).tap();
   await settled(page);
@@ -27,17 +30,57 @@ test('a turn is played with one finger', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a won mission opens the next one and is saved', async ({ page }) => {
+  const errors = watch(page);
+  await open(page);
+  await newGame(page);
+  // One creature left, next to Mara.
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...play.battle, waves: {}, marks: [], units: [...play.battle.units.filter(({ side }) => side === 'crew'), { ...shuck, x: mara.x, y: mara.y - 1, hp: 1, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  const mara = await unit(page, 'mara');
+  await tapCell(page, mara.x, mara.y - 1);
+  await expect(page.locator('.hint')).toContainText('Shuck falls');
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Landfall' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go on' }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.locator('.about')).toContainText('The Salt Road');
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('The Salt Road');
+  expect(errors).toEqual([]);
+});
+
+test('salvage is spent in the camp', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^Camp/ }).tap();
+  await page.getByRole('button', { name: /^Treat/ }).tap();
+  await expect(page.locator('.health')).toContainText('7 of 7');
+  await page.getByRole('button', { name: 'Get Long hook' }).tap();
+  await expect(page.getByRole('button', { name: 'Has Long hook' })).toBeDisabled();
+  await expect(page.locator('.purse')).toContainText('5');
+});
+
 for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on its side', 740, 360], ['a computer', 1280, 800]] as const) {
   test(`everything fits on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/');
-    await settled(page);
+    await open(page, veteran());
+    // The tallest board, everybody with three attacks.
+    await go(page, 'The Cisterns');
     const layout = await page.evaluate(() => {
       const panel = document.querySelector('.panel')!.getBoundingClientRect();
-      const { w, h } = window.play.battle;
-      const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => window.play.screen({ x: x!, y: y! }));
-      const buttons = [...document.querySelectorAll<HTMLElement>('.hud button')].map((button) => button.getBoundingClientRect());
-      return { panel: { left: panel.left, top: panel.top }, corners, buttons: buttons.map(({ left, top, right, bottom }) => ({ left, top, right, bottom })) };
+      const play = window.app.play!;
+      const { w, h } = play.battle;
+      const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => play.screen({ x: x!, y: y! }));
+      const buttons = [...document.querySelectorAll<HTMLElement>('.hud button')].map((button) => ({ name: button.textContent, box: button.getBoundingClientRect(), cut: [...button.querySelectorAll<HTMLElement>('b, small, span')].some((text) => text.getBoundingClientRect().right > button.getBoundingClientRect().right + 1) }));
+      return { panel: { left: panel.left, top: panel.top }, corners, buttons: buttons.map(({ name: text, box, cut }) => ({ text, cut, left: box.left, right: box.right, top: box.top, bottom: box.bottom })) };
     });
     for (const corner of layout.corners) {
       expect(corner.x).toBeGreaterThan(0);
@@ -46,12 +89,13 @@ for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on i
       expect(corner.y < layout.panel.top || corner.x < layout.panel.left).toBe(true);
     }
     for (const button of layout.buttons) {
-      expect(button.left).toBeGreaterThanOrEqual(0);
-      expect(button.right).toBeLessThanOrEqual(width);
-      expect(button.bottom).toBeLessThanOrEqual(height);
+      expect(button.left, button.text!).toBeGreaterThanOrEqual(0);
+      expect(button.right, button.text!).toBeLessThanOrEqual(width);
+      expect(button.bottom, button.text!).toBeLessThanOrEqual(height);
       // Big enough for a finger.
-      expect(button.bottom - button.top).toBeGreaterThanOrEqual(44);
-      expect(button.right - button.left).toBeGreaterThanOrEqual(39);
+      expect(button.bottom - button.top, button.text!).toBeGreaterThanOrEqual(44);
+      expect(button.right - button.left, button.text!).toBeGreaterThanOrEqual(39);
+      expect(button.cut, `${button.text} is cut`).toBe(false);
     }
   });
 }

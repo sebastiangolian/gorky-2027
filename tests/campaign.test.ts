@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { buy, crewFor, fighter, finish, isOpen, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { MISSIONS, missionById } from '../src/game/missions';
+import { createBattle, recruit } from '../src/game/setup';
+import { distances, terrain } from '../src/game/board';
+import { DEFAULTS, load, save } from '../src/store';
+
+describe.each(MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
+  const battle = createBattle(mission, mission.crew.map(recruit), 1);
+
+  it('has a place for everybody', () => {
+    expect(battle.units.filter((unit) => unit.side === 'crew').map((unit) => unit.kind).sort()).toEqual([...mission.crew].sort());
+    // The arc and the labels need a board that fits a phone, and the shader has room for 128 cells.
+    expect(battle.w).toBe(7);
+    expect(battle.h).toBeLessThanOrEqual(11);
+  });
+
+  it('lets people reach every crate, lamp and exit', () => {
+    const crew = battle.units.filter((unit) => unit.side === 'crew');
+    const far = distances(battle, crew[0]!, crew.slice(0, 1).map(({ x, y }) => ({ x, y })));
+    const near = (x: number, y: number): number => Math.min(...[[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => far[(y + dy!) * battle.w + x + dx!] ?? Infinity));
+    for (const prop of battle.props) expect(near(prop.x, prop.y), `${prop.kind} at ${prop.x},${prop.y}`).toBeLessThan(Infinity);
+    for (const unit of crew) expect(near(unit.x, unit.y), unit.kind).toBeLessThan(Infinity);
+    if (mission.goal.kind === 'exit') {
+      const exits = battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : []));
+      expect(exits.length).toBeGreaterThanOrEqual(mission.crew.length);
+      for (const i of exits) expect(far[i]).toBeLessThan(Infinity);
+    }
+  });
+
+  it('has gates for its waves on open ground', () => {
+    if (mission.waves) expect(battle.gates.length).toBeGreaterThan(0);
+    for (const gate of battle.gates) expect(terrain(battle, gate)).toBe('floor');
+  });
+
+  it('is not over before it starts', () => {
+    expect(battle.result).toBe('playing');
+  });
+});
+
+describe('the campaign', () => {
+  const won = (id: string, change: Partial<ReturnType<typeof createBattle>> = {}) => {
+    const mission = missionById(id)!;
+    return { mission, battle: { ...createBattle(mission, mission.crew.map(recruit), 1), result: 'won' as const, ...change } };
+  };
+
+  it('opens missions one after another', () => {
+    let campaign = newCampaign('steady');
+    expect(MISSIONS.filter((mission) => isOpen(campaign, mission))).toHaveLength(1);
+    const { mission, battle } = won('landfall');
+    ({ campaign } = finish(campaign, mission, battle));
+    expect(nextMission(campaign)?.id).toBe('road');
+  });
+
+  it('pays for salvage and stars, and only once', () => {
+    const { mission, battle } = won('landfall', { salvage: 1, crates: 1 });
+    const first = finish(newCampaign('steady'), mission, battle);
+    expect(first.reward).toMatchObject({ stars: 3, salvage: 5 });
+    expect(finish(first.campaign, mission, battle).reward.salvage).toBe(0);
+  });
+
+  it('pays the missing stars when a mission is played again', () => {
+    const poor = won('landfall', { fallen: ['rook'] });
+    const first = finish(newCampaign('steady'), poor.mission, poor.battle);
+    expect(first.reward).toMatchObject({ stars: 1, salvage: 2 });
+    const good = won('landfall', { salvage: 1, crates: 1 });
+    expect(finish(first.campaign, good.mission, good.battle).reward).toMatchObject({ stars: 3, salvage: 2 });
+  });
+
+  it('brings new people in and lets the wounded come back with half their health', () => {
+    const { mission, battle } = won('infirmary');
+    battle.units = battle.units.filter((unit) => unit.kind !== 'mara');
+    const { campaign, reward } = finish(newCampaign('steady'), mission, battle);
+    expect(reward.joined).toBe('juno');
+    expect(campaign.crew.juno).toBeDefined();
+    expect(campaign.crew.mara!.hp).toBe(4);
+  });
+
+  it('sells every upgrade once, and each one changes something', () => {
+    let campaign = { ...newCampaign('steady'), salvage: 999 };
+    for (const kind of ['juno', 'hessel'] as const) campaign.crew[kind] = { hp: 6, upgrades: [] };
+    for (const { id, who } of UPGRADES) {
+      const before = fighter(campaign, who);
+      campaign = buy(campaign, id);
+      expect(fighter(campaign, who), id).not.toEqual(before);
+      expect(buy(campaign, id)).toBe(campaign);
+    }
+  });
+
+  it('does not sell on credit', () => {
+    const campaign = { ...newCampaign('steady'), salvage: 2 };
+    expect(buy(campaign, 'mara-anchor')).toBe(campaign);
+    campaign.crew.mara!.hp = 1;
+    expect(treat(campaign, 'mara')).toMatchObject({ salvage: 1, crew: { mara: { hp: maxHp(campaign, 'mara') } } });
+  });
+});
+
+describe('a saved game', () => {
+  const box = (text: string | null) => ({ getItem: () => text });
+
+  it('comes back as it was', () => {
+    let text = '';
+    const campaign = { ...newCampaign('grim'), salvage: 7, stars: { landfall: 3 } };
+    save({ campaign, settings: { ...DEFAULTS, music: false } }, { setItem: (_, value) => (text = value) });
+    expect(load(box(text))).toEqual({ campaign, settings: { ...DEFAULTS, music: false } });
+  });
+
+  it.each([null, '', '{', '[]', '{"campaign":{"crew":{}}}', '{"campaign":{"difficulty":"steady","salvage":-1,"stars":{},"crew":{"mara":{},"rook":{}}}}', '{"settings":{"quality":"ultra"}}'])('survives %s', (text) => {
+    expect(load(box(text))).toEqual({ campaign: null, settings: DEFAULTS });
+  });
+
+  it('keeps going when storage is closed', () => {
+    const closed = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('full'); } };
+    expect(load(closed).campaign).toBeNull();
+    expect(() => save({ campaign: null, settings: DEFAULTS }, closed)).not.toThrow();
+  });
+
+  it('still makes a crew for every mission', () => {
+    const { campaign } = load(box('{"campaign":{"difficulty":"steady","salvage":3,"stars":{"landfall":2},"crew":{"mara":{"hp":"x","upgrades":[1,"gone","mara-hook"]},"rook":{}}}}'));
+    expect(crewFor(campaign!, MISSIONS[1]!)).toHaveLength(2);
+  });
+});

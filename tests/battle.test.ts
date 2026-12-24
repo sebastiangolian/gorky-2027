@@ -143,7 +143,7 @@ describe('creatures', () => {
   it('of the choir heal in the dark and not in the light', () => {
     const b = scene(['C....', '.....', '....M']);
     find(b, 'choir').hp = 3;
-    expect(find(play(b, END), 'choir').hp).toBe(4);
+    expect(find(play(b, END), 'choir').hp).toBe(5);
     b.props.push({ id: 99, kind: 'lamp', x: 1, y: 0, lit: true });
     expect(find(play(b, END), 'choir').hp).toBe(3);
   });

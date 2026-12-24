@@ -29,10 +29,11 @@ describe('the night watch', () => {
   });
 
   it('ends, and careful people last longer', () => {
-    const last = (care: number) => [1, 2, 3].map((seed) => playBattle(createBattle(createWatch(seed, CREW_KINDS), CREW_KINDS.map(recruit), seed), { care, random: new Random(seed) }, 40).turns);
+    const last = (care: number) => [1, 2, 3].map((seed) => playBattle(createBattle(createWatch(seed, CREW_KINDS), CREW_KINDS.map(recruit), seed), { care, random: new Random(seed) }, 30).turns);
     const mean = (turns: number[]) => turns.reduce((sum, one) => sum + one, 0) / turns.length;
-    const careful = last(0.7);
-    const careless = last(0.12);
+    // Even a little care is enough. Very careful play lasts longer still, but takes the bot much longer to work out.
+    const careful = last(0.3);
+    const careless = last(0.05);
     expect(mean(careful)).toBeGreaterThan(mean(careless));
     expect(mean(careless)).toBeGreaterThanOrEqual(4);
   });

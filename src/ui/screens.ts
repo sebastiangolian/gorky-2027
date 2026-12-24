@@ -103,7 +103,7 @@ export class Screens {
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText}</small><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every crate'}</small><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
     describe(next ?? MISSIONS.at(-1)!);
@@ -229,14 +229,17 @@ export class Screens {
       <h2>How to play</h2>
       <dl>
         <dt>Each turn</dt><dd>Everyone can move once and act once, in any order. Then the creatures do what they showed.</dd>
-        <dt>Red cells</dt><dd>These will be hit. Move away, or push the creature so that it hits something else.</dd>
-        <dt>Light</dt><dd>In the dark creatures have a hard crust (½) and take half damage. Lamps, flares, fire and your own lanterns break it.</dd>
+        <dt>Red cells</dt><dd>These will be hit. <span class="mark" style="background:#ff6a50;color:#1c0905">2</span> above a creature is how hard it hits, <span class="mark" style="background:#fff;color:#a51f0c">−2</span> above a person what they would lose, <span class="mark" style="background:#8df0a4;color:#0b3316">−2</span> a creature hit by its own side. Move away, or push the creature.</dd>
+        <dt>Portraits</dt><dd>The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.</dd>
+        <dt>Taking back</dt><dd>The arrow undoes steps. The clock takes back a whole turn, as often as its number says.</dd>
+        <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it.</dd>
         <dt>Push and pull</dt><dd>Water drowns creatures. Salt spikes deal 2. A collision costs both sides 1.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
         <dt>Purple rings</dt><dd>Something comes up here. Stand on it to keep it down.</dd>
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt class="keys">Keyboard</dt><dd class="keys">1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.</dd>
-        <dt>Crates</dt><dd>Salvage for the camp, and one spent use back for every skill.</dd>
+        <dt>Crates</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>
+        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every crate.</dd>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });
   }

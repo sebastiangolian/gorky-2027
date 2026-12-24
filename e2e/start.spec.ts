@@ -25,7 +25,10 @@ test('a turn is played with one finger', async ({ page }) => {
   await page.getByRole('button', { name: 'End turn' }).tap();
   await settled(page);
   await expect(page.locator('.goal')).toContainText('Turn 2');
+  // The clock is rare, so it asks.
   await page.getByRole('button', { name: 'Take back a turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('Back to the start of turn 1?');
+  await page.getByRole('button', { name: 'Go back' }).tap();
   await expect(page.locator('.goal')).toContainText('Turn 1');
   expect(errors).toEqual([]);
 });
@@ -66,6 +69,21 @@ test('salvage is spent in the camp', async ({ page }) => {
   await page.getByRole('button', { name: 'Get Long hook' }).tap();
   await expect(page.getByRole('button', { name: 'Has Long hook' })).toBeDisabled();
   await expect(page.locator('.purse')).toContainText('5');
+});
+
+test('the board gives way when a long text makes the panel higher', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, veteran());
+  await go(page, 'The Cisterns');
+  // Letters are wider or larger on some phones than on others.
+  await page.addStyleTag({ content: '.hint p { font-size: 20px; }' });
+  await expect(page.locator('.hint')).toContainText('New: ');
+  await page.evaluate(() => window.app.play!.refresh());
+  const { panel, corner } = await page.evaluate(() => {
+    const play = window.app.play!;
+    return { panel: document.querySelector('.panel')!.getBoundingClientRect().top, corner: play.screen({ x: 0, y: play.battle.h - 1 }).y };
+  });
+  expect(corner).toBeLessThan(panel);
 });
 
 for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on its side', 740, 360], ['a computer', 1280, 800]] as const) {
@@ -153,8 +171,6 @@ test('a battle goes on after the page was closed', async ({ page }) => {
 test('a new creature is introduced once', async ({ page }) => {
   await open(page, veteran());
   await go(page, 'The Causeway');
-  await page.getByRole('button', { name: 'End turn' }).tap();
-  await settled(page);
   await expect(page.locator('.hint')).toContainText('New: Hullback.');
   await page.getByRole('button', { name: 'End turn' }).tap();
   await settled(page);
@@ -299,4 +315,31 @@ test('a finger on the head of a creature means the creature, not the cell behind
     return missed;
   });
   expect(wrong).toEqual([]);
+});
+
+test('things are explained once, when they first appear', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  const hint = page.locator('.hint');
+  await expect(hint).toContainText('Tap a blue cell to walk');
+  await tapCell(page, 1, 6);
+  await settled(page);
+  await expect(hint).not.toContainText('Tap a blue cell to walk.');
+  const learned = () => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned as string[]);
+  expect(await learned()).toContain('walk');
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await settled(page);
+  await tapCell(page, 1, 5);
+  await settled(page);
+  const all = await learned();
+  expect(new Set(all).size).toBe(all.length);
+  expect(all).toContain('crate');
+});
+
+test('a tap on the ground says what is there', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Boiler House');
+  const place = await page.evaluate(() => window.app.play!.battle.props.find(({ kind }) => kind === 'barrel')!);
+  await tapCell(page, place.x, place.y);
+  await expect(page.locator('.hint')).toContainText('Barrel.');
 });

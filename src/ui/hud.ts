@@ -182,10 +182,11 @@ export class Hud {
         ? `<span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span>`
         : `<span class="pips">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
-      if (coming?.dies) news = `<b class="${coming.threat ? 'threat' : 'kill'}">${ICONS.skull}</b>`;
-      else if (coming && coming.loss > 0) news = `<b class="${coming.threat ? 'threat' : 'loss'}">−${coming.loss}</b>`;
+      const kind = !coming?.threat ? 'loss' : unit.side === 'foe' ? 'own' : 'threat';
+      if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
+      else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
-      const plans = unit.side === 'foe' && hits > 0 && !news ? `<b class="plan">${hits}</b>` : '';
+      const plans = unit.side === 'foe' && hits > 0 && (!news || coming?.threat) ? `<b class="plan">${hits}</b>` : '';
       const dark = unit.side === 'foe' && !view.lit ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
       const html = `<span class="signs">${news}${plans}${dark}</span>${bar}`;
       if (html !== label.html) {

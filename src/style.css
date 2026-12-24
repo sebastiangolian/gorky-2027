@@ -96,6 +96,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs .dark { background: #1c3a4a; color: var(--cold); }
 .signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
 .signs .threat { background: #fff; color: #a51f0c; }
+.signs .own { background: #8df0a4; color: #0b3316; }
 .signs .heal { background: var(--green); }
 @keyframes pulse { to { transform: scale(1.18); } }
 .label.marked .pips, .label.marked .long { outline: 2px solid var(--amber); }
@@ -252,3 +253,5 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 }
 @media (prefers-reduced-motion: reduce) { .spot.next span { animation: none; } }
 @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
+.screens.open.help { background: rgb(5 15 21 / 95%); }
+dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 5px; font: 800 13px/18px system-ui; text-align: center; }

@@ -160,7 +160,7 @@ class Turn {
         return;
       }
       this.relight();
-      if (kind === 'spikes' && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE);
+      if (kind === 'spikes' && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE, true);
       if (unit.side === 'crew' && unit.hp > 0) this.open(unit);
     }
   }

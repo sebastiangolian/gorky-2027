@@ -34,7 +34,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   }
   if (!crew.mara || !crew.rook) return null;
   const stars = Object.fromEntries(Object.entries(value.stars).filter((entry): entry is [string, number] => count(entry[1]) && entry[1] <= 3));
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [] };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [] };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = localStorage): Saved => {

@@ -53,7 +53,7 @@ const attacks = {
   anchor: { name: 'Anchor swing', text: 'Hits everything around you and pushes 1.', shape: 'around', range: 1, damage: 2, push: 1, charges: 1 },
   // Rook
   rivet: { name: 'Rivet gun', text: 'Hits the first target in a line.', shape: 'line', range: 4, damage: 2 },
-  arc: { name: 'Arc welder', text: 'A heavy hit. Runs through brine to everyone in the pool.', shape: 'touch', range: 1, damage: 4, shock: true, charges: 3 },
+  arc: { name: 'Arc welder', text: 'A heavy hit. Runs through brine to everyone in the pool.', shape: 'touch', range: 1, damage: 3, shock: true, charges: 3 },
   worklamp: { name: 'Work lamp', text: 'Puts up a lamp on an empty cell next to you.', shape: 'touch', range: 1, damage: 0, lamp: true, charges: 2 },
   // Juno
   knife: { name: 'Dive knife', text: 'A quick cut at the next cell.', shape: 'touch', range: 1, damage: 2 },

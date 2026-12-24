@@ -1,0 +1,34 @@
+import { defineConfig } from '@playwright/test';
+
+const port = Number(process.env.E2E_PORT ?? 4327);
+
+export default defineConfig({
+  testDir: 'e2e',
+  outputDir: process.env.E2E_OUT ?? 'test-results',
+  timeout: 90_000,
+  // Without a graphics card the game runs in slow motion.
+  expect: { timeout: process.env.CI ? 25_000 : 8_000 },
+  fullyParallel: true,
+  workers: 3,
+  retries: process.env.CI ? 1 : 0,
+  reporter: [['list']],
+  use: {
+    baseURL: `http://localhost:${port}`,
+    // A phone held upright is the main way to play.
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    actionTimeout: process.env.CI ? 25_000 : 8_000,
+    screenshot: 'only-on-failure',
+    launchOptions: {
+      args: process.env.CI
+        ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+        : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+    },
+  },
+  webServer: {
+    command: `npx vite preview --port ${port} --strictPort`,
+    port,
+    reuseExistingServer: false,
+  },
+});

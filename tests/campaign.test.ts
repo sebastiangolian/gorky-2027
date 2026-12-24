@@ -3,7 +3,7 @@ import { buy, crewFor, fighter, finish, isOpen, maxHp, newCampaign, nextMission,
 import { MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { distances, terrain } from '../src/game/board';
-import { DEFAULTS, load, save } from '../src/store';
+import { DEFAULTS, load, loadBattle, save, saveBattle } from '../src/store';
 
 describe.each(MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
@@ -118,5 +118,28 @@ describe('a saved game', () => {
   it('still makes a crew for every mission', () => {
     const { campaign } = load(box('{"campaign":{"difficulty":"steady","salvage":3,"stars":{"landfall":2},"crew":{"mara":{"hp":"x","upgrades":[1,"gone","mara-hook"]},"rook":{}}}}'));
     expect(crewFor(campaign!, MISSIONS[1]!)).toHaveLength(2);
+  });
+});
+
+describe('an interrupted battle', () => {
+  const box = (text: string | null) => ({ getItem: () => text });
+  const kept = () => {
+    let text = '';
+    const mission = MISSIONS[3]!;
+    const battle = createBattle(mission, mission.crew.map(recruit), 1);
+    saveBattle({ mission: mission.id, theme: mission.theme, battle, rewinds: 1 }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
+    return { text, battle };
+  };
+
+  it('comes back exactly as it was', () => {
+    const { text, battle } = kept();
+    expect(loadBattle(box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle });
+  });
+
+  it('is left out when it is old, over or damaged', () => {
+    const { text } = kept();
+    for (const bad of [null, '{', '{}', text.replace('"version":1', '"version":0'), text.replace('"result":"playing"', '"result":"won"'), text.replace('"w":7', '"w":9'), text.replace(/"units":\[.*\],"props"/, '"units":[],"props"')]) {
+      expect(loadBattle(box(bad))).toBeNull();
+    }
   });
 });

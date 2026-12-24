@@ -1,5 +1,6 @@
 import type { Campaign } from './game/campaign';
 import { CREW, CREW_KINDS } from './game/kinds';
+import type { Battle } from './game/state';
 
 export interface Settings {
   sound: boolean;
@@ -60,5 +61,40 @@ export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = localStor
     storage.setItem(KEY, JSON.stringify(saved));
   } catch {
     // Private windows may refuse. The game goes on without saving.
+  }
+};
+
+/** A battle that was going on when the page went away. */
+export interface Interrupted {
+  /** Goes up when the rules change so much that older battles make no sense. */
+  version: number;
+  /** The mission, or null for a night watch. */
+  mission: string | null;
+  theme: string;
+  battle: Battle;
+  rewinds: number;
+}
+
+const BATTLE_KEY = 'saltlight-battle';
+export const BATTLE_VERSION = 1;
+
+export const loadBattle = (storage: Pick<Storage, 'getItem'> = localStorage): Interrupted | null => {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(BATTLE_KEY) ?? 'null');
+    if (!isRecord(value) || value.version !== BATTLE_VERSION || !isRecord(value.battle) || !count(value.rewinds)) return null;
+    const { battle } = value as unknown as Interrupted;
+    const whole = battle.result === 'playing' && battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length && battle.units.some((unit) => unit.side === 'crew');
+    return whole ? (value as unknown as Interrupted) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const saveBattle = (battle: Omit<Interrupted, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = localStorage): void => {
+  try {
+    if (battle) storage.setItem(BATTLE_KEY, JSON.stringify({ version: BATTLE_VERSION, ...battle }));
+    else storage.removeItem(BATTLE_KEY);
+  } catch {
+    // Without storage an interrupted battle is lost, as before.
   }
 };

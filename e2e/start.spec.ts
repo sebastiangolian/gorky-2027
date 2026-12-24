@@ -119,3 +119,24 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Best: 5 turns');
   expect(errors).toEqual([]);
 });
+
+test('a battle goes on after the page was closed', async ({ page }) => {
+  const errors = watch(page);
+  await open(page);
+  await newGame(page);
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await settled(page);
+  const before = await page.evaluate(() => JSON.stringify(window.app.play!.battle));
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('Landfall, turn 2');
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(before);
+
+  // Leaving on purpose gives it up.
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
+  expect(errors).toEqual([]);
+});

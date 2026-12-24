@@ -20,6 +20,8 @@ export interface PlayOptions {
   tips?: Partial<Record<number, string>>;
   onPause: () => void;
   onEnd: (battle: Battle) => void;
+  /** Called after everything that changes the battle, so that it can be kept. */
+  onChange: (battle: Battle, rewinds: number) => void;
 }
 
 /** One mission as the player sees it: taps go in, commands go to the rules, events go to the view. */
@@ -243,6 +245,7 @@ export class Play {
 
   private restore(battle: Battle): void {
     this.battle = battle;
+    this.options.onChange(battle, this.rewinds);
     this.view.show(battle);
     this.attack = null;
     this.pending = null;
@@ -362,6 +365,8 @@ export class Play {
     if (command.do === 'move') this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;
+    // Kept before the animation, so that closing the page does not undo a turn.
+    this.options.onChange(battle, this.rewinds);
     this.busy = true;
     this.attack = null;
     this.pending = null;

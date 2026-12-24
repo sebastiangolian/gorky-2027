@@ -1,3 +1,4 @@
+import { Sound } from './audio/sound';
 import { crewFor, finish, newCampaign, nextMission, type Campaign } from './game/campaign';
 import { floodRow } from './game/battle';
 import { MISSIONS, type Mission } from './game/missions';
@@ -15,6 +16,7 @@ const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 
 export class App {
   play: Play | null = null;
+  private readonly audio = new Sound();
   private campaign: Campaign | null;
   private settings: Settings;
   private readonly stage: Stage;
@@ -32,7 +34,8 @@ export class App {
     root.append(canvas);
     takePortraits();
     this.stage = new Stage(canvas, this.settings.quality);
-    this.screens = new Screens(root, this.sound);
+    this.audio.set(this.settings.sound, this.settings.music);
+    this.screens = new Screens(root, this.audio.play);
     window.addEventListener('resize', this.resize);
     canvas.addEventListener('pointerup', (event) => {
       if (event.isPrimary && !this.paused) this.play?.tap(event.clientX, event.clientY);
@@ -47,7 +50,12 @@ export class App {
     requestAnimationFrame(this.frame);
   }
 
-  private readonly sound = (_name: string): void => undefined;
+  /** Sound, and a short buzz for the things that hurt. */
+  private readonly noise = (name: string): void => {
+    this.audio.play(name);
+    const buzz = { ouch: 45, down: [60, 40, 90], boom: 60, bump: 20 }[name];
+    if (buzz && this.settings.sound && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(buzz);
+  };
 
   private readonly resize = (): void => {
     const { innerWidth: w, innerHeight: h } = window;
@@ -77,6 +85,7 @@ export class App {
   private change(settings: Settings): void {
     this.settings = settings;
     this.stage.quality = settings.quality;
+    this.audio.set(settings.sound, settings.music);
     this.keep();
   }
 
@@ -85,6 +94,7 @@ export class App {
     this.play?.dispose();
     this.play = null;
     this.paused = false;
+    this.audio.place(this.campaign && !nextMission(this.campaign) ? 'dawn' : 'shore');
     if (!this.scenery) {
       const battle = createBattle({ map: ['~~...~~', '~.#..L~', '~..MR.~', '~L.....', '~...#.~', '~~...~~'], goal: { kind: 'clear' } }, [recruit('mara'), recruit('rook')], 3);
       battle.units.forEach((unit, i) => (unit.facing = i === 0 ? 1 : 2));
@@ -129,9 +139,10 @@ export class App {
     this.scenery = null;
     this.paused = false;
     this.screens.close();
+    this.audio.place(mission.goal.kind === 'hunt' && mission.goal.foe !== 'bloom' ? 'boss' : 'danger');
     const battle = createBattle(mission, crewFor(campaign, mission), MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
     this.play = new Play(this.stage, this.root, {
-      battle, theme: mission.theme, goalText: mission.goalText, rewinds: REWINDS[campaign.difficulty], sound: this.sound, tips: mission.tips,
+      battle, theme: mission.theme, goalText: mission.goalText, rewinds: REWINDS[campaign.difficulty], sound: this.noise, tips: mission.tips,
       onPause: () => this.pause(mission),
       onEnd: (after) => this.end(mission, after),
     });
@@ -153,6 +164,8 @@ export class App {
   }
 
   private end(mission: Mission, battle: Battle): void {
+    this.audio.play(battle.result);
+    this.audio.place(battle.result === 'lost' ? 'shore' : 'dawn');
     if (battle.result === 'lost') {
       this.screens.lost(floodRow(battle) !== null ? 'The sea was faster.' : 'Nobody is left standing.', { again: () => this.start(mission), back: () => this.chart() });
       return;

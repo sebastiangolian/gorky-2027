@@ -2,15 +2,62 @@
 
 A turn-based tactical survival horror game for the browser, made for phones first.
 
-The lighthouse on Varn Skerry has gone out. The crew of the salvage tug *Petrel* goes ashore to
-find out why, and meets what the salt has made of the sea.
+The lighthouse on Varn Skerry has gone out. The crew of the salvage tug *Petrel* goes ashore to find
+out why, and meets what the salt has made of the sea. In the dark the creatures wear a hard crust.
+Bring light, and it breaks.
 
-An original game with its own world, characters, art and music. Work in progress.
+| | | | |
+|---|---|---|---|
+| ![Title](docs/pictures/title.jpg) | ![Beams of The Choir cross the board](docs/pictures/battle.jpg) | ![The Undertow, wrapped around the great lamp](docs/pictures/boss.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
+
+An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
+
+## How to play
+
+Each turn everybody can move once and act once, in any order. Then the creatures do exactly what
+they showed: red cells will be hit, and the number above a person is the health they would lose.
+
+- **Tap** a person, then a blue cell to walk or a creature to attack. The first tap shows what will happen, the second one does it.
+- **Light** decides damage. A creature marked ½ stands in the dark and takes half. Lamps, flares, fire and the lanterns of the crew light the cells around them.
+- **Push and pull.** Water drowns creatures, spikes hurt, and a pushed creature takes its attack along, so it can hit its own.
+- **Brine** carries the arc welder to everyone in the pool. Barrels explode in chains.
+- **Purple rings** show where something comes up. Stand there to keep it down.
+- Moves can be undone. One whole turn in a mission can be taken back.
+
+Twelve missions, three bosses, 16 upgrades, three difficulties, and an endless night watch after the first
+boss. The game saves itself after every move, can be put on the home screen and then works offline.
+
+On a computer: mouse, or `1`–`4` people, `Q` `W` `E` attacks, `Enter` confirm or end the turn, `U` undo, `Esc` back or pause.
+
+## How it is made
+
+TypeScript and [Three.js](https://threejs.org/), without a game engine, downloaded art or recordings.
+
+| Folder | What is in it |
+|---|---|
+| `src/core` | Cells, directions, seeded random numbers |
+| `src/game` | The rules, missions and campaign. No screen, no Three.js |
+| `src/render` | The scene. Figures are built and animated in code |
+| `src/audio` | Synthesiser: effects and music that writes itself |
+| `src/ui` | Display, pages and icons in HTML and CSS |
+| `src/play.ts` | Turns taps into commands, and events into animations |
+| `tests` | Tests of the rules, and a bot that plays |
+| `e2e` | Browser tests on phone screens |
+
+The rules take a battle and a command and return a new battle and a list of events. Nothing is changed in
+place, so the preview of an attack is the attack itself on a copy, and undo is the battle from before. The
+light on the ground is worked out from the same lamps as the damage: what looks lit is lit.
+
+## Development
 
 ```sh
 npm install
-npm run dev
+npm run dev      # add -- --host to open it on a phone in the same network
 npm test
 npm run build
-npm run e2e
+npm run e2e      # needs the build and `npx playwright install chromium`
+npx vite-node scripts/measure.ts 5 choir   # how players of different care do in a mission
 ```
+
+A pull request runs all tests. When GitHub Pages is on (Settings > Pages > Source: GitHub Actions), a merge
+to `main` publishes the game.

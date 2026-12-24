@@ -8,11 +8,13 @@ import type { Marks, Theme } from './render/board';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
 import { BattleView } from './render/view';
+import type { Weather } from './render/weather';
 import { Hud, type Forecast, type HudState } from './ui/hud';
 
 export interface PlayOptions {
   battle: Battle;
   theme: Theme;
+  weather?: Weather | undefined;
   goalText: string;
   rewinds: number;
   sound: (name: string) => void;
@@ -72,7 +74,7 @@ export class Play {
     this.view = new BattleView(stage, this.battle, options.theme, {
       sound: options.sound,
       float: (place, text, kind) => this.hud.float(place, stage, text, kind),
-    });
+    }, options.weather);
     this.selected = this.crew()[0]?.id ?? null;
     const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
     if (boss && this.battle.turn === 1) void this.meet(boss);
@@ -492,6 +494,7 @@ export class Play {
       this.hud.announce(`Turn ${battle.turn}`, 'ours');
       this.selected = this.crew()[0]?.id ?? null;
       this.introduce();
+      if ([...this.foresee().values()].some(({ dies }) => dies)) this.options.sound('heart');
     } else if (this.unit?.acted ?? true) {
       // Go on to whoever still has something to do.
       this.selected = (this.unit && !this.unit.moved ? this.unit : this.crew().find((unit) => !unit.acted) ?? this.unit ?? this.crew()[0])?.id ?? null;

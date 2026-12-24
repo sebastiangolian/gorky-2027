@@ -1,4 +1,5 @@
 import type { Theme } from '../render/board';
+import type { Weather } from '../render/weather';
 import type { CrewKind } from './kinds';
 import type { MissionMap } from './setup';
 
@@ -8,6 +9,7 @@ export interface Mission extends MissionMap {
   id: string;
   name: string;
   theme: Theme;
+  weather?: Weather;
   /** What the player has to do, in a few words. */
   goalText: string;
   crew: readonly CrewKind[];
@@ -55,7 +57,7 @@ export const MISSIONS: readonly Mission[] = [
     },
   },
   {
-    id: 'road', name: 'The Salt Road', theme: 'town', goalText: 'Get everyone to the gate', crew: ['mara', 'rook'], spot: [38, 80],
+    id: 'road', name: 'The Salt Road', theme: 'town', weather: 'rain', goalText: 'Get everyone to the gate', crew: ['mara', 'rook'], spot: [38, 80],
     goal: { kind: 'exit' }, waves: { 1: ['shuck'], 2: ['shuck'], 3: ['wheeze'], 4: ['shuck'] },
     map: [
       '##EEE##',
@@ -129,7 +131,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Stand next to a dark lamp and tap it to light it. That takes the action of the turn.', 2: 'Red barrels blow up when they are hit. So do whole rows of them.' },
   },
   {
-    id: 'toll', name: 'The Drowned Chapel', theme: 'chapel', goalText: 'Break The Toll', crew: ['mara', 'rook', 'juno'], spot: [66, 55],
+    id: 'toll', name: 'The Drowned Chapel', theme: 'chapel', weather: 'rain', goalText: 'Break The Toll', crew: ['mara', 'rook', 'juno'], spot: [66, 55],
     goal: { kind: 'hunt', foe: 'toll' }, waves: { 2: ['wheeze'], 4: ['wickeater', 'wheeze'] },
     map: [
       '#~~~~~#',
@@ -195,7 +197,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Blooms never stop calling. Leave the small ones and go for the source.' },
   },
   {
-    id: 'cottage', name: "The Keeper's Cottage", theme: 'town', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
+    id: 'cottage', name: "The Keeper's Cottage", theme: 'town', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['drudge'], 4: ['wheeze', 'burr'] },
     map: [
       '#..a..#',
@@ -270,7 +272,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'The lowest row goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
   },
   {
-    id: 'causeway', name: 'The Causeway', theme: 'pier', goalText: 'Clear the way to the tower', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
+    id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Clear the way to the tower', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
     goal: { kind: 'clear' }, waves: { 2: ['angler', 'burr'], 3: ['drudge', 'shuck'], 4: ['hullback'] },
     map: [
       '~~.*.~~',
@@ -293,7 +295,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Hullbacks cannot be pushed. They can be made to ram each other.' },
   },
   {
-    id: 'lamp', name: 'The Great Lamp', theme: 'tower', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8],
+    id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8],
     goal: { kind: 'hunt', foe: 'undertow' }, waves: { 2: ['wheeze'], 4: ['wickeater', 'drudge'], 6: ['wickeater', 'angler'] },
     map: [
       '~~~~~~~',
@@ -347,7 +349,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     tips: { 1: 'You win when every crate is open. Split up, but not too far.' },
   },
   {
-    id: 'office', name: 'The Harbour Office', theme: 'pier', goalText: 'Open all three crates', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
+    id: 'office', name: 'The Harbour Office', theme: 'pier', weather: 'rain', goalText: 'Open all three crates', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
     goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['shuck', 'wheeze'], 4: ['burr', 'shuck'] },
     map: [
       '~$...$~',

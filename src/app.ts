@@ -284,7 +284,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips'>, { mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather'>, { mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.clear();
     this.paused = false;
@@ -293,7 +293,7 @@ export class App {
     const kind: BattleKind = mission === null ? 'watch' : 'mission';
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
-      battle, theme: place.theme, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
+      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
       met: this.campaign!.met, onPause: () => this.pause(again), onDecided, onEnd,
       onChange: (now, left) => {
         keep(now, left);

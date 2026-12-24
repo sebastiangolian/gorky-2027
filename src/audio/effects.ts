@@ -105,7 +105,7 @@ export const EFFECTS: Record<string, Effect> = {
   'use-anchor': all(hiss({ from: 300, to: 1300, long: 0.3, loud: 0.2, attack: 0.12 }), ...[0.05, 0.1, 0.15].map((after) => tone({ from: 1250, long: 0.05, loud: 0.05, after, kind: 'square' }))),
   'use-harpoon': all(tone({ from: 700, to: 140, long: 0.13, loud: 0.2, kind: 'sawtooth', after: 0.16 }), hiss({ from: 3000, to: 1200, long: 0.3, loud: 0.1, after: 0.18 })),
   'use-lure': tone({ from: 340, to: 760, long: 0.45, loud: 0.14, attack: 0.1 }),
-  'use-rivet': all(hiss({ from: 2200, to: 300, long: 0.13, loud: 0.5, sharp: 0.5, after: 0.17 }), tone({ from: 240, to: 60, long: 0.12, loud: 0.4, after: 0.17, kind: 'square' })),
+  'use-rivet': all(hiss({ from: 2200, to: 300, long: 0.13, loud: 0.34, sharp: 0.5, after: 0.17 }), tone({ from: 240, to: 60, long: 0.12, loud: 0.4, after: 0.17, kind: 'square' })),
   'use-arc': all(...[0.15, 0.2, 0.24, 0.31, 0.36, 0.42].map((after, i) => hiss({ from: 4200 - i * 300, long: 0.045, loud: 0.3, sharp: 2, after })), tone({ from: 100, long: 0.35, loud: 0.12, kind: 'sawtooth', after: 0.15 })),
   'use-worklamp': tone({ from: 260, to: 200, long: 0.08, loud: 0.2, kind: 'triangle' }),
   'use-flare': all(hiss({ from: 900, to: 4200, long: 0.5, loud: 0.16, attack: 0.05 }), hiss({ from: 1600, to: 500, long: 0.4, loud: 0.24, after: 0.5 })),

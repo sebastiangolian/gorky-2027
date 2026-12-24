@@ -274,7 +274,7 @@ export class BattleView {
           this.root.add(view.root);
         }
         view.set(event.prop.lit);
-        signals.sound(event.prop.lit ? 'lamp' : 'snuffed');
+        signals.sound(event.prop.kind === 'crate' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
         const at = new Vector3(event.prop.x, 0.8, event.prop.y);
         if (event.prop.lit) effects.spark({ at, color: 0xffc866, count: 14, size: 0.16, speed: 0.8, up: 1.2 });
         else effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });

@@ -1,8 +1,11 @@
 import { Sound } from './audio/sound';
-import { crewFor, finish, newCampaign, nextMission, type Campaign } from './game/campaign';
+import type { Mood } from './audio/music';
+import { crewFor, fighter, finish, maxHp, newCampaign, nextMission, type Campaign } from './game/campaign';
 import { floodRow } from './game/battle';
+import { CREW_KINDS } from './game/kinds';
 import { MISSIONS, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
+import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { Play } from './play';
 import { shared } from './render/materials';
@@ -115,6 +118,7 @@ export class App {
         },
         back: () => this.title(),
       }),
+      watch: () => this.watch(),
       settings: () => this.screens.settings(this.settings, { change: (settings) => this.change(settings), back: () => this.title() }),
     });
   }
@@ -134,22 +138,41 @@ export class App {
 
   start(mission: Mission): void {
     const campaign = this.campaign!;
+    const battle = createBattle(mission, crewFor(campaign, mission), MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
+    this.fight(battle, mission, mission.goal.kind === 'hunt' && mission.goal.foe !== 'bloom' ? 'boss' : 'danger', () => this.start(mission), (after) => this.end(mission, after));
+  }
+
+  /** Holds out in a random place for as long as possible, with everybody rested. */
+  watch(seed = Date.now() % 1_000_000): void {
+    const campaign = this.campaign!;
+    const kinds = CREW_KINDS.filter((kind) => campaign.crew[kind]);
+    const place = createWatch(seed, kinds);
+    const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
+    const battle = createBattle(place, crew, seed, campaign.difficulty === 'grim');
+    this.fight(battle, { theme: place.theme, goalText: 'Hold as long as you can' }, 'danger', () => this.watch(), (after) => {
+      const turns = after.turn - 1;
+      const best = turns > campaign.watch;
+      if (best) this.keep({ ...campaign, watch: turns });
+      this.audio.play('lost');
+      this.screens.watched(turns, best, { again: () => this.watch(), back: () => this.title() });
+    });
+  }
+
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips'>, mood: Mood, again: () => void, onEnd: (battle: Battle) => void): void {
     this.play?.dispose();
     this.scenery?.dispose();
     this.scenery = null;
     this.paused = false;
     this.screens.close();
-    this.audio.place(mission.goal.kind === 'hunt' && mission.goal.foe !== 'bloom' ? 'boss' : 'danger');
-    const battle = createBattle(mission, crewFor(campaign, mission), MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
+    this.audio.place(mood);
     this.play = new Play(this.stage, this.root, {
-      battle, theme: mission.theme, goalText: mission.goalText, rewinds: REWINDS[campaign.difficulty], sound: this.noise, tips: mission.tips,
-      onPause: () => this.pause(mission),
-      onEnd: (after) => this.end(mission, after),
+      battle, theme: place.theme, goalText: place.goalText, rewinds: REWINDS[this.campaign!.difficulty], sound: this.noise, tips: place.tips,
+      onPause: () => this.pause(again), onEnd,
     });
     this.resize();
   }
 
-  private pause(mission: Mission): void {
+  private pause(again: () => void): void {
     this.paused = true;
     this.screens.pause(this.settings, {
       go: () => {
@@ -157,8 +180,8 @@ export class App {
         this.screens.close();
         this.resize();
       },
-      again: () => this.start(mission),
-      leave: () => this.chart(),
+      again,
+      leave: () => (this.play?.battle.goal.kind === 'watch' ? this.title() : this.chart()),
       change: (settings) => this.change(settings),
     });
   }

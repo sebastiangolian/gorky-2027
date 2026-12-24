@@ -49,7 +49,7 @@ vec3 lampLight(vec3 at, vec3 n) {
     vec3 d = uLantern[i].xyz - at;
     float far = length(d);
     float fall = max(0.0, 1.0 - far / 1.95);
-    sum += uGlow * uLantern[i].w * uFlicker * fall * fall * 1.7 * (0.35 + 0.75 * max(dot(n, d / max(far, 0.001)), 0.0));
+    sum += uGlow * uLantern[i].w * uFlicker * fall * fall * 2.5 * (0.35 + 0.75 * max(dot(n, d / max(far, 0.001)), 0.0));
   }
   vec3 f = uFlash.xyz - at;
   float reach = max(0.0, 1.0 - length(f) / 5.0);

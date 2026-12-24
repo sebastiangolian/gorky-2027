@@ -36,6 +36,7 @@ export class App {
   constructor(private readonly root: HTMLElement) {
     ({ campaign: this.campaign, settings: this.settings } = load());
     const canvas = document.createElement('canvas');
+    canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'The board');
     root.append(canvas);
     takePortraits();

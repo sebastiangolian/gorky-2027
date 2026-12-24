@@ -29,7 +29,7 @@ export class Screens {
 
   private show(name: string, html: string, actions: Record<string, unknown>): HTMLElement {
     this.root.className = `screens open ${name}`;
-    this.root.innerHTML = `<main class="page">${html}</main>`;
+    this.root.innerHTML = `<section class="page">${html}</section>`;
     const page = this.root.firstElementChild as HTMLElement;
     page.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
@@ -85,11 +85,11 @@ export class Screens {
         ${MISSIONS.map((mission, i) => {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
-          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span></button>`;
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${i + 1}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span></button>`;
         }).join('')}
       </div></div>
       <section class="card about" aria-live="polite"></section>
-      <button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>There is something to spend salvage on</small>' : ''}</button>`, {
+      <button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button>`, {
       ...actions,
       pick: (id: string) => describe(MISSIONS.find((mission) => mission.id === id)!),
       play: (id: string) => actions.play(MISSIONS.find((mission) => mission.id === id)!),
@@ -98,7 +98,7 @@ export class Screens {
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText}</small><span class="stars" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText}</small><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
     describe(next ?? MISSIONS.at(-1)!);
@@ -146,7 +146,7 @@ export class Screens {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
         return `<div class="card ${has ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}</small></div>
-          <button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? 'Has' : 'Get'} ${upgrade.name}" ${has || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`;
+          <button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${has || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`;
       }).join('')}</div>`, {
       back: actions.back,
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind),

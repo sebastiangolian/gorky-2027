@@ -153,6 +153,7 @@ export class Hud {
     this.end.classList.toggle('ready', idle === 0 && !busy);
     this.undo.disabled = busy || !state.canUndo;
     this.rewind.innerHTML = `${ICONS.rewind}<em>${state.rewinds}</em>`;
+    this.rewind.setAttribute('aria-label', `Take back a turn, ${state.rewinds} left`);
     this.rewind.disabled = busy || state.rewinds === 0;
   }
 

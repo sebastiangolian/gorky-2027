@@ -14,6 +14,7 @@ import { shared } from './render/materials';
 import { takePortraits } from './render/portraits';
 import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
+import { Awake } from './awake';
 import { load, loadBattle, moveOldWatch, save, saveBattle, type BattleKind, type Settings } from './store';
 import { Screens } from './ui/screens';
 
@@ -43,6 +44,7 @@ export class App {
   /** The great lamp, once it burns again. */
   private beacon: Beacon | null = null;
   private paused = false;
+  private readonly awake = new Awake();
   private readonly pace = new Pace();
   private last = performance.now();
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -78,8 +80,29 @@ export class App {
       if (event.key === ' ' || event.key.startsWith('Arrow')) event.preventDefault();
       this.play?.key(event.key);
     });
+    // Phones go back with a button or a swipe from the edge, which would leave the game in the middle of a battle.
+    // An extra step in the history catches it. Browsers only count steps made after a touch.
+    window.addEventListener('click', () => this.guard(), true);
+    window.addEventListener('popstate', () => {
+      if (this.back()) this.guard();
+      else history.back();
+    });
+    window.addEventListener('pointerdown', () => {
+      if (this.play) this.awake.touch();
+    }, true);
     this.title();
     requestAnimationFrame(this.frame);
+  }
+
+  private guard(): void {
+    if (!(history.state as { inside?: boolean } | null)?.inside) history.pushState({ inside: true }, '');
+  }
+
+  /** One step back. Returns false on the title page, where the only step is out of the game. */
+  private back(): boolean {
+    if (this.screens.open) return this.screens.back();
+    this.play?.key('Escape');
+    return true;
   }
 
   /** Sound, and a short buzz for the things that hurt. */
@@ -149,6 +172,7 @@ export class App {
   private ashore(): void {
     this.play?.dispose();
     this.play = null;
+    this.awake.rest();
     this.paused = false;
     this.audio.place(this.campaign && !nextMission(this.campaign) ? 'dawn' : 'shore');
     const over = this.campaign !== null && !nextMission(this.campaign);
@@ -206,7 +230,7 @@ export class App {
       this.screens.close();
       this.resize();
       this.play?.begin();
-    });
+    }, () => this.chart());
   }
 
   start(mission: Mission, begin = true): void {

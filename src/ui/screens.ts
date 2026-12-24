@@ -8,6 +8,8 @@ import { attackIcon, ICONS } from './icons';
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {
   private readonly root: HTMLElement;
+  /** Where "back" leads from the open page. */
+  private retreat: (() => void) | null = null;
 
   constructor(parent: HTMLElement, private readonly sound: (name: string) => void) {
     this.root = document.createElement('div');
@@ -21,13 +23,22 @@ export class Screens {
   close(): void {
     this.root.replaceChildren();
     this.root.className = 'screens';
+    this.retreat = null;
+  }
+
+  /** The back button of the phone. Pages without a way back stay as they are, only the title says no. */
+  back(): boolean {
+    if (this.root.classList.contains('title')) return false;
+    this.retreat?.();
+    return true;
   }
 
   get open(): boolean {
     return this.root.childElementCount > 0;
   }
 
-  private show(name: string, html: string, actions: Record<string, unknown>): HTMLElement {
+  private show(name: string, html: string, actions: Record<string, unknown>, retreat = actions.back): HTMLElement {
+    this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     this.root.className = `screens open ${name}`;
     this.root.innerHTML = `<section class="page">${html}</section>`;
     const page = this.root.firstElementChild as HTMLElement;
@@ -60,7 +71,7 @@ export class Screens {
       ['steady', 'Steady', 'The way the game was made. One turn can be taken back.'],
       ['grim', 'Grim', 'Creatures are tougher and hit harder, more of them come, and no turn can be taken back.'],
     ];
-    this.show('choice', `
+    this.show('choice levels', `
       <h2>How dark is the night?</h2>
       ${warn ? '<p class="warn">A new game replaces the one you have.</p>' : ''}
       <div class="stack">${levels.map(([id, name, text]) => `<button type="button" class="card" data-go="pick" data-value="${id}" ${id === 'steady' ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
@@ -111,7 +122,7 @@ export class Screens {
   }
 
   /** A conversation, one line at a time. */
-  talk(lines: readonly (readonly [Speaker, string])[], done: () => void): void {
+  talk(lines: readonly (readonly [Speaker, string])[], done: () => void, back?: () => void): void {
     let i = 0;
     const draw = (): void => {
       const [who, text] = lines[i]!;
@@ -126,7 +137,7 @@ export class Screens {
           if (i < lines.length) draw();
           else done();
         },
-        skip: done,
+        skip: done, back,
       });
     };
     if (lines.length === 0) done();
@@ -181,13 +192,13 @@ export class Screens {
   lost(reason: string, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
     this.show('result lost', `
       <h2>The dark closes in</h2><p class="lead">${reason}</p>
-      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, actions);
+      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, actions, null);
   }
 
   watched(turns: number, best: boolean, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
     this.show('result', `
       <h2>${best ? 'Your longest watch' : 'The watch is over'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
-      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Another place</button><button type="button" data-go="back">Leave</button></div>`, actions);
+      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Another place</button><button type="button" data-go="back">Leave</button></div>`, actions, null);
   }
 
   pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {
@@ -196,7 +207,7 @@ export class Screens {
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Continue</button>${this.switches(settings)}
       <button type="button" data-go="help">How to play</button><button type="button" data-go="again">Start this mission again</button><button type="button" data-go="leave">Leave</button></div>`, {
       ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions)), help: () => this.help(() => this.pause(settings, actions)),
-    });
+    }, actions.go);
   }
 
   settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void }): void {

@@ -50,11 +50,6 @@ export const MISSIONS: readonly Mission[] = [
       ['rook', 'It broke like crockery. Look, salt all the way through.'],
       ['mara', 'It only broke near the lamp. In the dark my hook slid off. Keep your lantern lit.'],
     ],
-    tips: {
-      1: 'Tap a blue cell to walk. Stay out of red cells: that is where they strike.',
-      2: 'Tap a creature in reach to see what your attack does. Tap again to do it.',
-      3: 'The boat hook pushes. The sea does the rest.',
-    },
   },
   {
     id: 'road', name: 'The Salt Road', theme: 'town', weather: 'rain', goalText: 'Get everyone to the gate', crew: ['mara', 'rook'], spot: [38, 80],
@@ -79,7 +74,6 @@ export const MISSIONS: readonly Mission[] = [
     after: [['rook', 'That tall one wore a rake belt from the salt works. Captain, I think that was a man.'], ['mara', 'I saw it. Keep walking.']],
     tips: {
       1: 'You win when everyone stands on a green cell. Fight only what is in the way.',
-      2: 'Creatures with ½ stand in the dark and take half damage. Your lantern lights the cells next to you.',
     },
   },
   {
@@ -106,7 +100,7 @@ export const MISSIONS: readonly Mission[] = [
       ['rook', 'And the lighthouse?'],
       ['juno', 'When the light went out, it all woke up. The road there goes through the boiler house. It is dark in there.'],
     ],
-    tips: { 1: 'Juno throws flares. Light the creatures first, then let the others hit them.', 2: 'Purple rings mark a place where something is coming up. Stand on it to keep it down, at the cost of 1 health.' },
+    tips: { 1: 'Juno throws flares. Light the creatures first, then let the others hit them.' },
   },
   {
     id: 'boilers', name: 'The Boiler House', theme: 'works', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [43, 61],
@@ -128,7 +122,7 @@ export const MISSIONS: readonly Mission[] = [
       ['rook', 'And there is brine on the floor. If I put the welder in that, everybody standing in it feels it. Everybody.'],
     ],
     after: [['rook', 'Listen to that. Ninety pounds of steam and not a leak. I missed that sound.'], ['mara', 'I hear something else. Is that a church bell?']],
-    tips: { 1: 'Stand next to a dark lamp and tap it to light it. That takes the action of the turn.', 2: 'Red barrels blow up when they are hit. So do whole rows of them.' },
+    tips: { 1: 'All four lamps have to burn at the same time. Keep the flying ones away from them.' },
   },
   {
     id: 'toll', name: 'The Drowned Chapel', theme: 'chapel', weather: 'rain', goalText: 'Break The Toll', crew: ['mara', 'rook', 'juno'], spot: [66, 55],

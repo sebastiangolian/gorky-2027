@@ -25,7 +25,10 @@ test('a turn is played with one finger', async ({ page }) => {
   await page.getByRole('button', { name: 'End turn' }).tap();
   await settled(page);
   await expect(page.locator('.goal')).toContainText('Turn 2');
+  // The clock is rare, so it asks.
   await page.getByRole('button', { name: 'Take back a turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('Back to the start of turn 1?');
+  await page.getByRole('button', { name: 'Go back' }).tap();
   await expect(page.locator('.goal')).toContainText('Turn 1');
   expect(errors).toEqual([]);
 });
@@ -153,8 +156,6 @@ test('a battle goes on after the page was closed', async ({ page }) => {
 test('a new creature is introduced once', async ({ page }) => {
   await open(page, veteran());
   await go(page, 'The Causeway');
-  await page.getByRole('button', { name: 'End turn' }).tap();
-  await settled(page);
   await expect(page.locator('.hint')).toContainText('New: Hullback.');
   await page.getByRole('button', { name: 'End turn' }).tap();
   await settled(page);
@@ -299,4 +300,31 @@ test('a finger on the head of a creature means the creature, not the cell behind
     return missed;
   });
   expect(wrong).toEqual([]);
+});
+
+test('things are explained once, when they first appear', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  const hint = page.locator('.hint');
+  await expect(hint).toContainText('Tap a blue cell to walk');
+  await tapCell(page, 1, 6);
+  await settled(page);
+  await expect(hint).not.toContainText('Tap a blue cell to walk.');
+  const learned = () => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned as string[]);
+  expect(await learned()).toContain('walk');
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await settled(page);
+  await tapCell(page, 1, 5);
+  await settled(page);
+  const all = await learned();
+  expect(new Set(all).size).toBe(all.length);
+  expect(all).toContain('crate');
+});
+
+test('a tap on the ground says what is there', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Boiler House');
+  const place = await page.evaluate(() => window.app.play!.battle.props.find(({ kind }) => kind === 'barrel')!);
+  await tapCell(page, place.x, place.y);
+  await expect(page.locator('.hint')).toContainText('Barrel.');
 });

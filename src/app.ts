@@ -197,12 +197,19 @@ export class App {
   }
 
   private brief(mission: Mission): void {
-    this.screens.talk(mission.before, () => this.start(mission));
+    // The place is already there behind the conversation.
+    this.start(mission, false);
+    this.screens.talk(mission.before, () => {
+      this.screens.close();
+      this.resize();
+      this.play?.begin();
+    });
   }
 
-  start(mission: Mission): void {
+  start(mission: Mission, begin = true): void {
     const campaign = this.campaign!;
     this.enter(mission, createBattle(mission, crewFor(campaign, mission), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim'));
+    if (begin) this.play?.begin();
   }
 
   private enter(mission: Mission, battle: Battle, rewinds?: number): void {
@@ -251,6 +258,7 @@ export class App {
     const place = createWatch(seed, kinds);
     const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
     this.enterWatch(place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));
+    this.play?.begin();
   }
 
   private enterWatch(theme: Theme, battle: Battle, rewinds?: number): void {
@@ -277,6 +285,7 @@ export class App {
       if (kind === 'mission' && mission) this.enter(mission, kept.battle, kept.rewinds);
       else if (kind === 'watch' && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept.rewinds);
       else return false;
+      this.play?.begin();
       return true;
     } catch {
       saveBattle(kind, null);
@@ -294,7 +303,7 @@ export class App {
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
-      met: this.campaign!.met, onPause: () => this.pause(again), onDecided, onEnd,
+      met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
       onChange: (now, left) => {
         keep(now, left);
         this.keep();

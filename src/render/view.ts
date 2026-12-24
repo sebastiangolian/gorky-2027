@@ -5,6 +5,7 @@ import { attackOf, cellsOf, isLit, lightOf } from '../game/board';
 import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView, type Theme } from './board';
+import { Arrows } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
 import type { Action, Figure } from './figures/figure';
@@ -56,6 +57,7 @@ export class BattleView {
   private readonly overlay: Overlay;
   private readonly field: LightField;
   private readonly weather: WeatherView;
+  private readonly arrows = new Arrows();
   private fires: Cell[] = [];
   private readonly timers: { left: number; done: () => void }[] = [];
   private stopped = false;
@@ -69,7 +71,7 @@ export class BattleView {
     this.board = new BoardView(battle, theme);
     this.overlay = new Overlay(battle.w, battle.h);
     this.field = new LightField(battle);
-    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root);
+    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root);
     stage.scene.add(this.root);
     this.show(battle);
   }
@@ -84,6 +86,7 @@ export class BattleView {
     release(this.overlay.mesh);
     this.effects.dispose();
     this.weather.dispose();
+    this.arrows.set([]);
     this.stage.lightning = 0;
     this.field.dispose();
     for (const lantern of shared.uLantern.value) lantern.w = 0;
@@ -144,6 +147,7 @@ export class BattleView {
   }
 
   mark(marks: Marks): void {
+    this.arrows.set(marks.pushed ?? []);
     this.overlay.set({
       rise: indexes(this.battle, this.battle.marks),
       exit: this.battle.goal.kind === 'exit' ? this.battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : this.battle.goal.kind === 'gather' ? indexes(this.battle, this.battle.props.filter(({ kind }) => kind === 'crate')) : [],
@@ -209,7 +213,7 @@ export class BattleView {
       const event = events[i]!;
       if (event.t === 'move' && this.units.get(event.id)?.unit.side === 'foe' && this.units.get(event.id)?.action !== 'strike') {
         walks.set(event.id, this.one(event));
-        await this.wait(0.1);
+        await this.wait(0.14);
       } else if (event.t === 'intents' && walks.has(event.id)) {
         // It turns to its target when it gets there.
         walks.set(event.id, walks.get(event.id)!.then(() => this.one(event)));

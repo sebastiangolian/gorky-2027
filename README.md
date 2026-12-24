@@ -44,7 +44,7 @@ TypeScript and [Three.js](https://threejs.org/), without a game engine, download
 |---|---|
 | `src/core` | Cells, directions, seeded random numbers |
 | `src/game` | The rules, missions and campaign. No screen, no Three.js |
-| `src/render` | The scene. Figures are built and animated in code |
+| `src/render` | The scene, drawn like an animated film: ink lines, a few flat tones, large faces. Figures are built and animated in code |
 | `src/audio` | Synthesiser: effects and music that writes itself |
 | `src/ui` | Display, pages and icons in HTML and CSS |
 | `src/play.ts` | Turns taps into commands, and events into animations |

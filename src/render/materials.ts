@@ -1,4 +1,4 @@
-import { Color, DataTexture, LinearFilter, MeshLambertMaterial, RGBAFormat, Vector3, Vector4, type IUniform } from 'three';
+import { BackSide, Color, DataTexture, LinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
 
 /**
  * Lamps, flares and fire are one small picture of the board (see lightField.ts) that every surface
@@ -22,6 +22,8 @@ export const shared = {
   uMist: { value: 0.55 },
   uMistColor: { value: new Color(0x29505c) },
   uGlow: { value: new Vector3(1.0, 0.62, 0.3) },
+  /** Width of the ink line, as a part of the width and height of the picture. */
+  uInk: { value: new Vector2(0.006, 0.003) },
 };
 
 export const NOISE = /* glsl */ `
@@ -98,7 +100,14 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
         float grain = vnoise(vAt.xy * 13.0 + vAt.z * 9.0);
         if (uGone > 0.0 && grain < uGone * 1.05) discard;
         vec3 lamps = lampLight(vAt, normalize(vUp));
-        outgoingLight += diffuseColor.rgb * lamps;
+        // Like a painted film cell: a few flat tones with a clear edge between them, no soft shading.
+        vec3 fall = outgoingLight / max(diffuseColor.rgb, vec3(0.004)) + lamps;
+        float bright = max(fall.r, max(fall.g, fall.b));
+        float soft = 0.035;
+        float tone = 0.3 + 0.24 * smoothstep(0.3 - soft, 0.3 + soft, bright) + 0.4 * smoothstep(0.62 - soft, 0.62 + soft, bright) + 0.5 * smoothstep(1.15 - soft, 1.15 + soft, bright);
+        vec3 hue = fall / max(bright, 0.001);
+        // Less of the colour of the light, more of the paint.
+        outgoingLight = diffuseColor.rgb * mix(vec3(1.0), hue, 0.62) * tone * 1.25;
         float frost = uCrust * smoothstep(0.2, 0.9, grain) * 0.42;
         outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.7) * (0.35 + 0.4 * max(vUp.y, 0.0)), frost);
         outgoingLight = mist(outgoingLight, vAt, lamps);
@@ -107,4 +116,44 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
   };
   material.customProgramCacheKey = () => 'surface';
   return material;
+};
+
+const INK = 0x0b0d14;
+
+/** The line around things: the same shape, a little larger, seen only from behind. Always equally wide on the screen. */
+export const inkSkin = (own?: Surface): ShaderMaterial =>
+  new ShaderMaterial({
+    side: BackSide,
+    uniforms: { uInk: shared.uInk, uGone: own?.own.uGone ?? { value: 0 }, uHit: own?.own.uHit ?? { value: 0 }, uColor: { value: new Color(INK) } },
+    vertexShader: /* glsl */ `
+      attribute vec3 ink; uniform vec2 uInk; varying vec3 vAt;
+      void main() {
+        vec4 at = modelMatrix * vec4(position, 1.0);
+        vAt = at.xyz;
+        gl_Position = projectionMatrix * viewMatrix * at;
+        vec3 way = normalMatrix * ink;
+        vec2 out2 = way.xy / max(length(way.xy), 0.001) * min(1.0, length(way.xy) * 1.8);
+        gl_Position.xy += out2 * uInk * gl_Position.w;
+        // A little further away, so that the line stays behind its own shape.
+        gl_Position.z += 0.0004 * gl_Position.w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uGone, uHit; uniform vec3 uColor; varying vec3 vAt;
+      ${NOISE}
+      void main() {
+        if (uGone > 0.0 && vnoise(vAt.xy * 13.0 + vAt.z * 9.0) < uGone * 1.05) discard;
+        gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.95, 0.86), uHit), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+
+/** One skin for everything that never falls apart. */
+const still = inkSkin();
+
+/** Draws an ink line around a mesh. */
+export const inked = (mesh: Mesh, skin: ShaderMaterial = still): Mesh => {
+  const line = new Mesh(mesh.geometry, skin);
+  line.name = 'ink';
+  mesh.add(line);
+  return mesh;
 };

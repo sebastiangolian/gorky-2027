@@ -1,5 +1,5 @@
-import { Group, Mesh, type BufferGeometry, type Object3D } from 'three';
-import { surface, type Surface } from '../materials';
+import { Group, Mesh, type ShaderMaterial, type BufferGeometry, type Object3D } from 'three';
+import { inked, inkSkin, surface, type Surface } from '../materials';
 import { Shapes } from '../shapes';
 
 export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst';
@@ -22,6 +22,8 @@ export interface Figure {
   /** Moves inside the root: breathing, leaning, recoil. */
   body: Group;
   skin: Surface;
+  /** The line around the figure. */
+  ink: ShaderMaterial;
   height: number;
   pose: (mood: Mood) => void;
 }
@@ -36,6 +38,7 @@ export class Rig {
   readonly root = new Group();
   readonly body = new Group();
   readonly skin = surface();
+  readonly ink = inkSkin(this.skin);
 
   /** The name says which figures may share shapes: the same name must always draw the same parts. */
   constructor(private readonly name: string) {
@@ -56,14 +59,14 @@ export class Rig {
     if (geometry) {
       const mesh = new Mesh(geometry, this.skin);
       mesh.castShadow = true;
-      joint.add(mesh);
+      joint.add(inked(mesh, this.ink));
     }
     parent.add(joint);
     return joint;
   }
 
   done(height: number, pose: (mood: Mood) => void): Figure {
-    return { root: this.root, body: this.body, skin: this.skin, height, pose };
+    return { root: this.root, body: this.body, skin: this.skin, ink: this.ink, height, pose };
   }
 }
 

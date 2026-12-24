@@ -12,6 +12,33 @@ export interface Place {
   rough?: number;
 }
 
+/**
+ * Every corner gets one direction outwards, shared by all faces that meet there. The ink line is the
+ * same shape a little larger, so without this it would tear open at the corners.
+ */
+const outline = (geometry: BufferGeometry, round: boolean): void => {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const sums = new Map<string, Vector3>();
+  const keys = Array.from({ length: position.count }, (_, i) => `${Math.round(position.getX(i) * 2000)},${Math.round(position.getY(i) * 2000)},${Math.round(position.getZ(i) * 2000)}`);
+  const seen = new Set<string>();
+  keys.forEach((key, i) => {
+    const own = new Vector3().fromBufferAttribute(normal, i);
+    // Two triangles of one flat side count once.
+    const face = `${key}|${own.x.toFixed(2)},${own.y.toFixed(2)},${own.z.toFixed(2)}`;
+    if (seen.has(face)) return;
+    seen.add(face);
+    sums.set(key, (sums.get(key) ?? new Vector3()).add(own));
+  });
+  const ink = new Float32Array(position.count * 3);
+  keys.forEach((key, i) => {
+    const way = sums.get(key)!.clone().normalize();
+    way.toArray(ink, i * 3);
+    if (round) normal.setXYZ(i, way.x, way.y, way.z);
+  });
+  geometry.setAttribute('ink', new BufferAttribute(ink, 3));
+};
+
 /** Collects simple shapes and turns them into one mesh with coloured, flat faces. */
 export class Shapes {
   private readonly parts: BufferGeometry[] = [];
@@ -21,7 +48,8 @@ export class Shapes {
     this.random = new Random(seed);
   }
 
-  add(source: BufferGeometry, color: number, { at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 0.35, rough = 0 }: Place = {}): this {
+  add(source: BufferGeometry, color: number, place: Place = {}, round = false): this {
+    const { at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 0.35, rough = 0 } = place;
     const geometry = source.index ? source.toNonIndexed() : source;
     for (const name of Object.keys(geometry.attributes)) if (name !== 'position') geometry.deleteAttribute(name);
     const position = geometry.getAttribute('position') as BufferAttribute;
@@ -40,7 +68,8 @@ export class Shapes {
     const tint = new Color(color);
     const colors = new Float32Array(position.count * 3);
     for (let face = 0; face < position.count; face += 3) {
-      const vary = 1 + this.random.range(-0.05, 0.05);
+      // Round things are one colour, as if painted with one stroke.
+      const vary = round ? 1 : 1 + this.random.range(-0.03, 0.03);
       for (let i = face; i < face + 3; i++) {
         const up = (position.getY(i) - min.y) / Math.max(max.y - min.y, 1e-4);
         const value = vary * (1 - shade * (1 - up));
@@ -50,6 +79,7 @@ export class Shapes {
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size)));
     geometry.computeVertexNormals();
+    outline(geometry, round);
     this.parts.push(geometry);
     return this;
   }
@@ -75,11 +105,11 @@ export class Shapes {
   }
 
   ball(color: number, radius: number, detail = 1, place?: Place): this {
-    return this.add(new IcosahedronGeometry(radius, detail), color, place);
+    return this.add(new IcosahedronGeometry(radius, radius > 0.07 ? Math.max(detail, 2) : detail), color, place, true);
   }
 
   ring(color: number, radius: number, thick: number, place?: Place): this {
-    return this.add(new TorusGeometry(radius, thick, 5, 12), color, place);
+    return this.add(new TorusGeometry(radius, thick, 6, 16), color, place, true);
   }
 
   /** A cluster of salt crystals. */

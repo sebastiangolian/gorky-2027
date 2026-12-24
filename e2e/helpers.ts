@@ -48,6 +48,13 @@ export const go = async (page: Page, mission: string): Promise<void> => {
 
 export const settled = (page: Page) => page.waitForFunction(() => window.app?.play && !window.app.play.busy, null, { timeout: 60_000 });
 
+/** Ends the turn, also when nobody has done anything and the game asks. */
+export const endTurn = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  const idle = await page.evaluate(() => window.app.play!.battle.units.every((one) => one.side === 'foe' || (!one.moved && !one.acted)) && !window.app.play!.busy);
+  if (idle) await page.getByRole('button', { name: 'End', exact: true }).tap();
+};
+
 /** A finger on the middle of a cell. */
 export const tapCell = async (page: Page, x: number, y: number): Promise<void> => {
   const place = await page.evaluate(([cx, cy]) => window.app.play!.screen({ x: cx!, y: cy! }), [x, y]);

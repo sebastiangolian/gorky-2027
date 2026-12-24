@@ -344,7 +344,7 @@ export class Overlay {
           float beat = 0.5 + 0.5 * sin(uTime * 4.0);
           vec4 c = vec4(0.0);
           if (has(bits, 32.0)) c = mix(c, vec4(0.55, 1.0, 0.6, 1.0), max(corner, inside * 0.12));
-          if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.16 + 0.22 * beat * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
+          if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.24 + (0.16 + 0.14 * beat) * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
           if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, 0.24)); }
           if (has(bits, 1.0)) c = mix(c, vec4(0.22, 0.68, 1.0, 1.0), max(inside * 0.26, frame * 0.85));
           if (has(bits, 256.0)) c = mix(c, vec4(0.95, 0.92, 0.78, 1.0), inside * step(edge, 0.3) * step(0.25, edge) * step(0.12, min(q.x, q.y)) * 0.9);
@@ -353,6 +353,8 @@ export class Overlay {
             float stripe = smoothstep(0.42, 0.5, abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5) + 0.22);
             c = mix(c, vec4(1.0, 0.24, 0.16, 1.0), max(frame * 0.95, inside * (0.2 + 0.32 * stripe)));
           }
+          // Red, but still a place to walk to: the blue frame stays.
+          if (has(bits, 1.0) && has(bits, 8.0)) c = mix(c, vec4(0.4, 0.8, 1.0, 1.0), frame);
           if (has(bits, 2.0)) c = mix(c, vec4(1.0, 0.76, 0.3, 1.0), max(frame * 0.8, inside * 0.2));
           if (has(bits, 4.0)) c = mix(c, vec4(1.0, 0.95, 0.75, 1.0), has(bits, 8.0) && !has(bits, 2.0) ? corner : max(frame, inside * (0.22 + 0.16 * beat)));
           if (has(bits, 512.0)) c = mix(c, vec4(1.0), inside * step(0.3, edge) * step(0.2, min(q.x, q.y)));

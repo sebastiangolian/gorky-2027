@@ -217,7 +217,9 @@ export class Play {
   private foresee(): Map<number, Forecast> {
     const coming = new Map<number, Forecast>();
     const { battle: after, events } = run(this.battle, { do: 'end' });
-    this.thrown = pushes(events.filter((event) => (event.t === 'push' || event.t === 'bump') && unitById(this.battle, event.id)?.side === 'crew'), this.battle);
+    // The sea lifts people one row up. That is no arrow, the row itself is marked.
+    const washed = new Set(events.flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
+    this.thrown = pushes(events.filter((event) => (event.t === 'push' || event.t === 'bump') && !washed.has(event.id) && unitById(this.battle, event.id)?.side === 'crew'), this.battle);
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
@@ -271,8 +273,8 @@ export class Play {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
       hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${info.move > 0 ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
-    } else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: attackOf(unit, this.attack).text };
-    else if (this.read) hint = this.read;
+    } else if (this.read) hint = this.read;
+    else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: attackOf(unit, this.attack).text };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
@@ -291,7 +293,7 @@ export class Play {
   private describe(command: Command): { title: string; text: string } {
     if (command.do === 'end') {
       const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
-      return { title: `${falling.join(' and ')} will fall.`, text: 'End the turn anyway?' };
+      return { title: falling.length > 0 ? `${falling.join(' and ')} will fall.` : 'Nobody has done anything yet.', text: 'End the turn anyway?' };
     }
     if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust.' };
     if (command.do !== 'attack') return { title: '', text: '' };
@@ -352,17 +354,22 @@ export class Play {
     this.refresh();
   }
 
-  /** Ends the turn, but asks first when that would cost a life. */
+  /** Ends the turn, but asks first when that would cost a life, or when nobody has done anything: that is a slip of the finger. */
   private end(): void {
     if (this.busy || this.over) return;
     // Worked out again: while an attack is being aimed, the numbers on the board are about that attack.
-    const falls = this.anybodyFalls();
-    if (falls && this.pending?.do !== 'end') {
+    const asks = this.idle || this.anybodyFalls();
+    if (asks && this.pending?.do !== 'end') {
       this.options.sound('tap');
       this.settle();
       this.pending = { do: 'end' };
       this.refresh();
     } else void this.send({ do: 'end' });
+  }
+
+  /** Nobody has moved or acted in this turn. */
+  private get idle(): boolean {
+    return this.crew().every((unit) => !unit.moved && !unit.acted);
   }
 
   /** The clock is rare and next to nothing undoes it, so it asks. */
@@ -520,6 +527,11 @@ export class Play {
         this.pending = quick;
         this.swapped = tried && tried !== quick.attack ? { command: quick, from: tried } : null;
         this.looked = null;
+      } else if (tried && unit) {
+        // Keep the attack in hand, so that another target or another place can be tried.
+        this.attack = tried;
+        this.looked = null;
+        this.read = { title: 'Out of reach.', text: `${attackOf(unit, tried).name} cannot hit ${FOES[who.kind as FoeKind].name} from here.` };
       } else this.looked = again ? null : who.id;
       this.refresh();
       return;

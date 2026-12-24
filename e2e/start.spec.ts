@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
+import { endTurn, go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
 
 test('a turn is played with one finger', async ({ page }) => {
   const errors = watch(page);
@@ -22,7 +22,7 @@ test('a turn is played with one finger', async ({ page }) => {
   await settled(page);
   expect(await page.evaluate(() => window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.acted)).toBe(true);
 
-  await page.getByRole('button', { name: 'End turn' }).tap();
+  await endTurn(page);
   await settled(page);
   await expect(page.locator('.goal')).toContainText('Turn 2');
   // The clock is rare, so it asks.
@@ -151,7 +151,7 @@ test('a battle goes on after the page was closed', async ({ page }) => {
   const errors = watch(page);
   await open(page);
   await newGame(page);
-  await page.getByRole('button', { name: 'End turn' }).tap();
+  await endTurn(page);
   await settled(page);
   const before = await page.evaluate(() => JSON.stringify(window.app.play!.battle));
   await page.reload();
@@ -172,7 +172,7 @@ test('a new creature is introduced once', async ({ page }) => {
   await open(page, veteran());
   await go(page, 'The Causeway');
   await expect(page.locator('.hint')).toContainText('New: Hullback.');
-  await page.getByRole('button', { name: 'End turn' }).tap();
+  await endTurn(page);
   await settled(page);
   await expect(page.locator('.hint')).not.toContainText('Hullback');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.met)).toContain('hullback');
@@ -329,7 +329,7 @@ test('things are explained once, when they first appear', async ({ page }) => {
   await expect(hint).not.toContainText('Tap a blue cell to walk.');
   const learned = () => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned as string[]);
   expect(await learned()).toContain('walk');
-  await page.getByRole('button', { name: 'End turn' }).tap();
+  await endTurn(page);
   await settled(page);
   await tapCell(page, 1, 5);
   await settled(page);
@@ -451,4 +451,26 @@ test('a lamp is lit by a tap on its head, and an attack that does not reach says
   await page.getByRole('button', { name: /^Arc welder/ }).tap();
   await tapCell(page, 5, 3);
   await expect(page.locator('.hint')).toContainText('Arc welder does not reach. Rivet gun:');
+});
+
+test('an empty turn asks first, and a target out of reach keeps the attack in hand', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'angler', 'burr', 'hullback', 'toll'] }));
+  await go(page, 'The Drowned Chapel');
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('End the turn anyway?');
+  await page.getByRole('button', { name: 'Cancel' }).tap();
+  expect(await page.evaluate(() => window.app.play!.battle.turn)).toBe(1);
+
+  // Without harpoons nothing of hers reaches that far.
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = structuredClone(play.battle);
+    play.battle.units.find((one) => one.kind === 'mara')!.charges.harpoon = 0;
+  });
+  await page.getByRole('button', { name: /^Mara,/ }).tap();
+  await page.getByRole('button', { name: /^Boat hook/ }).tap();
+  const toll = (await unit(page, 'toll'))!;
+  await tapCell(page, toll.x, toll.y);
+  await expect(page.locator('.hint')).toContainText('Boat hook cannot hit The Toll from here.');
+  await expect(page.getByRole('button', { name: /^Boat hook/ })).toHaveAttribute('aria-pressed', 'true');
 });

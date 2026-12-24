@@ -220,7 +220,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'choir', name: 'The Choir', theme: 'chapel', goalText: 'Silence the three voices', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [18, 34],
-    goal: { kind: 'hunt', foe: 'choir' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 4: ['wickeater', 'burr'], 6: ['shuck', 'drudge'] },
+    goal: { kind: 'hunt', foe: 'choir' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 3: ['angler'], 4: ['wickeater', 'burr'], 5: ['drudge'], 6: ['shuck', 'wheeze'] },
     map: [
       '#..C..#',
       '.*...*.',
@@ -239,7 +239,7 @@ export const MISSIONS: readonly Mission[] = [
       ['hessel', 'I hope not. In the dark they mend. Give them light, and be quick, and be kind.'],
     ],
     after: [['hessel', 'Goodnight, Anna. Goodnight, Per. Goodnight, Little Per.'], ['mara', 'Take your time, Keeper.'], ['hessel', 'No. They would tell me to hurry up.']],
-    tips: { 1: 'Each voice heals in the dark. Light the lamps beside them first.' },
+    tips: { 1: 'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it and tap it), a flare or the mirror.' },
   },
   {
     id: 'cisterns', name: 'The Cisterns', theme: 'mine', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
@@ -266,8 +266,8 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'The lowest row goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
   },
   {
-    id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Clear the way to the tower', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
-    goal: { kind: 'clear' }, waves: { 2: ['angler', 'burr'], 3: ['drudge', 'shuck'], 4: ['hullback'] },
+    id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
+    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr'], 3: ['drudge', 'shuck'], 4: ['hullback', 'wheeze'] },
     map: [
       '~~.*.~~',
       '~h...h~',
@@ -290,7 +290,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8],
-    goal: { kind: 'hunt', foe: 'undertow' }, waves: { 2: ['wheeze'], 4: ['wickeater', 'drudge'], 6: ['wickeater', 'angler'] },
+    goal: { kind: 'hunt', foe: 'undertow' }, waves: { 2: ['wheeze'], 3: ['shuck'], 4: ['wickeater', 'drudge'], 6: ['wickeater', 'angler'] },
     map: [
       '~~~~~~~',
       '~~U..~~',

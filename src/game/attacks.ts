@@ -52,7 +52,7 @@ const attacks = {
   harpoon: { name: 'Harpoon', text: 'Hits in a line and drags the target to you.', shape: 'line', range: 5, damage: 2, pull: true, charges: 3 },
   anchor: { name: 'Anchor swing', text: 'Hits everything around you and pushes 1.', shape: 'around', range: 1, damage: 2, push: 1, charges: 1 },
   // Rook
-  rivet: { name: 'Rivet gun', text: 'Hits the first target in a line.', shape: 'line', range: 4, damage: 2 },
+  rivet: { name: 'Rivet gun', text: 'Hits the first target in a line. Lamps and barrels stop it, rubble does not.', shape: 'line', range: 4, damage: 2 },
   arc: { name: 'Arc welder', text: 'A heavy hit. Runs through brine to everyone in the pool.', shape: 'touch', range: 1, damage: 3, shock: true, charges: 3 },
   worklamp: { name: 'Work lamp', text: 'Puts up a lamp on an empty cell next to you.', shape: 'touch', range: 1, damage: 0, lamp: true, charges: 2 },
   // Juno

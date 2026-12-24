@@ -270,7 +270,8 @@ export class App {
   }
 
   private won(mission: Mission, reward: Reward, first: boolean): void {
-    const rest = this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
+    // Nobody counts salvage at the end of the story.
+    const rest = mission === MISSIONS.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
     this.screens.won(mission, reward, rest, { go: () => {
       // Side missions can be left for after the end. They lead back to the chart.
       const ending = first && MISSIONS.includes(mission) && !nextMission(this.campaign!);

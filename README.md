@@ -23,7 +23,8 @@ they showed: red cells will be hit, and the number above a person is the health 
 - **Light** decides damage. A creature marked ½ stands in the dark and takes half. Lamps, flares, fire and the lanterns of the crew light the cells around them.
 - **Push and pull.** Water drowns creatures, spikes hurt, and a pushed creature takes its attack along, so it can hit its own.
 - **Brine** carries the arc welder to everyone in the pool. Barrels explode in chains.
-- **Purple rings** show where something comes up. Stand there to keep it down.
+- **Purple rings** show where something comes up. Stand there to keep it down, for 1 health.
+- **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
 - Moves can be undone. One whole turn in a mission can be taken back.
 
 Twelve missions and four side missions, three bosses, 20 upgrades, three difficulties, and an endless night watch after the first
@@ -31,6 +32,9 @@ boss. The game saves itself after every move, can be put on the home screen and 
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,
 `Enter` confirm or end the turn, `U` undo, `Esc` back or pause.
+
+On a phone, the back button goes one step back and never out of a battle. The screen stays on while a turn is being
+thought over, and the game draws fewer pictures then, to spare the battery.
 
 ## How it is made
 

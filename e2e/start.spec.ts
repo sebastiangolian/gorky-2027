@@ -179,6 +179,7 @@ test('a new creature is introduced once', async ({ page }) => {
 });
 
 test('the story ends with the lamp burning', async ({ page }) => {
+  test.slow();
   const errors = watch(page);
   await open(page, veteran());
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -194,7 +195,8 @@ test('the story ends with the lamp burning', async ({ page }) => {
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await tapCell(page, 2, 7);
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'The Great Lamp' })).toBeVisible();
+  // The longest scene of the game, and CI draws it without a graphics card.
+  await expect(page.getByRole('heading', { name: 'The Great Lamp' })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.say')).toContainText('The lens turned once');
   await page.getByRole('button', { name: 'Skip' }).tap();
@@ -398,4 +400,12 @@ test('the back button of the phone goes one step back, and never out of a battle
   await back();
   await expect(page.getByRole('heading', { name: 'Paused' })).toHaveCount(0);
   expect(await page.evaluate(() => window.app.play!.busy)).toBe(false);
+});
+
+test('a long press opens no menu of the browser', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Causeway');
+  const opens = await page.evaluate(() => [...document.querySelectorAll('canvas, .hud button')].map((one) => one.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))));
+  expect(opens.length).toBeGreaterThan(5);
+  expect(opens).not.toContain(true);
 });

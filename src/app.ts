@@ -86,6 +86,8 @@ export class App {
     // Phones go back with a button or a swipe from the edge, which would leave the game in the middle of a battle.
     // An extra step in the history catches it. Browsers only count steps made after a touch.
     window.addEventListener('click', () => this.guard(), true);
+    // A long press opens no menu of the browser.
+    root.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('popstate', () => {
       if (this.back()) this.guard();
       else history.back();
@@ -126,7 +128,8 @@ export class App {
     requestAnimationFrame(this.frame);
     const moving = this.play?.busy === true || now - this.touched < 1500;
     if (!due(now - this.last, moving)) return;
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    // A slow phone shows fewer pictures, not a slower game. Only a real pause is cut short.
+    const dt = Math.min(0.15, (now - this.last) / 1000);
     // Lowered for this visit only. What the player chose stays in the settings.
     const lower = this.paused || !moving ? null : this.pace.add((now - this.last) / 1000, this.quality);
     if (lower) this.show(lower);

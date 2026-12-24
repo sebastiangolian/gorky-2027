@@ -16,14 +16,22 @@ export class Sound {
     // Browsers allow sound only after the first touch.
     const wake = (): void => {
       this.start();
-      if (this.context?.state === 'suspended') void this.context.resume();
+      this.resume();
     };
     for (const name of ['pointerup', 'touchend', 'keydown'] as const) window.addEventListener(name, wake, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (!this.context) return;
       if (document.hidden) void this.context.suspend();
-      else void this.context.resume();
+      else this.resume();
     });
+  }
+
+  /** A phone call leaves the sound "interrupted" on iPhones, which is not the same as "suspended". */
+  private resume(): void {
+    const { context } = this;
+    if (!context || context.state === 'running' || context.state === 'closed') return;
+    // Refused when it was not a touch that asked. The next touch asks again.
+    context.resume().catch(() => undefined);
   }
 
   private start(): void {

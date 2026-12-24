@@ -1,4 +1,4 @@
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
 import { attackOf } from '../game/board';
 import { CREW, type CrewKind } from '../game/kinds';
@@ -160,6 +160,9 @@ export class Hud {
   /** Health and intentions above every head. */
   label(views: Iterable<UnitView>, stage: Stage, forecast: Map<number, Forecast>, marked: number | null): void {
     const seen = new Set<number>();
+    const placed: { x: number; y: number; high: number; label: Label }[] = [];
+    const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
+    const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
     for (const view of views) {
       const { unit, figure } = view;
       seen.add(unit.id);
@@ -187,8 +190,16 @@ export class Hud {
       }
       label.root.classList.toggle('marked', marked === unit.id);
       const at = stage.toScreen(view.at.clone().setY(figure.height + 0.08));
-      label.root.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%)`;
+      placed.push({ ...at, high: news || plans || dark ? 32 : 12, label });
     }
+    // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
+    const size = Math.min(1, Math.max(0.68, cell / 46));
+    placed.sort((one, two) => two.y - one.y);
+    placed.forEach((one, i) => {
+      const below = placed.slice(0, i).find((other) => Math.abs(one.x - other.x) < cell * 0.4 && one.y > other.y - other.high * size);
+      if (below) one.y = Math.max(one.y - 16, below.y - below.high * size - 1);
+      one.label.root.style.transform = `translate(${one.x.toFixed(1)}px, ${one.y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, -100%)`;
+    });
     for (const [id, label] of this.shown) {
       if (seen.has(id)) continue;
       label.root.remove();

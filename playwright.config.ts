@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+/** E2E_BROWSER=webkit runs everything in the engine of the iPhone (needs `npx playwright install webkit`). */
+const browserName = process.env.E2E_BROWSER === 'webkit' ? 'webkit' : 'chromium';
 const port = Number(process.env.E2E_PORT ?? 4327);
 
 export default defineConfig({
@@ -13,6 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
+    browserName,
     baseURL: `http://localhost:${port}`,
     // A phone held upright is the main way to play.
     viewport: { width: 390, height: 844 },
@@ -20,7 +23,7 @@ export default defineConfig({
     isMobile: true,
     actionTimeout: process.env.CI ? 25_000 : 8_000,
     screenshot: 'only-on-failure',
-    launchOptions: {
+    launchOptions: browserName === 'webkit' ? {} : {
       args: process.env.CI
         ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
         : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],

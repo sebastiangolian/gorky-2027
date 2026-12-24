@@ -194,9 +194,29 @@ export class BattleView {
 
   private lastStep = 0.016;
 
-  /** Shows a list of events one after another. */
+  /**
+   * Shows a list of events one after another. Only creatures that walk do so together, each a moment
+   * after the one before: nobody wants to wait for a crowd in single file.
+   */
   async play(events: readonly Event[]): Promise<void> {
-    for (let i = 0; i < events.length && !this.stopped; i++) await this.one(events[i]!, events[i + 1]);
+    const walks = new Map<number, Promise<void>>();
+    for (let i = 0; i < events.length && !this.stopped; i++) {
+      const event = events[i]!;
+      if (event.t === 'move' && this.units.get(event.id)?.unit.side === 'foe' && this.units.get(event.id)?.action !== 'strike') {
+        walks.set(event.id, this.one(event));
+        await this.wait(0.1);
+      } else if (event.t === 'intents' && walks.has(event.id)) {
+        // It turns to its target when it gets there.
+        walks.set(event.id, walks.get(event.id)!.then(() => this.one(event)));
+      } else {
+        if (event.t !== 'light' && event.t !== 'intents') {
+          await Promise.all(walks.values());
+          walks.clear();
+        }
+        await this.one(event, events[i + 1]);
+      }
+    }
+    await Promise.all(walks.values());
   }
 
   private async one(event: Event, next?: Event): Promise<void> {

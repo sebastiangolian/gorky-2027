@@ -44,6 +44,8 @@ export class Play {
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
   private over = false;
+  /** The creatures are having their turn. */
+  private theirs = false;
 
   constructor(private readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
     this.battle = options.battle;
@@ -175,7 +177,7 @@ export class Play {
     const { unit, battle } = this;
     let hint: HudState['hint'] = null;
     let confirm: string | null = null;
-    if (this.busy) hint = { title: '', text: '' };
+    if (this.busy) hint = { title: '', text: this.theirs ? 'Tap the board to go faster.' : '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
       confirm = { kindle: 'Light', end: 'End', attack: 'Go', move: 'Go' }[this.pending.do];
@@ -421,12 +423,14 @@ export class Play {
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds);
     this.busy = true;
+    this.theirs = command.do === 'end';
     this.attack = null;
     this.pending = null;
     this.looked = null;
     this.refresh();
     if (command.do === 'end') {
       this.hud.announce('They move', 'foes');
+      this.view.speed = 1.25;
       await this.view.wait(0.35);
     }
     await this.view.play(events);

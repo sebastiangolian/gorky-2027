@@ -38,4 +38,22 @@ await Promise.all([
   }),
   picture('boss', (page) => start(page, 'lamp', 1)),
 ]);
+
+// The picture shown with a link to the game.
+{
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  await page.addInitScript((saved) => localStorage.setItem('saltlight', JSON.stringify(saved)), { settings: {}, campaign });
+  await page.goto(address);
+  await page.waitForFunction(() => window.app);
+  await start(page, 'lamp', 0);
+  await page.waitForFunction(() => !window.app.play.busy);
+  await page.addStyleTag({ content: '.hud{visibility:hidden}.name{position:fixed;left:56px;bottom:48px;z-index:9;font:600 104px/0.95 var(--serif);color:#fff3da;text-shadow:0 0 40px rgb(255 176 70/60%),0 3px 14px #000}.name small{display:block;font-size:31px;line-height:1.3;color:#dfe9e6}' });
+  await page.evaluate(() => {
+    const { innerWidth: w, innerHeight: h } = window;
+    window.app.stage.fit(w, h, window.app.play.battle, { left: w * 0.42, top: 70, right: w + 40, bottom: h - 6 });
+    document.body.insertAdjacentHTML('beforeend', '<div class="name">Saltlight<small>In the dark they are hard as stone.<br>Bring light.</small></div>');
+  });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'public/share.jpg', type: 'jpeg', quality: 84 });
+}
 await browser.close();

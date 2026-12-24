@@ -179,6 +179,7 @@ test('a new creature is introduced once', async ({ page }) => {
 });
 
 test('the story ends with the lamp burning', async ({ page }) => {
+  test.slow();
   const errors = watch(page);
   await open(page, veteran());
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -194,7 +195,8 @@ test('the story ends with the lamp burning', async ({ page }) => {
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await tapCell(page, 2, 7);
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'The Great Lamp' })).toBeVisible();
+  // The longest scene of the game, and CI draws it without a graphics card.
+  await expect(page.getByRole('heading', { name: 'The Great Lamp' })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.say')).toContainText('The lens turned once');
   await page.getByRole('button', { name: 'Skip' }).tap();

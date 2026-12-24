@@ -128,7 +128,8 @@ export class App {
     requestAnimationFrame(this.frame);
     const moving = this.play?.busy === true || now - this.touched < 1500;
     if (!due(now - this.last, moving)) return;
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    // A slow phone shows fewer pictures, not a slower game. Only a real pause is cut short.
+    const dt = Math.min(0.15, (now - this.last) / 1000);
     // Lowered for this visit only. What the player chose stays in the settings.
     const lower = this.paused || !moving ? null : this.pace.add((now - this.last) / 1000, this.quality);
     if (lower) this.show(lower);

@@ -1,0 +1,70 @@
+import { EFFECTS } from './effects';
+import { Music, type Mood } from './music';
+
+/** Everything the game plays is made here, by oscillators and noise. There are no recordings. */
+export class Sound {
+  private context: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private effects: GainNode | null = null;
+  private music: Music | null = null;
+  private mood: Mood = 'shore';
+  private wantsSound = true;
+  private wantsMusic = true;
+  private readonly recent = new Map<string, number>();
+
+  constructor() {
+    // Browsers allow sound only after the first touch.
+    const wake = (): void => {
+      this.start();
+      if (this.context?.state === 'suspended') void this.context.resume();
+    };
+    for (const name of ['pointerup', 'touchend', 'keydown'] as const) window.addEventListener(name, wake, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!this.context) return;
+      if (document.hidden) void this.context.suspend();
+      else void this.context.resume();
+    });
+  }
+
+  private start(): void {
+    if (this.context || !('AudioContext' in window)) return;
+    const context = new AudioContext({ latencyHint: 'interactive' });
+    this.context = context;
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.ratio.value = 8;
+    this.master = context.createGain();
+    this.master.gain.value = 0.8;
+    this.master.connect(limiter).connect(context.destination);
+    this.effects = context.createGain();
+    this.effects.gain.value = this.wantsSound ? 1 : 0;
+    this.effects.connect(this.master);
+    this.music = new Music(context, this.master);
+    this.music.mood = this.mood;
+    this.music.on = this.wantsMusic;
+  }
+
+  set(sound: boolean, music: boolean): void {
+    this.wantsSound = sound;
+    this.wantsMusic = music;
+    if (this.effects && this.context) this.effects.gain.setTargetAtTime(sound ? 1 : 0, this.context.currentTime, 0.02);
+    if (this.music) this.music.on = music;
+  }
+
+  place(mood: Mood): void {
+    this.mood = mood;
+    if (this.music) this.music.mood = mood;
+  }
+
+  readonly play = (name: string): void => {
+    const { context, effects } = this;
+    if (!context || !effects || !this.wantsSound || context.state !== 'running') return;
+    const effect = EFFECTS[name];
+    if (!effect) return;
+    // The same sound twice at once is only louder.
+    const now = context.currentTime;
+    if (now - (this.recent.get(name) ?? -1) < 0.04) return;
+    this.recent.set(name, now);
+    effect(context, effects, now + 0.005);
+  };
+}

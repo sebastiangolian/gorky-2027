@@ -22,6 +22,7 @@ export class Stage {
   private readonly moon = new DirectionalLight(0x9fc4dd, 1.25);
   private readonly sky = new HemisphereLight();
   private readonly aim = new Vector3();
+  private moonlight = 1.25;
   private distance = 20;
   private readonly focus = new Vector3();
   private zoom = 0;
@@ -54,7 +55,8 @@ export class Stage {
     this.sky.groundColor.set(dawn ? 0x39434c : 0x141c22);
     this.sky.intensity = dawn ? 1.5 : 1.15;
     this.moon.color.set(dawn ? 0xffc79a : 0x9fc4dd);
-    this.moon.intensity = dawn ? 1.9 : 1.25;
+    this.moonlight = dawn ? 1.9 : 1.25;
+    this.moon.intensity = this.moonlight;
     shared.uMist.value = dawn ? 0.28 : 0.55;
     shared.uMistColor.value.set(dawn ? 0x7c8f93 : 0x29505c);
   }
@@ -136,6 +138,11 @@ export class Stage {
     const z = this.sideways ? 0 : flat;
     this.camera.position.set(this.aim.x + x + dx, Math.sin(PITCH) * distance + dy, this.aim.z + z);
     this.camera.lookAt(this.aim.x + dx, dy, this.aim.z);
+  }
+
+  /** 0 to 1: how much a distant flash adds to the moonlight. */
+  set lightning(value: number) {
+    this.moon.intensity = this.moonlight * (1 + value * 1.6);
   }
 
   /** Leans in on a place for a moment. */

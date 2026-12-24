@@ -94,6 +94,8 @@ export const EFFECTS: Record<string, Effect> = {
   lamp: all(hiss({ from: 2600, to: 900, long: 0.16, loud: 0.08 }), tone({ from: 392, long: 0.5, loud: 0.09, after: 0.05, attack: 0.05 }), tone({ from: 587, long: 0.6, loud: 0.07, after: 0.12, attack: 0.05 })),
   snuffed: all(hiss({ from: 1800, to: 300, long: 0.4, loud: 0.2, sharp: 0.7 }), tone({ from: 300, to: 130, long: 0.4, loud: 0.1 })),
   pickup: all(...[523, 659, 880].map((from, i) => tone({ from, long: 0.16, loud: 0.09, kind: 'triangle', after: i * 0.06 }))),
+  heart: all(...[0, 0.26, 1, 1.26].map((after, i) => tone({ from: 62, to: 40, long: 0.22, loud: i % 2 ? 0.34 : 0.5, after, attack: 0.012 }))),
+  thunder: all(hiss({ from: 160, to: 60, long: 3.4, loud: 0.22, kind: 'lowpass', after: 0.9, attack: 0.5 }), hiss({ from: 90, to: 50, long: 2, loud: 0.2, kind: 'lowpass', after: 2.2, attack: 0.4 })),
   heal: all(...[440, 554, 659].map((from, i) => tone({ from, long: 0.4, loud: 0.07, after: i * 0.07, attack: 0.05 }))),
   rumble: hiss({ from: 110, to: 60, long: 0.9, loud: 0.5, kind: 'lowpass', attack: 0.3 }),
   emerge: all(hiss({ from: 380, to: 1500, long: 0.32, loud: 0.26, sharp: 0.7, attack: 0.05 }), tone({ from: 60, to: 130, long: 0.3, loud: 0.3, kind: 'triangle' })),

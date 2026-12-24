@@ -96,6 +96,7 @@ export class Music {
       if (this.random.chance(score.tune)) this.pluck(pitch(this.random.pick(score.scale) + 12), at + this.random.range(0, 0.04));
       if (score.drum.includes(beat)) this.drum(at, beat === 0 ? 0.3 : 0.17);
     }
+    if (this.random.chance(0.16)) this.far(this.next + this.random.range(0, score.bar * 0.6));
     this.next += score.bar;
     this.bar += 1;
   }
@@ -139,6 +140,31 @@ export class Music {
       oscillator.start(at);
       oscillator.stop(at + long + 0.05);
     }
+  }
+
+  /** Something out there: a hull that creaks, or a buoy, or neither. */
+  private far(at: number): void {
+    const { context } = this;
+    const oscillator = context.createOscillator();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    const low = this.random.range(90, 170);
+    const long = this.random.range(1.2, 2.6);
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(low, at);
+    oscillator.frequency.linearRampToValueAtTime(low * this.random.range(1.15, 1.6), at + long * 0.4);
+    oscillator.frequency.linearRampToValueAtTime(low * 0.9, at + long);
+    filter.type = 'bandpass';
+    filter.frequency.value = 520;
+    filter.Q.value = 5;
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(0.07, at + long * 0.3);
+    gain.gain.linearRampToValueAtTime(0, at + long);
+    oscillator.connect(filter).connect(gain);
+    gain.connect(this.out);
+    gain.connect(this.echo);
+    oscillator.start(at);
+    oscillator.stop(at + long);
   }
 
   private drum(at: number, loud: number): void {

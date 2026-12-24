@@ -12,6 +12,7 @@ import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
 import { shared } from './materials';
 import type { Stage } from './stage';
+import { WeatherView, type Weather } from './weather';
 
 export interface UnitView {
   unit: Unit;
@@ -54,6 +55,7 @@ export class BattleView {
   private readonly board: BoardView;
   private readonly overlay: Overlay;
   private readonly field: LightField;
+  private readonly weather: WeatherView;
   private fires: Cell[] = [];
   private readonly timers: { left: number; done: () => void }[] = [];
   private stopped = false;
@@ -62,11 +64,12 @@ export class BattleView {
   /** Calm pictures for people who asked their device for less motion. */
   still = false;
 
-  constructor(private readonly stage: Stage, public battle: Battle, theme: Theme, private readonly signals: Signals) {
+  constructor(private readonly stage: Stage, public battle: Battle, theme: Theme, private readonly signals: Signals, weather: Weather = 'calm') {
+    this.weather = new WeatherView(weather, battle.w, battle.h, () => signals.sound('thunder'));
     this.board = new BoardView(battle, theme);
     this.overlay = new Overlay(battle.w, battle.h);
     this.field = new LightField(battle);
-    this.root.add(this.board.root, this.overlay.mesh, this.effects.root);
+    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root);
     stage.scene.add(this.root);
     this.show(battle);
   }
@@ -80,6 +83,8 @@ export class BattleView {
     this.board.dispose();
     release(this.overlay.mesh);
     this.effects.dispose();
+    this.weather.dispose();
+    this.stage.lightning = 0;
     this.field.dispose();
     for (const lantern of shared.uLantern.value) lantern.w = 0;
   }
@@ -539,6 +544,7 @@ export class BattleView {
     this.effects.update(dt);
     this.effects.scale = this.stage.scale;
     this.field.update(dt);
+    this.stage.lightning = this.weather.update(dt, this.still);
     this.stage.shake = this.still ? 0 : this.effects.shake;
   }
 

@@ -1,4 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, NormalBlending, Points, RingGeometry, ShaderMaterial, CylinderGeometry, Vector3, DoubleSide } from 'three';
+import { release } from './board';
 import { shared } from './materials';
 
 const COUNT = 700;
@@ -194,6 +195,14 @@ export class Effects {
         (one.mesh.material as MeshBasicMaterial).dispose();
         this.timed.splice(this.timed.indexOf(one), 1);
       } else one.step(one.age / one.life);
+    }
+  }
+
+  dispose(): void {
+    for (const { mesh } of this.timed) release(mesh);
+    for (const { points } of [this.dust, this.sparks]) {
+      points.geometry.dispose();
+      (points.material as ShaderMaterial).dispose();
     }
   }
 }

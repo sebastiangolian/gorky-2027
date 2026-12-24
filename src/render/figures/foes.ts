@@ -32,7 +32,7 @@ const crawl = (legs: Group[], stride: number, walk: number, time: number): void 
   });
 
 const shuck = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('shuck');
   const legs = legsOf(rig, 3, 0.15, 0.27, FLESH, 0.17);
   const shell = rig.part((s) => {
     s.ball(FLESH, 0.24, 1, { size: [1, 0.55, 1.05] });
@@ -61,7 +61,7 @@ const shuck = (): Figure => {
 };
 
 const wheeze = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('wheeze');
   const legs = legsOf(rig, 2, 0.08, 0.36, FLESH, 0.24);
   const sac = rig.part((s) => {
     s.ball(PLUM, 0.23, 2, { at: [0, 0.16, -0.02], shade: 0.5 });
@@ -86,7 +86,7 @@ const wheeze = (): Figure => {
 };
 
 const drudge = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('drudge');
   const hips = rig.part((s) => s.box(IRON, 0.36, 0.16, 0.26, { rough: 0.02 }), [0, 0.38, 0]);
   const leg = (side: number) => rig.part((s) => {
     s.taper(SALT_DARK, 0.17, 0.3, 0.18, 0.85, { at: [0, -0.14, 0], rough: 0.018 }).box(SALT, 0.2, 0.13, 0.26, { at: [0, -0.31, 0.03], rough: 0.025 });
@@ -125,7 +125,7 @@ const drudge = (): Figure => {
 };
 
 const wickeater = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('wickeater');
   const bell = rig.part((s) => {
     s.ball(0x6d6fa8, 0.25, 2, { size: [1, 0.72, 1], shade: 0.6 }).ball(0xb7b9e6, 0.12, 1, { at: [0, 0.12, 0], size: [1, 0.6, 1] });
     for (let i = 0; i < 8; i++) s.ball(SALT, 0.045, 0, { at: [Math.cos(i * 0.785) * 0.23, -0.05, Math.sin(i * 0.785) * 0.23] });
@@ -146,7 +146,7 @@ const wickeater = (): Figure => {
 };
 
 const angler = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('angler');
   const legs = legsOf(rig, 2, 0.17, 0.24, FLESH, 0.16);
   const body = rig.part((s) => {
     s.ball(0x3f5f73, 0.32, 1, { at: [0, 0.05, -0.08], size: [1, 0.85, 1.15], shade: 0.5 });
@@ -176,7 +176,7 @@ const angler = (): Figure => {
 };
 
 const burr = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('burr');
   const ball = rig.part((s) => {
     s.ball(0xa8483a, 0.2, 1, { shade: 0.4 });
     for (let i = 0; i < 26; i++) {
@@ -199,7 +199,7 @@ const burr = (): Figure => {
 };
 
 const hullback = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('hullback');
   const legs = legsOf(rig, 3, 0.24, 0.32, RUST, 0.2);
   const hull = rig.part((s) => {
     // Half of a rowing boat, worn like a shell.
@@ -225,7 +225,7 @@ const hullback = (): Figure => {
 };
 
 const bloom = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('bloom');
   rig.part((s) => {
     s.ball(SALT_DARK, 0.4, 1, { at: [0, 0.03, 0], size: [1.05, 0.4, 1.05], rough: 0.04 });
     s.crystals(SALT, 11, 0.36, 0.62, [0, 0.04, 0]);
@@ -245,7 +245,7 @@ const bloom = (): Figure => {
 
 /** A giant hermit crab that lives in the bell of the drowned chapel. */
 const toll = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('toll');
   const legs = legsOf(rig, 4, 0.42, 0.52, PLUM, 0.32);
   legs.forEach((leg, i) => (leg.position.z = (Math.floor(i / 2) - 1.5) * 0.3));
   const bell = rig.part((s) => {
@@ -279,7 +279,7 @@ const toll = (): Figure => {
 
 /** One of three tall figures of salt that sing. */
 const choir = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('choir');
   rig.part((s) => {
     s.taper(SALT, 0.62, 0.8, 0.5, 0.55, { at: [0, 0.4, 0], rough: 0.035, shade: 0.55 }).crystals(SALT_DARK, 8, 0.4, 0.3, [0, 0, 0]);
     for (const x of [-0.12, 0, 0.12]) s.box(SALT_DARK, 0.03, 0.6, 0.03, { at: [x, 0.36, 0.23 - Math.abs(x) * 0.2], turn: [-0.14, 0, 0] });
@@ -304,7 +304,7 @@ const choir = (): Figure => {
 
 /** The last one: a head like a wreck, wrapped around what is left of the great lamp. */
 const undertow = (): Figure => {
-  const rig = new Rig();
+  const rig = new Rig('undertow');
   const head = rig.part((s) => {
     s.ball(0x274653, 0.78, 2, { at: [0, 0.55, -0.1], size: [1.15, 0.95, 1], shade: 0.6 });
     s.ball(SALT, 0.7, 1, { at: [0, 0.95, -0.28], size: [1.15, 0.6, 0.95], rough: 0.06 });

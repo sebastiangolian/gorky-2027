@@ -1,4 +1,4 @@
-import { Group, Mesh, type Object3D } from 'three';
+import { Group, Mesh, type BufferGeometry, type Object3D } from 'three';
 import { surface, type Surface } from '../materials';
 import { Shapes } from '../shapes';
 
@@ -26,23 +26,35 @@ export interface Figure {
   pose: (mood: Mood) => void;
 }
 
+/** Shapes of every kind of figure, built once and shared by all figures of that kind. */
+const built = new Map<string, BufferGeometry | null>();
+
 /** Builds the parts of one figure, all with the same material. */
 export class Rig {
+  private parts = 0;
+
   readonly root = new Group();
   readonly body = new Group();
   readonly skin = surface();
 
-  constructor() {
+  /** The name says which figures may share shapes: the same name must always draw the same parts. */
+  constructor(private readonly name: string) {
     this.root.add(this.body);
   }
 
   part(draw: (shapes: Shapes) => void, at: readonly [number, number, number] = [0, 0, 0], parent: Object3D = this.body, seed = 1): Group {
     const joint = new Group();
     joint.position.set(...at);
-    const shapes = new Shapes(seed);
-    draw(shapes);
-    if (!shapes.empty) {
-      const mesh = new Mesh(shapes.build(), this.skin);
+    const key = `${this.name}:${this.parts++}`;
+    let geometry = built.get(key);
+    if (geometry === undefined) {
+      const shapes = new Shapes(seed);
+      draw(shapes);
+      geometry = shapes.empty ? null : shapes.build();
+      built.set(key, geometry);
+    }
+    if (geometry) {
+      const mesh = new Mesh(geometry, this.skin);
       mesh.castShadow = true;
       joint.add(mesh);
     }

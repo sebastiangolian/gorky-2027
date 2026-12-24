@@ -97,7 +97,7 @@ const LOOKS: Record<CrewKind, Look> = {
 
 export const crewFigure = (kind: CrewKind): Figure => {
   const look = LOOKS[kind];
-  const rig = new Rig();
+  const rig = new Rig(kind);
   const { wide } = look;
   const hips = rig.part((s) => s.box(look.coatDark, 0.25 * wide, 0.1, 0.18), [0, 0.36, 0]);
   const leg = (side: number): Group =>

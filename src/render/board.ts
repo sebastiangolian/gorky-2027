@@ -1,4 +1,4 @@
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Object3D } from 'three';
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
 import { Random } from '../core/random';
 import { at, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
@@ -121,6 +121,14 @@ const crateView = (): PropView => {
   return { root, set: () => undefined };
 };
 
+/** Frees what the graphics card holds for everything under an object. */
+export const release = (root: Object3D): void =>
+  root.traverse((child) => {
+    // All sprites share one shape that belongs to Three.js.
+    if (child instanceof Mesh) child.geometry.dispose();
+    if (child instanceof Mesh || child instanceof Sprite) for (const material of [child.material].flat() as Material[]) material.dispose();
+  });
+
 export const propView = (prop: Prop): PropView => {
   const view = prop.kind === 'lamp' ? lampView() : prop.kind === 'barrel' ? barrelView() : crateView();
   view.root.position.set(prop.x, 0, prop.y);
@@ -149,6 +157,7 @@ export class BoardView {
     for (const child of [...this.solid.children]) {
       this.solid.remove(child);
       (child as Mesh).geometry.dispose();
+      if ((child as Mesh).material !== this.brineSkin) ((child as Mesh).material as Material).dispose();
     }
     this.brine.length = 0;
     const { theme } = this;
@@ -275,9 +284,7 @@ export class BoardView {
   }
 
   dispose(): void {
-    this.root.traverse((child: Object3D) => {
-      if (child instanceof Mesh) child.geometry.dispose();
-    });
+    release(this.root);
   }
 }
 

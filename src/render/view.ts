@@ -4,7 +4,7 @@ import type { AttackId } from '../game/attacks';
 import { attackOf, cellsOf, isLit, lightOf } from '../game/board';
 import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
-import { BoardView, indexes, Overlay, propView, type Marks, type PropView, type Theme } from './board';
+import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView, type Theme } from './board';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
 import type { Action, Figure } from './figures/figure';
@@ -75,7 +75,11 @@ export class BattleView {
     this.stopped = true;
     for (const { done } of this.timers.splice(0)) done();
     this.stage.scene.remove(this.root);
+    for (const view of this.units.values()) this.removeUnit(view);
+    for (const id of [...this.props.keys()]) this.removeProp(id);
     this.board.dispose();
+    release(this.overlay.mesh);
+    this.effects.dispose();
     this.field.dispose();
     for (const lantern of shared.uLantern.value) lantern.w = 0;
   }
@@ -87,7 +91,7 @@ export class BattleView {
     if (before.terrain.some((kind, i) => kind !== battle.terrain[i])) this.board.rebuild(battle);
     for (const [id, view] of this.units) {
       if (battle.units.some((unit) => unit.id === id)) continue;
-      this.root.remove(view.figure.root);
+      this.removeUnit(view);
       this.units.delete(id);
     }
     for (const unit of battle.units) {
@@ -97,11 +101,7 @@ export class BattleView {
       view.turnGoal = FACING[unit.facing];
       view.gone = 0;
     }
-    for (const [id, view] of this.props) {
-      if (battle.props.some((prop) => prop.id === id)) continue;
-      this.root.remove(view.root);
-      this.props.delete(id);
-    }
+    for (const id of [...this.props.keys()]) if (!battle.props.some((prop) => prop.id === id)) this.removeProp(id);
     for (const prop of battle.props) {
       let view = this.props.get(prop.id);
       if (!view) {
@@ -328,17 +328,13 @@ export class BattleView {
         break;
       }
       case 'gone': {
-        const view = this.props.get(event.id);
-        if (view) this.root.remove(view.root);
-        this.props.delete(event.id);
+        this.removeProp(event.id);
         this.battle = { ...this.battle, props: this.battle.props.filter(({ id }) => id !== event.id) };
         break;
       }
       case 'pickup': {
         const prop = this.battle.props.find(({ id }) => id === event.prop);
-        const view = this.props.get(event.prop);
-        if (view) this.root.remove(view.root);
-        this.props.delete(event.prop);
+        this.removeProp(event.prop);
         if (prop) {
           const at = new Vector3(prop.x, 0.5, prop.y);
           effects.spark({ at, color: 0xffd98a, count: 18, size: 0.16, up: 2 });
@@ -485,7 +481,21 @@ export class BattleView {
       } else view.gone = k;
       view.figure.skin.own.uGone.value = view.gone;
     }
-    this.root.remove(root);
+    this.removeUnit(view);
+  }
+
+  /** The shapes stay for the next one of its kind. */
+  private removeUnit({ figure }: UnitView): void {
+    this.root.remove(figure.root);
+    figure.skin.dispose();
+  }
+
+  private removeProp(id: number): void {
+    const view = this.props.get(id);
+    if (!view) return;
+    this.root.remove(view.root);
+    release(view.root);
+    this.props.delete(id);
   }
 
   private animate(view: UnitView, dt: number): void {

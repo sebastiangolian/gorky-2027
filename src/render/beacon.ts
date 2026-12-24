@@ -1,5 +1,5 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, ShaderMaterial } from 'three';
-import { glowSprite } from './board';
+import { glowSprite, release } from './board';
 import { surface } from './materials';
 import { Shapes } from './shapes';
 
@@ -49,8 +49,6 @@ export class Beacon {
   }
 
   dispose(): void {
-    this.root.traverse((child) => {
-      if (child instanceof Mesh) child.geometry.dispose();
-    });
+    release(this.root);
   }
 }

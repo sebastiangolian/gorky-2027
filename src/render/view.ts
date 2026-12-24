@@ -542,18 +542,26 @@ export class BattleView {
     this.stage.shake = this.still ? 0 : this.effects.shake;
   }
 
-  /** The unit drawn under a point of the screen, body included. */
-  unitUnder(x: number, y: number): Unit | null {
+  /** The unit drawn under a point of the screen, body included, and how far the point is from the middle of the body. */
+  unitUnder(x: number, y: number): { unit: Unit; far: number } | null {
     let best: { unit: Unit; far: number } | null = null;
     for (const view of this.units.values()) {
       const foot = this.stage.toScreen(view.at.clone());
       const head = this.stage.toScreen(view.at.clone().setY(view.figure.height));
-      const half = Math.abs(foot.y - head.y) * 0.32 * (view.unit.size === 2 ? 1.6 : 1);
-      if (y > Math.max(foot.y, head.y) + 6 || y < Math.min(foot.y, head.y) - 6 || Math.abs(x - foot.x) > half) continue;
-      const far = Math.abs(x - foot.x);
+      const tall = Math.hypot(head.x - foot.x, head.y - foot.y);
+      // Distance to the line from the feet to the head.
+      const along = Math.min(1, Math.max(0, ((x - foot.x) * (head.x - foot.x) + (y - foot.y) * (head.y - foot.y)) / Math.max(1, tall * tall)));
+      const far = Math.hypot(x - foot.x - (head.x - foot.x) * along, y - foot.y - (head.y - foot.y) * along);
+      if (far > tall * (view.unit.size === 2 ? 0.52 : 0.36) + 6) continue;
       if (!best || far < best.far) best = { unit: view.unit, far };
     }
-    return best?.unit ?? null;
+    return best;
+  }
+
+  /** The top of a figure on the screen. */
+  head(id: number): { x: number; y: number } | null {
+    const view = this.units.get(id);
+    return view ? this.stage.toScreen(view.at.clone().setY(view.figure.height)) : null;
   }
 
   /** The middle of a cell on the screen. */

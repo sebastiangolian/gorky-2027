@@ -339,11 +339,16 @@ export class Play {
     }
     if (this.over) return;
     this.cursor = null;
-    this.point(this.stage.pick(x, y), this.view.unitUnder(x, y));
+    const cell = this.stage.pick(x, y);
+    const body = this.view.unitUnder(x, y);
+    const middle = cell && this.view.screen(cell);
+    // The finger is on somebody's head, although the ground behind it belongs to the next cell.
+    const onBody = body && (!middle || body.far < Math.hypot(x - middle.x, y - middle.y) * 0.45);
+    this.point(cell, body?.unit ?? null, Boolean(onBody));
   }
 
   /** Somebody points at a cell, with a finger or with the keyboard. */
-  private point(cell: Cell | null, under: Unit | null): void {
+  private point(cell: Cell | null, under: Unit | null, onBody = false): void {
     const { unit, battle } = this;
     if (this.pending && cell && unit) {
       // The second tap in the same direction confirms.
@@ -377,7 +382,7 @@ export class Play {
     }
     const target = (cell ? unitAt(battle, cell) : undefined) ?? undefined;
     // An empty cell in reach wins over the head of somebody who stands in front of it.
-    const walk = cell && !target && unit && allowed(battle, { do: 'move', id: unit.id, to: cell });
+    const walk = cell && !target && !(onBody && under?.side === 'foe') && unit && allowed(battle, { do: 'move', id: unit.id, to: cell });
     const who = target ?? (walk ? undefined : under ? unitById(battle, under.id) : undefined);
     if (walk) {
       void this.send({ do: 'move', id: unit.id, to: cell });

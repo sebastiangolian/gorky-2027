@@ -273,3 +273,30 @@ test('a deadly end of turn asks also while an attack is being aimed', async ({ p
   await page.getByRole('button', { name: 'End turn' }).tap();
   await expect(page.locator('.hint')).toContainText('Mara will fall.');
 });
+
+test('a finger on the head of a creature means the creature, not the cell behind it', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await open(page, veteran({ met: ['drudge', 'shuck'] }));
+  await go(page, 'The Salt Road');
+  const wrong = await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const drudge = play.battle.units.find(({ kind }) => kind === 'drudge')!;
+    // Two cells away with free ground all around: every cell behind it can be walked to.
+    play.battle = { ...play.battle, terrain: play.battle.terrain.map(() => 'floor'), props: [], marks: [], units: [{ ...mara, x: 3, y: 6, move: 5 }, { ...drudge, x: 3, y: 4, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+    const foot = play.screen({ x: 3, y: 4 });
+    const head = play.view.head(drudge.id)!;
+    const missed: number[] = [];
+    for (const k of [0.2, 0.4, 0.6, 0.8]) {
+      play.select(mara.id);
+      play.tap(foot.x + (head.x - foot.x) * k, foot.y + (head.y - foot.y) * k);
+      if (play.busy || !document.querySelector('.hint')!.textContent!.includes('Drudge')) missed.push(k);
+      play.cancel();
+      play.cancel();
+    }
+    return missed;
+  });
+  expect(wrong).toEqual([]);
+});

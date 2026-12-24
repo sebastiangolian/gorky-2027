@@ -394,7 +394,9 @@ class Turn {
     b.random = random.int(0, 2 ** 30);
     const free = (cell: Cell): boolean =>
       ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !b.marks.some((mark) => same(mark, cell));
-    const coming = b.goal.kind === 'watch' ? waveFor(b.turn, random) : b.waves[b.turn] ?? [];
+    const wave = b.goal.kind === 'watch' ? waveFor(b.turn, random) : b.waves[b.turn] ?? [];
+    // On the hardest setting nobody comes alone.
+    const coming: FoeKind[] = b.grim && wave.length > 0 ? [...wave, 'shuck'] : wave;
     const foes = (): number => b.units.filter((unit) => unit.side === 'foe').length + b.marks.length;
     for (const foe of coming) {
       const gates = b.gates.filter(free);

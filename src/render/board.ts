@@ -203,18 +203,20 @@ export class BoardView {
   private wall(s: Shapes, theme: Theme, x: number, y: number, random: Random, battle: Battle): void {
     const { wall, trim } = PALETTES[theme];
     // Walls in the front rows are lower, so that nobody disappears behind them.
-    const h = 0.72 + random.range(0, 0.12);
+    const front = y >= battle.h - 3 && y < battle.h;
+    const h = front ? 0.3 : 0.72 + random.range(0, 0.12);
     const open = (dx: number, dy: number): boolean => terrain(battle, { x: x + dx, y: y + dy }) !== 'wall';
     if (theme === 'pier') {
       // Stacked cargo.
       s.box(wall, 0.84, 0.46, 0.84, { at: [x, 0.23, y], turn: [0, random.range(-0.06, 0.06), 0] });
       for (const z of [-0.3, 0.3]) s.box(trim, 0.87, 0.07, 0.07, { at: [x, 0.36, y + z] }).box(trim, 0.87, 0.07, 0.07, { at: [x, 0.09, y + z] });
+      if (front) return;
       if (random.chance(0.6)) s.box(0x4e6d72, 0.52, 0.32, 0.5, { at: [x + random.range(-0.1, 0.1), 0.62, y], turn: [0, random.range(-0.5, 0.5), 0] });
       else s.tube(trim, 0.2, 0.24, 0.14, 8, { at: [x, 0.53, y] });
       return;
     }
     if (theme === 'mine') {
-      s.taper(wall, 1.02, h + 0.25, 1.02, 0.72, { at: [x, (h + 0.25) / 2, y], rough: 0.09, shade: 0.55 });
+      s.taper(wall, 1.02, h + 0.25, 1.02, front ? 0.85 : 0.72, { at: [x, (h + 0.25) / 2, y], rough: 0.09, shade: 0.55 });
       if (random.chance(0.55)) s.crystals(trim, 5, 0.22, 0.4, [x + random.range(-0.15, 0.15), h + 0.1, y]);
       return;
     }
@@ -225,8 +227,8 @@ export class BoardView {
       return;
     }
     s.box(trim, 1.06, 0.09, 1.06, { at: [x, h + 0.03, y] });
-    if (open(0, 1)) for (let i = 0; i < 3; i++) s.box(theme === 'town' ? 0x8f6254 : 0x868c96, 0.26, 0.11, 0.04, { at: [x - 0.3 + i * 0.3 + random.range(-0.03, 0.03), 0.18 + (i % 2) * 0.22, y + 0.5], shade: 0.1 });
-    if (theme === 'tower' && open(0, 1)) s.box(trim, 1.01, 0.22, 0.04, { at: [x, h * 0.55, y + 0.5] });
+    if (open(0, 1) && !front) for (let i = 0; i < 3; i++) s.box(theme === 'town' ? 0x8f6254 : 0x868c96, 0.26, 0.11, 0.04, { at: [x - 0.3 + i * 0.3 + random.range(-0.03, 0.03), 0.18 + (i % 2) * 0.22, y + 0.5], shade: 0.1 });
+    if (theme === 'tower' && open(0, 1) && !front) s.box(trim, 1.01, 0.22, 0.04, { at: [x, h * 0.55, y + 0.5] });
     if (theme === 'chapel' && random.chance(0.3)) s.crystals(0xdfe8e6, 5, 0.25, 0.35, [x, h, y]);
   }
 

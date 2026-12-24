@@ -1,23 +1,12 @@
 /** How players of different care do in every mission. Run: npx vite-node scripts/measure.ts [games] [mission] */
 import { Random } from '../src/core/random';
-import { buy, crewFor, newCampaign, UPGRADES, type Campaign, type Difficulty } from '../src/game/campaign';
-import { CREW, type CrewKind } from '../src/game/kinds';
+import { crewFor, type Difficulty } from '../src/game/campaign';
 import { MISSIONS } from '../src/game/missions';
 import { createBattle } from '../src/game/setup';
 import { playBattle } from '../tests/bot';
+import { typical } from '../tests/typical';
 
 const [games = '6', only = '', difficulty = 'steady'] = process.argv.slice(2);
-
-/** A crew as it usually looks when it gets to a mission: about five salvage spent for each one before. */
-export const typical = (index: number, level: Difficulty): Campaign => {
-  let campaign = newCampaign(level);
-  for (const kind of MISSIONS[index]!.crew) campaign.crew[kind as CrewKind] ??= { hp: CREW[kind as CrewKind].hp, upgrades: [] };
-  campaign.salvage = index * 4;
-  const random = new Random(index);
-  for (let i = 0; i < 40; i++) campaign = buy(campaign, random.pick(UPGRADES).id);
-  for (const one of Object.values(campaign.crew)) one.hp = 99;
-  return campaign;
-};
 
 for (const [i, mission] of MISSIONS.entries()) {
   if (only && !only.split(',').includes(mission.id)) continue;

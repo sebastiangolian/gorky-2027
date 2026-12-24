@@ -363,3 +363,39 @@ test('an explanation waits while a new creature is introduced', async ({ page })
   await expect(page.locator('.hint')).toContainText('New: ');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned)).toEqual(['walk']);
 });
+
+test('the back button of the phone goes one step back, and never out of a battle', async ({ page }) => {
+  await open(page, veteran({ met: ['hullback', 'burr', 'angler', 'shuck', 'wheeze', 'drudge'] }));
+  const back = () => page.evaluate(() => history.back());
+  // From the camp to the chart, and to the title.
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^Camp/ }).tap();
+  await back();
+  await expect(page.getByRole('heading', { name: 'Varn Skerry' })).toBeVisible();
+  await back();
+  await expect(page.getByRole('heading', { name: 'Saltlight' })).toBeVisible();
+
+  // Out of the conversation before a mission.
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^\d+\. The Causeway/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+  await back();
+  await expect(page.getByRole('heading', { name: 'Varn Skerry' })).toBeVisible();
+
+  // In a battle: first the chosen attack, then the pause, then back to the battle.
+  await page.getByRole('button', { name: /^\d+\. The Causeway/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await settled(page);
+  await page.getByRole('button', { name: /^Boat hook/ }).tap();
+  await expect(page.locator('.hint')).toContainText('Boat hook');
+  await back();
+  await expect(page.locator('.hint')).not.toContainText('Boat hook');
+  await expect(page.getByRole('heading', { name: 'Paused' })).toHaveCount(0);
+  await back();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await back();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.app.play!.busy)).toBe(false);
+});

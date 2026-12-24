@@ -77,7 +77,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .side { display: flex; gap: 6px; }
 .undo, .end { height: 68px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; }
 .undo { width: 48px; }
-.end { width: 62px; grid-template-rows: 1fr auto; padding: 9px 0 8px; font-size: 12px; font-weight: 600; justify-items: center; }
+.end { width: 62px; grid-template-rows: 1fr auto; padding: 9px 0 8px; font-size: 12px; font-weight: 600; justify-items: center; white-space: nowrap; }
 .undo:disabled, .end:disabled { opacity: 0.4; }
 .end.ready { background: var(--amber); color: #2a1a04; border-color: var(--amber); animation: beat 1.4s infinite; }
 @keyframes beat { 50% { box-shadow: 0 0 0 5px rgb(255 190 92 / 25%); } }
@@ -221,7 +221,9 @@ svg { width: 24px; height: 24px; flex: none; }
 .earned .good { color: var(--ink); }
 .earned .good svg { color: var(--amber); }
 .result .purse { font-size: 18px; margin: 0 0 8px; }
-.help .page { justify-content: flex-start; }
+.help .page { justify-content: flex-start; padding-bottom: 0; }
+/* The page is longer than a phone. The way out stays in sight, and the text fades behind it. */
+.help .stack { position: sticky; bottom: 0; margin-top: auto; padding: 22px 0 calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #07131a 22px); }
 dl { margin: 0; }
 dt { font: 600 17px/1.2 var(--serif); color: var(--amber); margin-top: 10px; }
 dd { margin: 2px 0 0; color: #d5e2e0; }

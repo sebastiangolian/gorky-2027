@@ -1,0 +1,20 @@
+{
+  "id": "saltlight",
+  "name": "Saltlight",
+  "short_name": "Saltlight",
+  "description": "Tactical survival horror for the phone. The lighthouse has gone out, and something is coming up from the salt.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "theme_color": "#07131a",
+  "background_color": "#07131a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

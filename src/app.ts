@@ -7,10 +7,11 @@ import { MISSIONS, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
+import { Pace } from './pace';
 import { Play } from './play';
 import { shared } from './render/materials';
 import { takePortraits } from './render/portraits';
-import { Stage } from './render/stage';
+import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
 import { load, save, type Settings } from './store';
 import { Screens } from './ui/screens';
@@ -23,10 +24,12 @@ export class App {
   private campaign: Campaign | null;
   private settings: Settings;
   private readonly stage: Stage;
+  private quality: Quality;
   private readonly screens: Screens;
   /** The pier behind the menus. */
   private scenery: BattleView | null = null;
   private paused = false;
+  private readonly pace = new Pace();
   private last = performance.now();
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -36,10 +39,13 @@ export class App {
     canvas.setAttribute('aria-label', 'The board');
     root.append(canvas);
     takePortraits();
-    this.stage = new Stage(canvas, this.settings.quality);
+    this.quality = this.settings.quality;
+    this.stage = new Stage(canvas, this.quality);
     this.audio.set(this.settings.sound, this.settings.music);
     this.screens = new Screens(root, this.audio.play);
     window.addEventListener('resize', this.resize);
+    // Phones may take the graphics card away from a page in the background. The rules are safe, only the picture is gone.
+    canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
     canvas.addEventListener('pointerup', (event) => {
       if (event.isPrimary && !this.paused) this.play?.tap(event.clientX, event.clientY);
     });
@@ -68,6 +74,9 @@ export class App {
 
   private readonly frame = (now: number): void => {
     const dt = Math.min(0.05, (now - this.last) / 1000);
+    // Lowered for this visit only. What the player chose stays in the settings.
+    const lower = this.paused ? null : this.pace.add((now - this.last) / 1000, this.quality);
+    if (lower) this.show(lower);
     this.last = now;
     if (!this.paused) {
       shared.uTime.value += dt;
@@ -80,14 +89,20 @@ export class App {
     requestAnimationFrame(this.frame);
   };
 
+  private show(quality: Quality): void {
+    this.quality = quality;
+    this.stage.quality = quality;
+    this.pace.reset();
+  }
+
   private keep(campaign = this.campaign): void {
     this.campaign = campaign;
     save({ campaign, settings: this.settings });
   }
 
   private change(settings: Settings): void {
+    if (settings.quality !== this.settings.quality) this.show(settings.quality);
     this.settings = settings;
-    this.stage.quality = settings.quality;
     this.audio.set(settings.sound, settings.music);
     this.keep();
   }

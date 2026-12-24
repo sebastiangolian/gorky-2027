@@ -65,7 +65,21 @@ export class Play {
       float: (place, text, kind) => this.hud.float(place, stage, text, kind),
     });
     this.selected = this.crew()[0]?.id ?? null;
-    this.introduce();
+    const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
+    if (boss && this.battle.turn === 1) void this.meet(boss);
+    else {
+      this.introduce();
+      this.refresh();
+    }
+  }
+
+  private async meet(boss: Unit): Promise<void> {
+    this.busy = true;
+    this.refresh();
+    this.hud.announce(FOES[boss.kind as FoeKind].name, 'foes slow');
+    this.options.sound(boss.kind === 'toll' ? 'use-peal' : boss.kind === 'choir' ? 'use-hymn' : 'use-surge');
+    await this.view.entrance(boss);
+    this.busy = false;
     this.refresh();
   }
 
@@ -422,7 +436,9 @@ export class Play {
     if (battle.result !== 'playing') {
       this.over = true;
       this.refresh();
-      await this.view.wait(0.7);
+      await this.view.wait(0.3);
+      if (battle.result === 'won') await this.view.cheer();
+      else await this.view.wait(0.5);
       this.options.onEnd(battle);
       return;
     }

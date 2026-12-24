@@ -87,6 +87,7 @@ export class Effects {
   private flashFade = 6;
   shake = 0;
   private smoke = 0;
+  private air = 0;
 
   constructor() {
     this.root.add(this.dust.points, this.sparks.points);
@@ -169,6 +170,15 @@ export class Effects {
       const cell = cells[Math.floor(Math.random() * cells.length)]!;
       const at = new Vector3(cell.x, 0.06, cell.y);
       this.sparks.add({ at, color: Math.random() < 0.4 ? 0xffc04a : 0xff6a22, count: 1, speed: 0.12, up: 1.5, size: 0.42, life: 0.65, gravity: -0.3, spread: 0.38 });
+    }
+  }
+
+  /** Grains of salt in the air. */
+  drift(w: number, h: number, dt: number): void {
+    this.air += dt * 5;
+    while (this.air > 1) {
+      this.air -= 1;
+      this.sparks.add({ at: new Vector3(Math.random() * (w + 2) - 1, 0.3 + Math.random() * 1.6, Math.random() * (h + 2) - 1), color: 0x9fc4cc, count: 1, speed: 0.22, up: 0.12, size: 0.07, life: 4.5, gravity: 0.03, spread: 0 });
     }
   }
 

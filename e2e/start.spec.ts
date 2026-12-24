@@ -155,3 +155,27 @@ test('a new creature is introduced once', async ({ page }) => {
   await expect(page.locator('.hint')).not.toContainText('Hullback');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.met)).toContain('hullback');
 });
+
+test('the story ends with the lamp burning', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await settled(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, marks: [], units: play.battle.units.map((one) => (one.kind === 'undertow' ? { ...one, hp: 1, x: 2, y: 6, intents: [] } : one)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await page.getByRole('button', { name: /^Rook/ }).tap();
+  await tapCell(page, 2, 7);
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'The Great Lamp' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go on' }).tap();
+  await expect(page.locator('.say')).toContainText('The lens turned once');
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
+  expect(errors).toEqual([]);
+});

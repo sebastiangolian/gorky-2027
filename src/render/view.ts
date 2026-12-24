@@ -151,6 +151,30 @@ export class BattleView {
     return new Promise((done) => this.timers.push({ left: seconds, done }));
   }
 
+  /** The camera and the creature itself say who this mission is about. */
+  async entrance(unit: Unit): Promise<void> {
+    const view = this.units.get(unit.id);
+    if (!view) return;
+    this.stage.look({ x: view.at.x, y: view.at.z });
+    await this.wait(0.45);
+    this.act(view, 'raise', 1.1);
+    this.effects.ring(view.at.clone().setY(0.2), 0xffb060, 0.4, 3.2, 0.9);
+    this.effects.shake = 0.22;
+    await this.wait(1.15);
+    this.stage.look(null);
+  }
+
+  /** Everybody still standing is glad. */
+  async cheer(): Promise<void> {
+    for (const view of this.units.values()) {
+      if (view.unit.side !== 'crew') continue;
+      this.act(view, 'raise', 0.9);
+      this.effects.spark({ at: this.chest(view).setY(1.2), color: 0xffd27a, count: 16, size: 0.18, speed: 0.9, up: 2.2, gravity: 2, life: 1 });
+      await this.wait(0.12);
+    }
+    await this.wait(0.8);
+  }
+
   private act(view: UnitView, action: Action, length: number): void {
     view.action = action;
     view.since = 0;
@@ -481,6 +505,7 @@ export class BattleView {
     for (const kind of CREW_KINDS) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
     this.effects.burn(this.fires, dt);
+    if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
     this.effects.update(dt);
     this.effects.scale = this.stage.scale;
     this.field.update(dt);

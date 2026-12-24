@@ -43,9 +43,9 @@ export class Screens {
   title(campaign: Campaign | null, kept: Interrupted | null, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept ? `${kept.mission === null ? 'Night watch' : missionById(kept.mission)?.name ?? ''}, turn ${kept.battle.turn}` : next ? next.name : 'The light is burning';
-    this.show('title', `
+    this.show(campaign && !next ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
-      <p class="lead">The light on Varn Skerry has gone out.</p>
+      <p class="lead">${campaign && !next ? 'The light on Varn Skerry is burning.' : 'The light on Varn Skerry has gone out.'}</p>
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>

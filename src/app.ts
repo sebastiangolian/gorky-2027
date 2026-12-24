@@ -8,6 +8,7 @@ import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { Pace } from './pace';
 import { Play } from './play';
+import { Beacon } from './render/beacon';
 import { PALETTES, type Theme } from './render/board';
 import { shared } from './render/materials';
 import { takePortraits } from './render/portraits';
@@ -28,6 +29,8 @@ export class App {
   private readonly screens: Screens;
   /** The pier behind the menus. */
   private scenery: BattleView | null = null;
+  /** The great lamp, once it burns again. */
+  private beacon: Beacon | null = null;
   private paused = false;
   private readonly pace = new Pace();
   private last = performance.now();
@@ -70,7 +73,7 @@ export class App {
   private readonly resize = (): void => {
     const { innerWidth: w, innerHeight: h } = window;
     if (this.play) this.play.resize(w, h);
-    else if (this.scenery) this.stage.fit(w, h, this.scenery.battle, w > h ? { left: w * 0.42, top: 20, right: w - 10, bottom: h - 10 } : { left: -w * 0.12, top: h * 0.36, right: w * 1.12, bottom: h });
+    else if (this.scenery) this.stage.fit(w, h, this.scenery.battle, w > h ? { left: w * 0.42, top: 20, right: w - 10, bottom: h - 10 } : { left: -w * 0.12, top: h * (this.beacon ? 0.24 : 0.36), right: w * 1.12, bottom: h * (this.beacon ? 0.72 : 1) });
   };
 
   private readonly frame = (now: number): void => {
@@ -84,6 +87,7 @@ export class App {
       const view = this.play?.view ?? this.scenery;
       if (view) view.still = this.still.matches;
       this.scenery?.update(dt);
+      this.beacon?.update(this.still.matches ? 1 : shared.uTime.value);
       this.stage.update(dt);
       this.play?.update(dt);
     }
@@ -108,17 +112,34 @@ export class App {
     this.keep();
   }
 
+  private clear(): void {
+    this.scenery?.dispose();
+    this.scenery = null;
+    if (this.beacon) this.stage.scene.remove(this.beacon.root);
+    this.beacon?.dispose();
+    this.beacon = null;
+    this.stage.dawn = false;
+  }
+
   /** Leaves the battle and puts the quiet pier behind the menus. */
   private ashore(): void {
     this.play?.dispose();
     this.play = null;
     this.paused = false;
     this.audio.place(this.campaign && !nextMission(this.campaign) ? 'dawn' : 'shore');
+    const over = this.campaign !== null && !nextMission(this.campaign);
+    if (this.scenery && over !== (this.beacon !== null)) this.clear();
     if (!this.scenery) {
-      const battle = createBattle({ map: ['~~...~~', '~.#..L~', '~..MR.~', '~L.....', '~...#.~', '~~...~~'], goal: { kind: 'clear' } }, [recruit('mara'), recruit('rook')], 3);
+      const map = over ? ['~~~~~~~', '~.....~', '..#.#..', '...#...', '~RM.JH~', '~.....~', '~~...~~'] : ['~~...~~', '~.#..L~', '~..MR.~', '~L.....', '~...#.~', '~~...~~'];
+      const battle = createBattle({ map: over ? map.map((row) => row.replaceAll('#', '.')) : map, goal: { kind: 'clear' } }, CREW_KINDS.map(recruit), 3);
       battle.units.forEach((unit, i) => (unit.facing = i === 0 ? 1 : 2));
-      this.scenery = new BattleView(this.stage, battle, 'pier', { sound: () => undefined, float: () => undefined });
+      this.scenery = new BattleView(this.stage, battle, over ? 'tower' : 'pier', { sound: () => undefined, float: () => undefined });
       this.scenery.mark({});
+      if (over) {
+        this.beacon = new Beacon(3, 2);
+        this.stage.scene.add(this.beacon.root);
+      }
+      this.stage.dawn = over;
     }
     this.resize();
   }
@@ -201,8 +222,7 @@ export class App {
 
   private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips'>, mission: string | null, again: () => void, onEnd: (battle: Battle) => void, rewinds: number = REWINDS[this.campaign!.difficulty]): void {
     this.play?.dispose();
-    this.scenery?.dispose();
-    this.scenery = null;
+    this.clear();
     this.paused = false;
     this.screens.close();
     this.audio.place(battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : 'danger');
@@ -248,6 +268,9 @@ export class App {
     const { campaign, reward } = finish(this.campaign!, mission, battle);
     const first = this.campaign!.stars[mission.id] === undefined;
     this.keep(campaign);
-    this.screens.won(mission, reward, { go: () => this.screens.talk(first ? mission.after : [], () => (nextMission(campaign) || !first ? this.chart() : this.title())) });
+    this.screens.won(mission, reward, { go: () => {
+      if (first && !nextMission(campaign)) this.ashore();
+      this.screens.talk(first ? mission.after : [], () => (nextMission(campaign) || !first ? this.chart() : this.title()));
+    } });
   }
 }

@@ -20,6 +20,7 @@ export class Stage {
   readonly camera = new PerspectiveCamera(26, 1, 0.5, 80);
   readonly renderer: WebGLRenderer;
   private readonly moon = new DirectionalLight(0x9fc4dd, 1.25);
+  private readonly sky = new HemisphereLight();
   private readonly aim = new Vector3();
   private distance = 20;
   private readonly focus = new Vector3();
@@ -37,13 +38,25 @@ export class Stage {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.25;
     this.quality = quality;
-    this.scene.background = new Color(0x050d12);
+    this.dawn = false;
     this.scene.fog = new FogExp2(0x07151b, 0.012);
-    this.scene.add(new HemisphereLight(0x5f8ea3, 0x141c22, 1.15), this.moon, this.moon.target);
+    this.scene.add(this.sky, this.moon, this.moon.target);
     this.moon.shadow.mapSize.set(1024, 1024);
     this.moon.shadow.bias = -0.0015;
     this.moon.shadow.normalBias = 0.03;
     this.renderer.shadowMap.type = PCFShadowMap;
+  }
+
+  /** Night for the story, first light once it is over. */
+  set dawn(dawn: boolean) {
+    this.scene.background = new Color(dawn ? 0x1d3440 : 0x050d12);
+    this.sky.color.set(dawn ? 0xd9b9a0 : 0x5f8ea3);
+    this.sky.groundColor.set(dawn ? 0x39434c : 0x141c22);
+    this.sky.intensity = dawn ? 1.5 : 1.15;
+    this.moon.color.set(dawn ? 0xffc79a : 0x9fc4dd);
+    this.moon.intensity = dawn ? 1.9 : 1.25;
+    shared.uMist.value = dawn ? 0.28 : 0.55;
+    shared.uMistColor.value.set(dawn ? 0x7c8f93 : 0x29505c);
   }
 
   set quality(quality: Quality) {

@@ -117,6 +117,20 @@ describe('the campaign', () => {
     }
   });
 
+  it('sells the better version only after the first one', () => {
+    const campaign = { ...newCampaign('steady'), salvage: 99 };
+    expect(buy(campaign, 'mara-anchor2')).toBe(campaign);
+    const after = buy(buy(campaign, 'mara-anchor'), 'mara-anchor2');
+    expect(fighter(after, 'mara').mods.anchor).toMatchObject({ charges: 3 });
+    // Everything that is needed can be bought before.
+    for (const { needs, who } of UPGRADES) if (needs) expect(UPGRADES.find(({ id }) => id === needs)?.who).toBe(who);
+  });
+
+  it('cannot be bought out: there is more to want than a whole game pays', () => {
+    const most = ALL_MISSIONS.reduce((sum, mission) => sum + 4 + mission.map.join('').split('$').length - 1, 0);
+    expect(UPGRADES.reduce((sum, { cost }) => sum + cost, 0)).toBeGreaterThan(most * 0.7);
+  });
+
   it('does not sell on credit', () => {
     const campaign = { ...newCampaign('steady'), salvage: 2 };
     expect(buy(campaign, 'mara-anchor')).toBe(campaign);

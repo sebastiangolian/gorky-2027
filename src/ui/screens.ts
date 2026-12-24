@@ -1,4 +1,4 @@
-import { buy, canSpend, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
+import { buy, canSpend, isOffered, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { CREW, CREW_KINDS, type CrewKind } from '../game/kinds';
 import { MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
 import { portrait } from '../render/portraits';
@@ -150,8 +150,8 @@ export class Screens {
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
-        return `<div class="card ${has ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}</small></div>
-          <button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${has || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`;
+        return `<div class="card ${has ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
+          <button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`;
       }).join('')}</div>`, {
       back: actions.back,
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind),

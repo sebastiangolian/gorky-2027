@@ -1,19 +1,19 @@
 import { Sound } from './audio/sound';
-import type { Mood } from './audio/music';
 import { crewFor, fighter, finish, maxHp, newCampaign, nextMission, type Campaign } from './game/campaign';
 import { floodRow } from './game/battle';
-import { CREW_KINDS } from './game/kinds';
-import { MISSIONS, type Mission } from './game/missions';
+import { CREW_KINDS, FOES, type FoeKind } from './game/kinds';
+import { MISSIONS, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { Pace } from './pace';
 import { Play } from './play';
+import { PALETTES, type Theme } from './render/board';
 import { shared } from './render/materials';
 import { takePortraits } from './render/portraits';
 import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
-import { load, save, type Settings } from './store';
+import { load, loadBattle, save, saveBattle, type Settings } from './store';
 import { Screens } from './ui/screens';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -124,10 +124,13 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, {
-      go: () => this.chart(),
+    this.screens.title(this.campaign, loadBattle(), {
+      go: () => {
+        if (!this.resume()) this.chart();
+      },
       fresh: () => this.screens.difficulty(this.campaign !== null, {
         pick: (difficulty) => {
+          saveBattle(null);
           this.keep(newCampaign(difficulty));
           this.brief(MISSIONS[0]!);
         },
@@ -153,8 +156,11 @@ export class App {
 
   start(mission: Mission): void {
     const campaign = this.campaign!;
-    const battle = createBattle(mission, crewFor(campaign, mission), MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
-    this.fight(battle, mission, mission.goal.kind === 'hunt' && mission.goal.foe !== 'bloom' ? 'boss' : 'danger', () => this.start(mission), (after) => this.end(mission, after));
+    this.enter(mission, createBattle(mission, crewFor(campaign, mission), MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim'));
+  }
+
+  private enter(mission: Mission, battle: Battle, rewinds?: number): void {
+    this.fight(battle, mission, mission.id, () => this.start(mission), (after) => this.end(mission, after), rewinds);
   }
 
   /** Holds out in a random place for as long as possible, with everybody rested. */
@@ -163,27 +169,48 @@ export class App {
     const kinds = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     const place = createWatch(seed, kinds);
     const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
-    const battle = createBattle(place, crew, seed, campaign.difficulty === 'grim');
-    this.fight(battle, { theme: place.theme, goalText: 'Hold as long as you can' }, 'danger', () => this.watch(), (after) => {
-      const turns = after.turn - 1;
-      const best = turns > campaign.watch;
-      if (best) this.keep({ ...campaign, watch: turns });
-      this.audio.play('lost');
-      this.screens.watched(turns, best, { again: () => this.watch(), back: () => this.title() });
-    });
+    this.enterWatch(place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips'>, mood: Mood, again: () => void, onEnd: (battle: Battle) => void): void {
+  private enterWatch(theme: Theme, battle: Battle, rewinds?: number): void {
+    this.fight(battle, { theme, goalText: 'Hold as long as you can' }, null, () => this.watch(), (after) => {
+      const turns = after.turn - 1;
+      const best = turns > this.campaign!.watch;
+      if (best) this.keep({ ...this.campaign!, watch: turns });
+      this.audio.play('lost');
+      this.screens.watched(turns, best, { again: () => this.watch(), back: () => this.title() });
+    }, rewinds);
+  }
+
+  /** Goes on with the battle that was cut short. Returns false when there is none, or it no longer fits. */
+  private resume(): boolean {
+    const kept = this.campaign ? loadBattle() : null;
+    if (!kept) return false;
+    const mission = kept.mission === null ? null : missionById(kept.mission);
+    try {
+      if (mission) this.enter(mission, kept.battle, kept.rewinds);
+      else if (kept.mission === null && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept.rewinds);
+      else return false;
+      return true;
+    } catch {
+      saveBattle(null);
+      return false;
+    }
+  }
+
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips'>, mission: string | null, again: () => void, onEnd: (battle: Battle) => void, rewinds: number = REWINDS[this.campaign!.difficulty]): void {
     this.play?.dispose();
     this.scenery?.dispose();
     this.scenery = null;
     this.paused = false;
     this.screens.close();
-    this.audio.place(mood);
+    this.audio.place(battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : 'danger');
+    const keep = (now: Battle, left: number): void => saveBattle(now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
-      battle, theme: place.theme, goalText: place.goalText, rewinds: REWINDS[this.campaign!.difficulty], sound: this.noise, tips: place.tips,
-      onPause: () => this.pause(again), onEnd,
+      battle, theme: place.theme, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
+      onPause: () => this.pause(again), onEnd, onChange: keep,
     });
+    keep(battle, rewinds);
     this.resize();
   }
 
@@ -196,7 +223,12 @@ export class App {
         this.resize();
       },
       again,
-      leave: () => (this.play?.battle.goal.kind === 'watch' ? this.title() : this.chart()),
+      leave: () => {
+        const watching = this.play?.battle.goal.kind === 'watch';
+        saveBattle(null);
+        if (watching) this.title();
+        else this.chart();
+      },
       change: (settings) => this.change(settings),
     });
   }

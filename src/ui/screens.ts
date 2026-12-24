@@ -1,8 +1,8 @@
 import { buy, canSpend, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { CREW, CREW_KINDS, type CrewKind } from '../game/kinds';
-import { MISSIONS, type Mission, type Speaker } from '../game/missions';
+import { MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
 import { portrait } from '../render/portraits';
-import type { Settings } from '../store';
+import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
 
 /** Full-screen pages between battles. One is open at a time. */
@@ -40,13 +40,14 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
+  title(campaign: Campaign | null, kept: Interrupted | null, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
+    const where = kept ? `${kept.mission === null ? 'Night watch' : missionById(kept.mission)?.name ?? ''}, turn ${kept.battle.turn}` : next ? next.name : 'The light is burning';
     this.show('title', `
       <h1>Saltlight</h1>
       <p class="lead">The light on Varn Skerry has gone out.</p>
       <div class="stack">
-        ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${next ? next.name : 'The light is burning'}</small></button>` : ''}
+        ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
         ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">Night watch<small>${campaign.watch > 0 ? `Best: ${campaign.watch} turns` : 'How long can you hold?'}</small></button>` : ''}
         <button type="button" data-go="settings">Settings</button>

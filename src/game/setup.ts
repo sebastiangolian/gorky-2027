@@ -1,0 +1,72 @@
+import type { AttackId } from './attacks';
+import { attackOf } from './board';
+import { createFoe, open } from './battle';
+import { CREW, type CrewKind, type FoeKind } from './kinds';
+import type { Battle, Goal, Terrain, Unit } from './state';
+
+/** A map is drawn with one letter per cell. */
+const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', E: 'exit' };
+const FOE_LETTERS: Record<string, FoeKind> = {
+  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow',
+};
+const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel' };
+
+export interface MissionMap {
+  map: readonly string[];
+  goal: Goal;
+  waves?: Record<number, FoeKind[]>;
+  flood?: number;
+}
+
+/** A person as they go into a mission, with everything gathered on the way. */
+export interface Fighter {
+  kind: CrewKind;
+  hp: number;
+  maxHp: number;
+  move: number;
+  attacks: AttackId[];
+  mods: Unit['mods'];
+}
+
+export const recruit = (kind: CrewKind): Fighter => {
+  const { hp, move, attacks } = CREW[kind];
+  return { kind, hp, maxHp: hp, move, attacks: [attacks[0], attacks[1]], mods: {} };
+};
+
+export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number, grim = false): Battle => {
+  const h = mission.map.length;
+  const w = mission.map[0]!.length;
+  const battle: Battle = {
+    w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: structuredClone(mission.waves ?? {}), gates: [],
+    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim,
+  };
+  mission.map.forEach((row, y) => {
+    if (row.length !== w) throw new Error(`Row ${y} is ${row.length} cells wide instead of ${w}`);
+    [...row].forEach((letter, x) => {
+      battle.terrain.push(GROUND[letter] ?? 'floor');
+      if (letter === '*') battle.gates.push({ x, y });
+      if (letter === 'L' || letter === 'l') battle.props.push({ id: battle.nextId++, kind: 'lamp', x, y, lit: letter === 'L' });
+      if (letter === 'o') battle.props.push({ id: battle.nextId++, kind: 'barrel', x, y, lit: false });
+      if (letter === '$') battle.props.push({ id: battle.nextId++, kind: 'crate', x, y, lit: false });
+      const kind = CREW_LETTERS[letter];
+      const fighter = crew.find((one) => one.kind === kind);
+      if (fighter) {
+        const unit: Unit = {
+          id: battle.nextId++, side: 'crew', kind: fighter.kind, x, y, size: 1, hp: fighter.hp, maxHp: fighter.maxHp, move: fighter.move, attacks: [...fighter.attacks],
+          mods: structuredClone(fighter.mods), charges: {}, moved: false, acted: false, facing: 0, intents: [], count: 0,
+        };
+        for (const id of unit.attacks) {
+          const { charges } = attackOf(unit, id);
+          if (charges !== undefined) unit.charges[id] = charges;
+        }
+        battle.units.push(unit);
+      }
+    });
+  });
+  // After the crew, so that people always come first in the list.
+  mission.map.forEach((row, y) => [...row].forEach((letter, x) => {
+    const foe = FOE_LETTERS[letter];
+    if (foe) battle.units.push(createFoe(battle, foe, { x, y }));
+  }));
+  return open(battle);
+};

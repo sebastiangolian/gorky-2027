@@ -1,0 +1,108 @@
+import type { Cell, Dir } from '../core/grid';
+import type { Attack, AttackId } from './attacks';
+import type { CrewKind, FoeKind, Kind } from './kinds';
+
+export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'exit';
+
+/** Where an attack goes, seen from the attacker, so a pushed creature takes its attack along. */
+export type Aim = { dir: Dir } | { dx: number; dy: number };
+
+export interface Intent {
+  attack: AttackId;
+  aim: Aim;
+}
+
+export interface Unit {
+  id: number;
+  side: 'crew' | 'foe';
+  kind: Kind;
+  x: number;
+  y: number;
+  size: 1 | 2;
+  hp: number;
+  maxHp: number;
+  move: number;
+  attacks: AttackId[];
+  /** Upgrades: what differs from the usual attack. */
+  mods: Partial<Record<AttackId, Partial<Attack>>>;
+  charges: Partial<Record<AttackId, number>>;
+  moved: boolean;
+  acted: boolean;
+  facing: Dir;
+  intents: Intent[];
+  /** Turns since a creature last called for help. */
+  count: number;
+}
+
+export interface Prop {
+  id: number;
+  kind: 'lamp' | 'barrel' | 'crate';
+  x: number;
+  y: number;
+  lit: boolean;
+}
+
+export type Goal =
+  | { kind: 'clear' }
+  | { kind: 'exit' }
+  | { kind: 'survive'; turns: number }
+  | { kind: 'lamps' }
+  | { kind: 'hunt'; foe: FoeKind };
+
+export interface Mark extends Cell {
+  foe: FoeKind;
+}
+
+export interface Battle {
+  w: number;
+  h: number;
+  terrain: Terrain[];
+  units: Unit[];
+  props: Prop[];
+  glows: (Cell & { turns: number })[];
+  fire: number[];
+  /** Places where a creature comes up at the end of this turn. */
+  marks: Mark[];
+  waves: Record<number, FoeKind[]>;
+  gates: Cell[];
+  goal: Goal;
+  /** The first turn after which the lowest row goes under water, one row each turn. */
+  flood: number | null;
+  turn: number;
+  result: 'playing' | 'won' | 'lost';
+  salvage: number;
+  crates: number;
+  fallen: CrewKind[];
+  random: number;
+  nextId: number;
+  /** Extra health and damage of creatures on the hardest setting. */
+  grim: boolean;
+}
+
+export type Event =
+  | { t: 'move'; id: number; path: Cell[] }
+  | { t: 'attack'; id: number; attack: AttackId; cells: Cell[]; aim: Aim }
+  | { t: 'hurt'; id: number; amount: number; hp: number; dark: boolean }
+  | { t: 'heal'; id: number; amount: number; hp: number }
+  | { t: 'push'; id: number; to: Cell; drag: boolean }
+  | { t: 'bump'; id: number; dir: Dir }
+  | { t: 'splash'; id: number; at: Cell }
+  | { t: 'die'; id: number; drowned: boolean }
+  | { t: 'boom'; at: Cell }
+  | { t: 'prop'; prop: Prop }
+  | { t: 'gone'; id: number }
+  | { t: 'pickup'; id: number; prop: number }
+  | { t: 'terrain'; cells: Cell[]; terrain: Terrain }
+  | { t: 'fire'; fire: number[] }
+  | { t: 'light'; light: number[] }
+  | { t: 'marks'; marks: Mark[] }
+  | { t: 'emerge'; unit: Unit }
+  | { t: 'intents'; id: number; intents: Intent[] }
+  | { t: 'phase'; side: 'crew' | 'foe'; turn: number }
+  | { t: 'end'; result: 'won' | 'lost' };
+
+export type Command =
+  | { do: 'move'; id: number; to: Cell }
+  | { do: 'attack'; id: number; attack: AttackId; at: Cell }
+  | { do: 'kindle'; id: number; lamp: number }
+  | { do: 'end' };

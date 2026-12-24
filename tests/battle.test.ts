@@ -1,0 +1,199 @@
+import { describe, expect, it } from 'vitest';
+import { run } from '../src/game/battle';
+import { at, lightOf, reachable, targets } from '../src/game/board';
+import { attack, declare, find, has, play, scene } from './helpers';
+
+const END = { do: 'end' } as const;
+
+describe('light', () => {
+  it('halves damage to creatures in the dark', () => {
+    const dark = attack(scene(['s...M']), 'mara', 'harpoon', { x: 0, y: 0 });
+    expect(find(dark, 'shuck').hp).toBe(2);
+    const lit = attack(scene(['s...M', 'L....']), 'mara', 'harpoon', { x: 0, y: 0 });
+    expect(find(lit, 'shuck').hp).toBe(1);
+  });
+
+  it('comes from the lantern of every crew member', () => {
+    expect(find(attack(scene(['.sM']), 'mara', 'hook', { x: 1, y: 0 }), 'shuck').hp).toBe(1);
+  });
+
+  it('does not pass through walls', () => {
+    const b = scene(['L#.', '...', '..M']);
+    expect(lightOf(b)[at(b, { x: 2, y: 0 })]).toBe(0);
+    expect(lightOf(b)[at(b, { x: 1, y: 1 })]).toBe(1);
+  });
+
+  it('stays for two turns after a flare', () => {
+    let b = attack(scene(['...s...', '.......', '.......', '...J...']), 'juno', 'flare', { x: 3, y: 1 });
+    const cell = at(b, { x: 3, y: 0 });
+    expect(lightOf(b)[cell]).toBe(1);
+    b = play(b, END);
+    expect(lightOf(b)[cell]).toBe(1);
+    find(b, 'juno').x = 6;
+    b = play(b, END);
+    expect(b.glows).toHaveLength(0);
+  });
+
+  it('goes out when a wick-eater reaches the lamp, and a person can light it again', () => {
+    let b = declare(scene(['kL.M']), 'wickeater', 'snuff', { dir: 1 });
+    b = play(b, END);
+    expect(b.props[0]!.lit).toBe(false);
+    find(b, 'mara').x = 2;
+    b = play(b, { do: 'kindle', id: find(b, 'mara').id, lamp: b.props[0]!.id });
+    expect(b.props[0]!.lit).toBe(true);
+  });
+});
+
+describe('pushing', () => {
+  it('drowns creatures and only hurts the crew', () => {
+    expect(has(attack(scene(['~sM']), 'mara', 'hook', { x: 1, y: 0 }), 'shuck')).toBe(false);
+    const b = play(declare(scene(['h.M~']), 'hullback', 'ram', { dir: 1 }), END);
+    // Rammed for 3, pushed in for 2, and back on the edge.
+    expect(find(b, 'mara')).toMatchObject({ x: 2, hp: 2 });
+  });
+
+  it('hurts both sides of a collision', () => {
+    const b = attack(scene(['wdM']), 'mara', 'hook', { x: 1, y: 0 });
+    expect(find(b, 'drudge')).toMatchObject({ x: 1, hp: 2 });
+    expect(find(b, 'wheeze').hp).toBe(1);
+  });
+
+  it('leaves flying creatures above the water', () => {
+    const b = scene(['~kM']);
+    find(b, 'wickeater').hp = 3;
+    expect(has(attack(b, 'mara', 'hook', { x: 1, y: 0 }), 'wickeater')).toBe(true);
+  });
+
+  it('does not move heavy creatures', () => {
+    expect(find(attack(scene(['.hM']), 'mara', 'hook', { x: 1, y: 0 }), 'hullback').x).toBe(1);
+  });
+
+  it('turns an attack against another creature', () => {
+    // The shuck pinches to the right. Pushed one row up, it pinches the wheeze instead of Rook.
+    const b = declare(scene(['.w', 'sR', 'M.']), 'shuck', 'pinch', { dir: 1 });
+    const after = play(attack(b, 'mara', 'hook', { x: 0, y: 1 }), END);
+    expect(find(after, 'rook').hp).toBe(8);
+    expect(has(after, 'wheeze')).toBe(false);
+  });
+
+  it('drags a harpooned creature next to Mara, or into the sea on the way', () => {
+    expect(find(attack(scene(['d...M']), 'mara', 'harpoon', { x: 0, y: 0 }), 'drudge').x).toBe(3);
+    expect(has(attack(scene(['d.~.M']), 'mara', 'harpoon', { x: 0, y: 0 }), 'drudge')).toBe(false);
+  });
+});
+
+describe('the ground', () => {
+  it('blows up barrels in a chain', () => {
+    const b = attack(scene(['so.o.s', '......', '.R....'].map((row) => row)), 'rook', 'rivet', { x: 1, y: 0 });
+    expect(b.props).toHaveLength(1);
+    const chain = attack(scene(['soo.s', '.R...']), 'rook', 'rivet', { x: 1, y: 0 });
+    expect(chain.props).toHaveLength(0);
+  });
+
+  it('carries the arc through brine to everyone in the pool, friends included', () => {
+    const b = attack(scene(['.....', '.d,,s', '.R.,M'].map((row) => row.replace('d', ','))), 'rook', 'arc', { x: 1, y: 1 });
+    expect(find(b, 'shuck').hp).toBeLessThanOrEqual(3);
+    const pool = scene(['Rs.d']);
+    pool.terrain = ['floor', 'brine', 'brine', 'brine'];
+    const after = attack(pool, 'rook', 'arc', { x: 1, y: 0 });
+    expect(has(after, 'shuck')).toBe(false);
+    // The drudge stands in the dark.
+    expect(find(after, 'drudge').hp).toBe(3);
+  });
+
+  it('burns whoever stays in a fire', () => {
+    const b = attack(scene(['..d..', '.....', '..H..']), 'hessel', 'oil', { x: 2, y: 0 });
+    expect(find(b, 'drudge').hp).toBeLessThan(5);
+    const hp = find(b, 'drudge').hp;
+    expect(play(b, END).events.some((event) => event.t === 'hurt' && event.hp === hp - 1)).toBe(true);
+  });
+
+  it('gives salvage and spent charges to whoever opens a crate', () => {
+    const b = scene(['M$.']);
+    find(b, 'mara').charges.harpoon = 0;
+    const after = play(b, { do: 'move', id: find(b, 'mara').id, to: { x: 1, y: 0 } });
+    expect(after.salvage).toBe(1);
+    expect(find(after, 'mara').charges.harpoon).toBe(1);
+  });
+
+  it('floods from below and takes creatures with it', () => {
+    const b = scene(['..E', '...', 'M.d'], { flood: 1 });
+    const after = play(b, END);
+    expect(has(after, 'drudge')).toBe(false);
+    expect(find(after, 'mara')).toMatchObject({ y: 1, hp: 5 });
+  });
+});
+
+describe('creatures', () => {
+  it('coming up are kept down by whoever stands on the crack', () => {
+    const b = scene(['M..']);
+    b.marks = [{ x: 0, y: 0, foe: 'shuck' }, { x: 2, y: 0, foe: 'wheeze' }];
+    const after = play(b, END);
+    expect(has(after, 'shuck')).toBe(false);
+    expect(has(after, 'wheeze')).toBe(true);
+    expect(find(after, 'mara').hp).toBe(6);
+  });
+
+  it('peal around themselves, but not next to themselves', () => {
+    const b = play(declare(scene(['TT..M', 'TTR..'].map((row, y) => (y === 0 ? 'T...M' : row.replace('TT', '..')))), 'toll', 'peal', { dir: 0 }), END);
+    expect(find(b, 'rook').hp).toBe(8);
+    expect(find(b, 'mara').hp).toBeGreaterThanOrEqual(5);
+  });
+
+  it('of the choir heal in the dark and not in the light', () => {
+    const b = scene(['C....', '.....', '....M']);
+    find(b, 'choir').hp = 3;
+    expect(find(play(b, END), 'choir').hp).toBe(4);
+    b.props.push({ id: 99, kind: 'lamp', x: 1, y: 0, lit: true });
+    expect(find(play(b, END), 'choir').hp).toBe(3);
+  });
+});
+
+describe('a turn', () => {
+  it('gives everyone one move and one action', () => {
+    let b = scene(['....', 'M...', '...s']);
+    const { id } = find(b, 'mara');
+    b = play(b, { do: 'move', id, to: { x: 2, y: 1 } });
+    expect(run(b, { do: 'move', id, to: { x: 1, y: 1 } }).events).toHaveLength(0);
+    b = attack(b, 'mara', 'harpoon', { x: 3, y: 1 });
+    expect(run(b, { do: 'attack', id, attack: 'hook', at: { x: 2, y: 0 } }).events).toHaveLength(0);
+  });
+
+  it('never changes the battle it was given', () => {
+    const b = scene(['d...M']);
+    const copy = structuredClone(b);
+    run(b, { do: 'attack', id: find(b, 'mara').id, attack: 'harpoon', at: { x: 0, y: 0 } });
+    run(b, END);
+    expect(b).toEqual(copy);
+  });
+
+  it('lets people walk past friends but not past creatures', () => {
+    const b = scene(['MR.', '###']);
+    expect(reachable(b, find(b, 'mara')).some(({ x }) => x === 2)).toBe(true);
+    const blocked = scene(['Ms.', '###']);
+    expect(reachable(blocked, find(blocked, 'mara')).some(({ x }) => x === 2)).toBe(false);
+  });
+
+  it('offers healing only for people who are hurt', () => {
+    const b = scene(['MJ']);
+    expect(targets(b, find(b, 'juno'), 'patch')).toHaveLength(0);
+    find(b, 'mara').hp = 2;
+    expect(find(attack(b, 'juno', 'patch', { x: 0, y: 0 }), 'mara').hp).toBe(5);
+  });
+});
+
+describe('the end', () => {
+  it('comes when the goal is met or nobody is left', () => {
+    expect(attack(scene(['~sM'], { goal: { kind: 'clear' } }), 'mara', 'hook', { x: 1, y: 0 }).result).toBe('won');
+    const exit = scene(['M.E'], { goal: { kind: 'exit' } });
+    expect(play(exit, { do: 'move', id: find(exit, 'mara').id, to: { x: 2, y: 0 } }).result).toBe('won');
+    const b = declare(scene(['sM']), 'shuck', 'pinch', { dir: 1 });
+    find(b, 'mara').hp = 1;
+    expect(play(b, END).result).toBe('lost');
+  });
+
+  it('waits for the waves that are still to come', () => {
+    const b = scene(['~sM'], { goal: { kind: 'clear' }, waves: { 3: ['shuck'] } });
+    expect(attack(b, 'mara', 'hook', { x: 1, y: 0 }).result).toBe('playing');
+  });
+});

@@ -86,6 +86,8 @@ export class App {
     // Phones go back with a button or a swipe from the edge, which would leave the game in the middle of a battle.
     // An extra step in the history catches it. Browsers only count steps made after a touch.
     window.addEventListener('click', () => this.guard(), true);
+    // A long press opens no menu of the browser.
+    root.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('popstate', () => {
       if (this.back()) this.guard();
       else history.back();

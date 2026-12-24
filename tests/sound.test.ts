@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { EFFECTS } from '../src/audio/effects';
+import { Sound } from '../src/audio/sound';
 import { ATTACKS } from '../src/game/attacks';
 
 it('has a sound for every attack', () => {
@@ -13,4 +14,20 @@ it('knows every sound the game asks for', () => {
   const asked = [...files.matchAll(/(?:sound|audio\.play)\(([^)]*)\)/g)].flatMap(([, inside]) => [...inside!.matchAll(/'([a-z]+)'/g)].map(([, name]) => name!)).filter((name) => !['crew', 'push', 'die', 'crate', 'toll', 'choir'].includes(name));
   expect(asked.length).toBeGreaterThan(15);
   expect([...new Set(asked)].filter((name) => !EFFECTS[name])).toEqual([]);
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('comes back with the next touch after a phone call', () => {
+  const listeners = new Map<string, () => void>();
+  const listen = { addEventListener: (name: string, run: () => void) => void listeners.set(name, run) };
+  vi.stubGlobal('window', listen);
+  vi.stubGlobal('document', { ...listen, hidden: false });
+  const sound = new Sound();
+  for (const [state, times] of [['suspended', 1], ['interrupted', 1], ['running', 0], ['closed', 0]] as const) {
+    const resume = vi.fn(() => Promise.reject(new Error('not now')));
+    Object.assign(sound, { context: { state, resume } });
+    listeners.get('pointerup')!();
+    expect(resume, state).toHaveBeenCalledTimes(times);
+  }
 });

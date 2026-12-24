@@ -399,3 +399,11 @@ test('the back button of the phone goes one step back, and never out of a battle
   await expect(page.getByRole('heading', { name: 'Paused' })).toHaveCount(0);
   expect(await page.evaluate(() => window.app.play!.busy)).toBe(false);
 });
+
+test('a long press opens no menu of the browser', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Causeway');
+  const opens = await page.evaluate(() => [...document.querySelectorAll('canvas, .hud button')].map((one) => one.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))));
+  expect(opens.length).toBeGreaterThan(5);
+  expect(opens).not.toContain(true);
+});

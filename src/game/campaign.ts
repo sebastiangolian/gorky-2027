@@ -1,5 +1,5 @@
 import type { Attack, AttackId } from './attacks';
-import { CREW, CREW_KINDS, type CrewKind } from './kinds';
+import { CREW, CREW_KINDS, type CrewKind, type FoeKind } from './kinds';
 import { MISSIONS, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
 import type { Battle } from './state';
@@ -52,11 +52,13 @@ export interface Campaign {
   crew: Partial<Record<CrewKind, Member>>;
   /** Longest night watch. */
   watch: number;
+  /** Creatures the player has already been told about. */
+  met: FoeKind[];
 }
 
 const member = (kind: CrewKind): Member => ({ hp: CREW[kind].hp, upgrades: [] });
 
-export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara'), rook: member('rook') }, watch: 0 });
+export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara'), rook: member('rook') }, watch: 0, met: [] });
 
 export const upgradesOf = (campaign: Campaign, kind: CrewKind): Upgrade[] => UPGRADES.filter(({ id }) => campaign.crew[kind]?.upgrades.includes(id));
 

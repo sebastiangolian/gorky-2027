@@ -292,9 +292,11 @@ export interface Marks {
   flood?: Iterable<number>;
   /** Pale line of a shot that flies over a cell. */
   path?: Iterable<number>;
+  /** Where a creature could go. */
+  reach?: Iterable<number>;
 }
 
-const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path'] as const;
+const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach'] as const;
 
 export class Overlay {
   readonly mesh: Mesh;
@@ -325,6 +327,7 @@ export class Overlay {
           if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.16 + 0.22 * beat * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
           if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, 0.24)); }
           if (has(bits, 1.0)) c = mix(c, vec4(0.22, 0.68, 1.0, 1.0), max(inside * 0.26, frame * 0.85));
+          if (has(bits, 256.0)) c = mix(c, vec4(1.0, 0.55, 0.42, 1.0), inside * step(edge, 0.3) * step(0.24, edge) * 0.75);
           if (has(bits, 128.0)) c = mix(c, vec4(1.0, 0.5, 0.36, 1.0), inside * 0.3 * step(edge, 0.12 + 0.05 * beat));
           if (has(bits, 8.0)) {
             float stripe = smoothstep(0.42, 0.5, abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5) + 0.22);

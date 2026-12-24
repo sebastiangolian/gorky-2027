@@ -1,5 +1,5 @@
 import { Group, Vector3 } from 'three';
-import { same, step, type Cell } from '../core/grid';
+import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
 import { attackOf, cellsOf, isLit, lightOf } from '../game/board';
 import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
@@ -506,7 +506,8 @@ export class BattleView {
     return best?.unit ?? null;
   }
 
-  has(cell: Cell): boolean {
-    return this.battle.units.some((unit) => cellsOf(unit).some((own) => same(own, cell)));
+  /** The middle of a cell on the screen. */
+  screen(cell: Cell): { x: number; y: number } {
+    return this.stage.toScreen(new Vector3(cell.x, 0, cell.y));
   }
 }

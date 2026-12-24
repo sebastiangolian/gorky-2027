@@ -1,0 +1,31 @@
+import type { AttackId } from '../game/attacks';
+
+const svg = (body: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+
+export const ICONS = {
+  hook: svg('<path d="M5 20 16 7"/><path d="M16 7c1-3 5-3 5 0s-3 3-4 2"/><path d="m16 7-1-4"/>'),
+  harpoon: svg('<path d="M3 21 19 5"/><path d="m13 5 7-1-1 7"/><path d="M3 15c3 0 6 3 6 6" stroke-dasharray="2 2"/>'),
+  anchor: svg('<circle cx="12" cy="4.5" r="2"/><path d="M12 6.500V21M8 10h8M4 14c0 4 4 7 8 7s8-3 8-7"/>'),
+  rivet: svg('<path d="M3 9h11v5H8l-1 6H4l1-6H3z"/><path d="M17 11.500h1M21 11.500h.5"/>'),
+  arc: svg('<path d="M13 2 6 13h5l-1 9 8-12h-5z"/>'),
+  worklamp: svg('<path d="M12 21v-8M8 21h8M8 8h8l1 5H7z"/><path d="M12 2v2M5 4l1.500 1.500M19 4l-1.500 1.500"/>'),
+  knife: svg('<path d="M20 3 9 14l2 2C16 13 20 8 20 3z"/><path d="m9 14-5 5 1.500 1.500 5.500-4.500"/>'),
+  flare: svg('<path d="M12 9v12"/><path d="M12 2v3M6 4l2 2M18 4l-2 2M4 9h3M17 9h3"/><circle cx="12" cy="9" r="1.500"/>'),
+  patch: svg('<path d="M12 21C5 16 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 16 12 21z"/><path d="M12 10v5M9.500 12.500h5"/>'),
+  mirror: svg('<circle cx="8" cy="8" r="5"/><path d="M8 13v8"/><path d="m13 9 8 3M12.500 11.500l6 5M13 6l7-1"/>'),
+  oil: svg('<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/><path d="M12 19a3 3 0 0 0 3-3"/>'),
+  foghorn: svg('<path d="M3 10v4h4l7 5V5L7 10z"/><path d="M17 9c1 2 1 4 0 6M20 7c2 3 2 7 0 10"/>'),
+  undo: svg('<path d="M8 5 3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3"/>'),
+  rewind: svg('<path d="M4 4v6h6"/><path d="M4.500 10a8.500 8.500 0 1 1-1 5"/><path d="M12 8v5l3 2"/>'),
+  pause: svg('<path d="M8 5v14M16 5v14"/>'),
+  end: svg('<path d="M5 3h14M5 21h14M7 3c0 5 10 13 10 18M17 3c0 5-10 13-10 18"/>'),
+  lamp: svg('<path d="M9 3h6M8 7h8l1 10H7zM12 3v4M6 21h12"/><path d="M12 10v4"/>'),
+  check: svg('<path d="m4 12 6 6L20 6"/>'),
+  skull: svg('<path d="M5 11a7 7 0 0 1 14 0c0 3-2 4-2 6H7c0-2-2-3-2-6zM10 17v4M14 17v4"/><circle cx="9.500" cy="11.500" r="1"/><circle cx="14.500" cy="11.500" r="1"/>'),
+  salvage: svg('<path d="M4 8h16v11H4zM4 8l3-4h10l3 4M9 12h6"/>'),
+  star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.700 7.300.800-5.400 5 1.500 7.200L12 18l-6.400 3.700 1.500-7.200-5.400-5 7.300-.8z"/></svg>',
+  sound: svg('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>'),
+  close: svg('<path d="m5 5 14 14M19 5 5 19"/>'),
+} satisfies Record<string, string>;
+
+export const attackIcon = (id: AttackId): string => (ICONS as Record<string, string>)[id] ?? ICONS.skull;

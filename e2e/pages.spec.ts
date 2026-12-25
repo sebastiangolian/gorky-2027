@@ -285,3 +285,23 @@ test('the chart says who is hurt, and Grim leads to the first mission that is st
   await expect(page.getByRole('button', { name: /^Camp/ })).toContainText('Rook is hurt');
   await expect(page.getByRole('img', { name: /^Goes: / })).toHaveAccessibleName(/Hurt: Rook, 2 of 8 health/);
 });
+
+test('on a lying phone whoever is hurt can be treated without scrolling, and the notes of tricks leave the health of a great creature free', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1 }, met: ['toll', 'shuck'] }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('[data-go=camp]').tap();
+  const treat = (await page.getByRole('button', { name: /^Treat/ }).boundingBox())!;
+  expect(treat.y + treat.height).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Back to the chart' }).tap();
+  await page.getByRole('button', { name: /^Go$/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await settled(page);
+  await page.evaluate(() => window.app.play!.hud.toast(['boss']));
+  await expect(page.locator('.toast')).toBeVisible();
+  const free = await page.evaluate(() => {
+    return document.querySelector('.toast')!.getBoundingClientRect().top - document.querySelector('.boss')!.getBoundingClientRect().bottom;
+  });
+  expect(free).toBeGreaterThanOrEqual(0);
+});

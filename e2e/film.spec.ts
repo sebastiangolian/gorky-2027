@@ -85,7 +85,7 @@ test('the place stays from the last blow through the talk, and the camp has one 
     play.battle = { ...play.battle, goal: { kind: 'survive', turns: 1 }, units: play.battle.units.filter(({ side }) => side === 'crew'), marks: [] };
     void play.send({ do: 'end' });
   });
-  await expect(page.locator('.result.won .slip')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.result.won .slip')).toBeVisible();
   await page.locator('.scene').evaluate((scene) => scene.setAttribute('data-same', 'yes'));
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.say')).toBeVisible();
@@ -100,7 +100,7 @@ test('the board is not drawn while a talk covers it, and is there when the battl
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await expect(page.locator('.scene')).toBeVisible();
   const drawn = () => page.evaluate(() => (window.app as unknown as { stage: { renderer: { info: { render: { frame: number } } } } }).stage.renderer.info.render.frame);
-  await expect.poll(async () => { const before = await drawn(); await page.waitForTimeout(400); return (await drawn()) - before; }, { timeout: 15_000 }).toBe(0);
+  await expect.poll(async () => { const before = await drawn(); await page.waitForTimeout(400); return (await drawn()) - before; }).toBe(0);
   // It was drawn for a moment, or the battle would begin with a stutter.
   expect(await drawn()).toBeGreaterThan(0);
   const before = await drawn();

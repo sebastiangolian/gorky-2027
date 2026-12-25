@@ -37,9 +37,12 @@ await Promise.all([
     await page.locator('.tell').tap();
     await page.locator('.tell').tap();
   }),
-  picture('chart', (page) => page.getByRole('button', { name: /^Continue/ }).tap()),
+  picture('talk', async (page) => {
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  }),
   picture('battle', async (page) => {
-    await start(page, 'choir', 1);
+    await start(page, 'cottage', 1);
   }),
   picture('boss', (page) => start(page, 'nine', 1)),
 ]);

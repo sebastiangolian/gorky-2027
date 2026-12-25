@@ -198,7 +198,7 @@ export const onPaper = (parts: Parts, pose: (pen: Pen) => void, [x, y, w, h]: re
     const { scale = 1, joint: [jx, jy] = [0, 0] } = part;
     return `<g transform="matrix(${[a, -b, c, -d, e, -g].map((n) => n.toFixed(3)).join(' ')}) scale(${scale}) translate(${-jx} ${-jy})">${draw(part)}</g>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="${x} ${-y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${layer((part) => shadowOf(part.draw, part.scale ?? 1))}${layer((part) => bolder(part.draw))}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${x} ${-y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${layer((part) => shadowOf(part.draw, part.scale ?? 1))}${layer((part) => bolder(part.draw))}</svg>`;
 };
 
 const QUADS = 64;

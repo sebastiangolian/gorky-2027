@@ -79,6 +79,7 @@
 @media (prefers-reduced-motion: reduce) {
   :is(.film, .scene) svg, :is(.film, .scene) svg *, .film .tell span { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
   :is(.film, .scene) svg .eyes { opacity: 1; }
+  .scene svg .lurking { animation: none !important; visibility: hidden; }
 }
 
 /* The place behind a conversation, drawn in src/ui/places.ts. */
@@ -108,3 +109,5 @@
 .chart .scene::after { background: rgb(5 15 21 / 88%); }
 .notes .scene::after { background: rgb(5 15 21 / 88%); }
 .help .scene::after { background: rgb(5 15 21 / 95%); }
+.scene svg .lurking { animation: scene-lurk 26s 5s ease-in-out infinite both; }
+@keyframes scene-lurk { 0%, 100% { transform: translateY(26px); visibility: hidden; } 1% { visibility: visible; } 12%, 26% { transform: none; } 38% { transform: translateY(26px); visibility: visible; } 39% { transform: translateY(26px); visibility: hidden; } }

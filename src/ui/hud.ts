@@ -231,7 +231,7 @@ export class Hud {
         below.push({ x: foot.x, y: foot.y + cell * 0.3, label });
         continue;
       }
-      const at = stage.toScreen(view.at.clone().setY(figure.top + 0.06));
+      const at = stage.over(view.at, figure.top + 0.06, figure.flat);
       placed.push({ ...at, high: news || plans || dark ? 32 : 12, label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.

@@ -207,6 +207,7 @@ export class Effects {
     if (long < 0.01) return;
     const material = new MeshBasicMaterial({ color, transparent: true, blending: AdditiveBlending, depthWrite: false });
     const mesh = new Mesh(new CylinderGeometry(1, 1, long, 8, 1, true).rotateX(Math.PI / 2), material);
+    mesh.renderOrder = 4;
     mesh.position.copy(from).lerp(to, 0.5);
     mesh.lookAt(to);
     this.add(mesh, life, (k) => {

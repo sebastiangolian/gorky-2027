@@ -36,7 +36,7 @@ export const takePortraits = (): void => {
     taken.set(kind, canvas.toDataURL('image/png'));
     scene.remove(figure.root);
     figure.skin.dispose();
-    figure.ink.dispose();
+    figure.free();
   }
   renderer.dispose();
   renderer.forceContextLoss();

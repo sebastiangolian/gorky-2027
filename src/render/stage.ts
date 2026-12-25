@@ -13,7 +13,8 @@ export interface Free {
   bottom: number;
 }
 
-const PITCH = 1.02;
+/** How steeply the camera looks down. */
+export const PITCH = 1.02;
 
 export class Stage {
   readonly scene = new Scene();
@@ -165,6 +166,15 @@ export class Stage {
 
   toScreen(point: Vector3): { x: number; y: number } {
     const p = point.clone().project(this.camera);
+    return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (-p.y * 0.5 + 0.5) * this.size.h };
+  }
+
+  /** A point above the ground, on the screen. Drawings always face the camera, so for them it is straight above their feet. */
+  over(at: Vector3, high: number, flat = false): { x: number; y: number } {
+    if (!flat) return this.toScreen(at.clone().setY(high));
+    const p = at.clone().applyMatrix4(this.camera.matrixWorldInverse);
+    p.y += high * Math.cos(PITCH);
+    p.applyMatrix4(this.camera.projectionMatrix);
     return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (-p.y * 0.5 + 0.5) * this.size.h };
   }
 

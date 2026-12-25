@@ -1,4 +1,5 @@
 import { Random } from './core/random';
+import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
 import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { floodRow } from './game/battle';
@@ -33,7 +34,7 @@ interface Fight {
   onEnd: (battle: Battle) => void;
 }
 
-const mood = (battle: Battle): 'boss' | 'danger' => (battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : 'danger');
+const mood = (battle: Battle, theme: Theme): Mood => (battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : MOODS[theme]);
 
 export class App {
   play: Play | null = null;
@@ -349,7 +350,7 @@ export class App {
     return () => {
       this.screens.close();
       play.revive();
-      this.audio.place(mood(play.battle));
+      this.audio.place(mood(play.battle, play.theme));
     };
   }
 
@@ -404,7 +405,7 @@ export class App {
     this.clear();
     this.paused = false;
     this.screens.close();
-    this.audio.place(mood(battle));
+    this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { EFFECTS } from '../src/audio/effects';
+import { MOODS, SCORES } from '../src/audio/music';
 import { Sound } from '../src/audio/sound';
 import { ATTACKS } from '../src/game/attacks';
 
@@ -14,6 +15,12 @@ it('knows every sound the game asks for', () => {
   const asked = [...files.matchAll(/(?:sound|audio\.play)\(([^)]*)\)/g)].flatMap(([, inside]) => [...inside!.matchAll(/'([a-z]+)'/g)].map(([, name]) => name!)).filter((name) => !['crew', 'push', 'die', 'crate', 'toll', 'choir'].includes(name));
   expect(asked.length).toBeGreaterThan(15);
   expect([...new Set(asked)].filter((name) => !EFFECTS[name])).toEqual([]);
+});
+
+it('lets nobody hear the sea where it has gone', () => {
+  expect(SCORES[MOODS.ebb]).toMatchObject({ sea: 0 });
+  expect(SCORES[MOODS.ebb].wind).toBeGreaterThan(0);
+  for (const theme of ['pier', 'town', 'tower', 'chapel'] as const) expect(SCORES[MOODS[theme]].sea).toBeGreaterThan(0);
 });
 
 afterEach(() => vi.unstubAllGlobals());

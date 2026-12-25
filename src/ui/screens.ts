@@ -12,7 +12,7 @@ import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
-import { place } from './places';
+import { place, type Place } from './places';
 import { seabed } from './seabed';
 import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
@@ -54,10 +54,12 @@ export const staged = (lines: readonly Line[]): Staged[] => {
 /** Full-screen pages between battles. One is open at a time. */
 /** The place of a conversation. */
 export interface Where {
-  theme: Theme;
+  theme: Place;
   weather?: Weather | undefined;
   /** After a night that was held until morning. */
   dawn?: boolean;
+  /** Things went wrong there. */
+  dark?: boolean;
 }
 
 /** What a lost battle can go back to. */
@@ -145,12 +147,26 @@ export class Screens {
     return this.root.childElementCount > 0;
   }
 
+  /** Puts a drawn place behind the pages that follow. */
+  private set(where?: Where): void {
+    const before = this.root.querySelector<HTMLElement>('.scene');
+    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : ''].join(' ') : '';
+    if (before?.dataset.place === key) return;
+    before?.remove();
+    if (!where) return;
+    const scene = document.createElement('div');
+    scene.className = `scene${where.dawn ? ' dawn' : ''}${where.dark ? ' dark' : ''}`;
+    scene.dataset.place = key;
+    scene.innerHTML = place(where.theme, window.innerWidth > window.innerHeight, where);
+    this.root.prepend(scene);
+  }
+
   private show(name: string, html: string, actions: Record<string, unknown>, retreat = actions.back): HTMLElement {
     window.clearInterval(this.chatter);
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     this.root.className = `screens open ${name}`;
-    // The place behind a conversation stays while people talk in front of it.
-    if (!name.startsWith('talk')) this.root.querySelector('.scene')?.remove();
+    // The place behind a page stays from one page to the next, for as long as people are there.
+    if (!/^(talk|result|camp)/.test(name)) this.root.querySelector('.scene')?.remove();
     this.root.querySelector('.page')?.remove();
     const page = document.createElement('section');
     page.className = 'page';
@@ -318,13 +334,7 @@ export class Screens {
   /** A conversation, one line at a time. */
   talk(lines: readonly Line[], done: () => void, back?: () => void, where?: Where): void {
     let i = 0;
-    this.root.querySelector('.scene')?.remove();
-    if (where && lines.length > 0) {
-      const scene = document.createElement('div');
-      scene.className = where.dawn ? 'scene dawn' : 'scene';
-      scene.innerHTML = place(where.theme, window.innerWidth > window.innerHeight, where);
-      this.root.prepend(scene);
-    }
+    if (lines.length > 0) this.set(where);
     const scene = staged(lines);
     const draw = (): void => {
       const [who, text, feeling = 'calm'] = lines[i]!;
@@ -396,6 +406,7 @@ export class Screens {
     const list = UPGRADES.filter((upgrade) => upgrade.who === who);
     // The mission chosen on the chart, or else the next one.
     const ahead = (this.picked === null ? undefined : missionById(this.picked)) ?? nextMission(campaign);
+    this.set({ theme: 'camp' });
     this.show('camp', `
       <header><button type="button" class="round" data-go="back" aria-label="Back to the chart">${ICONS.undo}</button><h2>Camp</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
       <nav class="people">${people.map((kind) => {
@@ -471,22 +482,24 @@ export class Screens {
     this.picked = id;
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, rest: string | null, fallen: readonly CrewKind[], actions: { go: () => void }): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, rest: string | null, fallen: readonly CrewKind[], actions: { go: () => void }, where?: Where): void {
+    this.set(where);
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
-      ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}
+      ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every chest opened')}</ul>
       <p class="purse">${ICONS.salvage} +${reward.salvage} salvage${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name} ${amount}`).join(' · ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
-      <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
+      <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div></div>`, actions);
   }
 
-  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void }): void {
+  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void }, where?: Where): void {
+    this.set(where && { ...where, dark: true });
     this.show('result lost', `
-      ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}
+      ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}<div class="slip">
       <h2>The dark closes in</h2><p class="lead">${reason}</p>${fellTo(fates)}
-      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, { ...actions, rewind: goBack(actions.rewind) }, null);
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div></div>`, { ...actions, rewind: goBack(actions.rewind) }, null);
   }
 
   /** A quiet hour of the night watch. One has to choose. */
@@ -498,11 +511,12 @@ export class Screens {
       <div class="stack">${gifts.map((id, i) => `<button type="button" class="card" data-go="take" data-value="${id}" ${i === 0 ? 'data-first' : ''}><b>${GIFTS[id].name}</b><small>${GIFTS[id].text}</small></button>`).join('')}</div>`, { take: (id: string) => actions.take(id as GiftId) }, null);
   }
 
-  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
+  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share?: () => Promise<string> }, where?: Where): void {
+    this.set(where && { ...where, dark: !best });
     const page = this.show('result', `
-      ${this.cast(crew, () => (best ? 'glad' : 'worried'))}
+      ${this.cast(crew, () => (best ? 'glad' : 'worried'))}<div class="slip">
       <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}${beaten > 0 ? ` and beat <b>${beaten}</b> ${beaten === 1 ? 'creature' : 'creatures'}` : ''}.</p>${fellTo(fates)}
-      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div></div>`, {
       ...actions, rewind: goBack(actions.rewind),
       share: () => void actions.share?.().then((how) => {
         if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = 'Tell somebody<small role="status">Copied</small>';

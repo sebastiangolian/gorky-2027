@@ -7,7 +7,7 @@
   --sheet: linear-gradient(101deg, rgb(255 255 255 / 5%) 0 7px, transparent 7.5px);
 }
 
-.round, .no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .people button, .yes, .card, .say {
+.round, .no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .people button, .yes, .card, .say, .slip {
   border: 2.5px solid var(--pen); border-radius: var(--corners); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(190 230 232 / 16%);
 }
 .no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf { background: var(--shade) var(--plank); }
@@ -16,8 +16,8 @@
 .round { background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 10%) 0 34%, transparent 35%) var(--plank); border-radius: 50% 47% 51% 48% / 48% 51% 47% 50%; }
 .round em, .attacks em { border: 2px solid var(--pen); line-height: 17px; }
 .skip { border-radius: 26px 22px 27px 21px / 22px 27px 21px 26px; }
-.card, .say { background: var(--sheet) rgb(13 38 47 / 94%); }
-.say { border-radius: 20px 15px 22px 14px / 15px 21px 14px 20px; }
+.card, .say, .slip { background: var(--sheet) rgb(13 38 47 / 94%); }
+.say, .slip { border-radius: 20px 15px 22px 14px / 15px 21px 14px 20px; }
 
 /* What to press next. */
 .yes, .stack .big, .end.ready { background: var(--shade) var(--amber); border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 246 214 / 60%); }

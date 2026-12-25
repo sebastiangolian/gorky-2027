@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { place } from '../src/ui/places';
 
-const THEMES = [...new Set(ALL_MISSIONS.map(({ theme }) => theme))];
+const THEMES = [...new Set(ALL_MISSIONS.map(({ theme }) => theme)), 'camp' as const];
 
-describe('places behind a talk', () => {
+describe('places behind the pages', () => {
   it.each(THEMES)('draws %s for a standing and a lying phone', (theme) => {
     for (const wide of [false, true]) {
       const picture = place(theme, wide);

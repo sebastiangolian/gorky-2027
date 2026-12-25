@@ -33,7 +33,19 @@ const house = (x: number, y: number, w: number, h: number, wall: string, roof: s
 
 const rain = (weather: Weather): string => (weather === 'calm' ? '' : `<g class="rain">${strokes([-70, -40, 240, 200], weather === 'storm' ? 190 : 110, [-2.6, 9], 'stroke:#cfe6ee;stroke-opacity:.3;stroke-width:.35', 9)}</g>${weather === 'storm' ? '<rect x="-60" y="-20" width="220" height="190" class="flash"/>' : ''}`);
 
-const SCENES: Record<Theme, () => string> = {
+/** Where missions are, and where the crew lives between them. */
+export type Place = Theme | 'camp';
+
+const SCENES: Record<Place, () => string> = {
+  // The boat house: a stove, a bench with tools, and somewhere to sleep.
+  camp: () => box(-60, -20, 220, 118, '#5c4434', 'class="soft"') + `<path class="thin" style="opacity:.55" d="${Array.from({ length: 28 }, (_, i) => `M${-58 + i * 8} -20V98`).join('')}"/>` + strokes([-60, -10, 220, 104], 150, [0.3, 7], 'stroke:#2a1a12;stroke-opacity:.4;stroke-width:.4', 3)
+    + box(-60, 12, 220, 5, '#7a5a3c') + [-30, 24, 78, 130].map((x) => big(`M${x} 12L${x + 14} -8H${x + 20}L${x + 5} 17z`, '#6b4c32')).join('')
+    + `<g>${box(37, 30, 26, 26, '#e8dcc0')}<rect x="39" y="32" width="22" height="22" fill="#16304a"/><path d="M39 46h22v8h-22z" fill="#17495a" class="soft"/><path d="M39 46h22" class="foam"/>${shape('M53 46l1-8h2.400l1 8z', '#f0e9d8')}<rect x="53.800" y="35.600" width="2.800" height="2.600" fill="#ffd45e"/>${glow(55.2, 37, 5)}<path class="thin" d="M50 32v22M39 43h22"/></g>`
+    + rods('steel', 'M12 58V-20M12 58q0 6 0 8', 'stroke:#3b444c;stroke-width:4') + shape('M1 70q0-6 11-6t11 6l1 24H0z', '#454f58') + glow(12, 82, 15) + box(5, 74, 14, 11, '#1b1f24') + shape('M7 84.500q-1-6 3-7.500q1-3 3-1q4 3 4 8.500z', '#ff9a35') + shape('M10 84.500q0-4 2.200-5q2.400 2 2 5z', '#ffd45e') + box(1, 94, 3, 5, '#2b3239') + box(20, 94, 3, 5, '#2b3239') + shape('M14 64q-1-5 4-5t5 5z', '#8a9aa2') + '<path class="thin" d="M23 61l3-2M15 59q3-4 6 0"/>'
+    + rods('steel', 'M62 20Q84 56 108 20', 'stroke:#d8c69c;stroke-width:1') + shape('M68 29Q84 52 102 29Q98 58 84 56Q71 56 68 29z', '#8a9f7c') + strokes([74, 40, 20, 12], 14, [4, 1], 'stroke:#0b1024;stroke-opacity:.35;stroke-width:.4', 5)
+    + box(58, 76, 46, 4, '#9b7448') + box(61, 80, 4, 19, '#6d4a2c') + box(97, 80, 4, 19, '#6d4a2c') + box(66, 68, 14, 8, '#a8483a') + '<path class="thin" d="M70 68q3-4 6 0M66 72h14"/>' + rods('steel', 'M84 75l9-5M93 70l2 2.400', 'stroke:#aab6bb;stroke-width:1.300')
+    + '<path class="thin" d="M50 17v6"/>' + lantern(50, 28, 1) + shape('M-60 96H160V170H-60z', '#4a3a30') + `<path class="thin" style="opacity:.5" d="M-60 102H160M-60 110H160M-60 122H160M-30 96l-8 74M10 96l-4 74M50 96v74M90 96l4 74M130 96l8 74"/>`
+    + crate(30, 101, 11) + barrel(-18, 100, '#5b86ab') + `<g>${[0, 1, 2].map((i) => `<ellipse cx="${112 + i * 0.6}" cy="${100 - i * 2.2}" rx="7" ry="2.200" fill="#b98a57"/>`).join('')}</g>`,
   // A pier that runs out to sea, away from us.
   pier: () => sky(...NIGHT) + stars + cloud(18, 34, 1.3, '#20384c') + cloud(74, 26, 1.1, '#1c3346', 80) + waves(66, 1, '#17495a', 16) + shape('M-60 66q30-9 58-4q16-9 30 1q20 1 24 6h-112z', '#1c3b40') + waves(72, 1.6, '#125062', 11, 2) + waves(82, 2.2, '#0e4152', 8)
     + shape('M22 150L43 70H59L84 150z', '#8a6238') + `<path class="thin" d="${Array.from({ length: 13 }, (_, i) => { const y = 71.5 + i * i * 0.5; const k = (y - 70) / 80; return `M${(43 - 21 * k).toFixed(1)} ${y.toFixed(1)}L${(59 + 25 * k).toFixed(1)} ${y.toFixed(1)}`; }).join('')}"/>` + strokes([38, 74, 26, 30], 40, [4, 0.1], 'stroke:#4a3018;stroke-opacity:.6;stroke-width:.4', 3)
@@ -85,5 +97,5 @@ const SCENES: Record<Theme, () => string> = {
 };
 
 /** The place of a mission. After a night that was held until morning it is already light. */
-export const place = (theme: Theme, wide: boolean, { weather = 'calm', dawn = false }: { weather?: Weather | undefined; dawn?: boolean } = {}): string =>
+export const place = (theme: Place, wide: boolean, { weather = 'calm', dawn = false }: { weather?: Weather | undefined; dawn?: boolean } = {}): string =>
   `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${SCENES[theme]()}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}</svg>`;

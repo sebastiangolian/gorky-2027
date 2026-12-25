@@ -2,7 +2,7 @@ import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, WARDS, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
 import { floodIn } from './game/battle';
-import type { Battle, Event, Terrain } from './game/state';
+import type { Battle, Event, Terrain, Unit } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
 
@@ -25,6 +25,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Tap a blue cell to walk. Tap a creature in reach to see what an attack would do, and tap again to do it.', when: () => true },
   { id: 'grim', text: 'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.', when: (b) => b.grim && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'red', text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
+  { id: 'gaff', text: 'A Gaff goes after one person, wherever they walk. On the cells with a red cross it still hits them. The others are far enough away or behind something.', when: (b) => b.units.some((foe) => foe.intents.some(({ aim }) => 'who' in aim)) },
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and opening every chest earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') },
   { id: 'dark', text: 'Grey creatures stand in the dark and take half damage. You see ½ on them when you aim. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.length > 0 },
@@ -38,6 +39,16 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'tide', text: 'The tide comes in. The striped row goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
+
+/** Of these cells, the ones where a creature that goes after this person would still hit them. */
+export const hunted = (b: Battle, prey: Unit, cells: readonly Cell[]): Cell[] => {
+  const hunters = b.units.flatMap((foe) => foe.intents.flatMap(({ attack, aim }) => ('who' in aim && aim.who === prey.id ? [{ foe, attack: attackOf(foe, attack), aim }] : [])));
+  if (hunters.length === 0) return [];
+  return cells.filter((cell) => {
+    const there: Battle = { ...b, units: b.units.map((unit) => (unit === prey ? { ...unit, x: cell.x, y: cell.y } : unit)) };
+    return hunters.some(({ foe, attack, aim }) => struck(attack, covered(there, foe, attack, aim)).some((hit) => hit.x === cell.x && hit.y === cell.y));
+  });
+};
 
 /** Every cell that an explosion among these events reaches. */
 export const blasts = (b: Battle, events: readonly Event[]): number[] => [...new Set(events.flatMap((event) => (event.t === 'boom' ? cellsAround(b, event.at) : [])))];

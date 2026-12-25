@@ -124,6 +124,7 @@ export const EFFECTS: Record<string, Effect> = {
   'use-spit': all(hiss({ from: 700, to: 1700, long: 0.16, loud: 0.22, after: 0.12 }), tone({ from: 320, to: 130, long: 0.14, loud: 0.14, after: 0.12 })),
   'use-snuff': hiss({ from: 1500, to: 500, long: 0.25, loud: 0.14 }),
   'use-ram': all(tone({ from: 70, to: 120, long: 0.4, loud: 0.3, kind: 'sawtooth', attack: 0.1 }), hiss({ from: 300, long: 0.4, loud: 0.2, attack: 0.1 })),
+  'use-quill': all(tone({ from: 520, to: 980, long: 0.09, loud: 0.12, kind: 'sawtooth' }), hiss({ from: 2600, to: 900, long: 0.24, loud: 0.2, after: 0.14 })),
   'use-burst': tone({ from: 300, to: 1400, long: 0.2, loud: 0.12, kind: 'triangle' }),
   'use-peal': bell(110, 3.2, 0.3, 0.2),
   'use-hymn': all(...[220, 277, 330].map((from) => tone({ from, long: 1.1, loud: 0.09, kind: 'triangle', attack: 0.25 }))),

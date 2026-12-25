@@ -1,4 +1,4 @@
-import { DIRS, spread, type Cell } from '../core/grid';
+import { DIRS, spread, walk, type Cell } from '../core/grid';
 import { Random } from '../core/random';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, lightOf, reachable, struck, terrain, unitAt, wardOf } from './board';
 import { FOES, type FoeKind } from './kinds';
@@ -9,6 +9,7 @@ import type { Aim, Battle, Intent, Unit } from './state';
 const aims = (b: Battle, foe: Unit, id: Intent['attack']): Aim[] => {
   const attack = attackOf(foe, id);
   if (attack.shape === 'around' || attack.shape === 'ring') return [{ dir: foe.facing }];
+  if (attack.shape === 'hunt') return b.units.filter((unit) => unit.side === 'crew' && walk(unit, foe) <= attack.range).map(({ id: who }) => ({ who }));
   if (attack.shape !== 'lob') return DIRS.map((dir) => ({ dir }));
   const ward = wardOf(b);
   return [...b.units.filter((unit) => unit.side === 'crew'), ...(ward ? [ward] : [])].filter((one) => spread(one, foe) <= attack.range ** 2).map((one) => ({ dx: one.x - foe.x, dy: one.y - foe.y }));

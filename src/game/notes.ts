@@ -7,6 +7,7 @@ export const NOTES: Record<FoeKind, readonly [CrewKind, string]> = {
   drudge: ['mara', 'Three cells wide and slow to change its mind. Walk round it. Or turn it round, and let it tidy up its own.'],
   wickeater: ['hessel', 'It drinks lamps. Leave one burning where you want it to go, and be there first.'],
   angler: ['mara', 'It wants to reel you in, so stand where the way to it goes through a wall. My harpoon does the same thing better.'],
+  gaff: ['juno', 'You cannot outrun it, but it is not picky: it hits whatever gets in between. So let one of its friends stand in between.'],
   burr: ['juno', 'Do not touch it. Push it into a crowd, then shoot it. Best firework I have seen since the harvest fair.'],
   hullback: ['rook', 'Too heavy to move, too stupid to turn. Get it to charge at another one and go and have a sandwich.'],
   bloom: ['juno', 'Everything small comes from here. Burn it, light it, but do not leave it for later.'],

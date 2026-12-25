@@ -17,7 +17,7 @@ import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { load, loadBattle, loadFeats, loadDaily, loadSaid, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -48,6 +48,7 @@ export class App {
   private campaign: Campaign | null;
   private settings: Settings;
   private feats = loadFeats();
+  private readonly said = loadSaid();
   private daily: DailyRecord | null = loadDaily();
   private readonly stage: Stage;
   private quality: Quality;
@@ -476,7 +477,7 @@ export class App {
         if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
         return fresh;
       },
-      met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
+      said: this.said, met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
       onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map(({ kind, hp, maxHp: most }) => ({ kind: kind as CrewKind, hp, most })), { take: (gift) => {
         this.screens.close();
         this.audio.play('buy');
@@ -484,6 +485,7 @@ export class App {
       } }),
       onChange: (now, left, starts) => {
         keep(now, left, starts);
+        saveSaid(this.said);
         this.keep();
       },
     });

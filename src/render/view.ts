@@ -271,13 +271,14 @@ export class BattleView {
    * Shows a list of events one after another. Only creatures that walk do so together, each a moment
    * after the one before: nobody wants to wait for a crowd in single file.
    */
-  async play(events: readonly Event[]): Promise<void> {
-    await this.perform(events);
+  /** Shows what happened. Past is told after each event which one it was. */
+  async play(events: readonly Event[], past?: (i: number) => void): Promise<void> {
+    await this.perform(events, past);
     // Whoever may act again sees the whole board.
     this.stage.look(null);
   }
 
-  private async perform(events: readonly Event[]): Promise<void> {
+  private async perform(events: readonly Event[], past?: (i: number) => void): Promise<void> {
     const walks = new Map<number, Promise<void>>();
     for (let i = 0; i < events.length && !this.stopped; i++) {
       const event = events[i]!;
@@ -293,6 +294,7 @@ export class BattleView {
           walks.clear();
         }
         await this.one(event, events[i + 1]);
+        past?.(i);
       }
     }
     await Promise.all(walks.values());

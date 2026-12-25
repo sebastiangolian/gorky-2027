@@ -2,22 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { remark } from '../src/barks';
 import { run } from '../src/game/battle';
 import type { Battle, Command } from '../src/game/state';
+import { loadSaid, saveSaid } from '../src/store';
 import { declare, find, scene } from './helpers';
 
-const after = (b: Battle, command: Command, said: ReadonlySet<string> = new Set()) => {
+const after = (b: Battle, command: Command, said = new Set<string>(), grave = false) => {
   const { battle, events } = run(b, command);
-  return remark(b, command, events, battle, said);
+  // Always the first line that fits.
+  return remark(b, command, events, battle, said, { grave, chance: () => 0 });
 };
 
 describe('what people say in a battle', () => {
   it('fits what they have just done', () => {
     const b = scene(['.Ms~...', '.......', '....s..']);
     const shove = { do: 'attack' as const, id: find(b, 'mara').id, attack: 'hook' as const, at: { x: 2, y: 0 } };
-    const words = after(b, shove)!;
-    expect(words).toEqual({ id: find(b, 'mara').id, text: 'Back where you came from.' });
-    // The same thing is not said twice, and there is not always something else to say.
-    expect(after(b, shove, new Set([words.text]))!.text).not.toBe(words.text);
-    expect(after(b, shove, new Set([words.text, 'Man overboard. Not ours.']))).toBeNull();
+    expect(after(b, shove)).toMatchObject({ id: find(b, 'mara').id, text: 'Back where you came from.' });
+  });
+
+  it('does not come back before everything else has been heard, and one silence', () => {
+    const b = scene(['.Ms~...', '.......', '....s..']);
+    const shove = { do: 'attack' as const, id: find(b, 'mara').id, attack: 'hook' as const, at: { x: 2, y: 0 } };
+    const said = new Set(['Now we can see them.']);
+    const heard = Array.from({ length: 4 }, () => after(b, shove, said)?.text ?? null);
+    expect(heard).toEqual(['Back where you came from.', 'Man overboard. Not ours.', null, 'Back where you came from.']);
+    // Other subjects are not forgotten.
+    expect(said.has('Now we can see them.')).toBe(true);
   });
 
   it('is nothing after a walk or a plain blow', () => {
@@ -27,10 +35,40 @@ describe('what people say in a battle', () => {
     expect(after(close, { do: 'attack', id: find(close, 'mara').id, attack: 'hook', at: { x: 2, y: 0 } })).toBeNull();
   });
 
-  it('comes from whoever was hit hard, or from a friend of whoever fell', () => {
+  it('comes from whoever was hit hard, or from a friend of whoever fell, at the moment it happens', () => {
     const b = declare(scene(['h..M..J', '.......']), 'hullback', 'ram', { dir: 1 });
-    expect(after(b, { do: 'end' })).toMatchObject({ id: find(b, 'mara').id, text: 'I have had worse from a winch.' });
-    find(b, 'mara').hp = 1;
-    expect(after(b, { do: 'end' })).toMatchObject({ id: find(b, 'juno').id, text: 'Get up. Please get up.' });
+    const mara = find(b, 'mara');
+    const hit = after(b, { do: 'end' })!;
+    expect(hit).toMatchObject({ id: mara.id, text: 'I have had worse from a winch.' });
+    expect(run(b, { do: 'end' }).events[hit.at]).toMatchObject({ t: 'hurt', id: mara.id });
+    mara.hp = 1;
+    const fell = after(b, { do: 'end' })!;
+    expect(fell).toMatchObject({ id: find(b, 'juno').id, text: 'Get up. Please get up.' });
+    expect(run(b, { do: 'end' }).events[fell.at]).toMatchObject({ t: 'die', id: mara.id });
   });
+
+  it('is no joke while somebody is about to fall', () => {
+    const b = declare(scene(['h..M..J', '.......']), 'hullback', 'ram', { dir: 1 });
+    expect(after(b, { do: 'end' }, new Set(), true)).toBeNull();
+    find(b, 'mara').hp = 1;
+    expect(after(b, { do: 'end' }, new Set(), true)).toMatchObject({ text: 'Get up. Please get up.' });
+  });
+
+  it('is said by anybody when creatures hurt each other', () => {
+    const b = declare(scene(['h..s...', 'M.....J']), 'hullback', 'ram', { dir: 1 });
+    find(b, 'shuck').hp = 1;
+    const { battle, events } = run(b, { do: 'end' });
+    const who = [0, 0.99].map((chance) => remark(b, { do: 'end' }, events, battle, new Set(), { chance: () => chance })?.id);
+    expect(who).toEqual([find(b, 'mara').id, find(b, 'juno').id]);
+  });
+});
+
+it('what was said is remembered from one evening to the next', () => {
+  const kept = new Map<string, string>();
+  const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
+  expect(loadSaid(storage).size).toBe(0);
+  saveSaid(new Set(['Mind the edge.']), storage);
+  expect([...loadSaid(storage)]).toEqual(['Mind the edge.']);
+  for (const key of kept.keys()) kept.set(key, '{"no": 1}');
+  expect(loadSaid(storage).size).toBe(0);
 });

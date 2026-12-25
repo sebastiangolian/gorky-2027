@@ -156,6 +156,26 @@ export const loadFeats = (storage: Pick<Storage, 'getItem'> = localStorage): Fea
   }
 };
 
+const SAID_KEY = 'saltlight-said';
+
+/** What people have said in battles, so that nobody tells the same joke every evening. */
+export const loadSaid = (storage: Pick<Storage, 'getItem'> = localStorage): Set<string> => {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(SAID_KEY) ?? 'null');
+    return new Set(Array.isArray(value) ? value.filter((line): line is string => typeof line === 'string').slice(0, 200) : []);
+  } catch {
+    return new Set();
+  }
+};
+
+export const saveSaid = (said: ReadonlySet<string>, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+  try {
+    storage.setItem(SAID_KEY, JSON.stringify([...said]));
+  } catch {
+    // Then the jokes come back sooner.
+  }
+};
+
 export const saveFeats = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = localStorage): void => {
   try {
     storage.setItem(FEATS_KEY, JSON.stringify(feats));

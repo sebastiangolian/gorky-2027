@@ -50,8 +50,11 @@ export interface Reach extends Cell {
   path: Cell[];
 }
 
+/** How far a unit walks now. On the hardest setting whoever has struck has one step left, or striking and walking out of danger would answer everything. */
+export const stride = (b: Battle, unit: Unit): number => (b.grim && unit.side === 'crew' && unit.acted ? 1 : unit.move);
+
 /** Where a unit can walk. People step past friends but cannot stop on them. */
-export const reachable = (b: Battle, unit: Unit, steps = unit.move): Reach[] => {
+export const reachable = (b: Battle, unit: Unit, steps = stride(b, unit)): Reach[] => {
   const seen = new Map<number, Reach>([[at(b, unit), { x: unit.x, y: unit.y, path: [] }]]);
   let edge = [...seen.values()];
   for (let i = 0; i < steps; i++) {

@@ -200,6 +200,18 @@ describe('a turn', () => {
     expect(run(b, { do: 'attack', id, attack: 'hook', at: { x: 2, y: 0 } }).events).toHaveLength(0);
   });
 
+  it('leaves one step after a blow on the hardest setting, and all of them on the others', () => {
+    const far = (grim: boolean, acted: boolean): number => {
+      const b = { ...scene(['M......']), grim };
+      const mara = find(b, 'mara');
+      mara.acted = acted;
+      return Math.max(...reachable(b, mara).map(({ path }) => path.length));
+    };
+    expect(far(true, true)).toBe(1);
+    expect(far(true, false)).toBe(far(false, true));
+    expect(far(false, true)).toBeGreaterThan(1);
+  });
+
   it('never changes the battle it was given', () => {
     const b = scene(['d...M']);
     const copy = structuredClone(b);

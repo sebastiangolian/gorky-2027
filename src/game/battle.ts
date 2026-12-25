@@ -200,8 +200,17 @@ class Turn {
     this.say({ t: 'attack', id: unit.id, attack: id, cells: cells.map(({ x, y }) => ({ x, y })), aim });
 
     if (attack.shape === 'charge' && 'dir' in aim) {
-      const path = cells.map(({ x, y }) => ({ x, y })).filter((cell) => !unitAt(b, cell) && !blockAt(b, cell));
-      this.move(unit, path);
+      const { dir } = aim;
+      const broken = cells.filter((cell) => terrain(b, cell) === 'rubble').map(({ x, y }) => ({ x, y }));
+      if (broken.length > 0) {
+        for (const cell of broken) b.terrain[at(b, cell)] = 'floor';
+        this.say({ t: 'terrain', cells: broken, terrain: 'floor' });
+      }
+      // Whole rows of free cells, one for every step.
+      const stopped = cells.filter((cell) => unitAt(b, cell) || blockAt(b, cell)).map((cell) => (dir % 2 === 0 ? cell.y : cell.x));
+      const rows = new Set(cells.map((cell) => (dir % 2 === 0 ? cell.y : cell.x)).filter((row) => !stopped.includes(row)));
+      const from = { x: unit.x, y: unit.y };
+      this.move(unit, Array.from({ length: rows.size }, (_, i) => step(from, dir, i + 1)));
     }
     if (attack.light) {
       const middle = hits[0];

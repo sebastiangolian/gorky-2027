@@ -11,6 +11,7 @@ const EYE = 0xffe9a0;
 const MOUTH = 0x3a1420;
 const IRON = 0x5d5249;
 const RUST = 0x8a4a2c;
+const BRASS = 0xc9973f;
 
 const HURT = (k: number): number => Math.exp(-k * 4) * Math.sin(Math.min(1, k * 5) * Math.PI * 0.5);
 
@@ -432,5 +433,46 @@ const tender = (): Figure => {
   });
 };
 
-const BUILD: Record<FoeKind, () => Figure> = { shuck, wheeze, drudge, wickeater, angler, burr, hullback, bloom, toll, choir, undertow, murk, brood, tender };
+/** The pump of the rig. Something moved into the boiler, and the drill has been turning ever since. */
+const auger = (): Figure => {
+  const rig = new Rig('auger');
+  const legs = legsOf(rig, 4, 0.5, 0.5, 0x59646b, 0.3);
+  legs.forEach((leg, i) => (leg.position.z = (Math.floor(i / 2) - 1.5) * 0.32 - 0.1));
+  const boiler = rig.part((s) => {
+    s.tube(0xb8622f, 0.56, 0.56, 1.15, 14, { at: [0, 0.3, -0.2], turn: [Math.PI / 2, 0, 0], shade: 0.4 });
+    for (const z of [-0.7, -0.25, 0.25]) s.tube(0x4a565c, 0.59, 0.59, 0.09, 14, { at: [0, 0.3, z], turn: [Math.PI / 2, 0, 0], shade: 0.2 });
+    s.tube(0xe8dcc0, 0.27, 0.27, 0.04, 14, { at: [0, 0.875, -0.45] }).ring(0x2b3942, 0.085, 0.024, { at: [0, 0.9, -0.5], turn: [Math.PI / 2, 0, 0] }).box(0x2b3942, 0.045, 0.02, 0.2, { at: [0.085, 0.9, -0.4], shade: 0 });
+    // A chimney, bent, and salt that grew over the seams.
+    s.tube(0x4a565c, 0.12, 0.14, 0.5, 9, { at: [-0.26, 0.95, -0.02], turn: [0.1, 0, 0.25] }).tube(BRASS, 0.16, 0.16, 0.06, 9, { at: [-0.32, 1.19, 0.0], turn: [0.1, 0, 0.25] });
+    s.crystals(SALT, 9, 0.28, 0.5, [0.34, 0.66, -0.55]).crystals(SALT, 5, 0.16, 0.3, [-0.42, 0.55, -0.6]);
+  }, [0, 0.38, 0], rig.body, 23);
+  const face = rig.part((s) => {
+    s.tube(0x4a565c, 0.46, 0.56, 0.2, 14, { at: [0, 0, 0], turn: [Math.PI / 2, 0, 0] });
+    for (const [x, y, r] of [[-0.27, 0.27, 0.1], [0.27, 0.27, 0.1], [0, 0.4, 0.065]] as const) s.ball(MOUTH, r * 1.25, 1, { at: [x, y, 0.06], size: [1, 1, 0.5], shade: 0 }).ball(0xffa63d, r, 1, { at: [x, y, 0.09], size: [1, 1, 0.6], shade: 0, glow: 2 });
+  }, [0, 0.66, 0.46]);
+  const drill = rig.part((s) => {
+    s.cone(0xaab6bb, 0.36, 0.86, 10, { at: [0, 0, 0.4], turn: [Math.PI / 2, 0, 0], shade: 0.3 });
+    // The thread of the drill.
+    for (let i = 0; i < 16; i++) {
+      const a = i * 0.75;
+      const r = 0.36 * (1 - i / 17);
+      s.box(0x59646b, 0.13, 0.05, 0.09, { at: [Math.cos(a) * r, Math.sin(a) * r, 0.02 + i * 0.047], turn: [0, 0, a], shade: 0 });
+    }
+  }, [0, -0.08, 0.1], face);
+  return rig.done(1.75, ({ time, walk, stride, action, k, tense }) => {
+    crawl(legs, stride * 0.7, walk, time);
+    const b = action === 'strike' ? blow(k) : 0;
+    const hurt = action === 'hurt' ? HURT(k) : 0;
+    const throwing = action === 'raise' ? bump(k) : 0;
+    drill.rotation.z = -time * (tense > 0 ? 7 : 1.6) - walk * stride * 20;
+    drill.position.z = 0.1 + Math.max(0, b) * 0.2;
+    boiler.position.y = 0.38 + Math.sin(time * 9) * 0.008 * (1 + tense) + Math.sin(time * 1.5) * 0.02;
+    boiler.rotation.set(-throwing * 0.2 - hurt * 0.12, 0, Math.sin(time * 1.2) * 0.02);
+    face.rotation.set(-throwing * 0.3 - hurt * 0.15 + tense * 0.06, Math.sin(time * 0.7) * 0.08, 0);
+    face.position.y = 0.66 + Math.sin(time * 1.5) * 0.02;
+    rig.body.position.z = b * 0.25 - hurt * 0.08;
+  });
+};
+
+const BUILD: Record<FoeKind, () => Figure> = { shuck, wheeze, drudge, wickeater, angler, burr, hullback, bloom, toll, choir, undertow, murk, brood, tender, auger };
 export const foeFigure = (kind: FoeKind): Figure => BUILD[kind]();

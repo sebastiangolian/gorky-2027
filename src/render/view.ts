@@ -51,7 +51,7 @@ const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel
 
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
-  harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', mirror: 'raise', foghorn: 'raise', peal: 'raise',
+  harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', peal: 'raise',
   flare: 'throw', oil: 'throw', weight: 'throw', rope: 'shoot', patch: 'raise', worklamp: 'raise', keg: 'raise', burst: 'burst',
 };
 
@@ -464,11 +464,12 @@ export class BattleView {
     } else if (event.attack === 'spit') {
       await this.lob(start, end, 0x8fe0c8, 0.1, 0.24);
       effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });
-    } else if (event.attack === 'flare' || event.attack === 'oil' || event.attack === 'wave') {
+    } else if (event.attack === 'flare' || event.attack === 'oil' || event.attack === 'wave' || event.attack === 'spoil') {
+      const wet = event.attack === 'wave' || event.attack === 'spoil';
       const target = 'dx' in event.aim ? new Vector3(view.at.x + event.aim.dx - (view.unit.size - 1) / 2, 0.2, view.at.z + event.aim.dy - (view.unit.size - 1) / 2) : end;
       await this.lob(start, target, event.attack === 'flare' ? 0xff6a5a : event.attack === 'oil' ? 0xffb04a : 0x9fe6ee, 1.4, 0.36);
-      effects.light(target.clone().setY(0.6), event.attack === 'wave' ? 0x7fd0e0 : 0xff7050, 2.2, 3);
-      if (event.attack === 'wave') event.cells.forEach((cell) => effects.splash(new Vector3(cell.x, 0.2, cell.y)));
+      effects.light(target.clone().setY(0.6), wet ? 0x7fd0e0 : 0xff7050, 2.2, 3);
+      if (wet) event.cells.forEach((cell) => effects.splash(new Vector3(cell.x, 0.2, cell.y)));
       else effects.spark({ at: target, color: 0xffa060, count: 30, size: 0.2, speed: 2.2, up: 2.4 });
     } else if (event.attack === 'arc') {
       effects.light(end, 0x9fd8ff, 3, 5);

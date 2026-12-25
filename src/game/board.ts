@@ -179,12 +179,21 @@ export const covered = (b: Battle, unit: Unit, attack: Attack, aim: Aim): Hit[] 
       add(step(cell, other), dir);
     }
   }
-  if (attack.shape === 'line' || attack.shape === 'beam' || attack.shape === 'charge') {
+  if (attack.shape === 'charge') {
+    // A big one stops as soon as any part of it is stopped.
+    const free = (cell: Cell): boolean => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) || (attack.breaks === true && terrain(b, cell) === 'rubble');
+    for (let i = 0; i < attack.range; i++) {
+      const cells = row.map((start) => step(start, dir, i));
+      if (!cells.every(free)) break;
+      cells.forEach((cell) => add(cell, dir));
+      if (cells.some((cell) => stops(b, cell))) break;
+    }
+  }
+  if (attack.shape === 'line' || attack.shape === 'beam') {
     for (const start of row) {
       for (let i = 0; i < attack.range; i++) {
         const cell = step(start, dir, i);
-        const kind = terrain(b, cell);
-        if (kind === 'wall' || (attack.shape === 'charge' && kind !== 'floor' && kind !== 'brine' && kind !== 'exit')) break;
+        if (terrain(b, cell) === 'wall') break;
         add(cell, dir);
         if (attack.shape !== 'beam' && stops(b, cell)) break;
       }
@@ -193,10 +202,12 @@ export const covered = (b: Battle, unit: Unit, attack: Attack, aim: Aim): Hit[] 
   return hits;
 };
 
-/** The cells where the attack really lands: a shot flies over empty cells and hits only the last one. */
+/** The cells where the attack really lands: a shot flies over empty cells and hits only the last one, a big creature that runs hits the last row. */
 export const struck = (attack: Attack, hits: Hit[]): Hit[] => {
   if (attack.shape !== 'line' && attack.shape !== 'charge') return hits;
-  return hits.slice(-1);
+  const last = hits.at(-1);
+  if (attack.shape === 'line' || !last) return hits.slice(-1);
+  return hits.filter((hit) => (last.dir % 2 === 0 ? hit.y === last.y : hit.x === last.x));
 };
 
 export interface Target extends Cell {

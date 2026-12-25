@@ -516,7 +516,7 @@ export class Screens {
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt class="keys">Keyboard</dt><dd class="keys">1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.</dd>
         <dt>Chests</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>
-        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which.</dd>
+        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to.</dd>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });
   }

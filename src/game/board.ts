@@ -279,4 +279,6 @@ export const targets = (b: Battle, unit: Unit, id: AttackId): Target[] => {
 };
 
 /** Lamps next to a person that could be lit. */
+/** The lamps of a mission in which all of them have to burn. */
+export const goalLamps = (b: Battle): Prop[] => b.props.filter(({ kind, own }) => kind === 'lamp' && !own);
 export const lampsBy = (b: Battle, unit: Unit): Prop[] => b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit && Math.abs(prop.x - unit.x) + Math.abs(prop.y - unit.y) === 1);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { Battle } from '../src/game/state';
 import { endTurn, go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
 
 test('a turn is played with one finger', async ({ page }) => {
@@ -906,4 +907,32 @@ test('what is said in the creatures\' turn is gone when the new numbers have to 
   // Long enough to be read.
   expect(seen.often).toBeGreaterThan(20);
   expect(seen.left).toBe(0);
+});
+
+test('what is special about a mission is said after a new creature was introduced, and nobody is told to light a lamp instead of walking away', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 1 }, met: ['shuck'], learned: ['walk', 'red'] }));
+  await go(page, 'The Salt Road');
+  const hint = page.locator('.hint');
+  await expect(hint).toContainText('New: ');
+  const walk = () => page.evaluate(async () => {
+    const play = window.app.play!;
+    const one = play.battle.units.find(({ side, moved }) => side === 'crew' && !moved)!;
+    await play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y - 1 } });
+  });
+  await walk();
+  await settled(page);
+  await expect(hint).toContainText('You win when everyone stands on a green cell');
+  // Then it has been read.
+  await walk();
+  await settled(page);
+  await expect(hint).not.toContainText('green cell');
+  await page.evaluate(() => {
+    const play = window.app.play! as unknown as { battle: Battle; lesson: string | null; select: (id: number) => void; refresh: () => void };
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    play.lesson = null;
+    play.battle = { ...play.battle, units: play.battle.units.map((unit) => (unit === mara ? { ...unit, x: 3, y: 4, moved: false, acted: false } : unit)), props: [{ id: 990, kind: 'lamp', x: 3, y: 3, lit: false }] };
+    play.select(mara.id);
+    play.refresh();
+  });
+  await expect(hint).toContainText('Tap a blue cell to move, choose an attack, or tap the lamp to light it.');
 });

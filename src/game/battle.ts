@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf, type Hit } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './board';
 import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
@@ -248,7 +248,7 @@ class Turn {
       this.relight();
     }
     if ((attack.lamp || attack.keg) && hits[0]) {
-      const thing: Prop = { id: b.nextId++, kind: attack.lamp ? 'lamp' : 'barrel', x: hits[0].x, y: hits[0].y, lit: Boolean(attack.lamp) };
+      const thing: Prop = { id: b.nextId++, kind: attack.lamp ? 'lamp' : 'barrel', x: hits[0].x, y: hits[0].y, lit: Boolean(attack.lamp), ...(attack.lamp ? { own: true } : {}) };
       b.props.push(thing);
       this.say({ t: 'prop', prop: thing });
       this.relight();
@@ -302,7 +302,7 @@ class Turn {
     let won = false;
     if (goal.kind === 'clear') won = foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn);
     if (goal.kind === 'exit') won = crew.every((unit) => terrain(b, unit) === 'exit');
-    if (goal.kind === 'lamps') won = b.props.every((prop) => prop.kind !== 'lamp' || prop.lit);
+    if (goal.kind === 'lamps') won = goalLamps(b).every(({ lit }) => lit);
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
@@ -344,7 +344,7 @@ class Turn {
     }
     if (b.goal.kind === 'gather') return b.props.filter(({ kind }) => kind === 'crate').every((prop) => crew.some((unit) => this.gets(unit, [prop])));
     if (b.goal.kind !== 'lamps') return false;
-    const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
+    const dark = goalLamps(b).filter(({ lit }) => !lit);
     if (!dark.every((lamp) => crew.some((unit) => near(unit, lamp)))) return false;
     for (const lamp of dark) {
       lamp.lit = true;

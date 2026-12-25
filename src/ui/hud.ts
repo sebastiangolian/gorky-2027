@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow } from '../game/battle';
-import { attackOf } from '../game/board';
+import { attackOf, goalLamps } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind } from '../game/kinds';
 import type { Feeling } from '../game/missions';
@@ -85,7 +85,7 @@ const goalText = (b: Battle): string => {
   const { goal, props, units } = b;
   if (goal.kind === 'gather') return ` · ${props.filter(({ kind }) => kind === 'crate').length} left`;
   if (goal.kind === 'lamps') {
-    const lamps = props.filter(({ kind }) => kind === 'lamp');
+    const lamps = goalLamps(b);
     return ` · ${lamps.filter(({ lit }) => lit).length} of ${lamps.length} lit`;
   }
   if (goal.kind === 'hunt') {

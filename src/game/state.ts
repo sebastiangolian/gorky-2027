@@ -41,6 +41,8 @@ export interface Prop {
   x: number;
   y: number;
   lit: boolean;
+  /** Put up by the crew. Where all lamps have to burn, it is one more light, not one more to look after. */
+  own?: boolean;
   /** Only things to guard have health. At 0 they stay where they are, broken. */
   hp?: number;
   maxHp?: number;

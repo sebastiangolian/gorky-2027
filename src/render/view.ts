@@ -1,7 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
-import { attackOf, cellsOf, isLit, lightOf } from '../game/board';
+import { attackOf, cellsOf, isLit, lightOf, terrain } from '../game/board';
 import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView } from './board';
@@ -157,7 +157,6 @@ export class BattleView {
 
   private addUnit(unit: Unit): UnitView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
-    if (unit.kind === 'undertow') figure.root.scale.setScalar(1.08);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', since: 0, length: 1, hit: 0,
       crust: 0, calm: 1, look: 0, gone: 0, lit: true,
@@ -289,6 +288,8 @@ export class BattleView {
         const at = this.chest(view);
         if (view.unit.side === 'foe') effects.salt(at, event.dark ? 6 : 14);
         else effects.spray({ at, color: 0xb5362a, count: 9, size: 0.08 });
+        if (event.dark) effects.pow(at, 0xa9dcff, 0.65);
+        else effects.pow(at, view.unit.side === 'crew' ? 0xff7a52 : 0xffe07a, 0.95 + Math.min(4, event.amount) * 0.16);
         effects.shake = Math.max(effects.shake, view.unit.side === 'crew' ? 0.14 : 0.06);
         signals.sound(event.dark ? 'clink' : view.unit.side === 'crew' ? 'ouch' : 'crack');
         signals.float(at, `−${event.amount}`, event.dark ? 'weak' : 'hurt');
@@ -311,7 +312,7 @@ export class BattleView {
         const half = (view.unit.size - 1) / 2;
         await this.glide(view, new Vector3(event.to.x + half, 0, event.to.y + half), 0.13, event.drag ? 0.05 : 0.12);
         if (this.carriesDark(view)) this.shadow();
-        effects.spray({ at: view.at.clone(), color: 0x9fb0b3, count: 4, size: 0.08, up: 0.7, speed: 0.8 });
+        if (terrain(this.battle, event.to) !== 'water') effects.puff(view.at.clone().setY(0), event.drag ? 3 : 4, 0.34);
         break;
       }
       case 'bump': {
@@ -321,6 +322,7 @@ export class BattleView {
         const by = step({ x: 0, y: 0 }, event.dir);
         signals.sound('bump');
         await this.glide(view, home.clone().add(new Vector3(by.x * 0.32, 0, by.y * 0.32)), 0.07);
+        effects.pow(view.at.clone().add(new Vector3(by.x * 0.3, 0.5, by.y * 0.3)), 0xffffff, 0.6);
         effects.shake = Math.max(effects.shake, 0.1);
         await this.glide(view, home, 0.1);
         break;
@@ -407,6 +409,7 @@ export class BattleView {
         view.at.y = -1.3;
         const at = new Vector3(event.unit.x, 0, event.unit.y);
         effects.spray({ at, color: 0xdfe8e6, count: 24, up: 3.4, speed: 1.4, size: 0.13 });
+        effects.puff(at, 6, 0.46);
         effects.ring(at.clone().setY(0.05), 0xb58cff, 0.2, 0.9);
         signals.sound('emerge');
         await this.glide(view, this.place(event.unit), 0.32);
@@ -507,7 +510,10 @@ export class BattleView {
   private async fall(view: UnitView, drowned: boolean): Promise<void> {
     const { root } = view.figure;
     const big = view.unit.size === 2;
-    if (!drowned && view.unit.side === 'foe') this.effects.salt(this.chest(view), big ? 90 : 26);
+    if (!drowned && view.unit.side === 'foe') {
+      this.effects.salt(this.chest(view), big ? 90 : 26);
+      this.effects.puff(view.at.clone(), big ? 12 : 5, big ? 1 : 0.5);
+    }
     if (big) this.effects.shake = 0.5;
     let k = 0;
     while (k < 1 && !this.stopped) {
@@ -558,6 +564,10 @@ export class BattleView {
     view.crust += ((unit.side === 'foe' && !view.lit ? 1 : 0) - view.crust) * Math.min(1, dt * 4);
     figure.root.position.copy(view.at);
     figure.root.rotation.y = view.turn;
+    // A blow squeezes the body for a moment, as in a cartoon.
+    const squeeze = this.still ? 0 : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
+    const size = unit.kind === 'undertow' ? 1.08 : 1;
+    figure.root.scale.set(size * (1 + squeeze * 0.8), size * (1 - squeeze), size * (1 + squeeze * 0.8));
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     const time = shared.uTime.value + unit.id * 1.7;

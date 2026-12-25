@@ -105,7 +105,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs .heal { background: var(--green); }
 @keyframes pulse { to { transform: scale(1.18); } }
 .label.marked .pips, .label.marked .long { outline: 2px solid var(--amber); }
-.float { position: absolute; font: 800 22px/1 system-ui; transform: translate(-50%, -50%); animation: rise 0.95s ease-out forwards; text-shadow: 0 0 4px #000, 0 2px 3px #000; white-space: nowrap; }
+.float { position: absolute; font: 800 22px/1 system-ui; transform: translate(-50%, -50%); animation: rise 0.95s ease-out forwards; text-shadow: 0 0 4px #000, 0 2px 3px #000; white-space: nowrap; -webkit-text-stroke: 5px #0b0d14; paint-order: stroke fill; }
 .float.hurt { color: #ffd9a0; }
 .float.weak { color: var(--cold); font-size: 18px; }
 .float.heal, .float.good { color: var(--green); }

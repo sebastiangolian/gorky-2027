@@ -64,7 +64,7 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   angler: { name: 'Angler', text: 'Drags people towards it, and into whatever is on the way.', hp: 4, move: 2, attacks: ['lure'] },
   burr: { name: 'Burr', text: 'Blows up when it dies. Kill it from afar, among its own.', hp: 2, move: 3, attacks: ['burst'], bursts: true },
   hullback: { name: 'Hullback', text: 'Rams in a straight line. Too heavy to push.', hp: 7, move: 2, attacks: ['ram', 'pinch'], heavy: true },
-  bloom: { name: 'Bloom', text: 'Does not move. Calls a Shuck every second turn.', hp: 5, move: 0, attacks: [], heavy: true, calls: { every: 2, kind: 'shuck', most: 5 } },
+  bloom: { name: 'Bloom', text: 'Does not move. Calls a Shuck every second turn.', hp: 5, move: 0, attacks: [], heavy: true, calls: { every: 3, kind: 'shuck', most: 4 } },
   murk: { name: 'Murk', text: 'Carries the dark along. Near it lamps and lanterns are no use, only flares, beams and fire.', hp: 4, move: 2, attacks: ['blot'], murk: 2 },
   brood: { name: 'Brood', text: 'Falls apart into two Shucks when it dies. Not if it drowns.', hp: 5, move: 2, attacks: ['pinch'], splits: { kind: 'shuck', count: 2 } },
   tender: { name: 'Tender', text: 'Does not attack. Every turn it gives 2 health back to each creature around it.', hp: 4, move: 3, attacks: [], mends: { reach: 2, amount: 2 } },
@@ -74,7 +74,7 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },
   undertow: {
-    name: 'The Undertow', text: 'It put the light out. Two attacks each turn.', hp: 40, move: 0,
+    name: 'The Undertow', text: 'It put the light out. Two attacks each turn.', hp: 34, move: 0,
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {

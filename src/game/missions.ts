@@ -296,7 +296,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
-    goal: { kind: 'hunt', foe: 'undertow' }, waves: { 2: ['wheeze'], 3: ['shuck'], 4: ['wickeater', 'drudge'], 6: ['wickeater', 'angler'] },
+    goal: { kind: 'hunt', foe: 'undertow' }, waves: { 3: ['wheeze'], 5: ['shuck'], 7: ['wickeater'], 9: ['drudge'], 11: ['angler'] },
     map: [
       '~~~~~~~',
       '~~U..~~',

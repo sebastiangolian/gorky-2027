@@ -4,7 +4,7 @@ import type { Theme } from '../render/themes';
 import { foePicture } from '../render/figures/foes';
 import type { Spot } from '../game/missions';
 import { salted } from './drawn';
-import { cloud, COBBLES, eyes, grit, island, NIGHT, person, rig, sheet, sky, stars, viewOf, waves } from './film';
+import { cloud, COBBLES, eyes, grit, island, MORNING, NIGHT, person, rig, sheet, sky, stars, sun, viewOf, waves } from './film';
 import { townsperson } from './townsfolk';
 import type { CrewKind } from '../game/kinds';
 import { bend, box, rods, SHADE, shape, strokes } from './sketch';
@@ -36,6 +36,9 @@ const house = (x: number, y: number, w: number, h: number, wall: string, roof: s
     + windows.map(([wx, wy]) => `<rect x="${wx - 0.7}" y="${wy - 0.7}" width="5.400" height="7" fill="#e8dcc0"/><rect x="${wx}" y="${wy}" width="4" height="5.600" class="window ${random.chance(0.45) ? 'on' : ''}"/><path class="thin" d="M${wx + 2} ${wy}v5.600M${wx} ${wy + 2.6}h4"/>`).join('');
 };
 
+/** White, with a red cross on its roof. */
+const infirmary = (x: number, y: number, k: number): string => `<g transform="translate(${x} ${y}) scale(${k})">${box(0, -30, 46, 30, '#e6e2d4')}${strokes([1, -28, 42, 26], 40, [2.4, 0], 'stroke:#0b1024;stroke-opacity:.2;stroke-width:.5', 3)}${shape('M-4-29L4-52H42L50-29z', '#8c98a0')}${strokes([2, -50, 42, 18], 40, [2.6, 0.1], 'stroke:#0b1024;stroke-opacity:.3;stroke-width:.5', 4)}<path d="M19.500-49h7v5.500h5.500v7h-5.500v5.500h-7v-5.500h-5.500v-7h5.500z" fill="#d23a2e"/>${[5, 33].map((dx) => `<rect x="${dx}" y="-23" width="8" height="10" class="window on"/><path class="thin" d="M${dx + 4}-23v10M${dx}-18h8"/>`).join('')}${shape('M18 0V-17q5-5 10 0V0z', '#3f6f78')}</g>`;
+
 const rain = (weather: Weather): string => (weather === 'calm' ? '' : `<g class="rain">${strokes([-70, -40, 240, 200], weather === 'storm' ? 190 : 110, [-2.6, 9], 'stroke:#cfe6ee;stroke-opacity:.3;stroke-width:.35', 9)}</g>${weather === 'storm' ? '<rect x="-60" y="-20" width="220" height="190" class="flash"/>' : ''}`);
 
 /** Where missions are, and where the crew lives between them. */
@@ -46,6 +49,8 @@ export interface Look {
   weather?: Weather | undefined;
   /** After a night that was held until morning. */
   dawn?: boolean;
+  /** On a lying phone. */
+  wide?: boolean;
   /** What there was to do has been done: the lamps burn, the boy has come down. */
   done?: boolean;
   /** On the cover: who stands there, and whether the sea has gone. */
@@ -64,11 +69,19 @@ const cover = (wide: boolean, { dawn = false, crew = ['mara', 'rook'], dry = fal
   const far = (wide ? 77 : 70);
   return (dawn ? sky('#1f3d66', '#e8a673') : sky(...NIGHT)) + stars + cloud(24, 40, 1.1, dawn ? '#5c6688' : '#20384c') + cloud(74, 52, 0.9, dawn ? '#a87f7c' : '#1c3346', 80) + cloud(120, 58, 1.2, dawn ? '#8a7580' : '#1c3346', 70)
     + waves(far - 4, 1.2, sea[0]!, 15) + `<g transform="translate(${wide ? 34 : 6} ${far - 92 * (wide ? 0.62 : 0.8)}) scale(${wide ? 0.62 : 0.8})">${island(92, light, light)}</g>`
-    + (dry ? shape(`M-60 ${far - 1}q50-3 110-1t110 1v100H-60z`, '#b39b6c') + grit(far + 3) + `<ellipse cx="30" cy="${far + 9}" rx="9" ry="1.600" fill="#1d7384"/><ellipse cx="72" cy="${far + 14}" rx="7" ry="1.400" fill="#1d7384"/>` : waves(far, 1.6, sea[1]!, 10, 2) + (dawn ? '' : lurking(wide ? 6 : 58, far + 9)) + waves(far + 9, 2.2, sea[2]!, 7))
+    + (dry ? shape(`M-60 ${far - 1}q50-3 110-1t110 1v100H-60z`, '#b39b6c') + grit(far + 3) + (wide ? `<ellipse cx="16" cy="${far + 9}" rx="9" ry="1.600" fill="#1d7384"/><ellipse cx="44" cy="${far + 14}" rx="7" ry="1.400" fill="#1d7384"/>` : '') : waves(far, 1.6, sea[1]!, 10, 2) + (dawn ? '' : lurking(wide ? 6 : 58, far + 9)) + waves(far + 9, 2.2, sea[2]!, 7))
     + (dawn ? '' : eyes(22, far + 6, 0.9, 1.4) + eyes(70, far + 12, 1.2, 2.6) + eyes(38, far + 15, 1.4, 4))
     + big(`M-60 ${feet - 9}H160V170H-60z`, dawn ? '#a5794c' : '#7a5634') + `<path class="thin" d="${Array.from({ length: 23 }, (_, i) => { const x = -60 + i * 10; return `M${x} ${feet - 9}L${(x - middle) * 2.2 + middle} 170`; }).join('')}"/>` + strokes([-60, feet - 7, 220, 60], 150, [0.4, 5], 'stroke:#3a2412;stroke-opacity:.45;stroke-width:.4', 4)
     + `<path d="M-60 ${feet - 9}H160V${feet - 7.4}H-60z" fill="#4a3220"/>` + [-34, 6, 94, 134].map((x) => box(x - 1.6, feet - 17, 3.2, 10, '#4a3626') + shape(`M${x - 2.4} ${feet - 17}q2.400-2.400 4.800 0z`, '#dfe8e6')).join('')
     + crew.map((kind, i) => { const x = middle + (i - (crew.length - 1) / 2) * step; return `<ellipse cx="${x - size}" cy="${feet}" rx="${4 * size}" ry="${1.1 * size}" fill="#0b1024" fill-opacity=".35" class="soft"/>${person(kind, x, feet, size)}`; }).join('');
+};
+
+/** Around the lens, like a child that holds a sweet. */
+const holding = (): string => {
+  const limb = (d: string): string => rods('steel', d, 'stroke:#2f6d80;stroke-width:5.600').replace('inked"', 'inked" style="stroke-width:7.200"');
+  const cups = (places: readonly (readonly [number, number])[]): string => places.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#dfe8e6"/>`).join('');
+  return `<g class="nod">${limb('M22 70Q14 50 26 44T46 50M78 70Q88 46 72 38T54 44M30 72Q24 62 36 58T56 57')}${cups([[20, 60], [21, 52], [27, 46.500], [34, 46.500], [80.500, 60], [81, 51], [76, 42.500], [68, 39], [30, 62], [37, 59], [45, 58.500]])}</g>`
+    + `<image class="nod" href="data:image/svg+xml,${encodeURIComponent(foePicture('undertow'))}" x="25" y="-17" width="50" height="50"/>`;
 };
 
 const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
@@ -83,11 +96,11 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + crate(30, 101, 11) + barrel(-18, 100, '#5b86ab') + `<g>${[0, 1, 2].map((i) => `<ellipse cx="${112 + i * 0.6}" cy="${100 - i * 2.2}" rx="7" ry="2.200" fill="#b98a57"/>`).join('')}</g>`,
   // A pier that runs out to sea, away from us.
   pier: () => sky(...NIGHT) + stars + cloud(18, 34, 1.3, '#20384c') + cloud(74, 26, 1.1, '#1c3346', 80) + waves(66, 1, '#17495a', 16) + shape('M-60 66q30-9 58-4q16-9 30 1q20 1 24 6h-112z', '#1c3b40') + waves(72, 1.6, '#125062', 11, 2) + waves(82, 2.2, '#0e4152', 8)
-    + shape('M22 150L43 70H59L84 150z', '#8a6238') + `<path class="thin" d="${Array.from({ length: 13 }, (_, i) => { const y = 71.5 + i * i * 0.5; const k = (y - 70) / 80; return `M${(43 - 21 * k).toFixed(1)} ${y.toFixed(1)}L${(59 + 25 * k).toFixed(1)} ${y.toFixed(1)}`; }).join('')}"/>` + strokes([38, 74, 26, 30], 40, [4, 0.1], 'stroke:#4a3018;stroke-opacity:.6;stroke-width:.4', 3)
+    + shape('M22 150L43 70H59L84 150z', '#8a6238') + `<path class="thin" d="${Array.from({ length: 13 }, (_, i) => { const y = 71.5 + i * i * 0.5; const k = (y - 70) / 80; return `M${(43 - 21 * k).toFixed(1)} ${y.toFixed(1)}L${(59 + 25 * k).toFixed(1)} ${y.toFixed(1)}`; }).join('')}"/>` + '<path d="M43 70H59L63.500 82q-4 3-7 1t-6 2-6 .5-5 1.500l-.2-3zM36.500 92q5-3 9 0t8 1 6-2 9 2l3.600 13q-5 3-10 1t-9 2-8-2-13 2z" fill="#e6eeec" fill-opacity=".86" class="soft"/>' + strokes([38, 74, 26, 30], 40, [4, 0.1], 'stroke:#4a3018;stroke-opacity:.6;stroke-width:.4', 3)
     + [[42.4, 72, 5], [59.8, 72, 5], [38.6, 84, 8], [65, 84, 8], [32, 104, 13], [73, 104, 13]].map(([x, y, h]) => box(x! - h! * 0.11, y! - h!, h! * 0.24, h! * 1.3, '#4a3626') + shape(`M${x! - h! * 0.2} ${y! - h!}q${h! * 0.2}-${h! * 0.2} ${h! * 0.42} 0z`, '#dfe8e6')).join('')
     + `<path class="thin" d="M42.500 68q-1 7-3.600 9M38.600 78q-2 9-6.300 15M59.900 68q1 7 4.900 9M65.200 78q2 9 7.500 15"/>` + post(66, 92, 27) + crate(70, 98, 11) + crate(73, 87, 8, '#b58a58') + salt(28, 101, 1.1) + salt(50, 84, 0.5),
   // A street that climbs from the harbour, and nobody at the windows.
-  town: () => sky('#101a30', '#3b4a63') + stars + cloud(50, 24, 1.2, '#2a3850') + shape('M-60 74q60-14 110-9t110 9v80H-60z', '#2c3a48') + house(38, 74, 11, 13, '#5d6a78', '#39465a', 4) + house(52, 74, 12, 11, '#6d6470', '#4a3a4c', 5)
+  town: () => sky('#101a30', '#3b4a63') + stars + cloud(50, 24, 1.2, '#2a3850') + shape('M-60 74q60-14 110-9t110 9v80H-60z', '#2c3a48') + house(38, 74, 11, 13, '#5d6a78', '#39465a', 4) + infirmary(50, 74, 0.42) + '<g class="far-smoke">' + [0, 1, 2].map((i) => `<circle class="smoke" cx="60" cy="56" r="2.200" style="animation-delay:${-i * 1.4}s"/>`).join('') + '</g>'
     + house(-52, 96, 38, 46, '#4c6470', '#33424f', 1) + house(-6, 90, 32, 36, '#7a5a48', '#54342e', 2) + house(66, 92, 30, 38, '#5a7a74', '#2f5058', 3) + house(99, 98, 40, 48, '#6a5a78', '#453a58', 7)
     + shape('M-60 96Q20 88 38 74H54Q66 88 160 98V170H-60z', '#5e6b70') + COBBLES + `<path class="thin" style="opacity:.4" d="M36 79q3-1.200 6 0m2 0q3-1.200 6 0m-18 5q3-1.400 7 0m2 0q3-1.400 7 0m2 0q3-1.400 7 0M26 91q4-1.700 8 0m3 0q4-1.700 8 0m3 0q4-1.700 8 0m3 0q4-1.700 8 0"/>`
     + box(3, 76, 8, 14, '#3a2a22') + `<circle cx="9.500" cy="84" r=".6" fill="#d9a441"/>` + rods('steel', 'M26 62h9', 'stroke:#5d6b75') + shape('M29 63h8v7h-8z', '#c9973f') + `<path class="thin" d="M31 66.500h4M33 64.800v3.600"/>` + post(62, 95, 26) + barrel(76, 97, '#5b86ab') + salt(20, 93, 0.9) + salt(84, 96, 1.2) + salt(-2, 92, 0.8),
@@ -99,7 +112,7 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + big('M66 96V56q0-9 13-9t13 9v40z', '#4d8586', 'M85.500 48Q92 50 92 56V96H84Q88 70 85.500 48z') + strokes([68, 58, 13, 36], 12, [2.4, 0.2], 'stroke:#c9f5e4;stroke-opacity:.35;stroke-width:.5', 9) + `<path class="thin" d="M66 62q13 5 26 0M66 87q13 5 26 0"/>` + box(73, 74, 12, 10, '#23282e') + shape('M74 64a5 5 0 1 0 10 0a5 5 0 1 0-10 0z', '#f0e8d6') + '<path class="thin" d="M79 64l-2.600-3"/>' + `<g class="puffs">${[0, 1, 2].map((i) => `<circle class="smoke" cx="92" cy="50" r="2.600" style="animation-delay:${-i * 1.5}s"/>`).join('')}</g>`
     + shape('M-60 96H160V170H-60z', '#3d4147') + strokes([-60, 98, 220, 60], 90, [5, 0.1], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', 4) + pile(46, 99, 11, 9, '#23262c') + `<path class="thin" d="M52 92l8-14M59 76l3 1.500" style="stroke-width:1.200"/>` + barrel(-10, 100) + barrel(104, 100, '#5b86ab') + salt(62, 98, 1),
   // Under the roof that is no longer there.
-  chapel: () => sky('#171638', '#4a4270') + stars + '<circle cx="64" cy="8" r="7" class="moon"/>' + '<path d="M-60 24L-10 24L6 34L20 22L34 28L48 16L60 26L80 20L100 32L160 24V98H-60z" fill="#57527a" class="soft"/>' + shape('M-60 20L-10 20L6 30L20 18L34 24L48 12L60 22L80 16L100 28L160 20V26L100 34L80 22L60 28L48 18L34 30L20 24L6 36L-10 26H-60z', '#8a8fb0')
+  chapel: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun : sky('#171638', '#4a4270')) + stars + '<circle cx="64" cy="8" r="7" class="moon"/>' + '<path d="M-60 24L-10 24L6 34L20 22L34 28L48 16L60 26L80 20L100 32L160 24V98H-60z" fill="#57527a" class="soft"/>' + shape('M-60 20L-10 20L6 30L20 18L34 24L48 12L60 22L80 16L100 28L160 20V26L100 34L80 22L60 28L48 18L34 30L20 24L6 36L-10 26H-60z', '#8a8fb0')
     + `<path class="thin" style="opacity:.35" d="${Array.from({ length: 11 }, (_, row) => `M-60 ${38 + row * 5.4}H160${Array.from({ length: 16 }, (__, i) => `M${-56 + i * 14 + (row % 2) * 7} ${38 + row * 5.4}v5.400`).join('')}`).join('')}"/>`
     + [-34, 8, 50, 92].map((x, i) => `${big(`M${x - 2} 78V50Q${x - 2} 36 ${x + 8} 32Q${x + 18} 36 ${x + 18} 50V78z`, '#3b3860')}<g>${[['#e06a4a', 0, 0], ['#5fc4a6', 1, 0], ['#ffd45e', 0, 1], ['#5b86ab', 1, 1], ['#b06ac0', 0, 2], ['#e0b04a', 1, 2]].map(([fill, col, row]) => (i === 2 && row === 0 ? '' : `<rect x="${x + 1 + Number(col) * 7.4}" y="${46 + Number(row) * 10}" width="6.600" height="9.200" fill="${fill}" fill-opacity=".85"/>`)).join('')}</g><path d="M${x + 1} 44Q${x + 1} 38 ${x + 8} 35Q${x + 15} 38 ${x + 15} 44z" fill="#ffd45e" fill-opacity=".85"/>`).join('')
     + '<path d="M58 78L70 78L52 110H22z" class="ray"/>' + [-14, 28, 70, 114].map((x) => box(x - 3.4, 26, 6.8, 70, '#7d7aa0') + box(x - 5, 92, 10, 5, '#8f8cb4') + box(x - 5, 24, 10, 4, '#8f8cb4')).join('')
@@ -110,8 +123,16 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + [[14, 86, 24, 100, 5], [28, 72, 38, 92, 3.4], [38, 62, 53, 87, 2.2]].map(([l, r, top, foot, w]) => box(l!, top!, w!, foot! - top!, '#8a6238') + box(r! - w!, top!, w!, foot! - top!, '#7a5634') + box(l! - 2, top! - w!, r! - l! + 4, w!, '#9b7448')).join('')
     + shape('M-60 100Q20 94 40 87H60Q80 94 160 100V170H-60z', '#2c3a5c') + rods('steel', 'M47 87L24 150M53 87L76 150', 'stroke:#aab6bb;stroke-width:1.600') + `<path class="thin" style="stroke:${INK};stroke-width:1.600" d="M45 90h10M43 94h14M40 100h20M36 108h28"/>` + '<path class="thin" d="M50 24v10"/>' + lantern(50, 38, 1.2)
     + salt(20, 101, 1.6, '#a9dcff') + salt(84, 100, 1.3, '#c9e8ff') + salt(-14, 99, 1.8, '#a9dcff') + salt(108, 100, 1.9, '#a9dcff') + shape('M70 24l3 9l2-6l3 8l2-12z', '#a9dcff') + shape('M26 22l2 7l2-4l2 9l3-13z', '#c9e8ff') + `<g>${shape('M66 84h15l-2 9h-11z', '#5d6a73')}${pile(73.5, 84, 7, 4, '#dfe8e6')}<circle cx="70" cy="95" r="2" fill="#2b2f36"/><circle cx="77" cy="95" r="2" fill="#2b2f36"/></g>`,
+  // At the top of it, where the lens is: held by something in the night, and free again in the morning.
+  top: ({ dawn = false, done = false, wide = false }) => (dawn ? sky(...MORNING) + '<circle cx="82" cy="62" r="11" class="sun"/>' + cloud(14, 40, 1.2, '#c98a72') + cloud(104, 30, 1.1, '#d99a7c') + waves(78, 1, '#4b9aa4', 15) + waves(86, 1.4, '#3b8b98', 10, 2) : sky('#0b1020', '#33405c') + cloud(12, 24, 1.8, '#1a2238', 40) + cloud(86, 14, 2, '#222c46', 50) + cloud(100, 44, 1.4, '#1a2238', 46) + waves(78, 1.8, '#17384c', 9) + waves(86, 2.4, '#122f42', 6, 2))
+    // On a lying phone there is less height above the words, so it is seen from farther away.
+    + `<g ${wide ? 'transform="translate(27.500 47) scale(.45)"' : ''}>` + shape('M30 78H70L76 170H24z', '#f0e9d8') + shape('M28.600 100H71.400L74 140H26z', '#c0412f') + '<path d="M60 78H70L76 170H62z" fill="#0b1024" fill-opacity=".24" class="soft"/>'
+    + (done ? '<path d="M50 46L-170-18V110z" class="ray"/><path d="M50 46L270-18V110z" class="ray"/>' : '') + `<rect x="33" y="27" width="34" height="41" fill="${done ? '#ffe9a8' : '#12263a'}"/>` + (done ? glow(50, 47, 22) : '')
+    + shape('M43 66V62H57V66z', '#8a6420') + shape('M41 47Q41 32 50 32Q59 32 59 47Q59 62 50 62Q41 62 41 47z', done ? '#fff6d0' : '#7fa3ad') + `<path class="thin" d="M43 39Q50 42 57 39M41.300 44.500Q50 47 58.700 44.500M41.300 50Q50 52.500 58.700 50M43 56Q50 58.500 57 56"/>` + (done ? '<circle cx="50" cy="47" r="4" fill="#ffd45e"/>' : '')
+    + rods('steel', 'M33 27V68M44.300 27V68M55.700 27V68M67 27V68M33 47H67', 'stroke:#4c5861;stroke-width:1.100') + shape('M28 28Q30 10 50 7Q70 10 72 28z', '#c0412f') + '<path d="M58 8Q70 12 72 28H62z" fill="#0b1024" fill-opacity=".24" class="soft"/>' + box(48.500, 0, 3, 8, '#4c5861') + '<circle cx="50" cy="-1" r="2.200" fill="#dba63c"/>'
+    + (done ? '' : holding()) + box(20, 68, 60, 5, '#4c5861') + rods('steel', `M20 60H80${Array.from({ length: 9 }, (_, i) => `M${21 + i * 7.25} 60V68`).join('')}`, 'stroke:#8a9aa2;stroke-width:.900') + shape('M24 73H76L70 80H30z', '#3a444c') + '</g>',
   // At the foot of the lighthouse.
-  tower: () => sky('#0b1020', '#33405c') + cloud(16, 22, 1.8, '#1a2238', 40) + cloud(64, 14, 2, '#222c46', 50) + cloud(88, 34, 1.5, '#1a2238', 46) + waves(74, 2.4, '#17384c', 9) + waves(82, 3, '#122f42', 6, 2) + shape('M-20 100Q0 78 26 80Q50 70 78 80Q104 80 124 102L160 104V170H-60V104z', '#4a4f5c') + strokes([-10, 84, 124, 18], 60, [4, 1.6], 'stroke:#0b1024;stroke-opacity:.5;stroke-width:.6', 4)
+  tower: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun + cloud(16, 22, 1.2, '#c98a72') + cloud(88, 34, 1, '#d99a7c') + waves(74, 1.2, '#4b8a94', 14) + waves(82, 1.6, '#3b7f8c', 10, 2) : sky('#0b1020', '#33405c') + cloud(16, 22, 1.8, '#1a2238', 40) + cloud(64, 14, 2, '#222c46', 50) + cloud(88, 34, 1.5, '#1a2238', 46) + waves(74, 2.4, '#17384c', 9) + waves(82, 3, '#122f42', 6, 2)) + shape('M-20 100Q0 78 26 80Q50 70 78 80Q104 80 124 102L160 104V170H-60V104z', '#4a4f5c') + strokes([-10, 84, 124, 18], 60, [4, 1.6], 'stroke:#0b1024;stroke-opacity:.5;stroke-width:.6', 4)
     + big('M34 84L40-24H66L72 84z', '#f0e9d8') + big('M35.200 62L37 30H69L70.800 62z', '#c0412f') + big('M38.700 0L40-24H66L67.300 0z', '#c0412f') + '<path d="M60-24H66L72 84H62Q66 30 60-24z" fill="#0b1024" fill-opacity=".24" class="soft"/>' + strokes([38, 0, 20, 82], 26, [3, 0.2], 'stroke:#0b1024;stroke-opacity:.25;stroke-width:.5', 6)
     + shape('M47 84V68q6-7 12 0V84z', '#4a3226') + '<path class="thin" d="M51 66v18M55 66v18"/><circle cx="57" cy="76" r=".7" fill="#d9a441"/>' + [44, 12].map((y) => `<rect x="50" y="${y}" width="6" height="8" fill="#e8dcc0"/><rect x="50.800" y="${y + 0.8}" width="4.400" height="6.400" class="window"/>`).join('')
     + [[44, 84, 18], [41, 88, 24], [37, 92.500, 32]].map(([x, y, w]) => box(x!, y!, w!, 4.6, '#8a8fa3')).join('') + rods('steel', 'M80 98V84M92 101V88M104 104V92M80 86Q92 90 116 95', 'stroke:#5d6b75') + rods('steel', 'M62.500 66H67.500V68.500', 'stroke:#5d6b75;stroke-width:.900') + lantern(67.500, 73.500) + salt(28, 96, 1.4) + salt(80, 99, 1.1),
@@ -142,6 +163,12 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + rods('steel', 'M96 66V-20', 'stroke:#3b444c;stroke-width:4') + shape('M85 78q0-6 11-6t11 6l1 20H84z', '#454f58') + glow(96, 86, 14) + box(90, 80, 12, 9, '#1b1f24') + shape('M92 88.500q-1-6 3-7.500q1-3 3-1q4 3 4 8.500z', '#ff9a35')
     + [10, 28, 46, 64].map((x, i) => sheet(done ? townsperson(i % 2 ? 0 : 2) : salted(townsperson(i % 2 ? 0 : 2)), x, 93, 1.6)).join('') + shape('M-60 96H160V170H-60z', '#333d45') + `<path class="thin" style="opacity:.6" d="M-60 104H160M-60 114H160M0 96l-8 74M50 96v74M100 96l8 74"/>`
     + box(-12, 82, 90, 4, '#9b7448') + [-8, 72].map((x) => box(x, 86, 4, 16, '#6d4a2c')).join('') + [4, 19, 37, 55, 70].map((x) => box(x, 78.6, 3, 3.4, '#e8dcc0') + rods('steel', `M${x + 3.4} 79.400q1.600.8 0 2`, 'stroke:#e8dcc0;stroke-width:.500')).join('') + '<path class="thin" d="M46-10V22"/>' + lantern(46, 27, 1.1),
+  // Behind the infirmary: a fire in a drum, washing on a line, and a wall to hide behind.
+  yard: () => sky('#101a30', '#3b4a63') + stars + cloud(24, 20, 1.3, '#2a3850') + house(-46, 88, 40, 40, '#4c6470', '#33424f', 1) + house(104, 90, 40, 42, '#6a5a78', '#453a58', 7) + infirmary(24, 84, 0.86)
+    + shape('M-60 84H160V170H-60z', '#5e6b70') + COBBLES + strokes([-60, 86, 220, 14], 60, [5, 0.1], 'stroke:#0b1024;stroke-opacity:.35;stroke-width:.4', 4)
+    + rods('steel', 'M-8 86V48M22 60Q8 64-8 50', 'stroke:#9b7448;stroke-width:1.200') + [[-3, 55, '#e8dcc0'], [5, 59, '#5b86ab'], [13, 60.500, '#e8dcc0']].map(([x, y, fill]) => `<g class="kelp">${shape(`M${x} ${y}h6l-.4 9q-2.600 1.400-5.200 0z`, String(fill))}</g>`).join('')
+    + glow(75, 80, 13) + `<g class="puffs">${[0, 1, 2].map((i) => `<circle class="smoke" cx="75" cy="70" r="3" style="animation-delay:${-i * 1.4}s"/>`).join('')}</g>` + shape('M69.500 82q-2-6 2-9q0 3 2 3q0-6 3-9q0 5 3 7q3 4 0 8z', '#ff9a35') + shape('M72.500 82q-.6-3.500 2.500-5.500q3 2 2.400 5.500z', '#ffd45e') + barrel(75, 92, '#66777f')
+    + box(-2, 88, 26, 9, '#7d8a90') + '<path class="thin" d="M-2 92.500H24M6 88v4.500M15 88v4.500M10 92.500V97"/>' + salt(30, 97, 1.1) + salt(62, 98, 0.8) + salt(-20, 98, 1.3),
   // The keeper's cottage: beans, a fence, and one lit window.
   garden: () => sky('#121c30', '#3f4d62') + stars + '<circle cx="22" cy="24" r="6" class="moon"/>' + cloud(66, 22, 1.4, '#2a3850') + shape('M-60 72q40-12 100-8t120 2v100H-60z', '#2d4a3f') + strokes([-60, 70, 220, 30], 130, [0.6, -2.4], 'stroke:#7fb07a;stroke-opacity:.35;stroke-width:.5', 5)
     + `<g>${box(30, 48, 40, 30, '#d8cdb4')}${strokes([31, 50, 36, 26], 40, [2, 0], 'stroke:#0b1024;stroke-opacity:.25;stroke-width:.4', 2)}${shape('M25 49L35 30H66L75 49z', '#8f3f34')}${strokes([32, 33, 36, 14], 46, [2.2, 0.1], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.4', 3)}${box(58, 24, 6, 12, '#7a5a48')}<circle class="smoke" cx="61" cy="23" r="2.400"/><circle class="smoke" cx="61" cy="23" r="2.400" style="animation-delay:-2.200s"/>${shape('M34 78V60q4-4 9 0v18z', '#2f5a6b')}<circle cx="41" cy="69" r=".7" fill="#d9a441"/><rect x="50" y="57" width="13" height="11" fill="#f0ead8"/>${glow(56.5, 62.5, 9)}<rect x="51" y="58" width="11" height="9" class="window on"/><path class="thin" d="M56.500 58v9M51 62.500h11"/></g>`
@@ -163,7 +190,7 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
       () => lantern(at, foot - 3.6, 0.95, (col + row + i) % 7 === 0), () => barrel(at, foot, '#5b86ab'), () => box(at - 2.4, foot - 7, 4.8, 7, '#8fb8a8') + box(at - 1.6, foot - 9, 3.2, 2, '#c9973f'), () => crate(at - 3.6, foot, 7.2), () => shape(`M${at - 2} ${foot}v-5q0-2 1-3v-3h2v3q1 1 1 3v5z`, '#7fae72')][(col * 2 + row * 3 + i) % 5]!(); }).join('')).join('')).join('')
     + rods('steel', `M42 100L52 2M54 100L60 2${Array.from({ length: 9 }, (_, i) => `M${43.2 + i * 1.02} ${88 - i * 10}L${54.8 + i * 0.6} ${88 - i * 10}`).join('')}`, 'stroke:#9b7448;stroke-width:1.500') + shape('M-60 96H160V170H-60z', '#43362e') + `<path class="thin" style="opacity:.5" d="M-60 104H160M-60 113H160M20 96l-8 74M50 96v74M80 96l8 74"/>` + '<path class="thin" d="M50-20V10"/>' + lantern(50, 15, 1.2) + crate(70, 103, 12, '#5b86ab') + salt(30, 100, 1),
   // On the deck, high over the water.
-  rig: () => sky('#14202e', '#4a5a66') + cloud(20, 30, 1.6, '#2a3946', 46) + cloud(80, 22, 1.3, '#33434f', 60) + waves(76, 1.6, '#1b4653', 10) + waves(84, 2, '#163c49', 7, 1)
+  rig: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun + cloud(20, 30, 1.1, '#c98a72') + waves(76, 1.2, '#4b9aa4', 14) + waves(84, 1.5, '#3b8b98', 10, 1) : sky('#14202e', '#4a5a66') + cloud(20, 30, 1.6, '#2a3946', 46) + cloud(80, 22, 1.3, '#33434f', 60) + waves(76, 1.6, '#1b4653', 10) + waves(84, 2, '#163c49', 7, 1))
     + rods('steel', 'M34 92L47 6L60 92M37.500 70H56.500M40.300 50H53.700M43 32H51M37.500 70L53.700 50M56.500 70L40.300 50M40.300 50L51 32M53.700 50L43 32M36 82L56.500 70M58 82L37.500 70', 'stroke:#b0603a;stroke-width:1.700') + box(43, 1, 8, 6, '#2b3942') + '<circle cx="47" cy="-2" r="1.500" class="signal"/>' + `<g class="drill">${box(46, 8, 2, 78, '#aab6bb')}</g>`
     + big('M68 90V58h22v32z', '#b8622f', 'M84 58H90V90H83z') + box(68, 66, 22, 7, '#e8dcc0') + '<rect x="72" y="76" width="5" height="6" class="window on"/><rect x="81" y="76" width="5" height="6" class="window"/>' + box(66, 54, 26, 4, '#3a2a22') + shape('M-14 92V64q14-6 28 0V92z', '#66777f') + '<path class="thin" d="M-14 72q14 4 28 0M-14 84q14 4 28 0"/>' + shape('M106 92V60q15-6 30 0V92z', '#4d8586')
     + shape('M-60 90H160V170H-60z', '#566770') + `<path class="thin" d="M-60 97H160M-60 106H160M-40 90v80M-12 90l-6 80M18 90l-3 80M50 90v80M82 90l3 80M112 90l6 80M140 90v80" style="opacity:.6"/>` + rods('steel', 'M-60 79H30M72 82H160M-46 91V79M-22 91V79M2 91V79M24 91V79M98 91V82M122 91V82M146 91V82M-60 85H30', 'stroke:#e0b045;stroke-width:1.300') + barrel(24, 98) + barrel(32, 100, '#5b86ab') + `<g>${[0, 1, 2].map((i) => `<ellipse cx="${72 + i * 0.6}" cy="${98 - i * 2.2}" rx="7" ry="2.200" fill="#b98a57"/>`).join('')}</g>` + lantern(59, 97.500),
@@ -180,6 +207,6 @@ export const setting = (theme: Exclude<Place, 'cover'>, look: Look = {}): string
 };
 
 export const place = (theme: Place, wide: boolean, look: Look = {}): string => {
-  const picture = theme === 'cover' ? cover(wide, look) : setting(theme, look);
+  const picture = theme === 'cover' ? cover(wide, look) : setting(theme, { ...look, wide });
   return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${picture}</svg>`;
 };

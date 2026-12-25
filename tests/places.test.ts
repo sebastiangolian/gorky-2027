@@ -34,6 +34,16 @@ describe('places behind the pages', () => {
     expect(place('cover', false, { dawn: true, dry: true })).not.toBe(place('cover', false, { dawn: true }));
   });
 
+  it('is morning after the nights that end with one', () => {
+    for (const theme of ['tower', 'top', 'rig', 'chapel'] as const) {
+      expect(place(theme, false)).not.toContain('class="sun"');
+      expect(place(theme, false, { dawn: true, done: true })).toContain('class="sun"');
+    }
+    // Nothing holds the lens any more.
+    expect(place('top', false)).toContain('<image');
+    expect(place('top', true, { dawn: true, done: true })).not.toContain('<image');
+  });
+
   it('gives every kind of place its own picture', () => {
     expect(new Set(THEMES.map((theme) => place(theme, false))).size).toBe(THEMES.length);
   });

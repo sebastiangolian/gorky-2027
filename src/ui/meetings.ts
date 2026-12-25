@@ -5,7 +5,7 @@ import { foePicture } from '../render/figures/foes';
 import type { Mood } from '../render/figures/figure';
 import { sheet, viewOf, waves } from './film';
 import { setting, type Look, type Place } from './places';
-import { SHADE } from './sketch';
+import { SHADE, shape } from './sketch';
 
 /**
  * The first sight of a great creature: one picture between the talk and the battle, from behind the backs
@@ -49,6 +49,9 @@ const backs = (crew: readonly CrewKind[], wide: boolean): string => {
   return `<g class="backs">${crew.slice(0, 4).map((who, i) => sheet(crewPicture(who, { turn: i % 2 ? -0.5 : 0.5 }, true), places[i]!, (wide ? 111 : 117) - (i > 1 ? 4 : 0), i > 1 ? 1.5 : 1.9)).join('')}</g>`;
 };
 
+/** Something to stand on where the creature comes out of the water. */
+const QUAY = `${shape('M-60 106H160V170H-60z', '#4a4f5c')}<path class="thin" d="M-60 111H160M-44 106v5M-20 106v5M6 106v5M30 106v5M56 106v5M80 106v5M106 106v5M130 106v5M-34 111l-6 30M-4 111l-4 30M22 111l-2 30M50 111v30M78 111l2 30M104 111l4 30M134 111l6 30"/>`;
+
 export const meeting = (kind: FoeKind, where: Exclude<Place, 'cover'>, look: Look, crew: readonly CrewKind[], wide: boolean): string => {
   const [size, foot] = wide ? [50, 100] : [68, 104];
   // The one in the middle keeps her arms low, or her hands would be in the faces of the others.
@@ -58,5 +61,5 @@ export const meeting = (kind: FoeKind, where: Exclude<Place, 'cover'>, look: Loo
   return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${FOES[kind].name}">${SHADE}
     <g transform="translate(50 92) scale(1.3) translate(-50 -92)">${setting(where, look)}</g>
     ${kind === 'toll' || kind === 'choir' ? rings(50, foot - size * 0.5) : ''}${creature}
-    ${kind === 'undertow' ? waves(foot - size * 0.12, 2.6, '#122f42', 6, 1) : ''}${backs(crew, wide)}</svg>`;
+    ${kind === 'undertow' ? waves(foot - size * 0.12, 2.6, '#122f42', 6, 1) + QUAY : ''}${backs(crew, wide)}</svg>`;
 };

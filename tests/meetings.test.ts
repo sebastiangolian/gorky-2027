@@ -4,7 +4,7 @@ import { ALL_MISSIONS } from '../src/game/missions';
 import { foePicture } from '../src/render/figures/foes';
 import { meeting, meetingOf } from '../src/ui/meetings';
 
-const HUNTS = ALL_MISSIONS.flatMap(({ goal, theme, scene, weather, crew }) => (goal.kind === 'hunt' && FOES[goal.foe].boss ? [{ foe: goal.foe as FoeKind, where: scene ?? theme, weather, crew }] : []));
+const HUNTS = ALL_MISSIONS.flatMap(({ goal, theme, weather, crew }) => (goal.kind === 'hunt' && FOES[goal.foe].boss ? [{ foe: goal.foe as FoeKind, where: theme, weather, crew }] : []));
 
 describe('the first sight of a great creature', () => {
   it('there is one for each of the four, and for nobody else', () => {

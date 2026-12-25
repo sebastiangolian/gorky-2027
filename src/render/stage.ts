@@ -169,10 +169,9 @@ export class Stage {
     return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (-p.y * 0.5 + 0.5) * this.size.h };
   }
 
-  /** A point above the ground, on the screen. Drawings always face the camera, so for them it is straight above their feet. */
-  over(at: Vector3, high: number, flat = false): { x: number; y: number } {
-    if (!flat) return this.toScreen(at.clone().setY(high));
-    const p = at.clone().applyMatrix4(this.camera.matrixWorldInverse);
+  /** The place on the screen above the feet of a figure. Figures are drawings that face the camera, so it is straight above. */
+  over(at: Vector3, high: number, near: number): { x: number; y: number } {
+    const p = new Vector3(at.x - (this.sideways ? near : 0), at.y, at.z + (this.sideways ? 0 : near)).applyMatrix4(this.camera.matrixWorldInverse);
     p.y += high * Math.cos(PITCH);
     p.applyMatrix4(this.camera.projectionMatrix);
     return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (-p.y * 0.5 + 0.5) * this.size.h };

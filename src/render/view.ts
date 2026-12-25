@@ -575,7 +575,7 @@ export class BattleView {
     view.hit = Math.max(0, view.hit - dt * 5);
     view.crust += ((unit.side === 'foe' && !view.lit ? 1 : 0) - view.crust) * Math.min(1, dt * 4);
     figure.root.position.copy(view.at);
-    figure.root.rotation.y = figure.flat ? front : view.turn;
+    figure.root.rotation.y = front;
     // A blow squeezes the body for a moment, as in a cartoon.
     const squeeze = this.still ? 0 : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
     const size = unit.kind === 'undertow' ? 1.08 : 1;
@@ -617,12 +617,12 @@ export class BattleView {
     let best: { unit: Unit; far: number } | null = null;
     for (const view of this.units.values()) {
       const foot = this.stage.toScreen(view.at.clone());
-      const head = this.stage.over(view.at, view.figure.height, view.figure.flat);
+      const head = this.stage.over(view.at, view.figure.height, view.figure.near);
       const tall = Math.hypot(head.x - foot.x, head.y - foot.y);
       // Distance to the line from the feet to the head.
       const along = Math.min(1, Math.max(0, ((x - foot.x) * (head.x - foot.x) + (y - foot.y) * (head.y - foot.y)) / Math.max(1, tall * tall)));
       const far = Math.hypot(x - foot.x - (head.x - foot.x) * along, y - foot.y - (head.y - foot.y) * along);
-      if (far > tall * (view.unit.size === 2 ? 0.52 : view.figure.flat ? 0.28 : 0.36) + 6) continue;
+      if (far > tall * (view.unit.size === 2 ? 0.52 : 0.28) + 6) continue;
       if (!best || far < best.far) best = { unit: view.unit, far };
     }
     return best;
@@ -640,7 +640,7 @@ export class BattleView {
   /** The top of a figure on the screen. */
   head(id: number): { x: number; y: number } | null {
     const view = this.units.get(id);
-    return view ? this.stage.over(view.at, view.figure.height, view.figure.flat) : null;
+    return view ? this.stage.over(view.at, view.figure.height, view.figure.near) : null;
   }
 
   /** The middle of a cell on the screen. */

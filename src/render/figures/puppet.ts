@@ -27,11 +27,17 @@ export const UNITS = 285;
 const STRETCH = 1 / Math.cos(PITCH);
 /** Pixels of the sheet for one unit. */
 const FINE = 1.15;
+/** Bosses fill two cells. Fewer pixels for each unit are enough for them. */
+export const COARSE = 0.8;
 /** How much the line around the whole figure is wider than the lines inside, on each side. */
 const CONTOUR = 4.6;
 const INNER = 1.4;
-const GAP = 4;
+const GAP = 2;
+/** Room around a drawing for that line. */
+const ROOM = 8;
 const SHEET = 1024;
+
+const roomy = ({ box: [x, y, w, h] }: Part): Part['box'] => [x - ROOM, y - ROOM, w + 2 * ROOM, h + 2 * ROOM];
 
 type Spot = readonly [u0: number, v0: number, u1: number, v1: number];
 interface Sheet {
@@ -46,10 +52,10 @@ const shadowOf = (draw: string, scale: number): string =>
 const bolder = (draw: string): string => draw.replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${(Number(w) * INNER).toFixed(2)}"`);
 
 /** Puts all pictures of a figure on one sheet. */
-export const layOut = (parts: Parts): { svg: string; width: number; height: number; paint: Record<string, Spot>; line: Record<string, Spot> } => {
-  const cells = Object.entries(parts).flatMap(([name, part]) => (['line', 'paint'] as const).map((layer) => ({ name, part, layer, w: part.box[2] + 2 * GAP, h: part.box[3] + 2 * GAP })));
+export const layOut = (parts: Parts, fine = FINE): { svg: string; width: number; height: number; paint: Record<string, Spot>; line: Record<string, Spot> } => {
+  const cells = Object.entries(parts).flatMap(([name, part]) => (['line', 'paint'] as const).map((layer) => ({ name, part, layer, w: roomy(part)[2] + 2 * GAP, h: roomy(part)[3] + 2 * GAP })));
   cells.sort((a, b) => b.h - a.h);
-  const wide = SHEET / FINE;
+  const wide = SHEET / fine;
   let [x, y, row] = [0, 0, 0];
   const placed = cells.map((cell) => {
     if (x + cell.w > wide) [x, y, row] = [0, y + row, 0];
@@ -61,24 +67,24 @@ export const layOut = (parts: Parts): { svg: string; width: number; height: numb
   const high = Math.ceil(y + row);
   const spots: Record<'line' | 'paint', Record<string, Spot>> = { line: {}, paint: {} };
   const svg = placed.map(({ name, part, layer, x: cx, y: cy }) => {
-    const [bx, by, bw, bh] = part.box;
+    const [bx, by, bw, bh] = roomy(part);
     const { scale = 1, joint: [jx, jy] = [0, 0] } = part;
     spots[layer][name] = [(cx + GAP) / wide, 1 - (cy + GAP) / high, (cx + GAP + bw) / wide, 1 - (cy + GAP + bh) / high];
     return `<svg x="${cx + GAP}" y="${cy + GAP}" width="${bw}" height="${bh}" viewBox="${bx} ${by} ${bw} ${bh}"><g transform="scale(${scale}) translate(${-jx} ${-jy})">${layer === 'line' ? shadowOf(part.draw, scale) : bolder(part.draw)}</g></svg>`;
   });
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${Math.round(high * FINE)}" viewBox="0 0 ${wide} ${high}" stroke-linecap="round" stroke-linejoin="round">${svg.join('')}</svg>`,
-    width: SHEET, height: Math.round(high * FINE), ...spots,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${Math.round(high * fine)}" viewBox="0 0 ${wide} ${high}" stroke-linecap="round" stroke-linejoin="round">${svg.join('')}</svg>`,
+    width: SHEET, height: Math.round(high * fine), ...spots,
   };
 };
 
 const sheets = new Map<string, Sheet>();
 
 /** Drawn once for each kind and kept: everybody of that kind uses it. */
-const sheetOf = (name: string, parts: () => Parts): Sheet => {
+const sheetOf = (name: string, parts: Parts, fine?: number): Sheet => {
   const known = sheets.get(name);
   if (known) return known;
-  const { svg, width, height, paint, line } = layOut(parts());
+  const { svg, width, height, paint, line } = layOut(parts, fine);
   const canvas = document.createElement('canvas');
   Object.assign(canvas, { width, height });
   const texture = new CanvasTexture(canvas);
@@ -132,9 +138,11 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
         float tone = 0.84 + 0.12 * smoothstep(0.06, 0.3, bright) + 0.12 * smoothstep(0.55, 1.0, bright);
         vec3 hue = mix(vec3(0.8, 0.95, 1.08), lamps / max(bright, 0.001) * vec3(1.0, 1.12, 1.3), smoothstep(0.04, 0.5, bright));
         vec3 color = paint.rgb * vTint * tone * mix(vec3(1.0), hue, 0.35);
-        color = mix(color, vec3(0.42, 0.62, 0.7) * 0.5, uCrust * smoothstep(0.2, 0.9, grain) * 0.45);
+        // In the dark a creature loses its colours, but not its lines.
+        float grey = dot(color, vec3(0.3, 0.5, 0.2));
+        color = mix(color, grey * vec3(0.5, 0.72, 0.86) + vec3(0.0, 0.004, 0.01), uCrust * 0.55);
         float murk = 1.0 - texture2D(uField, (vFoot.xz - uFieldAt.xy) * uFieldAt.zw).a;
-        color = mix(color, vec3(0.02, 0.02, 0.05) + color * 0.3, murk * 0.8 * exp(-max(vHigh, 0.0) * 0.5));
+        color = mix(color, grey * vec3(0.42, 0.44, 0.85), murk * 0.6);
         color = mix(color, uMistColor, uMist * 0.32 * exp(-max(vHigh, 0.0) * 4.0) * (1.0 - clamp(bright, 0.0, 1.0)));
         color = mix(color, vec3(1.0, 0.95, 0.86), uHit);
         gl_FragColor = vec4(color, paint.a);
@@ -148,31 +156,74 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
 const pool = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
 const dark = new MeshBasicMaterial({ color: 0x04070b, transparent: true, opacity: 0.42, depthWrite: false });
 
-const QUADS = 48;
+/** What a pose needs to put a figure together, on the board or in a small picture. */
+export interface Pen {
+  /** 1 looks right, -1 looks left: for signs that must not be mirrored. */
+  readonly side: number;
+  /** Adds a picture in front of the ones before it. Here y grows upwards, and a positive angle lifts what points forwards. */
+  put(name: string, x: number, y: number, angle?: number, tint?: number, wide?: number, high?: number): void;
+  /** Moves, turns and scales everything that is put after it. */
+  base(x: number, y: number, angle?: number, scale?: number): void;
+}
+/** One picture in its place, as a matrix. Its y still grows downwards. */
+interface Placed {
+  name: string;
+  tint: number;
+  matrix: readonly [a: number, b: number, c: number, d: number, e: number, f: number];
+}
+
+class Hand implements Pen {
+  readonly list: Placed[] = [];
+  side = 1;
+  private at = { x: 0, y: 0, cos: 1, sin: 0 };
+
+  base(x: number, y: number, angle = 0, scale = 1): void {
+    this.at = { x, y, cos: Math.cos(angle) * scale, sin: Math.sin(angle) * scale };
+  }
+
+  put(name: string, x: number, y: number, angle = 0, tint = 1, wide = 1, high = Math.abs(wide)): void {
+    const { at } = this;
+    const [c, d] = [Math.cos(angle), Math.sin(angle)];
+    const [cos, sin] = [at.cos * c - at.sin * d, at.cos * d + at.sin * c];
+    this.list.push({ name, tint, matrix: [cos * wide, sin * wide, sin * high, -cos * high, at.x + x * at.cos - y * at.sin, at.y + x * at.sin + y * at.cos] });
+  }
+}
+
+/** A figure on paper, without the board: for buttons and the notebook. The box is left, top, width and height, with y upwards. */
+export const onPaper = (parts: Parts, pose: (pen: Pen) => void, [x, y, w, h]: readonly [number, number, number, number]): string => {
+  const hand = new Hand();
+  pose(hand);
+  const layer = (draw: (part: Part) => string): string => hand.list.map(({ name, matrix: [a, b, c, d, e, g] }) => {
+    const part = parts[name]!;
+    const { scale = 1, joint: [jx, jy] = [0, 0] } = part;
+    return `<g transform="matrix(${[a, -b, c, -d, e, -g].map((n) => n.toFixed(3)).join(' ')}) scale(${scale}) translate(${-jx} ${-jy})">${draw(part)}</g>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="${x} ${-y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${layer((part) => shadowOf(part.draw, part.scale ?? 1))}${layer((part) => bolder(part.draw))}</svg>`;
+};
+
+const QUADS = 64;
 const corners = [0, 1, 2, 2, 1, 3];
 
-export class Puppet {
+export class Puppet extends Hand {
   readonly root = new Group();
-  readonly body = new Group();
   readonly skin;
   private readonly sheet: Sheet;
   private readonly geometry = new BufferGeometry();
   private readonly place = new BufferAttribute(new Float32Array(QUADS * 12), 3).setUsage(DynamicDrawUsage);
   private readonly spot = new BufferAttribute(new Float32Array(QUADS * 8), 2).setUsage(DynamicDrawUsage);
   private readonly tint = new BufferAttribute(new Float32Array(QUADS * 4), 1).setUsage(DynamicDrawUsage);
-  private readonly list: { name: string; x: number; y: number; cos: number; sin: number; wide: number; high: number; tint: number }[] = [];
   private readonly parts: Parts;
   private readonly shade = new Mesh(pool, dark);
-  /** 1 looks right, -1 looks left, and between them it turns like a sheet of paper. */
-  private side = 1;
   private goal = 1;
   private last = 0;
   /** Seen from behind. */
   back = false;
 
-  constructor(name: string, parts: () => Parts, private readonly size: number, width: number) {
+  /** Width is half of its shadow, near how far in front of the middle it stands, both in cells. */
+  constructor(name: string, parts: () => Parts, private readonly size: number, width: number, private readonly near = 0.2, fine?: number) {
+    super();
     this.parts = parts();
-    this.sheet = sheetOf(name, parts);
+    this.sheet = sheetOf(name, this.parts, fine);
     this.skin = paper(this.sheet);
     const index = Array.from({ length: QUADS }, (_, i) => corners.map((c) => c + i * 4)).flat();
     this.geometry.setIndex(index).setAttribute('position', this.place).setAttribute('uv', this.spot).setAttribute('tint', this.tint);
@@ -181,12 +232,11 @@ export class Puppet {
     // Above the marks on the ground, below arrows, blasts and sparks.
     mesh.renderOrder = 2;
     // The feet are a little nearer than the middle of the cell, so that the head does not cover the cell behind.
-    mesh.position.set(0, 0.02, 0.2);
-    this.shade.position.set(0, 0.03, 0.2);
-    this.shade.scale.set(width, 1, width * 0.55);
+    mesh.position.set(0, 0.02, near);
+    this.shade.position.set(0, 0.03, near - width * 0.12);
+    this.shade.scale.set(width, 1, width * 0.5);
     this.shade.renderOrder = 0;
-    this.body.add(mesh);
-    this.root.add(this.shade, this.body);
+    this.root.add(this.shade, mesh);
   }
 
   /** Decides which way the figure looks. The turn is 0 when it faces the player and grows to the right. */
@@ -200,11 +250,6 @@ export class Puppet {
     this.side = passed === 0 ? this.goal : this.side + Math.max(-passed * 11, Math.min(passed * 11, this.goal - this.side));
   }
 
-  /** Adds a picture in front of the ones before it. Here y grows upwards, and a positive angle lifts what points forwards. */
-  put(name: string, x: number, y: number, angle = 0, tint = 1, wide = 1, high = wide): void {
-    this.list.push({ name, x, y, cos: Math.cos(angle), sin: Math.sin(angle), wide, high, tint });
-  }
-
   /** Writes what was put into the picture. Fall is 0 to 1: how far the figure lies on its back. */
   show(fall = 0): void {
     const count = this.list.length;
@@ -213,14 +258,15 @@ export class Puppet {
     const [fc, fs] = [Math.cos(lie), Math.sin(lie)];
     const side = Math.abs(this.side) < 0.12 ? 0.12 * Math.sign(this.side || 1) : this.side;
     this.list.forEach((item, i) => {
-      const [bx, by, bw, bh] = this.parts[item.name]!.box;
+      const [bx, by, bw, bh] = roomy(this.parts[item.name]!);
       // All lines first: one line goes around the whole figure, not around each of its parts.
       for (const [at, spot] of [[i, this.sheet.line[item.name]!], [i + count, this.sheet.paint[item.name]!]] as const) {
         for (let c = 0; c < 4; c++) {
-          const px = (bx + (c & 1 ? bw : 0)) * item.wide;
-          const py = -(by + (c & 2 ? bh : 0)) * item.high;
-          const x = item.x + px * item.cos - py * item.sin;
-          const y = item.y + px * item.sin + py * item.cos;
+          const px = bx + (c & 1 ? bw : 0);
+          const py = by + (c & 2 ? bh : 0);
+          const [ma, mb, mc, md, me, mf] = item.matrix;
+          const x = px * ma + py * mc + me;
+          const y = px * mb + py * md + mf;
           this.place.setXYZ(at * 4 + c, (x * fc - y * fs) * unit * side, (x * fs + y * fc) * unit, 0);
           this.spot.setXY(at * 4 + c, spot[c & 1 ? 2 : 0], spot[c & 2 ? 3 : 1]);
           this.tint.setX(at * 4 + c, item.tint);
@@ -230,11 +276,12 @@ export class Puppet {
     this.geometry.setDrawRange(0, count * 12);
     for (const data of [this.place, this.spot, this.tint]) data.needsUpdate = true;
     this.list.length = 0;
+    this.base(0, 0);
   }
 
   /** Height and top in units of the drawing. */
   done(height: number, top: number, pose: (mood: Mood) => void): Figure {
     const up = (this.size / UNITS) * STRETCH;
-    return { root: this.root, body: this.body, skin: this.skin, height: height * up, top: top * up, pose, flat: true, free: () => this.geometry.dispose() };
+    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, free: () => this.geometry.dispose() };
   }
 }

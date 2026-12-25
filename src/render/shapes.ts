@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Random } from '../core/random';
 
 /** What a side is made of, for the lines somebody would draw on it. */
-export type Drawn = 'plain' | 'boards' | 'bricks' | 'tiles' | 'blocks' | 'rock' | 'ground' | 'grain';
-const DRAWN: readonly Drawn[] = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'ground', 'grain'];
+export type Drawn = 'plain' | 'boards' | 'bricks' | 'tiles' | 'blocks' | 'rock' | 'ground' | 'grain' | 'sand';
+const DRAWN: readonly Drawn[] = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'ground', 'grain', 'sand'];
 
 export interface Place {
   at?: readonly [number, number, number];

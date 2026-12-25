@@ -134,6 +134,18 @@ vec2 drawing() {
     float wave = p.y + 0.018 * sin(p.x * 5.0 + floor(p.x * 0.8) * 3.0);
     return vec2(stroke(fract(wave / 0.075) * 0.075 - 0.037, 0.0022) * smoothstep(0.6, 0.66, vnoise(vec2(p.x * 2.3, floor(wave / 0.075) * 5.1))) * 0.8, 0.0);
   }
+  if (kind == 8) {
+    // Ripples that the water left. They run on from one cell to the next.
+    if (vUp.y < 0.9) return vec2(0.0);
+    vec2 at = vAt.xz + 40.0;
+    float wave = at.y + 0.09 * sin(at.x * 2.1 + at.y * 0.7) + (vnoise(at * vec2(1.3, 0.8)) - 0.5) * 0.5;
+    float row = floor(wave / 0.17);
+    float way = fract(wave / 0.17) * 0.17 - 0.085;
+    float run = smoothstep(0.62, 0.8, vnoise(vec2(at.x * 1.15 + row * 0.37, row * 0.53)));
+    // Below each line lies a lighter ridge.
+    float ridge = step(0.0, way) * step(way, 0.045 * run);
+    return vec2(stroke(way, 0.007 * run) * step(0.02, run) * 0.75, ridge * 0.7 + smoothstep(0.5, 0.52, vnoise(at * 0.7 + 9.0)) * 0.4 - 0.2);
+  }
   if (kind == 6) return vec2(cracked(p * 1.3, 0.4) * 0.85, smoothstep(0.5, 0.52, vnoise(p * 1.3 + 9.0)) * 0.36 - 0.18);
   // Rock: a few cracks and short strokes along them.
   float hatch = stroke(fract((p.x + p.y * 0.6) * 9.0) - 0.5, 0.03) * smoothstep(0.62, 0.68, vnoise(p * 3.3 + 17.0));

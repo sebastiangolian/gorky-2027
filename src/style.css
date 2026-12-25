@@ -113,6 +113,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs b { min-width: 19px; height: 18px; padding: 0 3px; border-radius: 5px; font: 800 13px/18px system-ui; text-align: center; color: #1c0905; display: grid; place-items: center; }
 .signs svg { width: 15px; height: 15px; stroke-width: 2.2; }
 .signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 21px; line-height: 15px; padding-bottom: 5px; }
+/* It will hit nobody. */
+.signs .plan.spent { background: #4a5c66; color: #b9c8cd; text-decoration: line-through; text-decoration-thickness: 2px; }
 .signs .dark { background: #1c3a4a; color: var(--cold); }
 .signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
 .signs .threat { background: #fff; color: #a51f0c; }

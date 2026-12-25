@@ -306,7 +306,7 @@ class Turn {
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
-    const quiet = !won && this.met && crew.length > 0 && foes.length === 0 && b.marks.length === 0 && b.flood === null && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn) && this.finish(crew);
+    const quiet = !won && this.met && crew.length > 0 && foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn) && this.finish(crew);
     won ||= quiet;
     if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
     else if (won) {
@@ -317,21 +317,32 @@ class Turn {
   }
 
   /** How far somebody would have to walk with nobody in the way. Nobody walks onto spikes, but whoever was thrown there can walk off. */
-  private walk(unit: Unit, targets: Cell[]): number {
-    const { b } = this;
+  private walk(unit: Unit, targets: Cell[], b = this.b): number {
     const far = distances({ ...b, units: [] }, unit, targets);
     return Math.min(far[at(b, unit)]!, ...DIRS.map((dir) => step(unit, dir)).filter((cell) => inside(b, cell)).map((cell) => far[at(b, cell)]! + 1));
+  }
+
+  /** Can they get there at all, and before the sea does? It is taken to be as fast as it can be, and the way must stay dry to the end. */
+  private gets(unit: Unit, targets: Cell[]): boolean {
+    const { b } = this;
+    const turns = Math.ceil(this.walk(unit, targets) / unit.move);
+    const rows = turns - floodIn(b);
+    if (!(rows > 0)) return turns < Infinity;
+    const low = floodRow(b)! - rows;
+    if (unit.y > low) return false;
+    const later = { ...b, terrain: b.terrain.map((kind, i) => (cellOf(b, i).y > low && kind !== 'wall' ? 'water' as const : kind)) };
+    return Math.ceil(this.walk(unit, targets.filter(({ y }) => y <= low), later) / unit.move) <= turns;
   }
 
   /** With nobody left to stop them, the last walk to a gate, a lamp or a chest is not worth a turn. Says whether they can do it, and lights the lamps. */
   private finish(crew: readonly Unit[]): boolean {
     const { b } = this;
-    const near = (unit: Unit, cell: Cell): boolean => [cell, ...DIRS.map((dir) => step(cell, dir))].some((one) => inside(b, one) && this.walk(unit, [one]) < Infinity);
+    const near = (unit: Unit, cell: Cell): boolean => [cell, ...DIRS.map((dir) => step(cell, dir))].some((one) => inside(b, one) && this.gets(unit, [one]));
     if (b.goal.kind === 'exit') {
       const exits = b.terrain.flatMap((kind, i) => (kind === 'exit' ? [cellOf(b, i)] : []));
-      return crew.every((unit) => this.walk(unit, exits) < Infinity);
+      return crew.every((unit) => this.gets(unit, exits));
     }
-    if (b.goal.kind === 'gather') return b.props.filter(({ kind }) => kind === 'crate').every((prop) => crew.some((unit) => this.walk(unit, [prop]) < Infinity));
+    if (b.goal.kind === 'gather') return b.props.filter(({ kind }) => kind === 'crate').every((prop) => crew.some((unit) => this.gets(unit, [prop])));
     if (b.goal.kind !== 'lamps') return false;
     const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
     if (!dark.every((lamp) => crew.some((unit) => near(unit, lamp)))) return false;
@@ -347,7 +358,7 @@ class Turn {
   private collect(crew: readonly Unit[]): void {
     const { b } = this;
     for (const prop of b.props.filter(({ kind }) => kind === 'crate')) {
-      const [near] = crew.map((unit) => ({ unit, far: this.walk(unit, [prop]) })).filter(({ far }) => far < Infinity).sort((one, two) => one.far - two.far);
+      const [near] = crew.map((unit) => ({ unit, far: this.walk(unit, [prop]) })).filter(({ unit }) => this.gets(unit, [prop])).sort((one, two) => one.far - two.far);
       if (!near) continue;
       b.props.splice(b.props.indexOf(prop), 1);
       b.salvage += 1;

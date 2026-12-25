@@ -818,3 +818,35 @@ test('a turn can still be taken back to its start after the page was closed in t
   await page.evaluate(() => window.app.play!.rewind());
   expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(starts.start);
 });
+
+test('a blow that will hit nobody is crossed out, and the sea says where it throws people', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck'] }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const plan = page.locator('.label.foe .plan');
+  const place = (far: number) => page.evaluate((x) => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const [mara, foe] = [battle.units.find(({ side }) => side === 'crew')!, battle.units.find(({ kind }) => kind === 'shuck')!];
+    const low = battle.h - 1;
+    const b = { ...battle, props: [], marks: [], fire: battle.fire.map(() => 0), terrain: battle.terrain.map(() => 'floor' as const), flood: battle.turn, units: [{ ...mara, x: 1 + x, y: low - 1 }, { ...foe, x: 0, y: low - 1, intents: [{ attack: 'pinch' as const, aim: { dir: 1 as const } }] }] };
+    play.battle = b;
+    play.view.show(b);
+    (play as unknown as { select: (id: number) => void; refresh: () => void }).select(mara.id);
+    (play as unknown as { refresh: () => void }).refresh();
+  }, far);
+  await place(0);
+  await expect(plan).toHaveCount(1);
+  await expect(plan).not.toHaveClass(/spent/);
+  await place(2);
+  await expect(plan).toHaveClass(/spent/);
+  // Now in the row that goes under water.
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, units: play.battle.units.map((unit) => (unit.side === 'crew' ? { ...unit, y: play.battle.h - 1 } : unit)) };
+    play.view.show(play.battle);
+    (play as unknown as { refresh: () => void }).refresh();
+  });
+  await expect(page.locator('.hud')).toContainText('The sea will throw Mara where the arrow points, for 2 health');
+});

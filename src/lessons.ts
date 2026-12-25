@@ -80,6 +80,20 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
   return parts.join(', ');
 };
 
+/** Creatures whose attacks will hit nothing: nobody stands there any more. */
+export const idle = (b: Battle, events: readonly Event[]): Set<number> => {
+  const found = new Set(b.units.filter(({ intents }) => intents.length > 0).map(({ id }) => id));
+  let who: number | null = null;
+  for (const event of events) {
+    if (event.t === 'attack') who = event.id;
+    // After the attacks come the fire, the sea and the rings.
+    else if (event.t === 'intents') who = null;
+    else if (event.t === 'fire' && who === null) break;
+    else if (who !== null && !['light', 'terrain', 'fire'].includes(event.t)) found.delete(who);
+  }
+  return found;
+};
+
 /** Does an attack do nothing at all? One that lights or burns the ground is never in vain. */
 export const inVain = (b: Battle, command: Command): boolean => {
   if (command.do !== 'attack') return false;

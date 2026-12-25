@@ -612,13 +612,13 @@ export class Screens {
       <h2>How to play</h2>
       <dl>
         <dt>Each turn</dt><dd>Everyone can move once and act once, in any order. Then the creatures do what they showed.</dd>
-        <dt>Red, hatched cells</dt><dd>These will be hit. <span class="mark" style="background:#ff6a50;color:#1c0905">2</span> above a creature is how hard it hits, <span class="mark" style="background:#fff;color:#a51f0c">−2</span> above a person what they would lose, <span class="mark" style="background:#8df0a4;color:#0b3316">−2</span> a creature hit by its own side. Move away, or push the creature.</dd>
+        <dt>Red, hatched cells</dt><dd>These will be hit. <span class="mark" style="background:#ff6a50;color:#1c0905">2</span> above a creature is how hard it hits, <span class="mark" style="background:#fff;color:#a51f0c">−2</span> above a person what they would lose, <span class="mark" style="background:#8df0a4;color:#0b3316">−2</span> a creature hit by its own side. A grey, crossed out number will hit nobody. Move away, or push the creature.</dd>
         <dt>Red crosses</dt><dd>A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.</dd>
         <dt>Something to guard</dt><dd>A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.</dd>
         <dt>Portraits</dt><dd>The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.</dd>
         <dt>Taking back</dt><dd>The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.</dd>
         <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.</dd>
-        <dt>Push and pull</dt><dd>Water drowns creatures and salt spikes deal 2, except to those that fly. A collision costs both sides 1.</dd>
+        <dt>Push and pull</dt><dd>Water drowns creatures and salt spikes deal 2, except to those that fly. A collision costs both sides 1. A rising sea takes 2 health from people and throws them where the arrow points.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
         <dt>Purple rings</dt><dd>Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.</dd>
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>

@@ -892,7 +892,7 @@ export class Play {
     // One explanation at a time, and none on top of a new creature.
     if (this.looked === null) this.teach();
     this.refresh();
-    if (words && command.do !== 'end' && this.looked === null) this.bark(words);
+    if (words && command.do !== 'end' && this.looked === null) void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2);
     const { later } = this;
     this.later = null;
     later?.();
@@ -910,10 +910,44 @@ export class Play {
     return words;
   }
 
-  private bark({ id, text }: Remark): boolean {
-    const view = this.view.units.get(id);
-    if (!view || this.gone) return false;
-    this.hud.bark(this.stage.toScreen(view.at.clone().setY(1.45)), text);
+  /** After an order of the player: when the number above the chest has gone, and only if nobody has touched anything since. */
+  private async afterwards(words: Remark, pause: number): Promise<void> {
+    const { battle } = this;
+    let touched = false;
+    const touch = (): void => void (touched = true);
+    window.addEventListener('pointerdown', touch, true);
+    window.addEventListener('keydown', touch, true);
+    await this.view.wait(pause);
+    window.removeEventListener('pointerdown', touch, true);
+    window.removeEventListener('keydown', touch, true);
+    if (!touched && !this.busy && this.battle === battle) this.bark(words, false);
+  }
+
+  private bark({ id, text }: Remark, needed = true): boolean {
+    const speaker = this.view.units.get(id);
+    if (!speaker || this.gone) return false;
+    const { stage } = this;
+    const [one, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
+    const half = Math.hypot(next!.x - one!.x, next!.y - one!.y) * 0.4;
+    const others = [...this.view.units.values()].filter((view) => view !== speaker).map(({ at, figure, unit }) => {
+      const [head, feet] = [stage.over(at, figure.top, figure.near), stage.toScreen(at.clone())];
+      // Whoever strikes or is struck next carries a number above the head.
+      const matters = unit.intents.length > 0 || this.forecast.has(unit.id);
+      return { left: feet.x - half * unit.size, right: feet.x + half * unit.size, top: head.y - (matters ? 24 : 4), bottom: feet.y + 4, weight: matters ? 4 : 2 };
+    });
+    // Chests and lamps matter less, but there is often room beside them as well.
+    for (const { x, y } of this.battle.props) {
+      const [head, feet] = [stage.toScreen(new Vector3(x, 0.8, y)), stage.toScreen(new Vector3(x, 0, y))];
+      others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + 4, weight: 0.3 });
+    }
+    const free = this.hud.free(stage.size.w, stage.size.h);
+    const head = stage.toScreen(speaker.at.clone().setY(1.45));
+    this.hud.bark(text, {
+      head: { x: head.x, y: head.y - (this.forecast.has(id) && !this.busy ? 34 : 0) },
+      feet: stage.toScreen(speaker.at.clone().setY(-0.1)),
+      room: { left: 6, right: free.right - 2, top: free.top - 26, bottom: free.bottom + 4 },
+      others, needed,
+    });
     return true;
   }
 

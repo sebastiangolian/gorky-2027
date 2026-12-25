@@ -9,6 +9,7 @@ import type { Battle, Prop, Unit } from '../game/state';
 import type { Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
 import { drawn } from './drawn';
+import { spot, type Box, type Seen } from './balloon';
 import { attackIcon, ICONS } from './icons';
 
 /** What will happen to a unit, shown above its head before the player decides. */
@@ -345,8 +346,8 @@ export class Hud {
     this.root.querySelector('.bark')?.remove();
   }
 
-  /** What somebody says, in a balloon over their head. It is gone with the next tap. */
-  bark({ x, y }: { x: number; y: number }, text: string): void {
+  /** What somebody says, in a balloon near their head. It is gone with the next tap. If it may be left out, it hides nobody. */
+  bark(text: string, { head, feet, room, others, needed }: { head: { x: number; y: number }; feet: { x: number; y: number }; room: Box; others: readonly Seen[]; needed: boolean }): void {
     this.hush();
     const element = make('div', 'bark', this.root);
     element.textContent = text;
@@ -356,12 +357,16 @@ export class Hud {
     lines.selectNodeContents(element);
     element.style.width = `${Math.ceil(Math.max(...[...lines.getClientRects()].map(({ width }) => width))) + 31}px`;
     element.style.animation = '';
-    const half = element.offsetWidth / 2;
-    const left = Math.max(half + 6, Math.min(this.root.clientWidth - half - 6, x));
-    element.style.left = `${left}px`;
+    const { x, y, tail, under, hides } = spot({ w: element.offsetWidth, h: element.offsetHeight }, head, feet, room, others);
+    if (hides > 0.6 && !needed) {
+      element.remove();
+      return;
+    }
+    element.classList.toggle('below', under);
+    element.style.left = `${x}px`;
     element.style.top = `${y}px`;
-    // The tail stays over the head, also at the edge of the screen.
-    element.style.setProperty('--tail', `${Math.round(Math.max(16, Math.min(half * 2 - 16, x - left + half)))}px`);
+    // The tail stays with whoever speaks, also at the edge of the screen.
+    element.style.setProperty('--tail', `${Math.round(tail)}px`);
     const away = (): void => {
       element.remove();
       window.removeEventListener('pointerdown', away, true);

@@ -29,7 +29,7 @@ export class Stage {
   private zoom = 0;
   private zoomGoal = 0;
   private board = { w: 7, h: 9 };
-  private size = { w: 1, h: 1 };
+  size = { w: 1, h: 1 };
   /** On a wide screen the board lies on its side. */
   sideways = false;
   shake = 0;

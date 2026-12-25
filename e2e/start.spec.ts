@@ -886,6 +886,31 @@ test('somebody has a word to say about a creature that drowns, until the next ta
   await expect(said).toHaveCount(0);
 });
 
+test('a balloon after one\'s own order waits for the salvage, and hides nobody who is about to strike', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck'] }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const seen = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const [mara, foe] = [battle.units.find(({ side }) => side === 'crew')!, battle.units.find(({ kind }) => kind === 'shuck')!];
+    const pinch = [{ attack: 'pinch' as const, aim: { dir: 2 as const } }];
+    play.battle = { ...battle, props: [{ id: 90, kind: 'crate' as const, x: 2, y: 4, lit: false }], marks: [], waves: { 9: ['shuck'] }, terrain: battle.terrain.map(() => 'floor' as const), units: [{ ...mara, x: 1, y: 4 }, { ...foe, x: 2, y: 3, intents: pinch }, { ...foe, id: 99, x: 5, y: 0, intents: [] }] };
+    play.view.show(play.battle);
+    Math.random = () => 0;
+    await play.send({ do: 'move', id: mara.id, to: { x: 2, y: 4 } });
+    const early = document.querySelectorAll('.bark').length;
+    for (let i = 0; i < 60 && !document.querySelector('.bark'); i++) await new Promise((done) => setTimeout(done, 100));
+    const box = document.querySelector('.bark')?.getBoundingClientRect();
+    return { early, over: document.querySelectorAll('.float').length, box: box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom }, foe: play.screen({ x: 2, y: 3 }) };
+  });
+  expect(seen.early).toBe(0);
+  expect(seen.box).toBeDefined();
+  const { box, foe } = seen;
+  expect(box!.left > foe.x || box!.right < foe.x || box!.top > foe.y || box!.bottom < foe.y - 40).toBe(true);
+});
+
 test('what is said in the creatures\' turn is gone when the new numbers have to be read', async ({ page }) => {
   await open(page, veteran({ met: ['shuck', 'hullback'] }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();

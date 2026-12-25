@@ -1,0 +1,16 @@
+import type { CrewKind, FoeKind } from './kinds';
+
+/** What the crew has worked out about every creature, in their own words. */
+export const NOTES: Record<FoeKind, readonly [CrewKind, string]> = {
+  shuck: ['rook', 'Weighs nothing. One good shove and it is somebody else\'s problem, or the sea\'s.'],
+  wheeze: ['juno', 'It needs a straight line. Stand behind a lamp, a wall or a friend it likes less than you.'],
+  drudge: ['mara', 'Three cells wide and slow to change its mind. Walk round it. Or turn it round, and let it tidy up its own.'],
+  wickeater: ['hessel', 'It drinks lamps. Leave one burning where you want it to go, and be there first.'],
+  angler: ['mara', 'It wants to reel you in, so stand where the way to it goes through a wall. My harpoon does the same thing better.'],
+  burr: ['juno', 'Do not touch it. Push it into a crowd, then shoot it. Best firework I have seen since the harvest fair.'],
+  hullback: ['rook', 'Too heavy to move, too stupid to turn. Get it to charge at another one and go and have a sandwich.'],
+  bloom: ['juno', 'Everything small comes from here. Burn it, light it, but do not leave it for later.'],
+  toll: ['mara', 'Two cells away it rings you. Next to it, it crushes you. Three cells away it has to come and ask nicely.'],
+  choir: ['hessel', 'In the dark they mend each other. Keep a light on them. They were always better in the evenings.'],
+  undertow: ['hessel', 'It strikes twice, and it always leaves a gap between the two. I watched it for four nights. There is always a gap.'],
+};

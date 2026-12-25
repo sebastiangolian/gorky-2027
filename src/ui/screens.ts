@@ -1,6 +1,8 @@
 import { buy, canSpend, isOffered, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
-import { CREW, CREW_KINDS, type CrewKind } from '../game/kinds';
-import { MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
+import { ATTACKS } from '../game/attacks';
+import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
+import { ALL_MISSIONS, MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
+import { NOTES } from '../game/notes';
 import { portrait, speaker } from '../render/portraits';
 import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
@@ -85,7 +87,7 @@ export class Screens {
       <button type="button" data-go="back">Back</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; back: () => void }): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }): void {
     const next = nextMission(campaign);
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
@@ -104,7 +106,7 @@ export class Screens {
         }).join('')}
       </div></div>
       <section class="card about" aria-live="polite"></section>
-      <button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button>`, {
+      <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button><button type="button" class="wide" data-go="notes">Notes</button></div>`, {
       ...actions,
       pick: (id: string) => {
         this.picked = id;
@@ -196,6 +198,34 @@ export class Screens {
         this.sound('buy');
         actions.change(after);
         this.camp(after, actions, who);
+      },
+    });
+  }
+
+  /** What is known about the creatures, and everything that has been said so far. */
+  notes(campaign: Campaign, actions: { back: () => void }): void {
+    const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
+    const card = (kind: FoeKind): string => {
+      const { name, text, hp, move, attacks } = FOES[kind];
+      const [who, note] = NOTES[kind];
+      const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage}`).join(', ');
+      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${hp} health · ${move > 0 ? `moves ${move}` : 'does not move'}${hits ? ` · ${hits}` : ''}</small><p>${text}</p><q>${note}</q> <cite>${CREW[who].name}</cite></div></li>`;
+    };
+    const told = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] !== undefined);
+    const page = this.show('notes', `
+      <header><button type="button" class="round" data-go="back" aria-label="Back to the chart">${ICONS.undo}</button><h2>Notes</h2><span class="purse">${known.length} of ${FOE_KINDS.length} creatures</span></header>
+      <div class="paper"><h3>What comes up at night</h3>
+      ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : '<p>Nothing yet. That will change.</p>'}
+      ${known.length < FOE_KINDS.length ? `<p class="blank">${FOE_KINDS.length - known.length} more ${FOE_KINDS.length - known.length === 1 ? 'page is' : 'pages are'} still empty.</p>` : ''}
+      ${told.length > 0 ? `<h3>What was said</h3><div class="told">${told.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
+      ...actions,
+      tell: (id: string) => {
+        const { before, after } = missionById(id)!;
+        const far = page.scrollTop;
+        this.talk([...before, ...after], () => {
+          this.notes(campaign, actions);
+          this.root.firstElementChild!.scrollTop = far;
+        }, () => this.notes(campaign, actions));
       },
     });
   }

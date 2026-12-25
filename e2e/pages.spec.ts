@@ -17,6 +17,10 @@ const PAGES: [string, (page: Page) => Promise<void>][] = [
     await page.getByRole('button', { name: /^Continue/ }).tap();
   }],
   ['camp', (page) => page.getByRole('button', { name: /^Camp/ }).tap()],
+  ['notes', async (page) => {
+    await page.getByRole('button', { name: /^Back/ }).tap();
+    await page.getByRole('button', { name: 'Notes' }).tap();
+  }],
   ['talk', async (page) => {
     await page.getByRole('button', { name: /^Back/ }).tap();
     await page.getByRole('button', { name: 'Go', exact: true }).tap();
@@ -66,4 +70,21 @@ test('the way out of a long page is always in sight', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('button', { name: 'How to play' }).tap();
   await expect(page.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the notebook knows the creatures that were met, and what was said', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await open(page, veteran({ met: ['shuck', 'toll'] }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await expect(page.locator('.paper li b')).toHaveText(['Shuck', 'The Toll']);
+  await expect(page.locator('.paper')).toContainText('9 more pages are still empty.');
+  await page.getByRole('button', { name: 'Landfall' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: /^Back/ })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Landfall' }).tap();
+  await expect(page.locator('.say')).toContainText('For ninety years');
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.locator('.paper')).toBeVisible();
+  await page.getByRole('button', { name: /^Back/ }).tap();
+  await expect(page.getByRole('heading', { name: 'Varn Skerry' })).toBeVisible();
 });

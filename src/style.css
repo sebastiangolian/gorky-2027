@@ -237,6 +237,26 @@ svg { width: 24px; height: 24px; flex: none; }
 .list .yes svg, .health .yes svg { width: 18px; height: 18px; color: inherit; }
 .list .has { opacity: 0.6; }
 
+.pair { display: flex; gap: 10px; }
+.pair .wide:first-child { flex: 2; }
+.pair .wide { flex: 1; min-width: 0; }
+.screens.open.notes { background: rgb(5 15 21 / 88%); }
+.notes header { position: sticky; top: 0; z-index: 1; padding: 6px 0 10px; margin-block: -6px -10px; background: linear-gradient(#07131a 80%, transparent); }
+.paper { background: #efe4c9; color: #2a2119; border-radius: 6px 14px 14px 6px; padding: 6px 16px 18px 22px; border-left: 7px solid #7a3b2c; box-shadow: 0 10px 30px rgb(0 0 0 / 45%); }
+.paper h3 { font: 600 20px/1.2 var(--serif); margin: 14px 0 6px; color: #7a2f22; }
+.paper ul { list-style: none; margin: 0; padding: 0; }
+.paper li { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 12px 0; border-top: 1.5px dashed #c5b18a; }
+.paper li:first-child { border-top: 0; }
+.paper img { width: 84px; height: 84px; border-radius: 10px; background: #c9b78f; }
+.paper b { font: 600 18px/1.2 var(--serif); }
+.paper small { display: block; color: #5d4c39; font-size: 13px; }
+.paper p { margin: 4px 0; font-size: 15px; }
+.paper q { font: italic 16px/1.35 var(--serif); color: #23405a; }
+.paper cite { font: 600 13px system-ui; color: #5d4c39; white-space: nowrap; }
+.paper .blank { color: #5d4c39; font-style: italic; }
+.told { display: flex; flex-wrap: wrap; gap: 8px; }
+.told button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #8a6f4c; background: #f8f0da; color: #2a2119; font: 15px var(--serif); }
+
 .result .page { justify-content: center; }
 .screens.open.result { background: rgb(5 15 21 / 78%); }
 .earned { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 12px; font-size: 18px; }
@@ -280,7 +300,10 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .chart header { grid-column: 2; }
   .chart .sheet { grid-column: 1; grid-row: 1 / -1; min-height: 0; }
   .chart .about { grid-column: 2; align-self: end; }
-  .chart .wide { grid-column: 2; }
+  .chart .pair { grid-column: 2; }
+  .notes .page { max-width: 860px; }
+  .notes .paper ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .notes .paper li:nth-child(2) { border-top: 0; }
   .isle .spot { width: 44px; height: 44px; margin: -22px; }
 }
 @media (prefers-reduced-motion: reduce) { .spot.next span { animation: none; } }

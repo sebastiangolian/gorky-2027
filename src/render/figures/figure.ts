@@ -1,4 +1,5 @@
 import type { Group, Material } from 'three';
+import type { AttackId } from '../../game/attacks';
 import type { SurfaceUniforms } from '../materials';
 
 export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst';
@@ -12,6 +13,8 @@ export interface Mood {
   action: Action;
   /** 0 to 1 through the action. */
   k: number;
+  /** What the action is done with. */
+  using?: AttackId | undefined;
   /** A creature about to attack is restless. */
   tense: number;
   /** 0 to 1: looks up at the player. */

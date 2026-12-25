@@ -27,6 +27,7 @@ export interface UnitView {
   walk: number;
   stride: number;
   action: Action;
+  using: AttackId | undefined;
   since: number;
   length: number;
   hit: number;
@@ -52,7 +53,7 @@ const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel
 
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
-  harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
+  harpoon: 'shoot', rivet: 'shoot', arc: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
   flare: 'throw', oil: 'throw', weight: 'throw', rope: 'shoot', patch: 'raise', worklamp: 'raise', keg: 'raise', burst: 'burst',
 };
 
@@ -168,7 +169,7 @@ export class BattleView {
   private addUnit(unit: Unit): UnitView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
-      unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', since: 0, length: 1, hit: 0,
+      unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
       crust: 0, calm: 1, look: 0, gone: 0, fall: 0, lit: true,
     };
     this.units.set(unit.id, view);
@@ -217,6 +218,7 @@ export class BattleView {
   }
 
   private act(view: UnitView, action: Action, length: number): void {
+    view.using = undefined;
     view.action = action;
     view.since = 0;
     view.length = length;
@@ -449,28 +451,37 @@ export class BattleView {
     return view.at.clone().setY(view.figure.height * 0.6);
   }
 
+  /** Where shots leave: the end of whatever points at the target. */
+  private muzzle(view: UnitView): Vector3 {
+    const { figure, at, turnGoal } = view;
+    const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    const [across, up] = [Math.sin(turnGoal - front), -Math.cos(turnGoal - front)];
+    return new Vector3(across * 0.36, figure.height * (0.6 + 0.34 * up), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
+  }
+
   private async attack(event: Extract<Event, { t: 'attack' }>): Promise<void> {
     const view = this.units.get(event.id);
     if (!view) return;
     const { effects, signals } = this;
     const attack = attackOf(view.unit, event.attack);
     const last = event.cells.at(-1);
-    const start = this.chest(view);
     if ('dir' in event.aim && attack.shape !== 'around' && attack.shape !== 'ring') view.turnGoal = FACING[event.aim.dir];
     else if ('dx' in event.aim && (event.aim.dx || event.aim.dy)) view.turnGoal = Math.atan2(event.aim.dx, event.aim.dy);
+    const start = this.muzzle(view);
     const action = MOTION[event.attack] ?? 'strike';
     const length = view.unit.size === 2 ? 0.75 : 0.5;
     this.stage.look(last ?? { x: view.at.x, y: view.at.z });
     this.act(view, action, length);
+    view.using = event.attack;
     signals.sound(`use-${event.attack}`);
     await this.wait(length * 0.36);
     const end = last ? new Vector3(last.x, 0.5, last.y) : start;
     if (event.attack === 'rivet') {
       effects.light(start, 0xffc27a, 1.4, 9);
-      effects.beam(start.clone().setY(0.6), end, 0xffd9a0, 0.03, 0.16);
+      effects.beam(start, end, 0xffd9a0, 0.03, 0.16);
       effects.spark({ at: end, color: 0xffd08a, count: 10, size: 0.12, speed: 2 });
     } else if (event.attack === 'harpoon' || event.attack === 'lure' || event.attack === 'rope') {
-      effects.beam(start.clone().setY(0.55), end, event.attack === 'lure' ? 0xa8ffe0 : 0xe8dcc0, 0.022, 0.42);
+      effects.beam(start, end, event.attack === 'lure' ? 0xa8ffe0 : 0xe8dcc0, 0.022, 0.42);
       await this.wait(0.1);
     } else if (event.attack === 'weight') {
       await this.lob(start, end, 0x9aa7ad, 1.1, 0.3);
@@ -585,7 +596,7 @@ export class BattleView {
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall });
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);

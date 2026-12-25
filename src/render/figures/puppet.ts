@@ -164,6 +164,8 @@ export interface Pen {
   put(name: string, x: number, y: number, angle?: number, tint?: number, wide?: number, high?: number): void;
   /** Moves, turns and scales everything that is put after it. */
   base(x: number, y: number, angle?: number, scale?: number): void;
+  /** From here on forwards means where the figure is turned to: across the screen, up or down. Effort is how much it leans that way. */
+  aim(turn: number, effort: number): void;
 }
 /** One picture in its place, as a matrix. Its y still grows downwards. */
 interface Placed {
@@ -176,9 +178,16 @@ class Hand implements Pen {
   readonly list: Placed[] = [];
   side = 1;
   private at = { x: 0, y: 0, cos: 1, sin: 0 };
+  private way = { across: 1, up: 0, lean: 0 };
 
   base(x: number, y: number, angle = 0, scale = 1): void {
-    this.at = { x, y, cos: Math.cos(angle) * scale, sin: Math.sin(angle) * scale };
+    const { across, up, lean } = this.way;
+    this.at = { x: x * across, y: y + x * up * 0.8, cos: Math.cos(angle + lean) * scale, sin: Math.sin(angle + lean) * scale };
+  }
+
+  aim(turn: number, effort: number): void {
+    const up = -Math.cos(turn);
+    this.way = { across: Math.abs(Math.sin(turn)), up, lean: up * effort * 0.3 };
   }
 
   put(name: string, x: number, y: number, angle = 0, tint = 1, wide = 1, high = Math.abs(wide)): void {

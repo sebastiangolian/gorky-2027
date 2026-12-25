@@ -129,7 +129,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'Then let us not stand in the door. Up! And nobody laughs at my knees!', 'glad'],
     ],
     after: [['mara', 'Is everybody here? Count.', 'surprised'], ['edda', 'All of us. I counted twice.', 'glad'], ['hessel', 'I can see my lamp from here. I had no idea it was so small.', 'glad']],
-    tips: { 1: 'The lowest row goes under at the end of every turn. Edda can pull somebody who is slow up the deck.' },
+    tips: { 1: 'The row marked with waves goes under at the end of every turn. Edda can pull somebody who is slow up the deck.' },
   },
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },
@@ -197,7 +197,7 @@ export const EBB_ASIDE: readonly Mission[] = [
     tips: { 1: 'Tam cannot fight much, but he is quick. If he falls, it is over. Come and meet him halfway.' },
   },
   {
-    id: 'constance', name: 'The Constance', theme: 'ebb', goalText: 'Open all four crates', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [8, 62], opens: 'channel', par: 8,
+    id: 'constance', name: 'The Constance', theme: 'ebb', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [8, 62], opens: 'channel', par: 8,
     goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['murk'], 5: ['shuck', 'brood'] },
     map: [
       '#$...$#',
@@ -214,14 +214,14 @@ export const EBB_ASIDE: readonly Mission[] = [
     before: [
       ['mara', 'I have to go back to her. The Constance. It will not take long.', 'worried'],
       ['hessel', 'I remember her. Green, with a white rail. She used to sound her horn when she came past, just for me.'],
-      ['edda', 'Four crates in the hold, says the ledger. Paid for, never delivered. I should like to see those.'],
+      ['edda', 'Four chests in the hold, says the ledger. Paid for, never delivered. I should like to see those.'],
     ],
     after: [
       ['mara', 'The captain wrote it down. "Light on Varn Skerry not seen. Holding course on trust." That was the last line.', 'worried'],
       ['hessel', 'That was the night they told me to save oil.', 'worried'],
       ['mara', 'I know, Keeper. I am taking her bell to the harbour. You can ring it when you light the lamp.', 'glad'],
     ],
-    tips: { 1: 'You win when every crate is open. Fire, flares and the mirror work where a Murk drinks the lamps.' },
+    tips: { 1: 'You win when every chest is open. Fire, flares and the mirror work where a Murk drinks the lamps.' },
   },
   {
     id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Hold the door for 6 turns', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'tide',

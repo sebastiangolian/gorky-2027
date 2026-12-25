@@ -269,7 +269,7 @@ export const MISSIONS: readonly Mission[] = [
       ['mara', 'Up! Everybody up!', 'surprised'],
     ],
     after: [['juno', 'It pulled. Did you feel it? The water did not rise, it reached.', 'worried'], ['hessel', 'It knows what we are carrying.', 'worried']],
-    tips: { 1: 'The lowest row goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
+    tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
   },
   {
     id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
@@ -327,7 +327,7 @@ export const MISSIONS: readonly Mission[] = [
 /** What the people of the island left behind. Nobody has to go there. */
 export const SIDE_MISSIONS: readonly Mission[] = [
   {
-    id: 'store', name: 'The Lamp Store', theme: 'works', goalText: 'Open all four crates', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
+    id: 'store', name: 'The Lamp Store', theme: 'works', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
     goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['wickeater', 'shuck'], 5: ['drudge'] },
     map: [
       '#$.#.$#',
@@ -343,13 +343,13 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     before: [
       [null, 'A note on the door: "Sold the good oil in March. The company man says the new oil burns just as well. It smells of low tide. E."'],
       ['rook', 'If there is anything useful left on this rock, it is in here.'],
-      ['mara', 'Four crates. In, out, and nobody stops to admire the shelves.', 'stern'],
+      ['mara', 'Four chests. In, out, and nobody stops to admire the shelves.', 'stern'],
     ],
     after: [['juno', 'E is Edda. She ran the store and she counted everything twice. If she wrote that it smelled wrong, it smelled wrong.']],
-    tips: { 1: 'You win when every crate is open. Split up, but not too far.' },
+    tips: { 1: 'You win when every chest is open. Split up, but not too far.' },
   },
   {
-    id: 'office', name: 'The Harbour Office', theme: 'pier', weather: 'rain', goalText: 'Open all three crates', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
+    id: 'office', name: 'The Harbour Office', theme: 'pier', weather: 'rain', goalText: 'Open all three chests', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
     goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['shuck', 'wheeze'], 4: ['burr', 'shuck'] },
     map: [
       '~$...$~',

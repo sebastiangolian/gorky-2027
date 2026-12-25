@@ -187,7 +187,7 @@ export class Screens {
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every crate'}</small><span class="line"><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
         <span class="goes" role="img" aria-label="Goes: ${mission.crew.map((kind) => CREW[kind].name).join(', ')}">${mission.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span></span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
@@ -333,7 +333,7 @@ export class Screens {
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
       <h2>${mission.name}</h2>
-      <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every crate opened')}</ul>
+      <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every chest opened')}</ul>
       ${rest === null ? '' : `<p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p><p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
@@ -427,8 +427,8 @@ export class Screens {
         <dt>Purple rings</dt><dd>Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.</dd>
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt class="keys">Keyboard</dt><dd class="keys">1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.</dd>
-        <dt>Crates</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>
-        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every crate or for being quick. The chart says which.</dd>
+        <dt>Chests</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>
+        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which.</dd>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });
   }

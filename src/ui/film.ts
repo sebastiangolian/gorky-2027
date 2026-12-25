@@ -2,6 +2,7 @@ import '../film.css';
 import type { CrewKind } from '../game/kinds';
 import { crewPicture } from '../render/figures/crew';
 import { INK } from './drawn';
+import { townsperson } from './townsfolk';
 
 /**
  * Short drawn films between the chapters: a few pictures that move, one tap each. A picture is cut to
@@ -76,7 +77,7 @@ const rig = (x: number, y: number, state: string): string => `<g transform="tran
 
 const gull = (x: number, y: number, after: number): string => `<path class="gull" style="animation-delay:${-after}s" d="M${x} ${y}q2-2.400 4 0q2-2.400 4 0"/>`;
 const sun = '<circle cx="50" cy="72" r="13" class="sun"/>';
-const statue = (who: CrewKind, x: number, y: number, size: number, after: number): string => `${person(who, x, y, size, { time: 1 })}<g class="crust" style="animation-delay:${after}s">${sheet(salted(crewPicture(who)), x, y, size)}</g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
+const statue = (who: number, x: number, y: number, size: number, after: number): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(townsperson(who), x, y, size)}</g><g class="crust" style="animation-delay:${after}s">${sheet(salted(townsperson(who)), x, y, size)}</g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
 
 const NIGHT = ['#0a1424', '#1f4152'] as const;
 const MORNING = ['#3b5a7a', '#f0b27a'] as const;
@@ -89,7 +90,7 @@ const FILMS: Record<FilmId, readonly Shot[]> = {
   ],
   dawn: [
     { text: 'Clean oil, a clean flame. The lens turned once, slowly, and then as if it had never stopped.', sound: 'lamp', picture: () => sky(...NIGHT) + stars + waves(86, 1.6, '#17495a', 14) + arm(36, 82, -1, 1.4) + arm(66, 84, 1, 1.9) + island(92, 'wakes', 'wakes') + arm(46, 92, -1, 2.3) + waves(93, 2, '#125062', 10, 2) + waves(101, 2.6, '#0e4152', 7) + waves(112, 3, '#0a3140', 5, 1) },
-    { text: 'And in the streets of the town, somebody sneezed.', sound: 'shatter', picture: () => sky(...MORNING) + sun + cloud(24, 52, 1, '#c98a72') + waves(76, 1.2, '#4b8a94', 14) + shape('M-60 88q50-6 110-2t110 2v90H-60z', '#8d9a8c') + house(14, 88, '#c7a678', '#9c4a3a', 'on') + house(76, 88, '#7f9a98', '#3f6f78', 'on') + shape('M-60 98q60-4 220 0v80H-60z', '#707a77') + statue('edda', 33, 100, 1.5, 0.9) + statue('juno', 50, 103, 1.45, 1.5) + statue('hessel', 67, 100, 1.5, 2.1) },
+    { text: 'And in the streets of the town, somebody sneezed.', sound: 'shatter', picture: () => sky(...MORNING) + sun + cloud(24, 52, 1, '#c98a72') + waves(76, 1.2, '#4b8a94', 14) + shape('M-60 88q50-6 110-2t110 2v90H-60z', '#8d9a8c') + house(14, 88, '#c7a678', '#9c4a3a', 'on') + house(76, 88, '#7f9a98', '#3f6f78', 'on') + shape('M-60 98q60-4 220 0v80H-60z', '#707a77') + statue(0, 33, 100, 1.5, 0.9) + statue(1, 50, 103, 1.45, 1.5) + statue(2, 67, 100, 1.5, 2.1) },
   ],
   ebb: [
     { text: 'Three nights after the lamp was lit, the sea went out.', sound: 'flood', picture: () => sky('#24405c', '#8a7f86') + cloud(30, 40, 1.2, '#5d6680') + cloud(74, 50, 0.9, '#6b6f84', 70) + waves(82, 1.6, '#1f6a7a', 12) + waves(88, 2.2, '#1a5c6c', 8, 1) + waves(100, 2.6, '#175464', 6, 2) + `<g class="leaving">${shape('M-60 96q50-7 110-3t110 0v110H-60z', '#a38c63')}${shape('M-60 104q60-4 220 2v110H-60z', '#b39b6c')}</g>` + '<path class="ripple left" d="M20 112q4-2 8 0t8 0M52 108q4-2 8 0t8 0M66 118q4-2 8 0t8 0M30 122q4-2 8 0t8 0"/>' + `<g transform="translate(64 106) rotate(-14)">${shape('M-12-4h24l-4 7H-8z', '#3f7a80')}<path class="thin" d="M-9-1.500h18"/></g>` + lighthouse(28, 98, 'on') + '<g class="flap"><path d="M38 112q3-2.500 6 0q-3 2.500-6 0zM44 112l2.400-1.600v3.200z" fill="#d98a6a"/></g>' },

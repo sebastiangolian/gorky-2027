@@ -293,10 +293,19 @@ describe('when nobody is left to stop the crew', () => {
   it('but not when something is still to come, the sea is rising, or there is no way', () => {
     expect(last(['Ms....E', '.......'], { kind: 'exit' }, { waves: { 3: ['shuck'] } }).battle.result).toBe('playing');
     expect(last(['Ms....E', '.......'], { kind: 'exit' }, { marks: [{ x: 4, y: 1, foe: 'shuck' }] }).battle.result).toBe('playing');
-    expect(last(['Ms....E', '.......'], { kind: 'exit' }, { flood: 3 }).battle.result).toBe('playing');
+    // Two turns to the gate at the top, and the sea takes a row after each of them.
+    expect(last(['...E...', '.......', '.......', '.......', 'Ms.....'], { kind: 'exit' }, { flood: 1 }).battle.result).toBe('playing');
     expect(last(['Ms.#..E', '...#...'], { kind: 'exit' }).battle.result).toBe('playing');
     // Time is what counts here.
     expect(last(['Ms.....', '.......'], { kind: 'survive', turns: 5 }).battle.result).toBe('playing');
+  });
+
+  it('also when the sea is rising, if they are faster', () => {
+    expect(last(['...E...', '.......', 'Ms.....', '.......', '.......'], { kind: 'exit' }, { flood: 3 }).battle.result).toBe('won');
+    // The only way leads down first, where it will be wet by then.
+    const round = (flood: number) => last(['E...', '###.', 'Ms#.', '..#.', '....'], { kind: 'exit' }, { flood }).battle.result;
+    expect(round(3)).toBe('playing');
+    expect(round(9)).toBe('won');
   });
 
   it('also when somebody was thrown onto spikes, which can be left', () => {

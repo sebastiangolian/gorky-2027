@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { about, blasts, fates, inVain, LESSONS, reasons, redCells } from '../src/lessons';
+import { about, blasts, fates, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -26,6 +26,26 @@ describe('red cells', () => {
     expect(blasts(b, events).sort((one, two) => one - two)).toEqual(around);
     expect(around.every((cell) => redCells(b, events).danger.has(cell))).toBe(true);
     expect(redCells(b, events).danger.has(15)).toBe(false);
+  });
+});
+
+describe('attacks that hit nobody', () => {
+  const spent = (map: string[], kind: 'shuck' | 'wheeze', attack: 'pinch' | 'spit', dir: 0 | 1 | 2 | 3): number => {
+    const b = declare(scene(map), kind, attack, { dir });
+    return idle(b, run(b, { do: 'end' }).events).size;
+  };
+
+  it('are known before the turn ends', () => {
+    expect(spent(['s...M'], 'shuck', 'pinch', 1)).toBe(1);
+    expect(spent(['sM...'], 'shuck', 'pinch', 1)).toBe(0);
+    expect(spent(['w...M'], 'wheeze', 'spit', 1)).toBe(0);
+    expect(spent(['w....', '....M'], 'wheeze', 'spit', 1)).toBe(1);
+  });
+
+  it('are not those that hit a lamp, a barrel or one of their own', () => {
+    expect(spent(['sL..M'], 'shuck', 'pinch', 1)).toBe(0);
+    expect(spent(['so..M'], 'shuck', 'pinch', 1)).toBe(0);
+    expect(spent(['wd..M'], 'wheeze', 'spit', 1)).toBe(0);
   });
 });
 

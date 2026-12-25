@@ -211,7 +211,7 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, aiming, focus }: { lit: ReadonlySet<number>; aiming: boolean; focus: boolean }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean }): void {
     this.labels.classList.toggle('focus', focus);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
@@ -251,7 +251,7 @@ export class Hud {
       if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
-      const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan">${damage}</b>`).join('') : '';
+      const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${damage}</b>`).join('') : '';
       // It matters when somebody aims. At other times the creature is grey, and that says enough.
       const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
       const html = `<span class="signs">${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;

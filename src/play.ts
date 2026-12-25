@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
-import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
+import { same, spread, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, blasts, fates, hunted, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
+import { about, blasts, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -93,6 +93,10 @@ export class Play {
   private lit = new Set<number>();
   /** Where the creatures' turn would throw people. */
   private thrown: Pushed[] = [];
+  /** People whom the rising sea will carry off at the end of the turn. */
+  private swept: ReadonlySet<number> = new Set();
+  /** Creatures whose attacks will hit nothing. */
+  private spent: ReadonlySet<number> = new Set();
   /** What the creatures' turn would do, step by step. */
   private ahead: readonly Event[] = [];
   private over = false;
@@ -257,8 +261,12 @@ export class Play {
     const coming = new Map<number, Forecast>();
     const { battle: after, events } = run(this.battle, { do: 'end' });
     this.ahead = events;
-    // The sea lifts people one row up. That is no arrow, the row itself is marked.
-    const washed = new Set(events.flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
+    // Whoever is pushed into the water is hauled out again where they stood. The sea that rises throws people further.
+    const rises = events.findIndex((event) => event.t === 'terrain' && event.terrain === 'water');
+    const wet = (from: number, to?: number): Set<number> => new Set(events.slice(from, to).flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
+    const washed = wet(0, rises < 0 ? undefined : rises);
+    this.swept = rises < 0 ? new Set() : wet(rises);
+    this.spent = idle(this.battle, events);
     this.thrown = pushes(events.filter((event) => (event.t === 'push' || event.t === 'bump') && !washed.has(event.id) && unitById(this.battle, event.id)?.side === 'crew'), this.battle);
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
@@ -360,6 +368,7 @@ export class Play {
   private advice(unit: Unit): string {
     const coming = this.forecast.get(unit.id);
     const what = coming?.threat ? reasons(this.battle, this.ahead, unit.id) : '';
+    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) return `The sea will throw ${CREW[unit.kind as CrewKind].name} where the arrow points${what.includes(',') ? `: ${what}` : ', for 2 health'}. ${this.next(unit)}`;
     // One number needs no sum.
     return `${what.includes(',') ? `Would lose ${coming!.loss}: ${what}. ` : ''}${this.next(unit)}`;
   }
@@ -459,6 +468,8 @@ export class Play {
     if (out > 0 && this.battle.goal.kind === 'lamps') parts.unshift(goes);
     else if (out > 0) parts.push(goes);
     if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? 'nobody is hit, and the action is gone' : 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
+    // It lights the ground, so one would think that it lights a lamp.
+    if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push('the lamp has to be lit by hand');
     const most = Math.max(3, [...this.forecast.keys()].filter(mine).length);
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
     return { title: `${instead}${name}:`, text: `${parts.slice(0, most).join(', ')}${parts.length > most ? ` and ${parts.length - most} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
@@ -886,7 +897,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.lesson ? this.meant : null), { lit: this.lit, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.lesson ? this.meant : null), { lit: this.lit, spent: this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
   }
 
   /** For tests: the middle of a cell on the screen. */

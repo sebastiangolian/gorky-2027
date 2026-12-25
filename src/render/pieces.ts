@@ -8,7 +8,7 @@ export const LAMPLIGHT = 0xffc46a;
 
 /** A shell or a starfish. */
 export const shell = (s: Shapes, x: number, y: number, random: Random): void => {
-  if (random.chance(0.5)) for (let i = 0; i < 5; i++) s.box(0xd9705a, 0.05, 0.03, 0.12, { at: [x + Math.sin(i * 1.257) * 0.06, 0.015, y + Math.cos(i * 1.257) * 0.06], turn: [0, i * 1.257, 0], shade: 0.1 });
+  if (random.chance(0.5)) for (let i = 0; i < 5; i++) s.box(0xd9705a, 0.05, 0.03, 0.12, { at: [x + Math.sin(i * 1.257) * 0.06, 0.015, y + Math.cos(i * 1.257) * 0.06], turn: [0, i * 1.257, 0], shade: 0.1, thin: true });
   else s.ball(0xe8d9c4, 0.07, 1, { at: [x, 0.02, y], size: [1.1, 0.6, 1], shade: 0.4 });
 };
 
@@ -16,7 +16,7 @@ export const kelp = (s: Shapes, x: number, y: number, random: Random, high: numb
   for (let i = 0; i < 4; i++) {
     const a = i * 1.7 + random.range(0, 1);
     const tall = high * random.range(0.6, 1);
-    s.taper(random.pick([0x4f7f4a, 0x67904a, 0x3d6a4c]), 0.13, tall, 0.04, 0.25, { at: [x + Math.cos(a) * 0.17, tall / 2 - 0.04, y + Math.sin(a) * 0.17], turn: [Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4], shade: 0.5 });
+    s.taper(random.pick([0x4f7f4a, 0x67904a, 0x3d6a4c]), 0.13, tall, 0.04, 0.25, { at: [x + Math.cos(a) * 0.17, tall / 2 - 0.04, y + Math.sin(a) * 0.17], turn: [Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4], shade: 0.5, thin: true });
   }
 };
 
@@ -39,24 +39,14 @@ export interface House {
 
 /** A house with a tiled roof. Its front looks at the player. */
 export const house = (s: Shapes, x: number, y: number, random: Random, { w, d, h, top, roof, plaster, along = false, windows = true, chimney = false }: House): void => {
-  s.box(plaster, w, h, d, { at: [x, h / 2, y], shade: 0.45 });
+  s.box(plaster, w, h, d, { at: [x, h / 2, y], shade: 0.45, drawn: 'bricks' });
   const turn: readonly [number, number, number] = [0, along ? Math.PI / 2 : 0, 0];
   const [long, deep] = along ? [d, w] : [w, d];
-  s.roof(roof, long + 0.1, top, deep + 0.16, { at: [x, h + top / 2 - 0.01, y], turn, shade: 0.3 });
-  // Rows of tiles, drawn as a few lines.
-  const slope = Math.atan2(top, (deep + 0.16) / 2);
-  for (const side of [-1, 1]) {
-    for (const k of [0.36, 0.7]) {
-      const off = side * k * (deep + 0.16) * 0.5;
-      const high = h + top * (1 - k) + 0.012;
-      if (along) s.box(roof, 0.05, 0.022, long + 0.12, { at: [x + off, high, y], turn: [0, 0, -side * slope], shade: 0.75 });
-      else s.box(roof, long + 0.12, 0.022, 0.05, { at: [x, high, y + off], turn: [side * slope, 0, 0], shade: 0.75 });
-    }
-  }
+  s.roof(roof, long + 0.1, top, deep + 0.16, { at: [x, h + top / 2 - 0.01, y], turn, shade: 0.3, drawn: 'tiles' });
   s.box(SOOT, long + 0.14, 0.05, 0.07, { at: [x, h + top, y], turn });
   if (chimney) {
     const cx = x + w * random.pick([-0.28, 0.28]);
-    s.box(0x7c5a4c, 0.17, top + 0.16, 0.17, { at: [cx, h + top * 0.5 + 0.12, y - d * 0.16] }).box(SOOT, 0.21, 0.04, 0.21, { at: [cx, h + top + 0.21, y - d * 0.16] });
+    s.box(0x7c5a4c, 0.17, top + 0.16, 0.17, { at: [cx, h + top * 0.5 + 0.12, y - d * 0.16], drawn: 'bricks' }).box(SOOT, 0.21, 0.04, 0.21, { at: [cx, h + top + 0.21, y - d * 0.16] });
   }
   if (!windows || h < 0.2) return;
   const many = Math.max(1, Math.round(w / 0.55));

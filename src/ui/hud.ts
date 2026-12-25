@@ -341,6 +341,31 @@ export class Hud {
     setTimeout(() => element.remove(), 2000);
   }
 
+  /** What somebody says, in a balloon over their head. It is gone with the next tap. */
+  bark({ x, y }: { x: number; y: number }, text: string): void {
+    this.root.querySelector('.bark')?.remove();
+    const element = make('div', 'bark', this.root);
+    element.textContent = text;
+    // Two short lines leave a wide balloon half empty. It is measured before it begins to grow.
+    element.style.animation = 'none';
+    const lines = document.createRange();
+    lines.selectNodeContents(element);
+    element.style.width = `${Math.ceil(Math.max(...[...lines.getClientRects()].map(({ width }) => width))) + 31}px`;
+    element.style.animation = '';
+    const half = element.offsetWidth / 2;
+    const left = Math.max(half + 6, Math.min(this.root.clientWidth - half - 6, x));
+    element.style.left = `${left}px`;
+    element.style.top = `${y}px`;
+    // The tail stays over the head, also at the edge of the screen.
+    element.style.setProperty('--tail', `${Math.round(Math.max(16, Math.min(half * 2 - 16, x - left + half)))}px`);
+    const away = (): void => {
+      element.remove();
+      window.removeEventListener('pointerdown', away, true);
+    };
+    window.addEventListener('pointerdown', away, true);
+    setTimeout(away, 2600);
+  }
+
   announce(text: string, kind: string): void {
     this.banner.textContent = text;
     this.banner.className = 'banner';

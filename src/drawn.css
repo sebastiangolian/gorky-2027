@@ -75,3 +75,13 @@ button:not(:disabled):active { transform: translateY(2px); }
 }
 @keyframes iris { 0% { --open: 0px; animation-timing-function: ease-out; } 35% { --open: 54px; } 50% { --open: 54px; } 100% { --open: 130vmax; } }
 @media (prefers-reduced-motion: reduce) { .iris { display: none; } }
+
+/* A balloon, as in a comic. */
+.bark {
+  position: absolute; z-index: 1; box-sizing: border-box; width: max-content; max-width: 190px; padding: 7px 12px 8px; transform: translate(-50%, calc(-100% - 10px)); pointer-events: none;
+  background: #f6efdc; color: #1c1710; border: 2.5px solid var(--pen); border-radius: 17px 14px 18px 13px / 15px 18px 13px 17px; font: 600 15px/1.25 var(--serif); text-align: center; text-wrap: balance; animation: bark 2.6s both; transform-origin: var(--tail) 110%;
+}
+.bark::before, .bark::after { content: ''; position: absolute; left: calc(var(--tail) - 9px); top: 100%; border: solid transparent; border-width: 12px 3px 0 11px; border-top-color: var(--pen); }
+.bark::after { margin: -1px 0 0 3.2px; border-width: 7px 1.5px 0 7px; border-top-color: #f6efdc; }
+@keyframes bark { 0% { opacity: 0; scale: 0.5; } 7% { opacity: 1; scale: 1.06; } 11%, 92% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bark { animation: none; } }

@@ -1,6 +1,8 @@
 import { Random } from '../core/random';
+import { wardOf } from '../game/board';
 import type { Battle } from '../game/state';
 import { house, kelp, LAMPLIGHT, PLASTER, ROOFS, shell, SOOT, type House } from './pieces';
+import { TABLE } from './shift';
 import type { Shapes } from './shapes';
 import type { Theme } from './themes';
 
@@ -459,5 +461,20 @@ export const viewFor = (theme: Theme, { w, terrain, gates }: Pick<Battle, 'w' | 
 /** Chosen so that missions in the same kind of place all look different. */
 const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 8, tower: 0, ebb: 209, rig: 4, stage: 0 };
 
+/** The long table of the night shift. The men are drawn, see NightShift. */
+const mess: Sight = (s, { h, mid }) => {
+  const y = -TABLE.away;
+  s.box(0x66777f, TABLE.long + 1.3, 0.14, 2.5, { at: [mid, -0.12, y], shade: 0.4 });
+  s.box(0x9b6d3f, TABLE.long, 0.1, 0.62, { at: [mid, TABLE.high, y], shade: 0.35, drawn: 'grain' });
+  for (const side of [-1, 1]) {
+    s.box(0x6d4a2c, 0.12, TABLE.high, 0.5, { at: [mid + side * (TABLE.long / 2 - 0.35), TABLE.high / 2, y] });
+    s.box(0x7a5634, TABLE.long, 0.07, 0.2, { at: [mid, 0.1, y + side * 0.55], drawn: 'grain' });
+  }
+  // What they had for supper.
+  for (const x of [-1.7, 0.2, 1.9]) s.tube(0xe9ece6, 0.13, 0.1, 0.05, 10, { at: [mid + x, TABLE.high + 0.08, y + 0.05] }).ball(0xb8763a, 0.08, 1, { at: [mid + x, TABLE.high + 0.11, y + 0.05] });
+  buoy(s, mid + 1.6, h + 1.0);
+  return [...BACK, ...cells(ALONG, [-1, -2, -3, -4]), { x: Math.round(mid + 1.6), y: h + 1 }];
+};
+
 export const landmarks = (s: Shapes, theme: Theme, battle: Battle): { x: number; y: number }[] =>
-  SIGHTS[theme][viewFor(theme, battle)]!(s, { w: battle.w, h: battle.h, mid: (battle.w - 1) / 2 }, Random.for(battle.w, battle.h, 6));
+  (wardOf(battle)?.kind === 'stove' ? mess : SIGHTS[theme][viewFor(theme, battle)]!)(s, { w: battle.w, h: battle.h, mid: (battle.w - 1) / 2 }, Random.for(battle.w, battle.h, 6));

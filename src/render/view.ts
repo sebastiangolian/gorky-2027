@@ -1,7 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
-import { attackOf, cellsOf, isLit, lightOf, terrain } from '../game/board';
+import { attackOf, cellsOf, isLit, lightOf, terrain, wardOf } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
@@ -13,6 +13,7 @@ import type { Action, Figure } from './figures/figure';
 import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
 import { shared } from './materials';
+import { NightShift } from './shift';
 import { itemSprite, Strip, type Item } from './shots';
 import type { Stage } from './stage';
 import type { Theme } from './themes';
@@ -69,6 +70,7 @@ export class BattleView {
   private readonly field: LightField;
   private readonly weather: WeatherView;
   private readonly arrows = new Arrows();
+  private readonly shift: NightShift | null;
   private fires: Cell[] = [];
   private readonly flames = new Flames();
   private readonly timers: { left: number; done: () => void }[] = [];
@@ -81,6 +83,8 @@ export class BattleView {
   constructor(private readonly stage: Stage, public battle: Battle, theme: Theme, private readonly signals: Signals, weather: Weather = 'calm') {
     this.weather = new WeatherView(weather, battle.w, battle.h, () => signals.sound('thunder'));
     this.board = new BoardView(battle, theme);
+    this.shift = wardOf(battle)?.kind === 'stove' ? new NightShift(battle) : null;
+    if (this.shift) this.root.add(this.shift.root);
     this.overlay = new Overlay(battle.w, battle.h);
     this.field = new LightField(battle);
     this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.flames.root);
@@ -95,6 +99,7 @@ export class BattleView {
     for (const view of this.units.values()) this.removeUnit(view);
     for (const id of [...this.props.keys()]) this.removeProp(id);
     this.board.dispose();
+    this.shift?.dispose();
     this.flames.dispose();
     release(this.overlay.mesh);
     this.effects.dispose();
@@ -132,6 +137,10 @@ export class BattleView {
         this.root.add(view.root);
       }
       view.set(prop);
+    }
+    for (const at of this.shift?.set(battle) ?? []) {
+      this.effects.spray({ at, color: 0xf2f6f3, count: 12, size: 0.09 });
+      this.signals.sound('thaw');
     }
     this.relight(battle);
   }
@@ -210,7 +219,11 @@ export class BattleView {
   /** Everybody still standing is glad. */
   async cheer(): Promise<void> {
     // Whatever is left goes back down.
-    for (const view of this.units.values()) if (view.unit.side === 'foe') void this.glide(view, view.at.clone().setY(-view.figure.height - 0.3), 1.1);
+    for (const [id, view] of [...this.units]) {
+      if (view.unit.side !== 'foe') continue;
+      this.units.delete(id);
+      void this.leave(view);
+    }
     for (const view of this.units.values()) {
       if (view.unit.side !== 'crew') continue;
       this.act(view, 'raise', 0.9);
@@ -218,6 +231,20 @@ export class BattleView {
       await this.wait(0.12);
     }
     await this.wait(0.8);
+  }
+
+  /** Down through the ground, like water through a sieve. */
+  private async leave(view: UnitView): Promise<void> {
+    this.effects.puff(view.at.clone(), 5, 0.5);
+    let k = 0;
+    while (k < 1 && !this.stopped) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / 0.95);
+      view.sunk = k * k * (3 - 2 * k);
+      this.animate(view, this.lastStep);
+      view.figure.skin.own.uSunk.value = 1;
+    }
+    this.removeUnit(view);
   }
 
   private act(view: UnitView, action: Action, length: number): void {
@@ -245,6 +272,12 @@ export class BattleView {
    * after the one before: nobody wants to wait for a crowd in single file.
    */
   async play(events: readonly Event[]): Promise<void> {
+    await this.perform(events);
+    // Whoever may act again sees the whole board.
+    this.stage.look(null);
+  }
+
+  private async perform(events: readonly Event[]): Promise<void> {
     const walks = new Map<number, Promise<void>>();
     for (let i = 0; i < events.length && !this.stopped; i++) {
       const event = events[i]!;
@@ -698,6 +731,7 @@ export class BattleView {
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
     const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    this.shift?.update(this.still ? 1 : time, front);
     for (const { root, update } of this.props.values()) {
       root.rotation.y = front;
       update(dt);

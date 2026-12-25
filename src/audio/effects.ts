@@ -83,6 +83,7 @@ export const EFFECTS: Record<string, Effect> = {
   scuttle: all(...[0, 0.05, 0.1, 0.17, 0.22, 0.28].map((after, i) => hiss({ from: 2600 + i * 170, long: 0.025, loud: 0.1, sharp: 5, after }))),
   crack: crunch,
   clink: all(tone({ from: 1900, to: 1700, long: 0.09, loud: 0.1, kind: 'triangle' }), tone({ from: 2900, long: 0.06, loud: 0.05 }), hiss({ from: 5200, long: 0.05, loud: 0.1 })),
+  thaw: all(...[0, 0.09, 0.16, 0.27, 0.34].map((after, i) => tone({ from: 900 + ((i * 421) % 700), long: 0.12, loud: 0.03, after }))),
   shatter: all(crunch, ...[0.03, 0.07, 0.1, 0.16, 0.21].map((after, i) => tone({ from: 1500 + ((i * 733) % 1900), long: 0.1, loud: 0.05, after, kind: 'triangle' })), hiss({ from: 5200, to: 1800, long: 0.35, loud: 0.12, after: 0.03 })),
   ouch: all(tone({ from: 210, to: 95, long: 0.18, loud: 0.3, kind: 'triangle' }), hiss({ from: 900, to: 300, long: 0.12, loud: 0.18 })),
   down: all(tone({ from: 165, to: 48, long: 0.7, loud: 0.32, kind: 'triangle' }), hiss({ from: 500, to: 120, long: 0.4, loud: 0.2, after: 0.15 })),

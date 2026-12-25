@@ -156,3 +156,68 @@ test('the faces on the buttons know what is coming', async ({ page }) => {
   });
   await expect.poll(face).not.toBe(calm);
 });
+
+test('every page fits a small phone with wide letters', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style');
+    // Wider than any font a phone comes with.
+    style.textContent = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
+    document.head.append(style);
+  }));
+  const fits = async (name: string) => {
+    await expect(page.locator('.page')).toHaveCSS('font-family', /Verdana/);
+    expect(await page.evaluate(() => {
+      const one = document.querySelector('.page')!;
+      const edge = one.getBoundingClientRect().right + 1;
+      return [one.scrollWidth - one.clientWidth, ...[...one.querySelectorAll('button, p, h2')].filter((node) => !node.closest('.isle') && node.getBoundingClientRect().right > edge).map((node) => node.textContent)];
+    }), name).toEqual([0]);
+  };
+  await open(page, veteran());
+  await fits('title');
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await fits('settings');
+  await page.getByRole('button', { name: /^Move the game/ }).tap();
+  await fits('move the game');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await fits('new game');
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await fits('chart');
+});
+
+test('the camera is on its way back as soon as the player may act', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'Landfall');
+  await settled(page);
+  const goals = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const { stage } = play as unknown as { stage: { look: (cell: unknown) => void; zoomGoal: number } };
+    const seen: number[] = [];
+    const look = stage.look.bind(stage);
+    stage.look = (cell) => { look(cell); seen.push(stage.zoomGoal); };
+    await play.view.play([{ t: 'attack', id: play.battle.units.find(({ side }) => side === 'crew')!.id, attack: 'hook', cells: [{ x: 0, y: 0 }], hits: [], aim: { dir: 3 } }]);
+    return [seen[0], stage.zoomGoal];
+  });
+  expect(goals).toEqual([1, 0]);
+});
+
+test('nobody stands on the board any more when the crew talks about it', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Raking Floors');
+  await settled(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, waves: {}, marks: [], units: play.battle.units.map((one) => ({ ...one, intents: [] })) };
+    play.view.show(play.battle);
+  });
+  const left = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const foes = () => [...play.view.units.values()].filter(({ unit }) => unit.side === 'foe').length;
+    const before = foes();
+    await play.view.cheer();
+    return [before > 0, foes()];
+  });
+  expect(left).toEqual([true, 0]);
+});

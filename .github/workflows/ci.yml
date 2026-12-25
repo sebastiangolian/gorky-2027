@@ -43,7 +43,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       # The servers with the packages hang now and then.
-      - run: for i in 1 2 3; do timeout 150 npx playwright install --with-deps chromium && exit 0; done; exit 1
+      # A mirror of the packages can hang. Then the next try needs the lock that the last one still holds.
+      - run: |
+          for i in 1 2 3; do
+            timeout 150 npx playwright install --with-deps chromium && exit 0
+            sudo killall -q -9 apt-get dpkg || true
+            sudo dpkg --configure -a || true
+          done
+          exit 1
       - run: npm run e2e -- --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v4
         if: failure()

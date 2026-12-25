@@ -8,9 +8,10 @@ Bring light, and it breaks.
 
 **Play: https://sebastiangolian.github.io/gorky-2027/** (on a phone, add it to the home screen)
 
-| | | | |
-|---|---|---|---|
-| ![The film at the beginning](docs/pictures/film.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
+| | | |
+| --- | --- | --- |
+| ![The film at the beginning](docs/pictures/film.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
+| ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Creatures around the bell that has to be guarded](docs/pictures/guard.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
 
@@ -22,6 +23,8 @@ they showed: red cells will be hit, and the number above a person is the health 
 - **Tap** a person, then a blue cell to walk or a creature to attack. The first tap shows what will happen, the second one does it.
 - **Light** decides damage. A creature marked ½ stands in the dark and takes half. Lamps, flares, fire and the lanterns of the crew light the cells around them.
 - **Push and pull.** Water drowns creatures, spikes hurt, and a pushed creature takes its attack along, so it can hit its own.
+- **A Gaff** goes after one person and not after a cell. A red cross marks the cells on which it would still hit them: hide behind something, a creature will do.
+- **Something to guard**, such as a bell or a stove, cannot step aside. In three missions most creatures come for it.
 - **Brine** carries the arc welder to everyone in the pool. Barrels explode in chains.
 - **Purple rings** show where something comes up. Stand there to keep it down, for 1 health.
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.

@@ -10,7 +10,7 @@ import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
 
-const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower' };
+const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower', ebb: 'The sea bed', rig: 'The iron deck' };
 
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {

@@ -10,6 +10,32 @@ const BRASS = 0xc9973f;
 const SOOT = 0x343b40;
 const LAMPLIGHT = 0xffc46a;
 
+const CORAL = [0xd9705a, 0xe09a4e, 0xb65a86] as const;
+
+/** A shell or a starfish. */
+const shell = (s: Shapes, x: number, y: number, random: Random): void => {
+  if (random.chance(0.5)) for (let i = 0; i < 5; i++) s.box(0xd9705a, 0.05, 0.03, 0.12, { at: [x + Math.sin(i * 1.257) * 0.06, 0.015, y + Math.cos(i * 1.257) * 0.06], turn: [0, i * 1.257, 0], shade: 0.1 });
+  else s.ball(0xe8d9c4, 0.07, 1, { at: [x, 0.02, y], size: [1.1, 0.6, 1], shade: 0.4 });
+};
+
+const kelp = (s: Shapes, x: number, y: number, random: Random, high: number): void => {
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.7 + random.range(0, 1);
+    const tall = high * random.range(0.6, 1);
+    s.taper(random.pick([0x4f7f4a, 0x67904a, 0x3d6a4c]), 0.13, tall, 0.04, 0.25, { at: [x + Math.cos(a) * 0.17, tall / 2 - 0.04, y + Math.sin(a) * 0.17], turn: [Math.sin(a) * 0.4, a, -Math.cos(a) * 0.4], shade: 0.5 });
+  }
+};
+
+/** Branches of coral that grew where nobody saw them. */
+const coral = (s: Shapes, x: number, high: number, y: number, random: Random): void => {
+  const color = random.pick(CORAL);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.257 + random.range(-0.3, 0.3);
+    const tall = random.range(0.2, 0.36);
+    s.tube(color, 0.028, 0.045, tall, 5, { at: [x + Math.cos(a) * 0.12, high + tall / 2, y + Math.sin(a) * 0.12], turn: [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5] }).ball(color, 0.05, 1, { at: [x + Math.cos(a) * (0.12 + tall * 0.24), high + tall, y + Math.sin(a) * (0.12 + tall * 0.24)] });
+  }
+};
+
 export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean): void => {
   const top = sunk ? -0.05 : 0;
   if (theme === 'pier') {
@@ -21,6 +47,21 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
     const split = random.range(-0.15, 0.15);
     s.box(color, 0.47 + split, 0.4, 0.96, { at: [x - 0.245 + split / 2, top - 0.2 + random.range(-0.02, 0), y], shade: 0.6 });
     s.box(color, 0.47 - split, 0.4, 0.96, { at: [x + 0.245 + split / 2, top - 0.2 + random.range(-0.02, 0), y], shade: 0.6 });
+    return;
+  }
+  if (theme === 'ebb') {
+    // Wet sand, with the ripples the water left.
+    s.box(color, 1, 0.4, 1, { at: [x, top - 0.2 + random.range(-0.008, 0), y], shade: 0.5 });
+    if (sunk) return;
+    if (random.chance(0.6)) for (let i = 0; i < 2; i++) s.box(PALETTES.ebb.ground, random.range(0.3, 0.7), 0.012, 0.03, { at: [x + random.range(-0.12, 0.12), 0, y - 0.2 + i * 0.36 + random.range(-0.08, 0.08)], turn: [0, random.range(-0.12, 0.12), 0], shade: 0 });
+    if (random.chance(0.14)) shell(s, x + random.range(-0.3, 0.3), y + random.range(-0.3, 0.3), random);
+    return;
+  }
+  if (theme === 'rig') {
+    s.box(color, 0.97, 0.12, 0.97, { at: [x, top - 0.06, y], shade: 0.4 }).box(0x3d484e, 0.97, 0.16, 0.12, { at: [x, -0.18, y] });
+    for (const [dx, dy] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]] as const) s.box(0x8d9ca3, 0.05, 0.02, 0.05, { at: [x + dx, top + 0.005, y + dy], shade: 0 });
+    if (!sunk && random.chance(0.35)) for (let i = 0; i < 4; i++) s.box(0x3d484e, 0.5, 0.012, 0.035, { at: [x, top + 0.004, y - 0.18 + i * 0.12], shade: 0 });
+    if ((x + y) % 3 === 0) s.tube(0x4a565c, 0.1, 0.1, 1.2, 7, { at: [x, -0.7, y] });
     return;
   }
   s.taper(color, 0.985, 0.4, 0.985, 0.97, { at: [x, top - 0.2 + random.range(-0.018, 0), y], shade: 0.6 });
@@ -129,6 +170,20 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     return;
   }
   if (theme === 'works') return boiler(s, x, y, random, h);
+  if (theme === 'ebb') {
+    s.taper(color, 1.02, h, 1.02, 0.7, { at: [x, h / 2, y], rough: 0.08, shade: 0.5 }).ball(0x5d6a5c, 0.3, 2, { at: [x + random.range(-0.15, 0.15), h, y], size: [1.2, 0.3, 1] });
+    if (!front) coral(s, x + random.range(-0.2, 0.2), h, y, random);
+    return;
+  }
+  if (theme === 'rig') {
+    // A pump: a painted drum in a frame, with a wheel on top.
+    const r = 0.38;
+    s.box(0x3d484e, 0.98, 0.1, 0.98, { at: [x, 0.05, y] }).tube(color, r, r, h, 10, { at: [x, h / 2 + 0.05, y], shade: 0.45 }).tube(trim, r + 0.015, r + 0.015, 0.09, 10, { at: [x, h * 0.6, y], shade: 0 });
+    s.tube(0x4a565c, r * 0.9, r, 0.07, 10, { at: [x, h + 0.07, y] });
+    if (random.chance(0.6)) s.ring(0xc4402e, 0.16, 0.03, { at: [x, h + 0.2, y], turn: [Math.PI / 2, 0, 0] }).tube(SOOT, 0.025, 0.025, 0.2, 5, { at: [x, h + 0.13, y] });
+    else s.tube(0x8d9ca3, 0.07, 0.07, 1, 7, { at: [x, h + 0.13, y], turn: [0, 0, Math.PI / 2] });
+    return;
+  }
   if (theme === 'chapel') return pillar(s, x, y, random, front ? 0.3 : h, front);
   if (theme === 'tower') {
     s.box(0xe8e2d2, 0.98, h * 0.75, 0.98, { at: [x, h * 0.375, y], shade: 0.4 }).box(color, 1, h * 0.26, 1, { at: [x, h * 0.4, y] });
@@ -162,6 +217,18 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
   }
   if (theme === 'chapel') {
     s.box(rubble, 0.92, 0.07, 0.26, { at: [x, 0.24, y + 0.06] }).box(rubble, 0.92, 0.34, 0.06, { at: [x, 0.36, y - 0.14] }).box(rubble, 0.07, 0.26, 0.3, { at: [x - 0.38, 0.13, y] }).box(rubble, 0.07, 0.26, 0.3, { at: [x + 0.38, 0.13, y] });
+    return;
+  }
+  if (theme === 'ebb') {
+    // Ribs of a boat that has been down there for a long time.
+    s.box(rubble, 0.94, 0.1, 0.12, { at: [x, 0.05, y] });
+    for (const dx of [-0.32, 0, 0.32]) for (const side of [-1, 1]) s.taper(rubble, 0.09, random.range(0.3, 0.46), 0.09, 0.7, { at: [x + dx, 0.18, y + side * 0.24], turn: [side * 0.45, 0, 0] });
+    if (random.chance(0.5)) kelp(s, x + 0.2, y, random, 0.4);
+    return;
+  }
+  if (theme === 'rig') {
+    for (const [dx, high, dy] of [[-0.2, 0.13, -0.12], [0.23, 0.13, 0.08], [0, 0.36, 0]] as const) s.box(rubble, 0.42, 0.24, 0.42, { at: [x + dx, high, y + dy], turn: [0, dx, 0] }).box(trim, 0.44, 0.05, 0.1, { at: [x + dx, high + 0.05, y + dy], turn: [0, dx, 0], shade: 0 });
+    s.ring(0x4a565c, 0.12, 0.035, { at: [x - 0.3, 0.05, y + 0.32], turn: [Math.PI / 2, 0, 0] });
     return;
   }
   for (let i = 0; i < 5; i++) s.box(i === 4 ? trim : rubble, random.range(0.18, 0.4), random.range(0.14, 0.3), random.range(0.18, 0.36), { at: [x + random.range(-0.26, 0.26), 0.1 + (i > 2 ? 0.14 : 0), y + random.range(-0.26, 0.26)], turn: [random.range(-0.3, 0.3), random.range(0, 3), random.range(-0.3, 0.3)], rough: 0.02 });
@@ -222,6 +289,37 @@ const prop = (s: Shapes, x: number, y: number): void => {
   s.box(0x8f6840, 1.8, 0.17, 0.2, { at: [x, 0.95, y] }).ball(LAMPLIGHT, 0.09, 1, { at: [x, 0.72, y], shade: 0, glow: 2.4 }).tube(SOOT, 0.02, 0.02, 0.16, 5, { at: [x, 0.85, y] });
 };
 
+/** What is left of a ship, lying on its side. */
+const wreck = (s: Shapes, x: number, y: number): void => {
+  s.taper(0x5a3f2e, 4.4, 0.5, 1.2, 0.86, { at: [x, 0.1, y], turn: [0.35, 0.08, 0], shade: 0.4 }).box(0x8a3a2c, 4.1, 0.09, 0.1, { at: [x, 0.38, y + 0.42], turn: [0.35, 0.08, 0] });
+  for (let i = 0; i < 8; i++) s.taper(0x6e4c33, 0.13, 1.15 - Math.abs(i - 3.5) * 0.1, 0.13, 0.55, { at: [x - 1.75 + i * 0.5, 0.62, y - 0.28], turn: [-0.35, 0, 0] });
+  s.tube(0x7a5634, 0.05, 0.08, 2.4, 7, { at: [x + 0.7, 0.75, y + 0.1], turn: [0.3, 0, -0.9] }).box(0xc9b78f, 0.9, 0.02, 0.6, { at: [x + 1.35, 0.62, y + 0.35], turn: [0.5, 0.3, -0.4], shade: 0.3 });
+  s.tube(0x2b3942, 0.13, 0.13, 0.05, 9, { at: [x - 1.1, 0.24, y + 0.64], turn: [Math.PI / 2 - 0.35, 0, 0] }).tube(0x2b3942, 0.13, 0.13, 0.05, 9, { at: [x + 0.1, 0.24, y + 0.7], turn: [Math.PI / 2 - 0.35, 0, 0] });
+};
+
+const anchor = (s: Shapes, x: number, y: number): void => {
+  s.box(0x55616a, 0.09, 0.09, 1.0, { at: [x, 0.1, y], turn: [0.12, 0.5, 0] }).box(0x55616a, 0.5, 0.07, 0.07, { at: [x - 0.19, 0.16, y - 0.34], turn: [0, 0.5, 0] }).ring(0x55616a, 0.08, 0.025, { at: [x - 0.26, 0.18, y - 0.46] });
+  s.taper(0x55616a, 0.8, 0.09, 0.12, 1, { at: [x + 0.23, 0.05, y + 0.42], turn: [0, 0.5, 0] });
+  for (let i = 0; i < 5; i++) s.ring(0x55616a, 0.055, 0.02, { at: [x - 0.4 - i * 0.13, 0.03, y - 0.5 + (i % 2) * 0.05], turn: [Math.PI / 2, 0, i % 2 ? 0 : 0.8] });
+};
+
+/** The derrick over the bore hole. */
+const derrick = (s: Shapes, x: number, y: number): void => {
+  const STEEL = 0x8f4a2c;
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) s.tube(STEEL, 0.05, 0.07, 3.1, 6, { at: [x + dx * 0.42, 1.4, y + dy * 0.42], turn: [-dy * 0.17, 0, dx * 0.17] });
+  for (let i = 0; i < 4; i++) {
+    const wide = 1.25 - i * 0.29;
+    for (const side of [-1, 1]) s.box(STEEL, wide, 0.06, 0.06, { at: [x, 0.35 + i * 0.75, y + (side * wide) / 2] }).box(STEEL, 0.06, 0.06, wide, { at: [x + (side * wide) / 2, 0.35 + i * 0.75, y] });
+  }
+  s.box(SOOT, 0.42, 0.16, 0.42, { at: [x, 2.95, y] }).ball(LAMPLIGHT, 0.1, 1, { at: [x, 3.12, y], shade: 0, glow: 2.4 }).tube(0x8d9ca3, 0.07, 0.07, 2.6, 7, { at: [x, 1.4, y] });
+};
+
+const tank = (s: Shapes, x: number, y: number): void => {
+  s.tube(0xb8622f, 0.75, 0.75, 1.0, 14, { at: [x, 0.35, y], shade: 0.5 }).tube(0xe8dcc0, 0.765, 0.765, 0.34, 14, { at: [x, 0.42, y], shade: 0.1 }).cone(0x55616a, 0.8, 0.2, 14, { at: [x, 0.95, y] });
+  // The number on the side.
+  s.ring(0x2b3942, 0.075, 0.022, { at: [x, 0.5, y + 0.77] }).box(0x2b3942, 0.04, 0.17, 0.03, { at: [x + 0.075, 0.4, y + 0.77], shade: 0 });
+};
+
 /** Larger things around the board that say where this is. Behind it they may be tall, in front of it they lie low. */
 const landmarks = (s: Shapes, theme: Theme, { w, h }: Battle, random: Random): { x: number; y: number }[] => {
   const mid = (w - 1) / 2;
@@ -244,6 +342,14 @@ const landmarks = (s: Shapes, theme: Theme, { w, h }: Battle, random: Random): {
     buoy(s, mid - 1.4, h + 1.1);
     return [{ x: w + 1, y: Math.round(h * 0.7) }, { x: Math.round(mid - 1.4), y: h + 1 }];
   }
+  if (theme === 'rig') {
+    derrick(s, 1.1, -2.2);
+    tank(s, 4.1, -2.1);
+    tank(s, 5.8, -2.6);
+    for (const x of [2.6, 5]) s.tube(0x8d9ca3, 0.09, 0.09, 1.5, 7, { at: [x, 0.05, -1.7], turn: [0, 0, Math.PI / 2] });
+    buoy(s, mid + 1.6, h + 1.0);
+    return [...[-1, 0, 1, 2, 3, 4, 5, 6, 7].flatMap((x) => [-1, -2, -3].map((y) => ({ x, y }))), { x: Math.round(mid + 1.6), y: h + 1 }];
+  }
   const taken = [-1, 0, 1, 2, 3, 4, 5, 6, 7].flatMap((x) => [-2, -3].map((y) => ({ x, y })));
   if (theme === 'town') {
     const look = (): Pick<House, 'roof' | 'plaster'> => ({ roof: random.pick(ROOFS), plaster: random.pick(PLASTER) });
@@ -252,6 +358,17 @@ const landmarks = (s: Shapes, theme: Theme, { w, h }: Battle, random: Random): {
     house(s, 5.7, -2.5, random, { w: 2.5, d: 1.4, h: 0.6, top: 0.65, chimney: true, ...look() });
     boat(s, mid + 1.6, h + 1.35, 0.35, 0x3f7a80);
     return [...taken, { x: mid + 1, y: h + 1 }, { x: mid + 2, y: h + 1 }];
+  }
+  if (theme === 'ebb') {
+    if (seed % 2) wreck(s, 2.6, -2.7);
+    else {
+      wreck(s, 4.4, -3.1);
+      anchor(s, 0.6, -2.1);
+    }
+    for (const [x, y] of [[-1.5, 1.4], [w + 0.6, 3.2], [-1.4, h - 2.4], [w + 0.4, h - 1.2], [0.4, h + 1.2]] as const) kelp(s, x, y, random, 0.75);
+    anchor(s, mid + 1.4, h + 1.1);
+    for (let i = 0; i < 6; i++) shell(s, random.range(0, w), h + random.range(0.6, 2), random);
+    return [...taken, ...[-2, w + 1].flatMap((x) => [1, 3, h - 2, h - 1].map((y) => ({ x, y }))), ...[0, 3, 4, 5].map((x) => ({ x, y: h + 1 }))];
   }
   if (theme === 'works') {
     stack(s, 0.4, -2.6, 2.1);
@@ -282,7 +399,8 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
       if (palette.around === 'land') {
         ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5 });
         if (random.chance(0.13)) {
-          if (free) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);
+          if (free && theme === 'ebb') kelp(tall, x, y, random, 0.5);
+          else if (free) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);
         // Nothing tall in front of the board, or it would cover the first row.
         } else if (gap > 1 && y < battle.h && random.chance(0.22) && free) wall(tall, theme, x, y, random, battle);
       } else if (gap > 1 && random.chance(0.13)) {
@@ -290,7 +408,7 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
         tall.ball(0x39464a, 0.42, 1, { at: [x, -0.4, y], size: [1.1, 0.7, 1], rough: 0.08 });
         if (random.chance(0.5)) tall.crystals(0xb9cfd0, 4, 0.2, 0.4, [x, -0.2, y]);
       } else if (gap === 1 && y > -2 && y < battle.h && (x === -1 || x === battle.w) && y % 3 === 1) {
-        tall.tube(0x4a3a2c, 0.09, 0.1, 0.95, 7, { at: [x + (x < 0 ? 0.35 : -0.35), -0.1, y] }).tube(0xdfe8e6, 0.1, 0.1, 0.06, 7, { at: [x + (x < 0 ? 0.35 : -0.35), 0.38, y] });
+        tall.tube(theme === 'rig' ? 0x8f4a2c : 0x4a3a2c, 0.09, 0.1, 0.95, 7, { at: [x + (x < 0 ? 0.35 : -0.35), -0.1, y] }).tube(0xdfe8e6, 0.1, 0.1, 0.06, 7, { at: [x + (x < 0 ? 0.35 : -0.35), 0.38, y] });
       }
     }
   }

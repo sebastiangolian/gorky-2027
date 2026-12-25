@@ -164,10 +164,13 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
         vec3 fall = outgoingLight / max(diffuseColor.rgb, vec3(0.004)) + lamps;
         float bright = max(fall.r, max(fall.g, fall.b));
         float soft = 0.035;
-        float tone = 0.3 + 0.24 * smoothstep(0.3 - soft, 0.3 + soft, bright) + 0.4 * smoothstep(0.62 - soft, 0.62 + soft, bright) + 0.5 * smoothstep(1.15 - soft, 1.15 + soft, bright);
+        float tone = 0.36 + 0.24 * smoothstep(0.3 - soft, 0.3 + soft, bright) + 0.4 * smoothstep(0.62 - soft, 0.62 + soft, bright) + 0.5 * smoothstep(1.15 - soft, 1.15 + soft, bright);
         vec3 hue = fall / max(bright, 0.001);
         // Less of the colour of the light, more of the paint.
-        outgoingLight = diffuseColor.rgb * mix(vec3(1.0), hue, 0.62) * tone * 1.25;
+        outgoingLight = diffuseColor.rgb * mix(vec3(1.0), hue, 0.4) * tone * 1.3;
+        // A painter mixes shadows with blue and light with yellow, and leaves the paint its colour.
+        outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.3, 0.59, 0.11))), outgoingLight, 1.2);
+        outgoingLight *= mix(vec3(0.86, 0.97, 1.16), vec3(1.12, 1.02, 0.84), smoothstep(0.5, 1.2, tone));
         // The ground is a painted background: broad strokes, a little lighter and a little darker.
         if (vUp.y > 0.9) {
           float stroke = vnoise(vAt.xz * vec2(0.9, 3.1) + 7.0) * 0.7 + vnoise(vAt.xz * vec2(2.6, 9.0)) * 0.3;

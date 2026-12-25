@@ -38,3 +38,19 @@ it('comes back with the next touch after a phone call', () => {
     expect(resume, state).toHaveBeenCalledTimes(times);
   }
 });
+
+it('has something in every sound that the loudspeaker of a phone can play', () => {
+  // It plays next to nothing below 450 Hz, but a hiss reaches a little higher than its middle.
+  for (const [name, effect] of Object.entries(EFFECTS)) {
+    const heard: number[] = [];
+    const param = (note = false) => ({ value: 0, setValueAtTime: (x: number) => note && heard.push(x), exponentialRampToValueAtTime: (x: number) => note && heard.push(x) });
+    const node = (note: boolean) => ({ connect: (to: unknown) => to, start: () => undefined, stop: () => undefined, frequency: param(note), gain: param(), Q: param() });
+    const context = {
+      sampleRate: 10, createBuffer: () => ({ sampleRate: 10, getChannelData: () => [] }), // A sawtooth is full of high partials.
+      createOscillator: () => Object.defineProperty(node(true), 'type', { set: (kind: string) => void (kind === 'sawtooth' && heard.push(450)) }),
+      createBiquadFilter: () => node(true), createGain: () => node(false), createBufferSource: () => node(false),
+    };
+    effect(context as unknown as AudioContext, {} as AudioNode, 0);
+    expect(Math.max(...heard), name).toBeGreaterThanOrEqual(400);
+  }
+});

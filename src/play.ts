@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { same, spread, step, towards, walk, type Cell, type Dir } from './core/grid';
-import { remark } from './barks';
+import { remark, type Remark } from './barks';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
@@ -34,6 +34,8 @@ export interface PlayOptions {
   learned: string[];
   /** Creatures the player knows. New ones are introduced and added. */
   met: FoeKind[];
+  /** What people have said in battles. It is added to. */
+  said: Set<string>;
   onPause: () => void;
   /** Something can be chosen before the turn begins. */
   onGifts?: ((gifts: readonly GiftId[], take: (gift: GiftId) => void) => void) | undefined;
@@ -47,10 +49,10 @@ export interface PlayOptions {
   onPlayed: (before: Battle, command: Command, events: readonly Event[], after: Battle) => FeatId[];
 }
 
-/** "Rook, Hessel and Edda". */
 /** While the creatures move, their attacks are new ones, about which nothing is known yet. */
 const NOBODY: ReadonlySet<number> = new Set();
 
+/** "Rook, Hessel and Edda". */
 const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** Lamps that go out among these events. */
@@ -98,8 +100,7 @@ export class Play {
   private lit = new Set<number>();
   /** Where the creatures' turn would throw people. */
   private thrown: Pushed[] = [];
-  /** What has been said in this battle, and the turn from which on somebody may speak again. */
-  private readonly said = new Set<string>();
+  /** The turn from which on somebody may speak again. */
   private quiet = 1;
   /** People whom the rising sea will carry off at the end of the turn. */
   private swept: ReadonlySet<number> = new Set();
@@ -827,8 +828,15 @@ export class Play {
       this.hud.announce('They move', 'foes');
       await this.view.wait(0.35);
     }
-    await this.view.play(events);
+    const words = this.words(before, command, events, battle);
+    // In the creatures' turn it is said when it happens. Afterwards everybody is busy with the new numbers.
+    let since = 0;
+    await this.view.play(events, words && command.do === 'end' ? (i) => {
+      if (i === words.at && this.bark(words)) since = performance.now();
+    } : undefined);
+    if (since > 0 && this.view.speed === 1) await this.view.wait(Math.max(0, 1.5 - (performance.now() - since) / 1000));
     if (this.gone) return;
+    this.hud.hush();
     if (tricks.length > 0) {
       this.hud.toast(tricks);
       this.options.sound('trick');
@@ -862,25 +870,29 @@ export class Play {
     // One explanation at a time, and none on top of a new creature.
     if (this.looked === null) this.teach();
     this.refresh();
-    this.talk(before, command, events, battle);
+    if (words && command.do !== 'end' && this.looked === null) this.bark(words);
     const { later } = this;
     this.later = null;
     later?.();
     if (command.do === 'end') this.offer();
   }
 
-  /** Now and then somebody says something. Not while the game explains something, and not every turn. */
-  private talk(before: Battle, command: Command, events: readonly Event[], battle: Battle): void {
-    if (battle.turn < this.quiet || this.looked !== null) return;
-    const words = remark(before, command, events, battle, this.said);
-    const view = words && this.view.units.get(words.id);
-    if (!words || !view) return;
-    this.said.add(words.text);
-    this.quiet = battle.turn + 2;
-    // After the creatures' turn its number stands on the board first.
-    window.setTimeout(() => {
-      if (!this.gone && !this.over && !this.busy && this.view.units.get(words.id) === view) this.hud.bark(this.stage.toScreen(view.at.clone().setY(1.45)), words.text);
-    }, command.do === 'end' ? 1100 : 0);
+  /** Now and then somebody says something, but not every turn. Only a friend who falls is never passed over in silence. */
+  private words(before: Battle, command: Command, events: readonly Event[], battle: Battle): Remark | null {
+    if (battle.result !== 'playing') return null;
+    const falls = events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew');
+    if (battle.turn < this.quiet && !falls) return null;
+    const next = command.do === 'end' ? run(battle, { do: 'end' }).battle : null;
+    const words = remark(before, command, events, battle, this.options.said, { grave: next !== null && this.crew().some(({ id }) => !unitById(next, id)) });
+    if (words) this.quiet = battle.turn + 2;
+    return words;
+  }
+
+  private bark({ id, text }: Remark): boolean {
+    const view = this.view.units.get(id);
+    if (!view || this.gone) return false;
+    this.hud.bark(this.stage.toScreen(view.at.clone().setY(1.45)), text);
+    return true;
   }
 
   key(key: string): void {

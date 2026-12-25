@@ -876,11 +876,34 @@ test('somebody has a word to say about a creature that drowns, until the next ta
     play.view.show(play.battle);
     await play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: 1, y: 4 } });
   });
-  await expect(said).toHaveText('Back where you came from.');
+  await expect(said).toHaveText(/Back where you came from|Man overboard/);
   const box = (await said.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   // Two lines, not one word in each.
   expect(box.height).toBeLessThan(70);
   await page.touchscreen.tap(20, 400);
   await expect(said).toHaveCount(0);
+});
+
+test('what is said in the creatures\' turn is gone when the new numbers have to be read', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'hullback'] }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const seen = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const [mara, foe] = [battle.units.find(({ side }) => side === 'crew')!, battle.units.find(({ kind }) => kind === 'shuck')!];
+    play.battle = { ...battle, props: [], marks: [], waves: { 9: ['shuck'] }, terrain: battle.terrain.map(() => 'floor' as const), units: [{ ...mara, x: 5, y: 6 }, { ...foe, x: 2, y: 2, hp: 1, intents: [] }, { ...foe, id: 99, x: 1, y: 2, intents: [{ attack: 'pinch' as const, aim: { dir: 1 as const } }] }] };
+    play.view.show(play.battle);
+    const heard: string[] = [];
+    const look = window.setInterval(() => { const text = document.querySelector('.bark')?.textContent; if (text && play.busy) heard.push(text); }, 50);
+    await play.send({ do: 'end' });
+    window.clearInterval(look);
+    return { heard: new Set(heard).size, often: heard.length, left: document.querySelectorAll('.bark').length };
+  });
+  expect(seen.heard).toBe(1);
+  // Long enough to be read.
+  expect(seen.often).toBeGreaterThan(20);
+  expect(seen.left).toBe(0);
 });

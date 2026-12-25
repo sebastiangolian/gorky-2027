@@ -341,9 +341,13 @@ export class Hud {
     setTimeout(() => element.remove(), 2000);
   }
 
+  hush(): void {
+    this.root.querySelector('.bark')?.remove();
+  }
+
   /** What somebody says, in a balloon over their head. It is gone with the next tap. */
   bark({ x, y }: { x: number; y: number }, text: string): void {
-    this.root.querySelector('.bark')?.remove();
+    this.hush();
     const element = make('div', 'bark', this.root);
     element.textContent = text;
     // Two short lines leave a wide balloon half empty. It is measured before it begins to grow.

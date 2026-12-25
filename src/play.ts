@@ -5,6 +5,7 @@ import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, str
 import { about, LESSONS, reasons, redCells } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
+import type { Feeling } from './game/missions';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
 import { portrait } from './render/portraits';
@@ -256,6 +257,17 @@ export class Play {
     }
   }
 
+  /** What the faces on the buttons say: who is about to be hit, who is hurt, and who is about to do something. */
+  private feelings(): Record<number, Feeling> {
+    return Object.fromEntries(this.crew().map((unit): [number, Feeling] => {
+      const coming = this.forecast.get(unit.id);
+      if (this.battle.result === 'won' || (coming && coming.heal > 0)) return [unit.id, 'glad'];
+      if (coming?.dies) return [unit.id, 'surprised'];
+      if ((coming && coming.loss > 0) || unit.hp <= unit.maxHp / 3) return [unit.id, 'worried'];
+      return [unit.id, this.attack && unit.id === this.unit?.id ? 'stern' : 'calm'];
+    }));
+  }
+
   private state(): HudState {
     const { unit, battle } = this;
     let hint: HudState['hint'] = null;
@@ -277,7 +289,7 @@ export class Play {
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0] };
+    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings() };
   }
 
   private advice(unit: Unit): string {

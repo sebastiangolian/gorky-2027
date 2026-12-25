@@ -5,10 +5,11 @@ import { floodIn, floodRow } from '../game/battle';
 import { attackOf } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind } from '../game/kinds';
+import type { Feeling } from '../game/missions';
 import type { Battle, Unit } from '../game/state';
-import { portrait } from '../render/portraits';
 import type { Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
+import { drawn } from './drawn';
 import { attackIcon, ICONS } from './icons';
 
 /** What will happen to a unit, shown above its head before the player decides. */
@@ -31,6 +32,8 @@ export interface HudState {
   rewinds: number;
   /** Is there a turn to go back to? */
   canRewind: boolean;
+  /** Faces of the crew, by id. */
+  feelings: Readonly<Record<number, Feeling>>;
 }
 
 export interface HudActions {
@@ -147,7 +150,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind, state.feelings]);
     if (key === this.old) return;
     this.old = key;
     this.root.classList.toggle('busy', busy);
@@ -173,7 +176,7 @@ export class Hud {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;
       return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${unit.hp} of ${unit.maxHp} health">
-        <img src="${portrait(unit.kind)}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
+        <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span></button>`;
     }).join('');
     const idle = people.filter((unit) => !unit.acted).length;

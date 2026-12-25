@@ -5,9 +5,10 @@ import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, str
 import { about, LESSONS, reasons } from './lessons';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
-import type { Marks, Pushed, Theme } from './render/board';
+import type { Marks, Pushed } from './render/board';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
+import type { Theme } from './render/themes';
 import { BattleView } from './render/view';
 import type { Weather } from './render/weather';
 import { Hud, type Forecast, type HudState } from './ui/hud';

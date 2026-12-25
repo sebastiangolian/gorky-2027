@@ -1,4 +1,4 @@
-import type { Theme } from '../render/board';
+import type { Theme } from '../render/themes';
 import type { Weather } from '../render/weather';
 import type { CrewKind } from './kinds';
 import type { MissionMap } from './setup';

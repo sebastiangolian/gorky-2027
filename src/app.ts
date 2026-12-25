@@ -9,7 +9,7 @@ import type { Battle } from './game/state';
 import { due, Pace } from './pace';
 import { Play } from './play';
 import { Beacon } from './render/beacon';
-import { PALETTES, type Theme } from './render/board';
+import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
 import { takePortraits } from './render/portraits';
 import { Stage, type Quality } from './render/stage';

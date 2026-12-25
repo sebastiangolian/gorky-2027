@@ -4,7 +4,7 @@ import type { AttackId } from '../game/attacks';
 import { attackOf, cellsOf, isLit, lightOf } from '../game/board';
 import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
-import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView, type Theme } from './board';
+import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView } from './board';
 import { Arrows } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
@@ -13,6 +13,7 @@ import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
 import { shared } from './materials';
 import type { Stage } from './stage';
+import type { Theme } from './themes';
 import { WeatherView, type Weather } from './weather';
 
 export interface UnitView {

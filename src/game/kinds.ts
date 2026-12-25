@@ -35,6 +35,8 @@ export interface FoeInfo {
   strikes?: number;
   /** One more attack each turn from half of its health down. */
   fury?: boolean;
+  /** Puts out every lamp when it has lost half of its health. */
+  douses?: boolean;
   size?: 2;
   /** Cannot be pushed or dragged. */
   heavy?: boolean;
@@ -75,8 +77,8 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },
   undertow: {
-    name: 'The Undertow', text: 'It put the light out. Up to two attacks each turn.', hp: 34, move: 0,
-    attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, calls: { every: 2, kind: 'shuck', most: 5 },
+    name: 'The Undertow', text: 'It put the light out. Up to two attacks each turn. At half health it puts out every lamp, and then it can strike three times.', hp: 34, move: 0,
+    attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, fury: true, douses: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {
     name: 'Number Nine', text: 'Bores in a straight line, or throws brine over nine cells. A barrel in its way hurts it. From half health down it does both.', hp: 44, move: 2,

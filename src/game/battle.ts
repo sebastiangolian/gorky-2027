@@ -81,6 +81,8 @@ class Turn {
     const amount = Math.min(unit.hp, dark ? Math.ceil(damage / 2) : damage);
     unit.hp -= amount;
     this.say({ t: 'hurt', id: unit.id, amount, hp: unit.hp, dark });
+    const half = (hp: number): boolean => hp * 2 <= unit.maxHp;
+    if (unit.side === 'foe' && FOES[unit.kind as FoeKind].douses && half(unit.hp) && !half(unit.hp + amount)) for (const prop of this.b.props.filter(({ kind }) => kind === 'lamp')) this.strikeProp(prop, true, 0);
     if (unit.hp <= 0) this.die(unit, false);
   }
 

@@ -283,5 +283,5 @@ test('the chart says who is hurt, and Grim leads to the first mission that is st
   await expect(page.locator('.about')).toContainText('Grim: +2 salvage');
   await expect(page.locator('.chart h2')).toContainText('Grim');
   await expect(page.getByRole('button', { name: /^Camp/ })).toContainText('Rook is hurt');
-  await expect(page.getByRole('img', { name: /^Goes: / })).toHaveAccessibleName(/Rook, 2 of 8 health/);
+  await expect(page.getByRole('img', { name: /^Goes: / })).toHaveAccessibleName(/Hurt: Rook, 2 of 8 health/);
 });

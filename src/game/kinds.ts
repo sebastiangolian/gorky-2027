@@ -62,3 +62,4 @@ export const FOES: Record<FoeKind, FoeInfo> = {
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
 };
+export const FOE_KINDS = Object.keys(FOES) as FoeKind[];

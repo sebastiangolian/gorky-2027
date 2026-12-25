@@ -225,7 +225,7 @@ export class App {
 
   chart(): void {
     this.ashore();
-    this.screens.chart(this.campaign!, { play: (mission) => this.brief(mission), camp: () => this.camp(), back: () => this.title() });
+    this.screens.chart(this.campaign!, { play: (mission) => this.brief(mission), camp: () => this.camp(), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }), back: () => this.title() });
   }
 
   private camp(): void {

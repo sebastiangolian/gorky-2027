@@ -11,6 +11,16 @@ import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
 import { seabed } from './seabed';
+import { forgetful } from '../travel';
+
+/** What the page for moving the game needs. */
+export interface Moving {
+  /** The game of this device, or null when there is none yet. */
+  code: string | null;
+  copy: (code: string) => Promise<boolean>;
+  /** Says whether the code was good. */
+  use: (text: string) => boolean;
+}
 
 const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower', ebb: 'The sea bed', rig: 'The iron deck', stage: 'The landing stage' };
 
@@ -74,6 +84,7 @@ export class Screens {
     this.show(lit ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
       <p class="lead">${lead}</p>
+      ${campaign && forgetful() ? '<p class="warn">Put the game on the home screen, or Safari may forget it.</p>' : ''}
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
@@ -327,11 +338,35 @@ export class Screens {
     }, actions.go);
   }
 
-  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void }): void {
+  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; luggage: Moving }): void {
     this.show('choice', `
       <h2>Settings</h2>
-      <div class="stack">${this.switches(settings)}<button type="button" data-go="help">How to play</button><button type="button" data-go="back">Back</button></div>`, {
-      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), help: () => this.help(() => this.settings(settings, actions)),
+      <div class="stack">${this.switches(settings)}<button type="button" data-go="help">How to play</button><button type="button" data-go="move">Move the game<small>To another device</small></button><button type="button" data-go="back">Back</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),
+    });
+  }
+
+  /** The whole game as a line of text, out and in. */
+  private move({ code, use, copy }: Moving, back: () => void): void {
+    const page = this.show('choice move', `
+      <h2>Move the game</h2>
+      <p class="lead">The game is kept in this browser and nowhere else. Its code can be sent to another device, or kept somewhere safe.</p>
+      ${forgetful() ? '<p class="warn">Safari forgets games that were not opened for a week. Put this one on the home screen, or keep its code.</p>' : ''}
+      <div class="stack">${code ? '<button type="button" class="big" data-go="copy" data-first>Copy the code<small role="status"></small></button>' : ''}
+      <label class="card">A code from another device<textarea rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label>
+      <p class="warn" role="alert" hidden></p>
+      <button type="button" data-go="use">Use this code${code ? '<small>Replaces the game here</small>' : ''}</button><button type="button" data-go="back">Back</button></div>`, {
+      back,
+      copy: () => void copy(code!).then((done) => {
+        page.querySelector('[data-go=copy] small')!.textContent = done ? 'Copied' : 'Copy it from the box below';
+        if (!done) page.querySelector('textarea')!.value = code!;
+      }),
+      use: () => {
+        if (use(page.querySelector('textarea')!.value)) return;
+        const wrong = page.querySelector<HTMLElement>('[role=alert]')!;
+        wrong.hidden = false;
+        wrong.textContent = 'This is not a whole code. It begins with SALT1 and is one long word.';
+      },
     });
   }
 

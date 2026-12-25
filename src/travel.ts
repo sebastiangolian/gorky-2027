@@ -1,0 +1,42 @@
+import type { Campaign } from './game/campaign';
+import type { DailyRecord } from './game/daily';
+import { readCampaign, readDaily } from './store';
+
+/**
+ * The game lives in the browser of one device. As a line of text it can be sent to another one, or kept
+ * somewhere safe. Nothing goes through a server.
+ */
+
+const MARK = 'SALT1-';
+
+export interface Luggage {
+  campaign: Campaign;
+  daily: DailyRecord | null;
+}
+
+export const pack = ({ campaign, daily }: Luggage): string => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ campaign, daily }));
+  return MARK + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+};
+
+/** Messengers break long lines and people copy a word too much, so the code is looked for in the text. Null when it is not whole. */
+export const unpack = (text: string): Luggage | null => {
+  const code = text.replace(/\s+/g, '').match(/SALT1-([\w-]+)/)?.[1];
+  if (!code) return null;
+  try {
+    const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
+    const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { campaign?: unknown; daily?: unknown };
+    const campaign = readCampaign(value.campaign);
+    return campaign && { campaign, daily: readDaily(value.daily) };
+  } catch {
+    return null;
+  }
+};
+
+/** Asks the browser not to throw the game away when the device runs out of room. */
+export const settle = (): void => {
+  navigator.storage?.persist?.().catch(() => false);
+};
+
+/** Safari forgets pages that were not opened for a week, unless they are on the home screen. */
+export const forgetful = (): boolean => /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;

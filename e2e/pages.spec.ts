@@ -7,8 +7,12 @@ const PAGES: [string, (page: Page) => Promise<void>][] = [
   ['title', async () => undefined],
   ['settings', (page) => page.getByRole('button', { name: 'Settings' }).tap()],
   ['help', (page) => page.getByRole('button', { name: 'How to play' }).tap()],
-  ['difficulty', async (page) => {
+  ['move', async (page) => {
     await page.getByRole('button', { name: 'Got it' }).tap();
+    await page.getByRole('button', { name: /^Move the game/ }).tap();
+  }],
+  ['difficulty', async (page) => {
+    await page.getByRole('button', { name: 'Back', exact: true }).tap();
     await page.getByRole('button', { name: 'Back', exact: true }).tap();
     await page.getByRole('button', { name: 'New game' }).tap();
   }],
@@ -91,4 +95,29 @@ test('the notebook knows the creatures that were met, and what was said', async 
   await expect(page.locator('.paper')).toBeVisible();
   await page.getByRole('button', { name: /^Back/ }).tap();
   await expect(page.getByRole('heading', { name: 'Varn Skerry' })).toBeVisible();
+});
+
+test('a game goes to another device as a line of text', async ({ page, browser }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; } } }));
+  await open(page, veteran({ salvage: 13 }));
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: /^Move the game/ }).tap();
+  await page.getByRole('button', { name: /^Copy the code/ }).tap();
+  await expect(page.getByRole('button', { name: /^Copy the code/ })).toContainText('Copied');
+  const code = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+
+  const other = await (await browser.newContext({ hasTouch: true, isMobile: test.info().project.use.isMobile, viewport: { width: 390, height: 844 } })).newPage();
+  await other.goto(page.url());
+  await other.getByRole('button', { name: 'Settings' }).tap();
+  await other.getByRole('button', { name: /^Move the game/ }).tap();
+  // Without its menu nobody could paste on a phone.
+  expect(await other.locator('textarea').evaluate((box) => box.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))).toBe(true);
+  await other.getByLabel('A code from another device').fill(code.slice(0, -20));
+  await other.getByRole('button', { name: /^Use this code/ }).tap();
+  await expect(other.getByRole('alert')).toContainText('not a whole code');
+  await other.getByLabel('A code from another device').fill(`Here it is: ${code}`);
+  await other.getByRole('button', { name: /^Use this code/ }).tap();
+  await other.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(other.locator('.purse')).toContainText('13');
+  await other.close();
 });

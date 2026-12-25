@@ -182,7 +182,7 @@ export class Screens {
   level(campaign: Campaign, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
     this.show('choice levels', `
       <h2>How dark is the night?</h2>
-      <p>From the next mission on. Everything you have won and bought stays. Stars won on Grim shine cold.</p>
+      <p>From the next mission on. Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.</p>
       <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" aria-pressed="${id === campaign.difficulty}" ${id === campaign.difficulty ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
       <button type="button" data-go="back">Back</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
   }
@@ -419,7 +419,7 @@ export class Screens {
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every chest opened')}</ul>
-      <p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
+      <p class="purse">${ICONS.salvage} +${reward.salvage} salvage${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name} ${amount}`).join(' · ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 

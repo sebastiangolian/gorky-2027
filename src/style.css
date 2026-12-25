@@ -401,6 +401,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .levels .stack button:last-child { grid-column: 1 / -1; }
   .result .page { justify-content: center; align-content: center; max-width: 820px; display: grid; grid-template-columns: 5fr 6fr; gap: 8px 24px; }
   .result .page > * { grid-column: 2; }
+  .result .earned { gap: 5px; margin: 0; font-size: 16px; }
+  .result .earned svg { width: 24px; height: 24px; }
   .result .cast { grid-column: 1; grid-row: 1 / span 6; flex-wrap: wrap; align-content: center; }
   .cast img { width: 48%; max-width: 160px; margin: 0 -8px -8px; }
   .say { min-height: 0; }
@@ -440,3 +442,5 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .levels p, .left p { margin: 0; }
 .turns.many span { flex-basis: 100%; }
 .turns.many button { flex: 1; }
+.result .purse small { flex-basis: 100%; font-size: 14px; font-weight: 400; color: var(--dim); }
+.result .purse { flex-wrap: wrap; }

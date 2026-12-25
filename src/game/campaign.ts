@@ -1,5 +1,5 @@
 import type { Attack, AttackId } from './attacks';
-import { CREW, CREW_KINDS, type CrewKind, type FoeKind } from './kinds';
+import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import { STORY, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
 import type { Battle } from './state';
@@ -114,6 +114,8 @@ export interface Reward {
   /** All crates open, or in time where the crates are the goal. */
   extra: boolean;
   salvage: number;
+  /** What the salvage is made of. */
+  parts: readonly (readonly [string, number])[];
   joined: CrewKind | null;
 }
 
@@ -126,8 +128,16 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   const extra = mission.par ? battle.turn <= mission.par : battle.crates >= crates;
   const stars = 1 + Number(nobodyFell) + Number(extra);
   const before = campaign.stars[mission.id] ?? 0;
-  // Playing a mission again pays only for new stars.
-  const salvage = (first ? 2 + battle.salvage : 0) + Math.max(0, stars - Math.max(1, before));
+  // Playing a mission again pays only for new stars, and once for winning it on Grim.
+  const { goal } = mission;
+  const parts = ([
+    ['mission', first ? 2 : 0],
+    ['chests', first ? battle.salvage : 0],
+    ['stars', Math.max(0, stars - Math.max(1, before))],
+    ['great creature', first && goal.kind === 'hunt' && FOES[goal.foe].boss ? 2 : 0],
+    ['Grim', battle.grim && !campaign.grim?.includes(mission.id) ? 2 : 0],
+  ] as const).filter(([, amount]) => amount > 0);
+  const salvage = parts.reduce((sum, [, amount]) => sum + amount, 0);
   after.stars[mission.id] = Math.max(before, stars);
   if (battle.grim && !after.grim?.includes(mission.id)) after.grim = [...(after.grim ?? []), mission.id];
   after.salvage += salvage;
@@ -140,7 +150,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     // Everyone rests a little. Whoever fell comes back with half their health.
     after.crew[kind]!.hp = after.difficulty === 'calm' ? most : unit ? Math.min(most, Math.max(Math.ceil(most / 2), unit.hp + 2)) : Math.ceil(most / 2);
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, joined } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined } };
 };
 
 /** Can this be bought at all, whatever it costs? */

@@ -166,6 +166,24 @@ describe('the campaign', () => {
   });
 });
 
+describe('salvage', () => {
+  const pay = (id: string, grim: boolean, campaign = newCampaign('steady')) => {
+    const mission = missionById(id)!;
+    const all = { ...campaign, crew: { ...campaign.crew, juno: { hp: 6, upgrades: [] }, hessel: { hp: 6, upgrades: [] } } };
+    return finish(all, mission, { ...createBattle(mission, crewFor(all, mission), 1, grim), result: 'won', salvage: 1, crates: 9 });
+  };
+
+  it('is more for a great creature, and for the first win on Grim', () => {
+    expect(pay('engine', false).reward.salvage).toBe(5);
+    expect(pay('toll', false).reward).toMatchObject({ salvage: 7, parts: [['mission', 2], ['chests', 1], ['stars', 2], ['great creature', 2]] });
+    const { campaign } = pay('engine', false);
+    expect(pay('engine', false, campaign).reward).toMatchObject({ salvage: 0, parts: [] });
+    const again = pay('engine', true, campaign);
+    expect(again.reward).toMatchObject({ salvage: 2, parts: [['Grim', 2]] });
+    expect(pay('engine', true, again.campaign).reward.salvage).toBe(0);
+  });
+});
+
 describe('another level in the middle of a game', () => {
   it('keeps what was won and bought, and nobody has more health than fits', () => {
     const calm = { ...newCampaign('calm'), salvage: 4, stars: { landfall: 3 } };

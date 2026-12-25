@@ -14,10 +14,19 @@ describe('places behind the pages', () => {
   });
 
   it('shows what has been done there', () => {
-    for (const theme of ['channel', 'rock', 'mess'] as const) expect(place(theme, false, { done: true })).not.toBe(place(theme, false));
+    for (const theme of ['channel', 'rock', 'mess', 'gallery', 'belfry', 'office', 'causeway'] as const) for (const wide of [false, true]) expect(place(theme, wide, { done: true })).not.toBe(place(theme, wide));
     // Four lamps are dark until they are lit. The great light burns all the time.
     expect(place('channel', false, { done: true }).match(/#ffd45e/g)?.length).toBe(4);
     expect(place('channel', false)).not.toContain('#ffd45e');
+  });
+
+  it('lights the candles of the children, and brings the eleven to the bell', () => {
+    const flames = (picture: string) => picture.match(/#ffd45e/g)?.length ?? 0;
+    expect(flames(place('gallery', false, { done: true })) - flames(place('gallery', false))).toBeGreaterThanOrEqual(4);
+    expect(place('belfry', false, { done: true }).match(/class="nod"/g)?.length).toBe(11);
+    expect(place('belfry', false)).not.toContain('class="nod"');
+    // Above the words there is less room on a lying phone: the ceiling and the bell come down.
+    for (const theme of ['gallery', 'belfry'] as const) expect(place(theme, true)).not.toBe(place(theme, false));
   });
 
   it('puts on the cover whoever is there, and the light only when it burns', () => {

@@ -48,9 +48,11 @@ export const sheet = (svg: string, x: number, y: number, size: number): string =
 };
 /** Somebody of the crew, the same drawing as on the board. */
 export const person = (who: CrewKind, x: number, y: number, size = 1, mood: Parameters<typeof crewPicture>[1] = {}): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(crewPicture(who, { time: 1 + x, ...mood }), x, y, size)}</g>`;
+/** A puff, as one draws it: a small cloud, not a ball. */
+export const smoke = (x: number, y: number, size: number, after = 0): string => `<g class="smoke" style="animation-delay:${after}s"><path d="M${x - 2.6 * size} ${y + 1.4 * size}q${-1.8 * size}-.4 ${-1.2 * size} ${-2 * size}q.3-1.500 ${1.8 * size} ${-1.2 * size}q${0.5 * size} ${-2 * size} ${2.4 * size} ${-1.2 * size}q${2.2 * size} ${-0.7 * size} ${2.3 * size} ${1.3 * size}q${1.7 * size} ${1 * size} ${0.1 * size} ${2.4 * size}q${-2.4 * size} ${1.3 * size} ${-5.4 * size} ${0.7 * size}z"/></g>`;
 const tug = (x: number, y: number, size: number, crew: string): string => `
   <g transform="translate(${x} ${y}) scale(${size})"><g class="rock">
-    ${[0, 1, 2, 3].map((i) => `<circle class="smoke" cx="-7" cy="-21" r="2.400" style="animation-delay:${-i * 1.1}s"/>`).join('')}
+    ${[0, 1, 2, 3].map((i) => `${smoke(-7, -21, 1, -i * 1.1)}`).join('')}
     ${crew}
     ${box(-9, -20, 4.4, 11, '#d9772e')}${box(-9.400, -21, 5.2, 2.6, '#343b40')}
     ${box(-3, -15, 12, 8, '#f0e8d6')}${box(-4, -16.500, 14, 2, '#2f6b74')}${[-1.4, 2, 5.4].map((dx) => `<rect x="${dx}" y="-13" width="2.400" height="2.600" class="window on"/>`).join('')}

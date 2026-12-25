@@ -12,6 +12,13 @@ describe('portraits', () => {
     for (const face of [...faces, ...FEELINGS.map((feeling) => decodeURIComponent(drawn(kind, 'talk', false, feeling)))]) expect(face).not.toMatch(/NaN|undefined/);
   });
 
+  it.each(Object.keys(CREW) as CrewKind[])('%s does not say something sad with a smile', (kind) => {
+    const talking = FEELINGS.map((feeling) => decodeURIComponent(drawn(kind, 'talk', false, feeling)));
+    // The mouth is the only thing drawn in this red.
+    const mouths = talking.map((face) => face.match(/<(?:path|ellipse)[^>]*#5a1a20[^>]*>/g)!.join());
+    expect(new Set(mouths).size).toBe(FEELINGS.length);
+  });
+
   it('are used: nobody tells the whole story with one face', () => {
     const felt = ALL_MISSIONS.flatMap(({ before, after }) => [...before, ...after]).map(([, , feeling = 'calm']) => feeling);
     for (const feeling of FEELINGS) expect(felt.filter((one) => one === feeling).length).toBeGreaterThan(8);

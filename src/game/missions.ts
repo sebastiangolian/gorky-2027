@@ -10,7 +10,7 @@ export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised';
 export type Line = readonly [who: Speaker, text: string, feeling?: Feeling];
 
 /** Places that look different from others of their kind, and that people talk about. */
-export type Spot = 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves';
+export type Spot = 'gallery' | 'belfry' | 'office' | 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves';
 
 export interface Mission extends MissionMap {
   id: string;
@@ -354,7 +354,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     tips: { 1: 'You win when every chest is open. Split up, but not too far.' },
   },
   {
-    id: 'office', name: 'The Harbour Office', theme: 'pier', weather: 'rain', goalText: 'Open all three chests', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
+    id: 'office', name: 'The Harbour Office', theme: 'pier', scene: 'office', weather: 'rain', goalText: 'Open all three chests', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
     goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['shuck', 'wheeze'], 3: ['gaff'], 4: ['burr', 'shuck'] },
     map: [
       '~$...$~',
@@ -377,7 +377,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     tips: { 1: 'Anglers drag people into the water, and you can do the same to them.' },
   },
   {
-    id: 'gallery', name: 'The Crystal Gallery', theme: 'mine', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [78, 30], opens: 'engine',
+    id: 'gallery', name: 'The Crystal Gallery', theme: 'mine', scene: 'gallery', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [78, 30], opens: 'engine',
     goal: { kind: 'lamps' }, waves: { 2: ['wickeater'], 3: ['shuck', 'wickeater'], 5: ['drudge'] },
     map: [
       '^l...l^',
@@ -399,7 +399,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     tips: { 1: 'Every spike is a weapon: 2 damage to whatever you push onto it.' },
   },
   {
-    id: 'rope', name: 'The Bell Rope', theme: 'chapel', goalText: 'Keep the bell whole', ward: 'bell', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
+    id: 'rope', name: 'The Bell Rope', theme: 'chapel', scene: 'belfry', goalText: 'Keep the bell whole', ward: 'bell', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
     goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge', 'shuck'], 3: ['burr', 'shuck', 'shuck'], 4: ['angler', 'wheeze', 'shuck'], 5: ['hullback', 'shuck'], 6: ['shuck', 'shuck', 'drudge'] },
     map: [
       '*.#.#.*',

@@ -29,7 +29,7 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'mara-anchor2', who: 'mara', name: 'Second anchor', text: 'Anchor swing: 3 uses', cost: 5, needs: 'mara-anchor', mod: ['anchor', { charges: 3 }] },
   life('mara'),
   { id: 'rook-worklamp', who: 'rook', name: 'Work lamp', text: 'New skill: puts up a lamp next to him', cost: 3, learns: 'worklamp' },
-  { id: 'rook-arc', who: 'rook', name: 'Second battery', text: 'Arc welder: 4 damage, 4 uses', cost: 4, mod: ['arc', { damage: 4, charges: 4 }] },
+  { id: 'rook-arc', who: 'rook', name: 'Second battery', text: 'Arc welder: 4 damage', cost: 4, mod: ['arc', { damage: 4 }] },
   { id: 'rook-rivet', who: 'rook', name: 'Hot rivets', text: 'Rivet gun sets fire to the cell it hits', cost: 5, mod: ['rivet', { fire: 1, text: 'Hits the first target in a line, and leaves a fire there: light to see by, and 1 more damage to whatever stays in it.' }] },
   { id: 'rook-worklamp2', who: 'rook', name: 'Heavy stand', text: 'Work lamp: 4 uses', cost: 4, needs: 'rook-worklamp', mod: ['worklamp', { charges: 4 }] },
   { id: 'rook-boots', who: 'rook', name: 'Lighter tanks', text: 'Moves 4 cells', cost: 4, move: 1 },

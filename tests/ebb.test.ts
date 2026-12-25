@@ -4,8 +4,8 @@ import { isLit, lightOf, targets } from '../src/game/board';
 import type { Battle, Unit } from '../src/game/state';
 import { crewFor, finish } from '../src/game/campaign';
 import { CREW, CREW_KINDS } from '../src/game/kinds';
-import { missionById } from '../src/game/missions';
-import { createBattle } from '../src/game/setup';
+import { ALL_MISSIONS, missionById } from '../src/game/missions';
+import { createBattle, recruit } from '../src/game/setup';
 import { redCells } from '../src/lessons';
 import { typical } from './typical';
 import { declare, scene as battleOf, veterans } from './helpers';
@@ -173,4 +173,14 @@ describe('Tam', () => {
     expect(finish(campaign, mission, battle).campaign.crew.tam).toBeUndefined();
     expect(CREW_KINDS).not.toContain('tam');
   });
+});
+
+it('on Grim more of them come, and later, but only there', () => {
+  const ebb = ALL_MISSIONS.filter(({ grimmer }) => grimmer);
+  expect(ebb.length).toBeGreaterThan(3);
+  for (const mission of ebb) {
+    const [steady, grim] = [false, true].map((level) => Object.values(createBattle(mission, mission.crew.map(recruit), 1, level).waves).flat().length);
+    expect(grim! - steady!, mission.name).toBe(Object.values(mission.grimmer!).flat().length);
+    expect(steady).toBe(Object.values(mission.waves!).flat().length);
+  }
 });

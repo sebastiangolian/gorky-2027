@@ -4,7 +4,7 @@ import type { Mission } from './missions';
 export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'ebb', name: 'The Long Ebb', theme: 'ebb', goalText: 'Get everyone to the wreck', crew: ['mara', 'rook', 'juno', 'edda'], joins: 'edda', spot: [32, 83], films: { before: 'ebb' },
-    goal: { kind: 'exit' }, waves: { 1: ['shuck', 'wheeze'], 2: ['burr', 'shuck'], 3: ['shuck', 'wheeze', 'burr'], 4: ['drudge', 'shuck'], 5: ['shuck', 'shuck'] },
+    goal: { kind: 'exit' }, waves: { 1: ['shuck', 'wheeze'], 2: ['burr', 'shuck'], 3: ['shuck', 'wheeze', 'burr'], 4: ['drudge', 'shuck'], 5: ['shuck', 'shuck'] }, grimmer: { 5: ['gaff'] },
     map: [
       '##EEEE#',
       '*.....*',
@@ -32,7 +32,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'wrecks', name: "The Ships' Graveyard", theme: 'ebb', goalText: 'Clear the wrecks', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [70, 69],
-    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['brood'], 3: ['gaff'], 4: ['shuck', 'burr'] },
+    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['brood'], 3: ['gaff'], 4: ['shuck', 'burr'] }, grimmer: { 2: ['wheeze'], 5: ['gaff'] },
     map: [
       '#..*..#',
       '.r.%.r.',
@@ -59,7 +59,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'channel', name: 'The Channel Lights', theme: 'ebb', scene: 'channel', goalText: 'Light all four channel lamps', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [30, 55],
-    goal: { kind: 'lamps' }, waves: { 1: ['shuck', 'burr'], 2: ['wickeater', 'shuck'], 3: ['shuck', 'angler'], 4: ['wickeater', 'gaff'], 6: ['drudge', 'wickeater'] },
+    goal: { kind: 'lamps' }, waves: { 1: ['shuck', 'burr'], 2: ['wickeater', 'shuck'], 3: ['shuck', 'angler'], 4: ['wickeater', 'gaff'], 6: ['drudge', 'wickeater'] }, grimmer: { 8: ['gaff', 'shuck'] },
     map: [
       '#l...l#',
       '...*...',
@@ -198,7 +198,7 @@ export const EBB_ASIDE: readonly Mission[] = [
   },
   {
     id: 'constance', name: 'The Constance', theme: 'ebb', scene: 'wreck', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [13, 69], opens: 'channel', par: 8,
-    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['murk'], 5: ['shuck', 'brood'] },
+    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['murk'], 5: ['shuck', 'brood'] }, grimmer: { 1: ['wheeze'], 3: ['gaff'], 4: ['burr', 'shuck'] },
     map: [
       '#$...$#',
       '..%.%..',

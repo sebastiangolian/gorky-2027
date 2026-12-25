@@ -111,7 +111,7 @@ export type Event =
   | { t: 'emerge'; unit: Unit }
   | { t: 'intents'; id: number; intents: Intent[] }
   | { t: 'phase'; side: 'crew' | 'foe'; turn: number }
-  | { t: 'end'; result: 'won' | 'lost' };
+  | { t: 'end'; result: 'won' | 'lost'; /** Nobody was left, so the crew did the rest without being stopped. */ quiet?: boolean };
 
 export type Command =
   | { do: 'move'; id: number; to: Cell }

@@ -805,6 +805,10 @@ export class Play {
       this.later = null;
       this.refresh();
       await this.view.wait(0.3);
+      if (events.some((event) => event.t === 'end' && event.quiet)) {
+        this.hud.announce('Nobody is left', 'calm');
+        await this.view.wait(1.1);
+      }
       if (battle.result === 'won') await this.view.cheer();
       else await this.view.wait(0.5);
       if (!this.gone) this.options.onEnd(battle);

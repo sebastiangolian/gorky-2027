@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { open, settled, watch } from './helpers';
+import { open, settled, veteran, watch } from './helpers';
 
 test('a new game begins with a film, and its first line is not said again', async ({ page }) => {
   const errors = watch(page);
@@ -65,4 +65,29 @@ test('people talk in front of a drawn place, which stays while they talk and tur
   await settled(page);
   await expect(page.locator('.scene')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('the place stays from the last blow through the talk, and the camp has one of its own', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.locator('[data-go=camp]').tap();
+  await expect(page.locator('.scene')).toHaveAttribute('data-place', /^camp/);
+  // Whatever stands on it can be seen and tapped.
+  await page.getByRole('button', { name: /^Rook/ }).tap();
+  await expect(page.locator('.health b')).toContainText('Rook');
+  await page.getByRole('button', { name: 'Back to the chart' }).tap();
+  await expect(page.locator('.scene')).toHaveCount(0);
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await settled(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, goal: { kind: 'survive', turns: 1 }, units: play.battle.units.filter(({ side }) => side === 'crew'), marks: [] };
+    void play.send({ do: 'end' });
+  });
+  await expect(page.locator('.result.won .slip')).toBeVisible({ timeout: 15_000 });
+  await page.locator('.scene').evaluate((scene) => scene.setAttribute('data-same', 'yes'));
+  await page.getByRole('button', { name: 'Go on' }).tap();
+  await expect(page.locator('.say')).toBeVisible();
+  await expect(page.locator('.scene')).toHaveAttribute('data-same', 'yes');
 });

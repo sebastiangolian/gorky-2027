@@ -99,3 +99,6 @@
 @keyframes scene-flash { 0%, 91%, 100% { opacity: 0; } 92% { opacity: 0.5; } 93% { opacity: 0.1; } 94% { opacity: 0.4; } }
 @keyframes scene-rain { from { transform: translate(5.2px, -18px); } }
 @keyframes scene-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }
+/* Behind pages full of cards the place is only a hint. */
+.camp .scene::after { background: rgb(5 12 18 / 45%); }
+.scene.dark::after { background: linear-gradient(rgb(5 10 20 / 55%), rgb(5 10 20 / 80%)); }

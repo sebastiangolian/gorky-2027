@@ -333,7 +333,7 @@ export class App {
         this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
-        });
+        }, { theme });
       },
     });
   }
@@ -386,7 +386,7 @@ export class App {
         else {
           const ward = wardOf(after);
           const fates = this.play?.fates ?? [];
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : fates.at(-1)?.sea ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : fates.at(-1)?.sea ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() }, { theme: mission.theme, weather: mission.weather });
         }
       },
     });
@@ -395,16 +395,16 @@ export class App {
   private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
     // Nobody needs to rest at the end of the story.
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
+    // Side missions can be left for after the end. They lead back to the chart.
+    const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
+    const where = { theme: mission.theme, weather: mission.weather, dawn: mission.goal.kind === 'survive' || ending };
     this.screens.won(this.campaign!, mission, reward, rest, fallen, { go: () => {
-      // Side missions can be left for after the end. They lead back to the chart.
-      const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
       if (ending) this.ashore();
       const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());
       const film = first ? mission.films?.after : undefined;
-      const where = { theme: mission.theme, weather: mission.weather, dawn: mission.goal.kind === 'survive' || ending };
       if (film) this.screens.film(film, () => this.screens.talk(mission.after.filter(([who]) => who !== null), on, undefined, where));
       else this.screens.talk(first ? mission.after : [], on, undefined, where);
-    } });
+    } }, where);
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */
@@ -444,7 +444,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() }, { theme });
       },
     });
   }

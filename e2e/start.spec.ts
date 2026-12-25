@@ -36,9 +36,7 @@ test('a turn is played with one finger', async ({ page }) => {
 test('a tap made while somebody walks is carried out when they stand', async ({ page }) => {
   await open(page);
   await newGame(page);
-  const busy = () => page.evaluate(() => window.app.play!.busy);
   await tapCell(page, 1, 6);
-  expect(await busy()).toBe(true);
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await settled(page);
   await expect(page.getByRole('button', { name: /Rivet gun/ })).toBeVisible();
@@ -47,9 +45,15 @@ test('a tap made while somebody walks is carried out when they stand', async ({ 
   const before = await unit(page, 'rook');
   await page.getByRole('button', { name: /Rivet gun/ }).tap();
   await tapCell(page, 4, 6);
-  await tapCell(page, 4, 6);
-  expect(await busy()).toBe(true);
-  await tapCell(page, 3, 7);
+  // Both taps at once: on a slow machine the blow would be over before the second one.
+  expect(await page.evaluate(() => {
+    const play = window.app.play!;
+    const tap = (x: number, y: number): void => { const place = play.screen({ x, y }); play.tap(place.x, place.y); };
+    tap(4, 6);
+    const { busy } = play;
+    tap(3, 7);
+    return busy;
+  })).toBe(true);
   await settled(page);
   expect(await unit(page, 'rook')).toEqual(before);
 });

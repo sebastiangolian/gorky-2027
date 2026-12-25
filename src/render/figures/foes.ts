@@ -289,9 +289,9 @@ export const foeFigure = (kind: FoeKind): Figure => {
   });
 };
 
-/** The creature as a picture for buttons, the notebook and stories. */
-export const foePicture = (kind: FoeKind, mood: Partial<Mood> = {}): string => {
+/** The creature as a picture for buttons, the notebook and stories. More room than 1 keeps what it stretches out on the paper. */
+export const foePicture = (kind: FoeKind, mood: Partial<Mood> = {}, room = 1): string => {
   const { height } = CREATURES[kind];
-  const side = Math.max(height * 1.06, FOES[kind].size === 2 ? 620 : 276);
+  const side = Math.max(height * 1.06, FOES[kind].size === 2 ? 620 : 276) * room;
   return onPaper(BEASTS[kind](), (pen) => stand(pen, CREATURES[kind], { time: 1, walk: 0, stride: 0, action: 'idle', k: 0, tense: 0, ...mood }), [-side / 2, height + (side - height) * 0.5, side, side]);
 };

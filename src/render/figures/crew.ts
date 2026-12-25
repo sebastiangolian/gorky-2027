@@ -146,12 +146,13 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
     pen.put('shin', px + Math.sin(ua) * thigh, hy - Math.cos(ua) * thigh, fa, tint);
     pen.put('thigh', px, hy, ua, tint);
   };
-  const arm = ([a, b]: readonly number[], side: number, tint: number, holds?: 'tool' | 'other'): void => {
+  const arm = ([a, b]: readonly number[], side: number, tint: number, holds?: 'tool' | 'other', part?: 'upper' | 'fore'): void => {
     const [ua, fa] = [a! * RAD, b! * RAD];
     const [sx, sy] = on(side * build.shoulder, shoulderY);
     const [ex, ey] = [sx + Math.sin(ua) * upper, sy - Math.cos(ua) * upper];
     const [wx, wy] = [ex + Math.sin(fa) * fore, ey - Math.cos(fa) * fore];
-    pen.put('upper', sx, sy, ua, tint);
+    if (part !== 'fore') pen.put('upper', sx, sy, ua, tint);
+    if (part === 'upper') return;
     if (holds === 'tool') pen.put(using && OWN_TOOLS[kind]?.[using] ? using : 'tool', wx, wy, tool * RAD, 1, action === 'idle' ? 1 : short, 1);
     if (holds === 'other' && hold.other) pen.put('other', wx, wy, 0, tint);
     pen.put('fore', ex, ey, fa, tint);
@@ -161,12 +162,15 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
   const face = back ? 'nape' : fall > 0.1 || (action === 'hurt' && k < 0.8) ? 'blink' : effort ? 'talk' : time % 3.9 < 0.13 ? 'blink' : 'still';
   const [nx, ny] = on(2, neck);
   // From behind, the hand with the tool is the one farther from us on the paper.
-  if (back) arm(near, 1, FAR, 'tool');
-  else arm(far, 1, FAR, 'other');
+  if (back) {
+    arm(near, 1, FAR, 'tool');
+    // The other hand is before the body, which hides it.
+    arm(far, -1, FAR, 'other', 'fore');
+  } else arm(far, 1, FAR, 'other');
   leg(legs[1]!, build.hip, FAR);
   leg(legs[0]!, -build.hip, 1);
   pen.put(back ? 'back' : 'front', hx, hy, -lean * RAD, 1, 1, 1 + breath * 0.008);
-  if (back) arm(far, -1, 1, 'other');
+  if (back) arm(far, -1, 1, 'other', 'upper');
   pen.put(face, nx, ny, (nod - lean * 0.4) * RAD);
   if (!back) arm(near, -1, 1, 'tool');
 };

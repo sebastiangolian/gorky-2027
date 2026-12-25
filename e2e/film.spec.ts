@@ -109,8 +109,8 @@ test('the board is not drawn while a talk covers it, and is there when the battl
   await expect.poll(drawn).toBeGreaterThan(before);
 });
 
-test('a battle opens in a circle around whoever is chosen, and taps go through it', async ({ page }) => {
-  await open(page, veteran());
+test('a battle opens in a circle around whoever is chosen, and a tap too many on the talk moves nobody', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 1 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   // Both at once, as the circle is gone in a moment.
@@ -118,10 +118,20 @@ test('a battle opens in a circle around whoever is chosen, and taps go through i
     document.querySelector<HTMLElement>('.skip')!.click();
     const iris = document.querySelector<HTMLElement>('.iris')!;
     const [x, y] = ['--x', '--y'].map((name) => parseFloat(iris.style.getPropertyValue(name)));
-    return { inside: x! > 0 && x! < innerWidth && y! > 0 && y! < innerHeight, under: document.elementFromPoint(x!, y!)?.className !== 'iris' };
+    // A blue cell, if the board were listening.
+    const play = window.app.play!;
+    const unit = play.battle.units.find(({ side }) => side === 'crew')!;
+    const before = JSON.stringify(play.battle);
+    for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) {
+      const cell = play.screen({ x: unit.x + dx!, y: unit.y + dy! });
+      play.tap(cell.x, cell.y);
+      play.tap(cell.x, cell.y);
+    }
+    return { inside: x! > 0 && x! < innerWidth && y! > 0 && y! < innerHeight, under: document.elementFromPoint(x!, y!)?.className !== 'iris', still: before === JSON.stringify(play.battle) && !play.busy };
   });
-  expect(seen).toEqual({ inside: true, under: true });
+  expect(seen).toEqual({ inside: true, under: true, still: true });
   await expect(page.locator('.iris')).toHaveCount(0);
+  expect(await page.evaluate(() => window.app.play!.deaf)).toBe(false);
 });
 
 test('the cover has the crew on it, lets the board rest, and is drawn anew for a phone that is turned', async ({ page }) => {

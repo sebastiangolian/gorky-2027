@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { worker } from '../scripts/offline';
 
 describe('the service worker', () => {
@@ -20,5 +20,36 @@ describe('the service worker', () => {
       ['https://game.example/', 'reload'],
       ['https://game.example/a.js', 'reload'],
     ]);
+  });
+
+  describe('gives the page', () => {
+    const ask = async (network: () => Promise<string>, kept: string | undefined): Promise<unknown> => {
+      const handlers: Record<string, (event: { request: unknown; respondWith: (answer: Promise<unknown>) => void }) => void> = {};
+      const self = { addEventListener: (name: string, handler: (typeof handlers)[string]) => (handlers[name] = handler) };
+      new Function('self', 'caches', 'fetch', 'location', worker(['./'], 'x'))(self, { match: async () => kept }, network, { origin: 'https://game.example' });
+      let answer: Promise<unknown> = Promise.resolve();
+      handlers.fetch!({ request: { method: 'GET', mode: 'navigate', url: 'https://game.example/' }, respondWith: (promise) => (answer = promise) });
+      await vi.advanceTimersByTimeAsync(3000);
+      let given: unknown = 'still waiting';
+      void answer.then((page) => (given = page));
+      await vi.advanceTimersByTimeAsync(1);
+      return given;
+    };
+    const never = () => new Promise<string>(() => undefined);
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('from the network when it answers, so that a new version shows up at once', async () => {
+      expect(await ask(async () => 'new', 'kept')).toBe('new');
+    });
+
+    it('from the phone when there is no network, or one that does not answer', async () => {
+      expect(await ask(() => Promise.reject(new Error('offline')), 'kept')).toBe('kept');
+      expect(await ask(never, 'kept')).toBe('kept');
+    });
+
+    it('from a slow network on the first visit, when nothing is kept yet', async () => {
+      expect(await ask(() => new Promise((done) => setTimeout(() => done('new'), 3000)), undefined)).toBe('new');
+    });
   });
 });

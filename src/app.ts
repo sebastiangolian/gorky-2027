@@ -54,6 +54,8 @@ export class App {
   private paused = false;
   /** For how many seconds the board has been out of sight, behind a film or a talk. */
   private hidden = 0;
+  /** A board that is built as soon as the talk in front of it is on the screen. */
+  private ahead: { board: () => void; timer: number } | null = null;
   private fighting: BattleKind = 'mission';
   private readonly awake = new Awake();
   private readonly pace = new Pace();
@@ -182,6 +184,8 @@ export class App {
 
   /** Leaves the battle. What lies behind the menus is drawn. */
   private ashore(): void {
+    window.clearTimeout(this.ahead?.timer);
+    this.ahead = null;
     this.play?.dispose();
     this.play = null;
     this.awake.rest();
@@ -284,7 +288,7 @@ export class App {
   private startDaily(day: string): void {
     const { place, crew, seed } = createDaily(day);
     this.enterDaily(day, place.theme, createBattle(place, crew, seed));
-    this.play?.begin();
+    this.begin();
   }
 
   private enterDaily(day: string, theme: Theme, battle: Battle, kept: Kept = { rewinds: REWINDS.steady }): void {
@@ -317,22 +321,36 @@ export class App {
   }
 
   private brief(mission: Mission): void {
-    // The place is already there behind the conversation.
-    this.start(mission, false);
     const begin = (): void => {
-      this.screens.close();
-      this.resize();
-      this.play?.begin();
+      this.build();
+      this.begin();
     };
     const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
     if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart(), mission), () => this.chart());
     else this.screens.talk(mission.before, begin, () => this.chart(), mission);
+    // On a slow phone the board takes half a second. That is long after a tap, but not for somebody who reads.
+    this.ahead = { board: () => this.start(mission, false), timer: window.setTimeout(() => this.build(), 150) };
+  }
+
+  /** Builds the board that is waiting behind a talk, if it is not there yet. */
+  private build(): void {
+    const { ahead } = this;
+    this.ahead = null;
+    window.clearTimeout(ahead?.timer);
+    ahead?.board();
+  }
+
+  /** From here on the player may act. */
+  private begin(): void {
+    this.screens.close();
+    this.resize();
+    this.play?.begin();
   }
 
   start(mission: Mission, begin = true): void {
     const campaign = this.campaign!;
     this.enter(mission, createBattle(mission, crewFor(campaign, mission), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim'));
-    if (begin) this.play?.begin();
+    if (begin) this.begin();
   }
 
   private enter(mission: Mission, battle: Battle, kept?: Kept): void {
@@ -400,7 +418,7 @@ export class App {
     const place = createWatch(seed, kinds);
     const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
     this.enterWatch(place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));
-    this.play?.begin();
+    this.begin();
   }
 
   private enterWatch(theme: Theme, battle: Battle, kept?: Kept): void {
@@ -428,7 +446,7 @@ export class App {
       else if (kind === 'watch' && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept);
       else if (kind === 'daily' && kept.theme in PALETTES) this.enterDaily(kept.mission!, kept.theme as Theme, kept.battle, kept);
       else return false;
-      this.play?.begin();
+      this.begin();
       return true;
     } catch {
       saveBattle(kind, null);
@@ -440,7 +458,6 @@ export class App {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
-    this.screens.close();
     this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
     const tally = newTally(battle);

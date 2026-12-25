@@ -138,3 +138,30 @@ test('the cover has the crew on it, lets the board rest, and is drawn anew for a
   expect(await page.evaluate(() => (window.app as unknown as { stage: { renderer: { info: { render: { frame: number } } } } }).stage.renderer.info.render.frame)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('a talk is on the screen before its board is built, and skipping it at once or going back does no harm', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  const early = () => page.evaluate(() => {
+    [...document.querySelectorAll<HTMLElement>('.about .yes')].at(-1)!.click();
+    return { talk: document.querySelector('.say') !== null, board: window.app.play !== null };
+  });
+  expect(await early()).toEqual({ talk: true, board: false });
+  await expect.poll(() => page.evaluate(() => window.app.play !== null)).toBe(true);
+  // Back, and nothing is built behind the chart.
+  await page.evaluate(() => history.back());
+  await expect(page.locator('.about')).toBeVisible();
+  await early();
+  await page.evaluate(() => history.back());
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.app.play)).toBeNull();
+  // Faster than the board.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.about .yes')!.click();
+    document.querySelector<HTMLElement>('.skip')!.click();
+  });
+  await settled(page);
+  await expect(page.locator('.screens.open')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

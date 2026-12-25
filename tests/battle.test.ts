@@ -309,13 +309,14 @@ describe('something to guard', () => {
     expect(aimed.filter((x) => x > 3)).toHaveLength(2);
   });
 
-  it('draws them past people who stand in the way', () => {
-    // Mara is within reach at once, the bell only in the next turn.
-    const b = guarded(['W......s', '.....M..', '........']);
-    const foe = { ...find(b, 'shuck'), id: 31 };
-    b.units = b.units.map((unit) => (unit.kind === 'shuck' ? foe : unit));
-    const after = play(b, END);
-    expect(unitById(after, 31)!.x).toBeLessThanOrEqual(4);
+  it('draws them on, also with somebody to attack on the way', () => {
+    // Mara can be reached from three sides. The one nearer to the bell counts, although it is a longer walk.
+    const ends = Array.from({ length: 8 }, (_, seed) => {
+      const b = { ...guarded(['W.......', '.....M.s', '........']), random: seed * 7919 };
+      b.units = b.units.map((unit) => (unit.kind === 'shuck' ? { ...unit, id: 31 } : unit));
+      return unitById(play(b, END), 31)!.x;
+    });
+    expect(Math.max(...ends)).toBeLessThanOrEqual(5);
   });
 });
 

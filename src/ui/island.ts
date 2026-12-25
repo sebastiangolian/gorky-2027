@@ -7,13 +7,15 @@ const COAST = 'M50 147C38 148 33 141 24 138 13 134 14 126 10 119 5 110 9 103 5 9
 
 export const shape = (d: string, fill: string, more = ''): string => `<path d="${d}" fill="${fill}" ${more}/>`;
 export const box = (x: number, y: number, w: number, h: number, fill: string): string => shape(`M${x} ${y}h${w}v${h}h${-w}z`, fill);
+/** The chart fills whatever room there is. What stands on it keeps its shape, see --slim. */
+export const upright = (x: number, y: number, draw: string): string => `<g class="upright" style="transform-origin:${x}px ${y}px">${draw}</g>`;
 const windows = (x: number, y: number, gap: number, lit: string): string => [...lit].map((on, i) => `<rect x="${x + i * gap}" y="${y}" width="1.5" height="1.7" class="${on === '1' ? 'lit' : 'dim'}"/>`).join('');
 
 /** A house from the front. x is its middle, y the ground. */
 const house = (x: number, y: number, w: number, h: number, wall: string, roof: string, lit = '10'): string =>
   box(x - w / 2, y - h, w, h, wall) + shape(`M${x - w / 2 - 1} ${y - h}l${w * 0.22} ${-h * 0.75}h${w * 0.56 + 2 - 0.02}l${w * 0.22} ${h * 0.75}z`, roof) + windows(x - ((lit.length - 1) * 2.6 + 1.5) / 2, y - h * 0.7, 2.6, lit);
-const pine = (x: number, y: number, size = 1): string => shape(`M${x} ${y - 8 * size}l${2.6 * size} ${6 * size}h${-5.2 * size}z`, '#2f5a48') + shape(`M${x - 0.4 * size} ${y - 2 * size}h${0.8 * size}v${2 * size}h${-0.8 * size}z`, '#5a4330');
-const hill = (x: number, y: number, w: number, h: number): string => shape(`M${x - w / 2} ${y}q${w * 0.2} ${-h * 1.5} ${w * 0.5} ${-h}q${w * 0.3} ${-h * 0.5} ${w * 0.5} ${h}z`, '#4c7360') + shape(`M${x - w * 0.12} ${y - h * 0.86}l${w * 0.14} ${-h * 0.16}l${w * 0.12} ${h * 0.2}l${-w * 0.1} ${h * 0.12}z`, '#dfe9e4', 'class="soft"');
+const pine = (x: number, y: number, size = 1): string => upright(x, y, shape(`M${x} ${y - 8 * size}l${2.6 * size} ${6 * size}h${-5.2 * size}z`, '#2f5a48') + shape(`M${x - 0.4 * size} ${y - 2 * size}h${0.8 * size}v${2 * size}h${-0.8 * size}z`, '#5a4330'));
+const hill = (x: number, y: number, w: number, h: number): string => upright(x, y, shape(`M${x - w / 2} ${y}q${w * 0.2} ${-h * 1.5} ${w * 0.5} ${-h}q${w * 0.3} ${-h * 0.5} ${w * 0.5} ${h}z`, '#4c7360') + shape(`M${x - w * 0.12} ${y - h * 0.86}l${w * 0.14} ${-h * 0.16}l${w * 0.12} ${h * 0.2}l${-w * 0.1} ${h * 0.12}z`, '#dfe9e4', 'class="soft"'));
 const cross = (x: number, y: number): string => shape(`M${x - 0.45} ${y}v-4.4h.9v4.4zM${x - 1.6} ${y - 3.3}h3.2v.9h-3.2z`, '#a9b1ba');
 export const wave = (x: number, y: number): string => `<path class="wave" d="M${x} ${y}q1.6-1.800 3.200 0t3.200 0"/>`;
 
@@ -52,7 +54,8 @@ export const at = ({ spot: [x, y] }: Mission): [number, number] => [x, y * 1.5];
 export const island = (campaign: Campaign): string => {
   const over = lampBurns(campaign);
   const open = MISSIONS.filter((mission) => isOpen(campaign, mission));
-  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${PLACES[mission.id] ?? ''}</g>`;
+  // The beam of the lighthouse starts at its lens, so that is what stays in place.
+  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(mission.id === 'lamp' ? 87.5 : at(mission)[0], at(mission)[1], PLACES[mission.id] ?? '')}</g>`;
   // From the back to the front, so that nearer things cover farther ones.
   const all = [...MISSIONS, ...SIDE_MISSIONS].sort((one, two) => one.spot[1] - two.spot[1]);
   const aside = SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission));

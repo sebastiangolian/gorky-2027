@@ -61,6 +61,10 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   }
 
   const home = { x: foe.x, y: foe.y };
+  const ward = wardOf(b);
+  const way = ward && besieges(foe) && !info.mends && !info.hatesLight ? distances(b, foe, [ward]) : null;
+  // A step nearer to what is guarded is worth more than most people on the way.
+  const nearer = (cell: Cell): number => (way && way[at(b, home)]! < Infinity ? (way[at(b, home)]! - way[at(b, cell)]!) * 9 : 0);
   let best: { score: number; path: Cell[]; intents: Intent[] } = { score: 0, path: [], intents: [] };
   for (const cell of reachable(b, foe, steps)) {
     foe.x = cell.x;
@@ -77,7 +81,7 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
     // They like the dark, keep out of fire and do not walk farther than they need to.
     const dark = cellsOf(foe).every((own) => light[at(b, own)] === 0) ? 3 : 0;
     const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? -8 : 0;
-    const score = chosen.reduce((sum, one) => sum + one.score, 0) + dark + burning - cell.path.length * 0.4 + random.range(0, 2.5);
+    const score = chosen.reduce((sum, one) => sum + one.score, 0) + nearer(cell) + dark + burning - cell.path.length * 0.4 + random.range(0, 2.5);
     if (score > best.score) best = { score, path: cell.path, intents: chosen.map(({ intent }) => intent) };
   }
   foe.x = home.x;
@@ -85,7 +89,6 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   if (best.intents.length > 0) return best;
 
   // Nothing to attack yet: come closer.
-  const ward = wardOf(b);
   const others = info.mends ? b.units.filter((unit) => unit.side === 'foe' && unit !== foe && !FOES[unit.kind as FoeKind].mends) : [];
   // Whoever is hurt first, or else anybody it can stay behind.
   const patients = others.some((unit) => unit.hp < unit.maxHp) ? others.filter((unit) => unit.hp < unit.maxHp) : others;

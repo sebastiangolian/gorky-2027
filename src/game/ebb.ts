@@ -225,7 +225,7 @@ export const EBB_ASIDE: readonly Mission[] = [
   },
   {
     id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Keep the stove burning', ward: 'stove', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'tide',
-    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood'], 3: ['burr', 'burr'], 4: ['drudge', 'brood'], 5: ['hullback', 'shuck'] },
+    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood', 'shuck'], 3: ['burr', 'burr', 'shuck'], 4: ['drudge', 'brood'], 5: ['hullback', 'shuck', 'shuck'] },
     map: [
       '#*...*#',
       '.%.r.%.',

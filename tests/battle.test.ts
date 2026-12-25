@@ -308,6 +308,15 @@ describe('something to guard', () => {
     expect(aimed.filter((x) => x < 3)).toHaveLength(4);
     expect(aimed.filter((x) => x > 3)).toHaveLength(2);
   });
+
+  it('draws them past people who stand in the way', () => {
+    // Mara is within reach at once, the bell only in the next turn.
+    const b = guarded(['W......s', '.....M..', '........']);
+    const foe = { ...find(b, 'shuck'), id: 31 };
+    b.units = b.units.map((unit) => (unit.kind === 'shuck' ? foe : unit));
+    const after = play(b, END);
+    expect(unitById(after, 31)!.x).toBeLessThanOrEqual(4);
+  });
 });
 
 describe('a Gaff', () => {

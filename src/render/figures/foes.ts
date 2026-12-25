@@ -8,6 +8,8 @@ interface Creature {
   height: number;
   /** Half of the shadow, in cells. */
   wide: number;
+  /** Has drawings from the front and from behind, so it does not lean. */
+  round?: boolean;
   /** Leans to where it shoots, not only to where it strikes. */
   dives?: boolean;
   pose: (pen: Pen, mood: Mood & { hit: number; wind: number; hurt: number }) => void;
@@ -203,15 +205,30 @@ const CREATURES: Record<FoeKind, Creature> = {
     },
   },
   auger: {
-    height: 408, wide: 0.86, pose: (pen, mood) => {
+    height: 408, wide: 0.86, round: true, pose: (pen, mood) => {
       const { time, walk, stride, tense, action, k, hit, wind, hurt } = mood;
       const throwing = action === 'raise' ? bump(k) : 0;
+      const turned = Math.floor(time * (tense > 0 ? 16 : 5) + walk * stride * 30) % 3;
+      const step = (turned + 3) % 3;
+      const up = -cos(mood.turn ?? PI / 2);
+      if (abs(up) > 0.75) {
+        // Up or down the board one sees its face or its back.
+        const shake = sin(time * 9) * (1 + tense) * 0.8;
+        pen.base(0, shake + (hit * 34 - wind * 20) * Math.sign(up), throwing * 0.06 + hurt * 0.06, 1.06);
+        if (up > 0) pen.put(`ahead${step}`, 0, 268, 0, FAR, 0.8, -0.72);
+        legs(pen, [-112, 112], 118, mood, FAR);
+        pen.put('stack', up > 0 ? 8 : -8, 290);
+        pen.put(up > 0 ? 'tail' : 'front', 0, 172, sin(time * 0.7) * 0.02);
+        if (up > 0) pen.put('nine', 0, 190, 0, 1, pen.side < 0 ? -1 : 1, 1);
+        else pen.put(`ahead${step}`, 0, 134 - hit * 16, sin(time * 0.7) * 0.02);
+        legs(pen, [-126, -92, 92, 126], 84, mood);
+        return;
+      }
       pen.base(hit * 40 - wind * 24 - hurt * 12 + 4, sin(time * 9) * (1 + tense) * 0.8, throwing * 0.12 + hurt * 0.06, 0.94);
       legs(pen, [-190, -90, 70], 92, mood, FAR);
       pen.put('boiler', -74, 158);
       pen.put('nine', -156, 202, 0, 1, pen.side < 0 ? -1 : 1, 1);
-      const turned = Math.floor(time * (tense > 0 ? 16 : 5) + walk * stride * 30) % 3;
-      pen.put(`drill${(turned + 3) % 3}`, 112 + hit * 26, 146, sin(time * 0.7) * 0.02);
+      pen.put(`drill${step}`, 112 + hit * 26, 146, sin(time * 0.7) * 0.02);
       pen.put('face', 84, 150, sin(time * 0.7) * 0.02);
       legs(pen, [-214, -120, 40], 72, mood);
     },
@@ -223,9 +240,9 @@ const eager = (mood: Mood): Mood & { hit: number; wind: number; hurt: number } =
   return { ...mood, hit: max(0, b), wind: Math.min(1, max(0, -b) * 2.9), hurt: mood.action === 'hurt' ? HURT(mood.k) : 0 };
 };
 
-const stand = (pen: Pen, { pose, dives = false }: Creature, mood: Mood): void => {
+const stand = (pen: Pen, { pose, dives = false, round = false }: Creature, mood: Mood): void => {
   const all = eager(mood);
-  pen.aim(mood.turn ?? PI / 2, all.hit + (dives && mood.action === 'shoot' ? bump(mood.k) : 0));
+  pen.aim(mood.turn ?? PI / 2, round ? 0 : all.hit + (dives && mood.action === 'shoot' ? bump(mood.k) : 0));
   pose(pen, all);
 };
 

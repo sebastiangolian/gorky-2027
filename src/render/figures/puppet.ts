@@ -225,6 +225,9 @@ export class Puppet extends Hand {
   private readonly shade = new Mesh(pool, dark);
   private goal = 1;
   private last = 0;
+  private view = 1;
+  /** 1 right after a turn, then down to 0. */
+  private squeeze = 0;
   /** Seen from behind. */
   back = false;
 
@@ -256,7 +259,12 @@ export class Puppet extends Hand {
     this.back = away > (this.back ? 0.45 : 0.6);
     const passed = Math.min(0.1, Math.abs(time - this.last));
     this.last = time;
-    this.side = passed === 0 ? this.goal : this.side + Math.max(-passed * 11, Math.min(passed * 11, this.goal - this.side));
+    this.squeeze = Math.max(0, this.squeeze - passed * 6);
+    // Turning is another drawing, not a sheet of paper that turns. A squeeze for a moment is what an animator would draw.
+    const view = this.back ? 2 : 1;
+    if (passed > 0 && (this.side !== this.goal || view !== this.view)) this.squeeze = 1;
+    this.side = this.goal;
+    this.view = view;
   }
 
   /** Writes what was put into the picture. Fall is 0 to 1: how far the figure lies on its back. */
@@ -265,7 +273,9 @@ export class Puppet extends Hand {
     const unit = this.size / UNITS;
     const lie = fall * 1.5;
     const [fc, fs] = [Math.cos(lie), Math.sin(lie)];
-    const side = Math.abs(this.side) < 0.12 ? 0.12 * Math.sign(this.side || 1) : this.side;
+    const { side, squeeze } = this;
+    const wide = unit * side * (1 - 0.24 * squeeze + 0.3 * squeeze * (1 - squeeze));
+    const high = unit * (1 + 0.1 * squeeze - 0.24 * squeeze * (1 - squeeze));
     this.list.forEach((item, i) => {
       const [bx, by, bw, bh] = roomy(this.parts[item.name]!);
       // All lines first: one line goes around the whole figure, not around each of its parts.
@@ -276,7 +286,7 @@ export class Puppet extends Hand {
           const [ma, mb, mc, md, me, mf] = item.matrix;
           const x = px * ma + py * mc + me;
           const y = px * mb + py * md + mf;
-          this.place.setXYZ(at * 4 + c, (x * fc - y * fs) * unit * side, (x * fs + y * fc) * unit, 0);
+          this.place.setXYZ(at * 4 + c, (x * fc - y * fs) * wide, (x * fs + y * fc) * high, 0);
           this.spot.setXY(at * 4 + c, spot[c & 1 ? 2 : 0], spot[c & 2 ? 3 : 1]);
           this.tint.setX(at * 4 + c, item.tint);
         }

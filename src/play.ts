@@ -99,7 +99,7 @@ export class Play {
   /** An attack that was swapped for one that reaches. */
   private swapped: { command: Command; from: AttackId } | null = null;
   /** The screen the board was last fitted to, and where the panel began. */
-  private fitted = { w: 0, h: 0, bottom: -Infinity };
+  private fitted = { w: 0, h: 0, top: Infinity, bottom: -Infinity };
 
   constructor(private readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
     this.battle = options.battle;
@@ -223,8 +223,9 @@ export class Play {
     this.view.mark(marks);
     this.hud.draw(this.state());
     // A longer text makes the panel higher. The board gives way once and stays there, so that it does not jump about.
-    const { w, h, bottom } = this.fitted;
-    if (this.hud.free(w, h).bottom < bottom - 1) this.resize(w, h);
+    const { w, h, top, bottom } = this.fitted;
+    const free = this.hud.free(w, h);
+    if (free.bottom < bottom - 1 || free.top > top + 1) this.resize(w, h);
   }
 
   /** What the creatures' turn will do to people where they stand now. */
@@ -392,7 +393,9 @@ export class Play {
     const name = attackOf(unit, command.attack).name;
     const { battle: after, events } = run(this.battle, command);
     const parts: string[] = [];
-    for (const [id, { loss, dies, heal }] of this.forecast) {
+    // Friends and what is guarded come first: that must never be among the "more".
+    const mine = (id: number): boolean => unitById(this.battle, id)?.side !== 'foe';
+    for (const [id, { loss, dies, heal }] of [...this.forecast].sort(([one], [two]) => Number(mine(two)) - Number(mine(one)))) {
       const other = unitById(this.battle, id);
       if (!other) {
         const ward = wardOf(this.battle)!;
@@ -425,8 +428,9 @@ export class Play {
     if (out > 0 && this.battle.goal.kind === 'lamps') parts.unshift(goes);
     else if (out > 0) parts.push(goes);
     if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
+    const most = Math.max(3, [...this.forecast.keys()].filter(mine).length);
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
-    return { title: `${instead}${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
+    return { title: `${instead}${name}:`, text: `${parts.slice(0, most).join(', ')}${parts.length > most ? ` and ${parts.length - most} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
   }
 
   /** True if this has to wait until the walk or the blow is over. In the creatures' half of the turn nothing is remembered. */
@@ -804,7 +808,7 @@ export class Play {
 
   resize(w: number, h: number): void {
     const free = this.hud.free(w, h);
-    this.fitted = { w, h, bottom: free.bottom };
+    this.fitted = { w, h, top: free.top, bottom: free.bottom };
     this.stage.fit(w, h, this.battle, free);
   }
 

@@ -132,7 +132,7 @@ test('the cover has the crew on it, lets the board rest, and is drawn anew for a
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({ width: Math.max(width, height), height: Math.min(width, height) });
   // Next to the menu, not behind it.
-  await expect.poll(async () => (await crew.first().boundingBox())!.x).toBeGreaterThan(Math.max(width, height) * 0.45);
+  await expect.poll(async () => (await crew.first().boundingBox())?.x ?? 0).toBeGreaterThan(Math.max(width, height) * 0.45);
   await page.getByRole('button', { name: 'Settings' }).tap();
   await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
   expect(await page.evaluate(() => (window.app as unknown as { stage: { renderer: { info: { render: { frame: number } } } } }).stage.renderer.info.render.frame)).toBe(0);

@@ -40,7 +40,7 @@
 :is(.film, .scene) svg .cloud { animation: film-cloud 60s linear infinite alternate; }
 :is(.film, .scene) svg .rock { animation: film-rock 4.5s ease-in-out infinite; }
 :is(.film, .scene) svg .nod { animation: film-nod 3.4s ease-in-out infinite; }
-:is(.film, .scene) svg .smoke { fill: #8b98a0; opacity: 0; animation: film-smoke 4.4s linear infinite; }
+:is(.film, .scene) svg .smoke { fill: #98a5ad; opacity: 0; animation: film-smoke 4.4s linear infinite; }
 :is(.film, .scene) svg .arm { animation: film-arm 2.6s ease-in both; }
 :is(.film, .scene) svg .crust { animation: film-crust 0.9s both; }
 :is(.film, .scene) svg .flake { stroke-width: 0.25; opacity: 0; animation: film-flake 1.5s ease-in both; }
@@ -73,7 +73,7 @@
 @keyframes film-cloud { from { transform: translateX(-8px); } to { transform: translateX(14px); } }
 @keyframes film-rock { 0%, 100% { transform: rotate(-2.6deg) translateY(0.6px); } 50% { transform: rotate(2.6deg) translateY(-0.8px); } }
 @keyframes film-nod { 50% { transform: translateY(0.35px) rotate(1.5deg); } }
-@keyframes film-smoke { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 0.75; } 100% { opacity: 0; transform: translate(-14px, -22px); } }
+@keyframes film-smoke { 0% { opacity: 0; transform: translate(0, 0); } 12%, 60% { opacity: 1; } 100% { opacity: 0; transform: translate(-14px, -22px); } }
 @keyframes film-arm { 30% { transform: translate(0, -2px); } 100% { transform: translate(0, 42px); } }
 @keyframes film-crust { to { opacity: 0; } }
 @keyframes film-flake { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; transform: translateY(16px); } }
@@ -127,6 +127,8 @@
 :is(.meet, .scene) svg .flash { fill: #dfeaff; stroke: none; opacity: 0; animation: scene-flash 9s infinite; }
 :is(.meet, .scene) svg .rain { animation: scene-rain 0.5s linear infinite; }
 :is(.meet, .scene) svg .kelp { animation: scene-sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.scene svg .swings { animation: scene-swing 1.6s ease-in-out infinite; transform-origin: 50px 19px; }
+@keyframes scene-swing { 0%, 100% { transform: rotate(-11deg); } 50% { transform: rotate(11deg); } }
 @keyframes scene-lamp { 40% { opacity: 0.28; } 55% { opacity: 0.22; } 70% { opacity: 0.3; } }
 @keyframes scene-flash { 0%, 91%, 100% { opacity: 0; } 92% { opacity: 0.5; } 93% { opacity: 0.1; } 94% { opacity: 0.4; } }
 @keyframes scene-rain { from { transform: translate(5.2px, -18px); } }

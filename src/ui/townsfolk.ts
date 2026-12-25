@@ -50,9 +50,15 @@ const PEOPLE: readonly Person[] = [
   },
 ];
 
-/** One of the people of the town, waking up. */
-export const townsperson = (which: number): string => {
-  const { coat, dark, skirt, tall, head, front } = PEOPLE[which % PEOPLE.length]!;
+const COATS = [['#5b86ab', '#3d607e'], ['#c4703a', '#8f4c24'], ['#7c8b4e', '#56622f'], ['#8a6aa8', '#62487c'], ['#d3b36a', '#a08243'], ['#a8483a', '#772f26'], ['#4d8586', '#33595b']] as const;
+const plain = l('M0 -84V14', 2.4) + s('M-12 -92L-22 -80L0 -58L20 -80L12 -92L0 -78z', '#efe6d2', 2.4);
+
+/** One of the people of the town, waking up. With a number for the coat they wear that one, and there are enough of them for a crowd. */
+export const townsperson = (which: number, worn?: number): string => {
+  const one = PEOPLE[which % PEOPLE.length]!;
+  const [coat, dark] = worn === undefined ? [one.coat, one.dark] : COATS[worn % COATS.length]!;
+  const { skirt, tall, head } = one;
+  const front = worn === undefined ? one.front : plain;
   const legs = [-15, 15].map((x) => s(`M${x - 10} -66H${x + 10}V-14H${x - 10}z`, skirt ? '#f3ead4' : '#4a4640') + s(`M${x - 12} -18H${x + 11}Q${x + 22} -14 ${x + 21} 0H${x - 12}z`, '#3a2c26')).join('');
   const arm = (side: 1 | -1): string => s(`M${side * 30} -170Q${side * 58} -150 ${side * 50} -98L${side * 34} -100Q${side * 38} -136 ${side * 24} -148z`, side > 0 ? dark : coat) + s(`M${side * 50} -100a10 10 0 1 1 ${side * -17} 0z`, '#dba27e', 2.6);
   const trunk = skirt ? 'M-24 -174Q0 -184 24 -174L28 -110L48 -44Q0 -30 -48 -44L-28 -110z' : 'M-34 -174Q0 -188 34 -174L38 -50Q0 -40 -38 -50z';

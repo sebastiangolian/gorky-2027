@@ -331,7 +331,7 @@ export class App {
     const { goal } = mission;
     // A great creature is seen once from close by. Whoever skips the talk wants to fight.
     const meet = this.campaign!.stars[mission.id] === undefined && goal.kind === 'hunt' && meetingOf(goal.foe)
-      ? () => this.screens.meet(goal.foe, mission.crew, whereOf(mission), () => begin(true), () => this.chart())
+      ? () => this.screens.meet(goal.foe, mission.crew, { theme: mission.theme, weather: mission.weather }, () => begin(true), () => this.chart())
       : () => begin();
     const talk = (lines: readonly Line[]): void => this.screens.talk(lines, meet, () => this.chart(), whereOf(mission), () => begin());
     if (film) this.screens.film(film, () => talk(mission.before.filter(([who]) => who !== null)), () => this.chart());

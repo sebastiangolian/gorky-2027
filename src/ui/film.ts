@@ -65,11 +65,11 @@ export const rig = (x: number, y: number, state: string): string => `<g transfor
   ${box(3, -10, 10, 8, '#b8622f')}${box(3, -7.500, 10, 3, '#e8dcc0')}${box(-17, -2, 34, 3, '#66777f')}<circle cx="-5" cy="-30" r="1.500" class="signal"/></g>`;
 
 const gull = (x: number, y: number, after: number): string => `<path class="gull" style="animation-delay:${-after}s" d="M${x} ${y}q2-2.400 4 0q2-2.400 4 0"/>`;
-const sun = '<circle cx="50" cy="72" r="13" class="sun"/>';
+export const sun = '<circle cx="50" cy="72" r="13" class="sun"/>';
 const statue = (who: number, x: number, y: number, size: number, after: number): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(townsperson(who), x, y, size)}</g><g class="crust" style="animation-delay:${after}s">${sheet(salted(townsperson(who)), x, y, size)}</g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
 
 export const NIGHT = ['#0a1424', '#1f4152'] as const;
-const MORNING = ['#3b5a7a', '#f0b27a'] as const;
+export const MORNING = ['#3b5a7a', '#f0b27a'] as const;
 
 /** Sand and paving under the feet, from a height down. */
 export const grit = (y: number): string => strokes([-58, y, 212, 40], 120, [3.4, 0.5], 'stroke:#6e5a34;stroke-opacity:.5;stroke-width:.4', 5) + strokes([-58, y, 212, 40], 60, [2.6, -0.3], 'stroke:#fff3cf;stroke-opacity:.35;stroke-width:.5', 6);

@@ -10,7 +10,7 @@ export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised';
 export type Line = readonly [who: Speaker, text: string, feeling?: Feeling];
 
 /** Places that look different from others of their kind, and that people talk about. */
-export type Spot = 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves';
+export type Spot = 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves';
 
 export interface Mission extends MissionMap {
   id: string;
@@ -88,7 +88,7 @@ export const MISSIONS: readonly Mission[] = [
     },
   },
   {
-    id: 'infirmary', name: 'The Infirmary', theme: 'town', goalText: 'Clear the yard', crew: ['mara', 'rook', 'juno'], joins: 'juno', spot: [24, 69],
+    id: 'infirmary', name: 'The Infirmary', theme: 'town', scene: 'yard', goalText: 'Clear the yard', crew: ['mara', 'rook', 'juno'], joins: 'juno', spot: [24, 69],
     goal: { kind: 'clear' }, waves: { 1: ['shuck', 'wheeze'], 2: ['drudge', 'shuck'], 3: ['wheeze', 'shuck'] },
     map: [
       '#J.*..#',
@@ -300,7 +300,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Hullbacks cannot be pushed. They can be made to ram each other.' },
   },
   {
-    id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
+    id: 'lamp', name: 'The Great Lamp', theme: 'tower', scene: 'top', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
     goal: { kind: 'hunt', foe: 'undertow' }, waves: { 3: ['wheeze'], 5: ['shuck'], 7: ['wickeater'], 9: ['drudge'], 11: ['gaff'] },
     map: [
       '~~~~~~~',

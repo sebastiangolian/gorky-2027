@@ -37,6 +37,15 @@
 
 button:not(:disabled):active { transform: translateY(2px); }
 
+/* What the game has to say stands on a card, or it would lie on the boats and rocks below the board. */
+@media (orientation: portrait), (min-height: 621px) {
+  .hint { padding: 5px 7px 5px 12px; background: var(--sheet) rgb(13 38 47 / 94%); border: 2.5px solid var(--pen); border-radius: 14px 10px 16px 9px / 10px 15px 9px 14px; box-shadow: 0 2.5px 0 var(--pen); transition: opacity 0.12s; }
+  .hint:has(img) { padding-left: 6px; }
+  .hint img { width: 42px; height: 42px; }
+  .hint .yes, .hint .no { height: 44px; }
+  .hint.blank { opacity: 0; }
+}
+
 /* The smallest phones: one line for each button leaves the crew on the title page more room. */
 @media (max-width: 350px) {
   .stack button { padding-inline: 14px; font-size: 16px; }

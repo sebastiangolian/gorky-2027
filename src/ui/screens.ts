@@ -7,10 +7,12 @@ import { NOTES } from '../game/notes';
 import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
 import type { Theme } from '../render/themes';
+import type { Weather } from '../render/weather';
 import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
+import { place } from './places';
 import { seabed } from './seabed';
 import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
@@ -50,6 +52,14 @@ export const staged = (lines: readonly Line[]): Staged[] => {
 };
 
 /** Full-screen pages between battles. One is open at a time. */
+/** The place of a conversation. */
+export interface Where {
+  theme: Theme;
+  weather?: Weather | undefined;
+  /** After a night that was held until morning. */
+  dawn?: boolean;
+}
+
 /** What a lost battle can go back to. */
 export interface Chance {
   turns: readonly number[];
@@ -139,8 +149,13 @@ export class Screens {
     window.clearInterval(this.chatter);
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     this.root.className = `screens open ${name}`;
-    this.root.innerHTML = `<section class="page">${html}</section>`;
-    const page = this.root.firstElementChild as HTMLElement;
+    // The place behind a conversation stays while people talk in front of it.
+    if (!name.startsWith('talk')) this.root.querySelector('.scene')?.remove();
+    this.root.querySelector('.page')?.remove();
+    const page = document.createElement('section');
+    page.className = 'page';
+    page.innerHTML = html;
+    this.root.append(page);
     page.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
       const action = button && !button.disabled ? actions[button.dataset.go!] : undefined;
@@ -301,8 +316,15 @@ export class Screens {
   }
 
   /** A conversation, one line at a time. */
-  talk(lines: readonly Line[], done: () => void, back?: () => void): void {
+  talk(lines: readonly Line[], done: () => void, back?: () => void, where?: Where): void {
     let i = 0;
+    this.root.querySelector('.scene')?.remove();
+    if (where && lines.length > 0) {
+      const scene = document.createElement('div');
+      scene.className = where.dawn ? 'scene dawn' : 'scene';
+      scene.innerHTML = place(where.theme, window.innerWidth > window.innerHeight, where);
+      this.root.prepend(scene);
+    }
     const scene = staged(lines);
     const draw = (): void => {
       const [who, text, feeling = 'calm'] = lines[i]!;
@@ -323,7 +345,7 @@ export class Screens {
       });
       if (who) this.speak(who, text, feeling);
       // A tap beside the words goes on too, as in the films.
-      this.root.firstElementChild!.addEventListener('click', (event) => {
+      this.root.querySelector('.page')!.addEventListener('click', (event) => {
         if (!(event.target as HTMLElement).closest('button')) this.root.querySelector<HTMLElement>('.say')?.click();
       });
     };
@@ -362,7 +384,7 @@ export class Screens {
 
   /** The phone was turned: a film shows another part of its picture and goes on. */
   resize(w: number, h: number): void {
-    if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
+    if (this.root.classList.contains('film') || this.root.querySelector('.scene')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 
   /** Whatever was got during this visit can be given back until somebody leaves the camp. */
@@ -430,12 +452,12 @@ export class Screens {
       ${told.length > 0 ? `<h3>What was said</h3><div class="told">${told.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
       ...actions,
       tell: (id: string) => {
-        const { before, after } = missionById(id)!;
+        const mission = missionById(id)!;
         const far = page.scrollTop;
-        this.talk([...before, ...after], () => {
+        this.talk([...mission.before, ...mission.after], () => {
           this.notes(campaign, actions, feats);
-          this.root.firstElementChild!.scrollTop = far;
-        }, () => this.notes(campaign, actions, feats));
+          this.root.querySelector('.page')!.scrollTop = far;
+        }, () => this.notes(campaign, actions, feats), mission);
       },
     });
   }

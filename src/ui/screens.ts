@@ -78,6 +78,17 @@ export interface Folk {
 const folk = (crew: readonly Folk[]): string =>
   `<div class="folk">${crew.map(({ kind, hp, most }) => `<span role="img" aria-label="${CREW[kind].name}: ${hp} of ${most} health"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${hp}</em></span>`).join('')}</div>`;
 
+/** After a side mission the chart stays where one was: another side mission next to it, if one is open. Otherwise the story decides. */
+export const beside = (campaign: Campaign, mission: Mission): string | null => {
+  const sheet = [EBB_ASIDE, SIDE_MISSIONS].find((all) => all.includes(mission));
+  if (!sheet) return null;
+  const next = nextMission(campaign);
+  if (next && (sheet === EBB_ASIDE ? EBB_MISSIONS : MISSIONS).includes(next)) return null;
+  const far = ({ spot }: Mission): number => Math.hypot(spot[0] - mission.spot[0], spot[1] - mission.spot[1]);
+  const left = sheet.filter((one) => one !== mission && campaign.stars[one.id] === undefined && isOpen(campaign, one)).sort((one, two) => far(one) - far(two));
+  return (left[0] ?? mission).id;
+};
+
 /** Who fell when, and to what. It is what one can learn from a defeat. */
 const fellTo = (fates: readonly Fate[]): string =>
   fates.length > 0 ? `<ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b> turn ${turn}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
@@ -215,7 +226,7 @@ export class Screens {
       ${unseen > 0 ? line('side', `${unseen} ${unseen === 1 ? 'place' : 'places'} nobody has been to`, 'Show me') : ''}
       ${total < ALL_MISSIONS.length * 3 ? line('chart', `${total} of ${ALL_MISSIONS.length * 3} stars`, 'Chart') : ''}
       ${tricks < FEAT_IDS.length ? line('notes', `${tricks} of ${FEAT_IDS.length} tricks`, 'Notes') : ''}
-      ${cold < ALL_MISSIONS.length ? line('grim', cold > 0 ? `${cold} of ${ALL_MISSIONS.length} won on Grim` : 'The same nights on Grim', LEVELS[campaign.difficulty].name) : ''}
+      ${cold < ALL_MISSIONS.length ? line('grim', `Won on Grim: ${cold} of ${ALL_MISSIONS.length}`, 'Begin') : ''}
       ${line('watch', 'Night watch', 'A new place every night')}</div>`, actions);
   }
 
@@ -232,7 +243,7 @@ export class Screens {
     const missions = ebb ? EBB_MISSIONS : MISSIONS;
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
-      <header><button type="button" class="round" data-go="back" aria-label="Title">${ICONS.undo}</button><h2>${ebb ? 'Sea bed' : 'Varn Skerry'}</h2>
+      <header><button type="button" class="round" data-go="back" aria-label="Title">${ICONS.undo}</button><h2>${ebb ? 'Sea bed' : 'Varn Skerry'}${campaign.difficulty === 'steady' ? '' : `<small class="${campaign.difficulty}">${LEVELS[campaign.difficulty].name}</small>`}</h2>
       <span class="purse">${ICONS.star}${total}<span class="gap"></span>${ICONS.salvage}${campaign.salvage}</span></header>
       <div class="sheet"><div class="isle">
         ${ebb ? seabed(campaign) : island(campaign)}
@@ -249,7 +260,7 @@ export class Screens {
         ${lampBurns(campaign) ? `<button type="button" class="leaf" data-go="leaf">${ebb ? 'Island' : 'Sea bed'}</button>` : ''}
       </div></div>
       <section class="card about" aria-live="polite"></section>
-      <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button><button type="button" class="wide" data-go="notes">Notes</button></div>`, {
+      <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp<small></small></button><button type="button" class="wide" data-go="notes">Notes</button></div>`, {
       ...actions,
       leaf: () => {
         this.picked = null;
@@ -270,11 +281,18 @@ export class Screens {
     fit();
     new ResizeObserver(fit).observe(isle);
     const about = page.querySelector<HTMLElement>('.about')!;
+    const health = (kind: CrewKind): { hp: number; most: number } | null => (campaign.crew[kind] ? { hp: Math.min(campaign.crew[kind].hp, maxHp(campaign, kind)), most: maxHp(campaign, kind) } : null);
+    const bar = (kind: CrewKind): string => {
+      const own = health(kind);
+      return own ? `<i class="${own.hp * 2 <= own.most ? 'low' : ''}"><b style="width:${Math.round((own.hp / own.most) * 100)}%"></b></i>` : '';
+    };
     const describe = (mission: Mission): void => {
+      const hurt = mission.crew.filter((kind) => health(kind) && health(kind)!.hp * 2 <= health(kind)!.most);
+      page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? `${hurt.length} are hurt` : hurt[0] ? `${CREW[hurt[0]].name} is hurt` : canSpend(campaign) ? 'Salvage to spend' : '';
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">If you like, for up to ${mission.map.join('').split('$').length + 3} salvage</i>` : ''}${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${stars} of 3 stars${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
-        <span class="goes" role="img" aria-label="Goes: ${mission.crew.map((kind) => CREW[kind].name).join(', ')}">${mission.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span></span></div>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">If you like, for up to ${mission.map.join('').split('$').length + 3} salvage</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? '<i class="aside cold">Grim: +2 salvage</i>' : ''}${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${stars} of 3 stars${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+        <span class="goes" role="img" aria-label="Goes: ${mission.crew.map((kind) => CREW[kind].name).join(', ')}${hurt.length > 0 ? `. Hurt: ${hurt.map((kind) => `${CREW[kind].name}, ${health(kind)!.hp} of ${health(kind)!.most} health`).join('; ')}` : ''}">${mission.crew.map((kind) => `<span><img src="${portrait(kind)}" alt="">${bar(kind)}</span>`).join('')}</span></span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
     // On the other chart: the next mission there, or the last one that can be played.
@@ -427,8 +445,13 @@ export class Screens {
     return `<div class="cast" aria-hidden="true">${crew.map((kind) => `<img src="${drawn(kind, 'still', false, face(kind))}" alt="" class="${face(kind)}">`).join('')}</div>`;
   }
 
-  won(mission: Mission, reward: Reward, rest: string | null, fallen: readonly CrewKind[], actions: { go: () => void }): void {
-    this.picked = null;
+  /** The chart will open on this mission. */
+  point(id: string): void {
+    this.picked = id;
+  }
+
+  won(campaign: Campaign, mission: Mission, reward: Reward, rest: string | null, fallen: readonly CrewKind[], actions: { go: () => void }): void {
+    this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}

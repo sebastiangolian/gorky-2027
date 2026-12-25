@@ -282,7 +282,14 @@ svg { width: 24px; height: 24px; flex: none; }
 .about .aside { display: block; font-style: normal; color: var(--amber); }
 .about .line { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .about .stars { margin: 0; }
-.about .goes { display: flex; gap: 2px; }
+.about .goes { display: flex; gap: 3px; }
+.about .goes span { display: grid; gap: 2px; }
+.about .goes i { height: 4px; border-radius: 2px; background: #0b1a20; overflow: hidden; }
+.about .goes b { display: block; height: 100%; background: var(--green); }
+.about .goes .low b { background: #ff7a5c; }
+.about .aside.cold { color: #a9e8ff; }
+.chart h2 small { display: block; font: 400 14px/1.2 system-ui; color: var(--dim); }
+.chart h2 .grim { color: #a9e8ff; }
 .about .goes img { width: 28px; height: 28px; border-radius: 8px; background: #12303a; }
 @media (max-width: 350px) { .say img { width: 160px; height: 160px; margin-top: -96px; } .say .other { width: 100px; height: 100px; margin: 0; } .about .line { gap: 6px; } .about .goes img { width: 21px; height: 21px; } }
 .yes:disabled { background: #29424a; color: var(--dim); }
@@ -456,6 +463,7 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .folk span { position: relative; display: grid; gap: 4px; width: 46px; }
 .folk img { width: 46px; height: 46px; object-fit: cover; border-radius: 10px; background: var(--panel); }
 .folk i { height: 6px; border-radius: 3px; background: #0b1a20; overflow: hidden; }
-.folk i b { display: block; height: 100%; background: var(--green); }
+.folk b { display: block; height: 100%; background: var(--green); }
 .folk i.low b { background: #ff7a5c; }
 .folk em { position: absolute; right: 2px; bottom: 11px; font: 700 13px/1 system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+@media (max-width: 350px), (orientation: landscape) and (max-height: 620px) { .chart header { gap: 8px; } .chart header h2 { font-size: 20px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-bottom: 2px; } }

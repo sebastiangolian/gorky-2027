@@ -252,7 +252,7 @@ test('after the last film the game says what is left to do', async ({ page }) =>
     await page.getByRole('button', { name: 'Skip' }).tap({ timeout: 2000 }).catch(() => undefined);
   }
   await expect(page.locator('.left .stack button')).toHaveCount(6);
-  await expect(page.getByRole('button', { name: /won on Grim/ })).toContainText('1 of ');
+  await expect(page.getByRole('button', { name: /^Won on Grim/ })).toContainText('1 of ');
   await page.getByRole('button', { name: /places nobody has been to/ }).tap();
   // It leads to one of them, not to the last mission again.
   await expect(page.locator('.about .yes')).toHaveText('Go');
@@ -270,4 +270,18 @@ test('on a lying phone nothing of a long page is out of reach above the edge', a
   await expect(page.locator('.turns')).toContainText('This can be done once');
   const top = await page.getByRole('heading', { name: 'The dark closes in' }).evaluate((node) => node.getBoundingClientRect().top);
   expect(top).toBeGreaterThanOrEqual(0);
+});
+
+test('the chart says who is hurt, and Grim leads to the first mission that is still to be won there', async ({ page }) => {
+  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine'.split(' ').map((id) => [id, 2]));
+  const { crew } = veteran();
+  await open(page, veteran({ stars, grim: ['landfall'], crew: { ...crew, rook: { hp: 2, upgrades: [] }, edda: { hp: 6, upgrades: [] } } }));
+  await page.evaluate(() => (window.app as unknown as { left: () => void }).left());
+  await page.getByRole('button', { name: /^Won on Grim/ }).tap();
+  await page.getByRole('button', { name: /^Grim/ }).tap();
+  await expect(page.locator('.about')).toContainText('The Salt Road');
+  await expect(page.locator('.about')).toContainText('Grim: +2 salvage');
+  await expect(page.locator('.chart h2')).toContainText('Grim');
+  await expect(page.getByRole('button', { name: /^Camp/ })).toContainText('Rook is hurt');
+  await expect(page.getByRole('img', { name: /^Goes: / })).toHaveAccessibleName(/Hurt: Rook, 2 of 8 health/);
 });

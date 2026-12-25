@@ -453,7 +453,7 @@ export class Screens {
       <h2>How to play</h2>
       <dl>
         <dt>Each turn</dt><dd>Everyone can move once and act once, in any order. Then the creatures do what they showed.</dd>
-        <dt>Red cells</dt><dd>These will be hit. <span class="mark" style="background:#ff6a50;color:#1c0905">2</span> above a creature is how hard it hits, <span class="mark" style="background:#fff;color:#a51f0c">−2</span> above a person what they would lose, <span class="mark" style="background:#8df0a4;color:#0b3316">−2</span> a creature hit by its own side. Move away, or push the creature.</dd>
+        <dt>Red, hatched cells</dt><dd>These will be hit. <span class="mark" style="background:#ff6a50;color:#1c0905">2</span> above a creature is how hard it hits, <span class="mark" style="background:#fff;color:#a51f0c">−2</span> above a person what they would lose, <span class="mark" style="background:#8df0a4;color:#0b3316">−2</span> a creature hit by its own side. Move away, or push the creature.</dd>
         <dt>Red crosses</dt><dd>A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.</dd>
         <dt>Something to guard</dt><dd>A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.</dd>
         <dt>Portraits</dt><dd>The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.</dd>

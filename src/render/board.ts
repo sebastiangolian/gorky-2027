@@ -5,7 +5,7 @@ import type { Battle, Prop } from '../game/state';
 import { Puppet } from './figures/puppet';
 import { THINGS } from './figures/things';
 import { inked, LIGHT, penned, shared, surface } from './materials';
-import { floor, rubble, surroundings, wall } from './scenery';
+import { floor, rail, rubble, surroundings, wall } from './scenery';
 import { Shapes } from './shapes';
 import { PALETTES, type Theme } from './themes';
 
@@ -157,6 +157,7 @@ export class BoardView {
           this.brine.push(pool);
           this.solid.add(pool);
         }
+        rail(tall, battle, theme, x, y);
         if (kind === 'wall') wall(tall, theme, x, y, random, battle);
         if (kind === 'rubble') rubble(tall, theme, x, y, random);
         if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);

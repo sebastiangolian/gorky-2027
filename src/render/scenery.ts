@@ -183,6 +183,18 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
 };
 
 /** Beyond the edge: the sea with whatever lies in it, or dark ground with whatever the place is known for. */
+/** A low rail where the board ends at the open sea: nobody can be pushed over it. Where the water is part of the board there is none. */
+export const rail = (s: Shapes, battle: Battle, theme: Theme, x: number, y: number): void => {
+  if (PALETTES[theme].around !== 'sea' || terrain(battle, { x, y }) === 'wall') return;
+  const [beam, post] = isIron(theme) ? [0xc7952f, 0x5b4a3c] : theme === 'tower' || theme === 'chapel' ? [0x8a8fa3, 0x5f6478] : [0x6d4a2c, 0x4a321e];
+  for (const [dx, dy, over] of [[-1, 0, x === 0], [1, 0, x === battle.w - 1], [0, -1, y === 0], [0, 1, y === battle.h - 1]] as const) {
+    if (!over) continue;
+    const [px, py] = [x + dx * 0.53, y + dy * 0.53];
+    s.box(beam, dx ? 0.09 : 1.06, 0.07, dx ? 1.06 : 0.09, { at: [px, 0.15, py], thin: true });
+    for (const side of [-0.5, 0.5]) s.box(post, 0.1, 0.24, 0.1, { at: [dx ? px : x + side, 0.03, dx ? y + side : py], thin: true });
+  }
+};
+
 export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme: Theme): void => {
   const palette = PALETTES[theme];
   const random = Random.for(battle.w, battle.h, 5);

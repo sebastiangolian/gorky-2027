@@ -70,26 +70,12 @@ export const redCells = (b: Battle, events: readonly Event[], only: number | nul
 /** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1". */
 export const reasons = (b: Battle, events: readonly Event[], id: number): string => {
   const parts: string[] = [];
-  const own = b.units.find((unit) => unit.id === id);
-  // Between the attacks of the creatures only the ground hurts: first the fire, then the rings.
-  const ground = own ? [...(b.fire[at(b, own)]! > 0 ? ['fire'] : []), 'ring'] : [];
-  let source: string | null = null;
-  // Something that explains only the next hurts, such as a crash, which costs both sides 1 if there are two.
-  let once = { name: '', left: 0 };
+  let attack = '';
   for (const event of events) {
     if (event.t === 'attack') {
-      const foe = b.units.find((unit) => unit.id === event.id);
-      source = foe ? attackOf(foe, event.attack).name : null;
-    } else if (event.t === 'intents') source = null;
-    else if (event.t === 'boom') source = 'explosion';
-    if (event.t === 'bump') once = { name: 'knocked into something', left: event.into === undefined ? 1 : 2 };
-    else if (event.t === 'splash') once = { name: 'water', left: 1 };
-    else if (event.t === 'push') once = terrain(b, event.to) === 'spikes' ? { name: 'spikes', left: 1 } : event.drag && once.name === 'water' ? once : { name: '', left: 0 };
-    else if (event.t === 'hurt') {
-      const name = once.left > 0 ? once.name : source ?? (event.id === id ? ground.shift() : undefined) ?? '';
-      once.left -= 1;
-      if (event.id === id) parts.push(`${name} ${event.amount}`.trim());
-    } else if (event.t !== 'light') once = { name: '', left: 0 };
+      const unit = b.units.find((one) => one.id === event.id);
+      attack = unit ? attackOf(unit, event.attack).name : '';
+    } else if (event.t === 'hurt' && event.id === id) parts.push(`${event.cause === 'crash' ? 'knocked into something' : event.cause ?? attack} ${event.amount}`.trim());
   }
   return parts.join(', ');
 };
@@ -117,7 +103,8 @@ export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
     const unit = event.t === 'die' ? b.units.find((one) => one.id === event.id) : undefined;
     if (event.t !== 'die' || unit?.side !== 'crew') return [];
     const how = reasons(b, events, unit.id);
-    const sea = event.drowned || (b.flood !== null && how.split(', ').at(-1)!.startsWith('water'));
+    const last = events.flatMap((one) => (one.t === 'hurt' && one.id === unit.id ? [one] : [])).at(-1);
+    const sea = event.drowned || last?.cause === 'sea';
     return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? 'the sea' : ''), sea }];
   });
 

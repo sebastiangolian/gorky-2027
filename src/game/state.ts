@@ -91,10 +91,13 @@ export interface Battle {
   beaten?: number;
 }
 
+/** What else than an attack costs health. */
+export type Cause = 'fire' | 'ring' | 'explosion' | 'water' | 'sea' | 'spikes' | 'crash';
+
 export type Event =
   | { t: 'move'; id: number; path: Cell[] }
   | { t: 'attack'; id: number; attack: AttackId; cells: Cell[]; /** Those of the cells where it lands. */ hits: Cell[]; aim: Aim }
-  | { t: 'hurt'; id: number; amount: number; hp: number; dark: boolean }
+  | { t: 'hurt'; id: number; amount: number; hp: number; dark: boolean; /** Missing when it is the attack before it. */ cause?: Cause }
   | { t: 'heal'; id: number; amount: number; hp: number }
   | { t: 'push'; id: number; to: Cell; drag: boolean }
   | { t: 'bump'; id: number; dir: Dir; /** Whom it was knocked into. */ into?: number }

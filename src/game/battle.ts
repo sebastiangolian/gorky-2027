@@ -6,7 +6,7 @@ import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
-import type { Aim, Battle, Command, Event, Prop, Unit } from './state';
+import type { Aim, Battle, Cause, Command, Event, Prop, Unit } from './state';
 
 const SPIKE_DAMAGE = 2;
 const BLAST_DAMAGE = 2;
@@ -79,12 +79,12 @@ class Turn {
   }
 
   /** Damage to one unit. Creatures in the dark have a hard crust, which halves it. */
-  private hurt(unit: Unit, damage: number, blunt = false): void {
+  private hurt(unit: Unit, damage: number, blunt = false, cause?: Cause): void {
     if (damage <= 0 || unit.hp <= 0) return;
     const dark = !blunt && unit.side === 'foe' && !isLit(this.b, unit, this.light);
     const amount = Math.min(unit.hp, dark ? Math.ceil(damage / 2) : damage);
     unit.hp -= amount;
-    this.say({ t: 'hurt', id: unit.id, amount, hp: unit.hp, dark });
+    this.say({ t: 'hurt', id: unit.id, amount, hp: unit.hp, dark, ...(cause ? { cause } : {}) });
     const half = (hp: number): boolean => hp * 2 <= unit.maxHp;
     if (unit.side === 'foe' && FOES[unit.kind as FoeKind].douses && half(unit.hp) && !half(unit.hp + amount)) for (const prop of this.b.props.filter(({ kind }) => kind === 'lamp')) this.strikeProp(prop, true, 0);
     if (unit.hp <= 0) this.die(unit, false);
@@ -129,7 +129,7 @@ class Turn {
       this.relight();
     }
     const near = (cell: Cell): boolean => spread(cell, centre) <= 2;
-    for (const unit of [...this.b.units]) if (cellsOf(unit).some(near)) this.hurt(unit, BLAST_DAMAGE);
+    for (const unit of [...this.b.units]) if (cellsOf(unit).some(near)) this.hurt(unit, BLAST_DAMAGE, false, 'explosion');
     for (const prop of this.b.props.filter(near)) this.strikeProp(prop, true, BLAST_DAMAGE);
   }
 
@@ -161,8 +161,8 @@ class Turn {
         // Dragged things stop next to whoever drags them. That is not a collision.
         if (drag && other) return;
         this.say({ t: 'bump', id: unit.id, dir, ...(other ? { into: other.id } : {}) });
-        this.hurt(unit, 1, true);
-        if (other) this.hurt(other, 1, true);
+        this.hurt(unit, 1, true, 'crash');
+        if (other) this.hurt(other, 1, true, 'crash');
         // Something to guard takes no harm from it: it makes a good anvil.
         if (prop) this.strikeProp(prop, unit.side === 'foe', 0);
         return;
@@ -181,11 +181,11 @@ class Turn {
         unit.x = from.x;
         unit.y = from.y;
         this.say({ t: 'push', id: unit.id, to: from, drag: true });
-        this.hurt(unit, 2);
+        this.hurt(unit, 2, false, 'water');
         return;
       }
       this.relight();
-      if (kind === 'spikes' && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE, true);
+      if (kind === 'spikes' && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE, true, 'spikes');
       if (unit.side === 'crew' && unit.hp > 0) this.open(unit);
     }
   }
@@ -401,7 +401,7 @@ class Turn {
 
   private burn(): void {
     const { b } = this;
-    for (const unit of [...b.units]) if (!flies(unit) && cellsOf(unit).some((cell) => b.fire[at(b, cell)]! > 0)) this.hurt(unit, 1, true);
+    for (const unit of [...b.units]) if (!flies(unit) && cellsOf(unit).some((cell) => b.fire[at(b, cell)]! > 0)) this.hurt(unit, 1, true, 'fire');
     if (b.fire.some((turns) => turns > 0)) {
       b.fire = b.fire.map((turns) => Math.max(0, turns - 1));
       this.say({ t: 'fire', fire: b.fire });
@@ -440,7 +440,7 @@ class Turn {
         unit.y = dry.y;
         this.say({ t: 'push', id: unit.id, to: dry, drag: true });
         this.open(unit);
-        this.hurt(unit, 2);
+        this.hurt(unit, 2, false, 'sea');
       } else this.die(unit, true);
     }
     this.relight();
@@ -452,7 +452,7 @@ class Turn {
       const other = unitAt(b, mark);
       if (other) {
         // Standing on the crack keeps it shut, at a price.
-        this.hurt(other, 1, true);
+        this.hurt(other, 1, true, 'ring');
         continue;
       }
       if (blockAt(b, mark) || !['floor', 'brine', 'exit'].includes(terrain(b, mark))) continue;

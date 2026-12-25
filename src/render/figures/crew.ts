@@ -1,6 +1,6 @@
 import type { CrewKind } from '../../game/kinds';
 import { blow, bump, type Figure, type Mood } from './figure';
-import { BUILDS, hipHeight, partsOf } from './people';
+import { BUILDS, hipHeight, OWN_TOOLS, partsOf } from './people';
 import { onPaper, Puppet, type Pen } from './puppet';
 
 /** How each person carries what is in their hands. Angles in degrees: 0 hangs down, 90 points forwards. */
@@ -41,7 +41,7 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
   const neck = 88 * build.torso;
   const shoulderY = 76 * build.torso;
 
-  const { time, walk, stride, action, k, look = 0, turn = 0, fall = 0 } = mood;
+  const { time, walk, stride, action, k, look = 0, turn = Math.PI / 2, fall = 0, using } = mood;
   const breath = Math.sin(time * 2.1) * (1 - walk);
   const step = stride * 7.5;
   const swing = Math.sin(step) * walk;
@@ -54,15 +54,19 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
   let tool = hold.tool + breath * 1.5;
   const legs = [[swing * 34, swing * 34 - Math.max(0, Math.cos(step)) * 52 * walk], [-swing * 34, -swing * 34 - Math.max(0, -Math.cos(step)) * 52 * walk]];
   /** Up the board, down the board or across it. */
-  const rise = -Math.cos(turn) * 62;
+  const up = -Math.cos(turn);
+  const rise = up * 78;
+  // What points away from us or to us looks shorter.
+  const short = 1 - Math.abs(up) * 0.25;
 
   if (action === 'strike') {
     const b = blow(k);
     const wind = Math.min(1, Math.max(0, -b) * 2.9);
-    const hit = Math.max(0, b);
-    near[0] = mix(mix(near[0]!, 206, wind), 78 + rise * 0.5, hit);
-    near[1] = mix(mix(near[1]!, 188, wind), 84 + rise * 0.7, hit);
-    if (!hold.steady) tool = mix(mix(tool, 100, wind), rise * 0.8 - 8, hit);
+    // Held for a moment, so that one sees where it went.
+    const hit = Math.min(1, Math.max(0, b) * 1.5);
+    near[0] = mix(mix(near[0]!, 206, wind), 78 + rise * 0.9, hit);
+    near[1] = mix(mix(near[1]!, 188, wind), 84 + rise, hit);
+    if (!hold.steady) tool = mix(mix(tool, 100, wind), rise - 6, hit);
     else tool = mix(mix(tool, 25, wind), -58, hit);
     lean += hit * 16 - wind * 10;
     shift = hit * 20 - wind * 8;
@@ -84,20 +88,20 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
     const b = blow(k);
     const wind = Math.min(1, Math.max(0, -b) * 2.9);
     const hit = Math.max(0, b);
-    far[0] = mix(mix(far[0]!, 160, wind), 84 + rise * 0.6, hit);
-    far[1] = mix(mix(far[1]!, 200, wind), 74 + rise * 0.6, hit);
+    far[0] = mix(mix(far[0]!, 160, wind), 84 + rise, hit);
+    far[1] = mix(mix(far[1]!, 200, wind), 74 + rise, hit);
     lean += hit * 13 - wind * 12;
     shift = hit * 10;
   } else if (action === 'raise') {
-    const up = Math.min(1, bump(k) * 1.4);
+    const high = Math.min(1, bump(k) * 1.4);
     // Past the shoulder, so that the arm does not cover the face.
-    near[0] = mix(near[0]!, 212, up);
-    near[1] = mix(near[1]!, 186, up);
-    far[0] = mix(far[0]!, 138, up);
-    far[1] = mix(far[1]!, 166, up);
-    if (!hold.steady) tool = mix(tool, 80, up);
-    hop += up * 8;
-    nod += up * 8;
+    near[0] = mix(near[0]!, 212, high);
+    near[1] = mix(near[1]!, 186, high);
+    far[0] = mix(far[0]!, 138, high);
+    far[1] = mix(far[1]!, 166, high);
+    if (!hold.steady) tool = mix(tool, 80, high);
+    hop += high * 8;
+    nod += high * 8;
   } else if (action === 'hurt') {
     const hurt = Math.exp(-k * 4) * Math.sin(Math.min(1, k * 5) * Math.PI * 0.5);
     lean -= hurt * 30;
@@ -110,7 +114,10 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
   }
 
   const [ls, lc] = [Math.sin(lean * RAD), Math.cos(lean * RAD)];
-  const hx = shift;
+  // Leaning into it moves up or down the screen as well.
+  lean *= 1 - Math.abs(up) * (action === 'idle' ? 0 : 0.7);
+  const hx = shift * Math.abs(Math.sin(turn));
+  hop += shift * up;
   const hy = hipY + hop - (walk > 0 ? 3 : 0);
   /** A point of the torso, which leans around the hips. */
   const on = (x: number, y: number): readonly [number, number] => [hx + x * lc + y * ls, hy - x * ls + y * lc];
@@ -126,7 +133,7 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
     const [ex, ey] = [sx + Math.sin(ua) * upper, sy - Math.cos(ua) * upper];
     const [wx, wy] = [ex + Math.sin(fa) * fore, ey - Math.cos(fa) * fore];
     pen.put('upper', sx, sy, ua, tint);
-    if (holds === 'tool') pen.put('tool', wx, wy, tool * RAD);
+    if (holds === 'tool') pen.put(using && OWN_TOOLS[kind]?.[using] ? using : 'tool', wx, wy, tool * RAD, 1, action === 'idle' ? 1 : short, 1);
     if (holds === 'other' && hold.other) pen.put('other', wx, wy, 0, tint);
     pen.put('fore', ex, ey, fa, tint);
   };

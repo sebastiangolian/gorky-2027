@@ -131,6 +131,12 @@ const others: Partial<Record<CrewKind, Part>> = {
   tam: { box: [-14, -8, 28, 42], draw: l('M0 -2Q6 6 0 12', 2.4, BRASS) + ring(0, 20, 11, BRASS, 2.6) + ring(0, 20, 7, '#fff8e0', 1.6) + l('M0 20V15M0 20L4 22', 1.6) },
 };
 
+/** Tools that are only in the hand while they are used. */
+export const OWN_TOOLS: Partial<Record<CrewKind, Parts>> = {
+  mara: { hook: { box: [-56, -24, 180, 48], draw: s('M-52 -4H78V4H-52z', WOOD, 2.8) + f('M-52 0H78V4H-52z', '#5f3d22') + s('M72 -7H88V7H72z', BRASS, 2.2) + s('M86 -4L116 -3L108 4L98 4Q104 18 90 20Q80 20 78 12L85 10Q90 14 92 10Q94 5 86 4z', STEEL, 2.6) } },
+  rook: { arc: { box: [-20, -30, 104, 52], draw: s('M-8 -4L6 -4L3 18L-12 16z', '#5b4631', 2.8) + s('M-12 -12H34L44 -6V2H-12z', '#5b8296', 3) + f('M-10 -4H44V2H-10z', '#41616f') + s('M42 -9H58V-1H42z', BRASS, 2.4) + s('M58 -12L82 -5L58 3Q64 -4 58 -12z', '#dff4ff', 2) + l('M-12 -6Q-20 4 -10 16', 3, '#2a2420') } },
+};
+
 /** All pictures of one person. */
 export const partsOf = (kind: CrewKind): Parts => {
   const { limb: w, leg, torso, head } = BUILDS[kind];
@@ -148,6 +154,7 @@ export const partsOf = (kind: CrewKind): Parts => {
     thigh: { box: [-28, -16, 56, 68], draw: s(`M${x(-13)} -6Q0 -14 ${x(13)} -6L${x(11)} ${y(38)}Q0 ${y(44)} ${x(-11)} ${y(38)}z`, trousers) + f(`M${x(4)} -10L${x(13)} -6L${x(11)} ${y(38)}L${x(3)} ${y(41)}z`, trousersDark) },
     shin: { box: [-24, -14, 62, 64], draw: s(`M${x(-10.5)} -3Q0 -10 ${x(10.5)} -3L${x(10)} ${y(24)}H${x(-10)}z`, trousers) + f(`M${x(4)} -7L${x(10.5)} -3L${x(10)} ${y(24)}H${x(4)}z`, trousersDark) + s(`M${x(-11)} ${y(15)}H${x(11)}L${x(12)} ${y(27)}Q${x(25)} ${y(28)} ${x(25)} ${y(40)}H${x(-12)}z`, boots, 3) + l(`M${x(-11)} ${y(35)}H${x(24)}`, 1.8, '#8d8a90') },
     tool: tools[kind],
+    ...OWN_TOOLS[kind],
     ...(others[kind] ? { other: others[kind] } : {}),
   };
 };

@@ -8,6 +8,8 @@ interface Creature {
   height: number;
   /** Half of the shadow, in cells. */
   wide: number;
+  /** Leans to where it shoots, not only to where it strikes. */
+  dives?: boolean;
   pose: (pen: Pen, mood: Mood & { hit: number; wind: number; hurt: number }) => void;
 }
 
@@ -41,11 +43,16 @@ const CREATURES: Record<FoeKind, Creature> = {
       const fill = action === 'shoot' ? (k < 0.35 ? k / 0.35 : Math.exp(-(k - 0.35) * 8)) : tense * 0.4;
       const kick = action === 'shoot' && k > 0.35 ? Math.exp(-(k - 0.35) * 7) : 0;
       const breath = sin(time * 2.4) * 0.025 + fill * 0.16;
+      // The snout points where it is going to spit.
+      const up = -cos(mood.turn ?? PI / 2);
+      const tilt = up * 1.25;
+      const neck = (): void => pen.put('neck', -6 + 38 * cos(tilt) + kick * 8, 108 + 36 * sin(tilt), tilt + 0.05 + fill * 0.35 * (1 - abs(up)) - kick * 0.4 * (1 - abs(up)) + sin(time * 1.4) * 0.05);
       pen.base(-18 - kick * 16 - hurt * 22, sin(time * 2.4) * 2, hurt * 0.3);
       legs(pen, [-26, 34], 74, mood, FAR);
       legs(pen, [-38, 18], 64, mood);
+      if (up > 0.45) neck();
       pen.put('sac', -6, 122, sin(time * 1.3) * 0.03, 1, 1 + breath, 1 + breath * 0.8);
-      pen.put('neck', 32 + kick * 8, 104, 0.05 + fill * 0.35 - kick * 0.4 + sin(time * 1.4) * 0.05);
+      if (up <= 0.45) neck();
     },
   },
   drudge: {
@@ -72,7 +79,7 @@ const CREATURES: Record<FoeKind, Creature> = {
     },
   },
   angler: {
-    height: 178, wide: 0.38, pose: (pen, mood) => {
+    height: 178, wide: 0.38, dives: true, pose: (pen, mood) => {
       const { time, action, k, tense, hurt } = mood;
       const pull = action === 'shoot' ? bump(k) : 0;
       const open = pull || 0.12 + tense * 0.25 + sin(time * 1.5) * 0.06;
@@ -216,19 +223,25 @@ const eager = (mood: Mood): Mood & { hit: number; wind: number; hurt: number } =
   return { ...mood, hit: max(0, b), wind: Math.min(1, max(0, -b) * 2.9), hurt: mood.action === 'hurt' ? HURT(mood.k) : 0 };
 };
 
+const stand = (pen: Pen, { pose, dives = false }: Creature, mood: Mood): void => {
+  const all = eager(mood);
+  pen.aim(mood.turn ?? PI / 2, all.hit + (dives && mood.action === 'shoot' ? bump(mood.k) : 0));
+  pose(pen, all);
+};
+
 export const foeFigure = (kind: FoeKind): Figure => {
-  const { height, wide, pose } = CREATURES[kind];
+  const { height, wide } = CREATURES[kind];
   const puppet = new Puppet(kind, BEASTS[kind], 1.12, wide, ...(FOES[kind].size === 2 ? ([0.6, COARSE] as const) : []));
   return puppet.done(height * 0.9, height + 4, (mood) => {
     puppet.face(mood);
-    pose(puppet, eager(mood));
+    stand(puppet, CREATURES[kind], mood);
     puppet.show(mood.fall);
   });
 };
 
 /** The creature as a picture for buttons, the notebook and stories. */
 export const foePicture = (kind: FoeKind, mood: Partial<Mood> = {}): string => {
-  const { height, pose } = CREATURES[kind];
+  const { height } = CREATURES[kind];
   const side = Math.max(height * 1.06, FOES[kind].size === 2 ? 620 : 276);
-  return onPaper(BEASTS[kind](), (pen) => pose(pen, eager({ time: 1, walk: 0, stride: 0, action: 'idle', k: 0, tense: 0, ...mood })), [-side / 2, height + (side - height) * 0.5, side, side]);
+  return onPaper(BEASTS[kind](), (pen) => stand(pen, CREATURES[kind], { time: 1, walk: 0, stride: 0, action: 'idle', k: 0, tense: 0, ...mood }), [-side / 2, height + (side - height) * 0.5, side, side]);
 };

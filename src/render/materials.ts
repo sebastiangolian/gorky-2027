@@ -159,6 +159,8 @@ export interface SurfaceUniforms {
   uCrust: IUniform<number>;
   /** 0 to 1: fades out. */
   uGone: IUniform<number>;
+  /** 1 for people: they carry a light, and keep their colours where a Murk takes those of all others. */
+  uOurs: IUniform<number>;
   /** 1 in the water: nothing shows below its line. */
   uSunk: IUniform<number>;
 }

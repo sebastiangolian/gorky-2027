@@ -117,7 +117,9 @@ test('salvage is spent in the camp', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Give Long hook back' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to the chart' }).tap();
   await page.getByRole('button', { name: /^Camp/ }).tap();
-  await expect(page.getByRole('button', { name: 'Has Long hook' })).toBeDisabled();
+  // Once they have left the camp it is one of the things that Mara has.
+  await expect(page.locator('.owned')).toContainText('Long hook');
+  await expect(page.getByRole('button', { name: /Long hook/ })).toHaveCount(0);
 });
 
 test('the board gives way when a long text makes the panel higher', async ({ page }) => {

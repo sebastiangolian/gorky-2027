@@ -1,4 +1,4 @@
-import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
+import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Reward } from '../game/campaign';
 import { ATTACKS } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
@@ -428,7 +428,11 @@ export class Screens {
     const one = campaign.crew[who]!;
     const most = maxHp(campaign, who);
     const hp = healthOf(campaign, who);
-    const list = UPGRADES.filter((upgrade) => upgrade.who === who);
+    // What can be had now comes first. What they have already takes one line at the end.
+    const own = UPGRADES.filter((upgrade) => upgrade.who === who);
+    const owned = own.filter(({ id }) => one.upgrades.includes(id) && !got.includes(id));
+    const rank = (upgrade: Upgrade): number => (got.includes(upgrade.id) || isOffered(campaign, upgrade) ? 0 : 1);
+    const list = own.filter((upgrade) => !owned.includes(upgrade)).sort((a, b) => rank(a) - rank(b));
     // The mission chosen on the chart, or else the next one.
     const ahead = (this.picked === null ? undefined : missionById(this.picked)) ?? nextMission(campaign);
     this.set({ theme: 'camp' });
@@ -442,9 +446,9 @@ export class Screens {
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
-        return `<div class="card ${has && !got.includes(upgrade.id) ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
-          ${has && got.includes(upgrade.id) ? `<button type="button" class="yes giveback" data-go="undo" data-value="${upgrade.id}" aria-label="Give ${upgrade.name} back">Undo</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`}`;
-      }).join('')}</div>`, {
+        return `<div class="card">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
+          ${has ? `<button type="button" class="yes giveback" data-go="undo" data-value="${upgrade.id}" aria-label="Give ${upgrade.name} back">Undo</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="Get ${upgrade.name} for ${upgrade.cost}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${ICONS.salvage}${upgrade.cost}</button></div>`}`;
+      }).join('')}${owned.length > 0 ? `<ul class="owned" aria-label="${CREW[who].name} has">${owned.map((upgrade) => `<li title="${upgrade.text}">${upgrade.learns || upgrade.mod ? attackIcon(upgrade.learns ?? upgrade.mod![0]) : upgrade.hp ? ICONS.patch : ICONS.star}${upgrade.name}</li>`).join('')}</ul>` : ''}</div>`, {
       back: actions.back,
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind, false, got),
       treat: () => {

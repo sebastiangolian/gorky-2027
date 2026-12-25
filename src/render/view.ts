@@ -227,7 +227,7 @@ export class BattleView {
     for (const view of this.units.values()) {
       if (view.unit.side !== 'crew') continue;
       this.act(view, 'raise', 0.9);
-      this.effects.spark({ at: this.chest(view).setY(1.2), color: 0xffd27a, count: 16, size: 0.18, speed: 0.9, up: 2.2, gravity: 2, life: 1 });
+      this.effects.stars(this.chest(view).setY(0.95), 6);
       await this.wait(0.12);
     }
     await this.wait(0.8);
@@ -709,6 +709,7 @@ export class BattleView {
     figure.root.scale.set(size * (1 + squeeze * 0.8), size * (1 - squeeze), size * (1 + squeeze * 0.8));
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
+    figure.skin.own.uOurs.value = unit.side === 'crew' ? 1 : 0;
     const time = shared.uTime.value + unit.id * 1.7;
     figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall, sunk: view.sunk });
     if (unit.side === 'crew') {

@@ -15,6 +15,8 @@ export interface Mood {
   k: number;
   /** A creature about to attack is restless. */
   tense: number;
+  /** 0 to 1: looks up at the player. */
+  look?: number;
 }
 
 export interface Figure {
@@ -25,6 +27,8 @@ export interface Figure {
   /** The line around the figure. */
   ink: ShaderMaterial;
   height: number;
+  /** Above hats and masks, where a label does not cover the face. */
+  top: number;
   pose: (mood: Mood) => void;
 }
 
@@ -65,8 +69,8 @@ export class Rig {
     return joint;
   }
 
-  done(height: number, pose: (mood: Mood) => void): Figure {
-    return { root: this.root, body: this.body, skin: this.skin, ink: this.ink, height, pose };
+  done(height: number, pose: (mood: Mood) => void, top = height): Figure {
+    return { root: this.root, body: this.body, skin: this.skin, ink: this.ink, height, top, pose };
   }
 }
 

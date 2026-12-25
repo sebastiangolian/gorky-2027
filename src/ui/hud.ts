@@ -194,7 +194,7 @@ export class Hud {
         label.html = html;
       }
       label.root.classList.toggle('marked', marked === unit.id);
-      const at = stage.toScreen(view.at.clone().setY(figure.height + 0.08));
+      const at = stage.toScreen(view.at.clone().setY(figure.top + 0.06));
       placed.push({ ...at, high: news || plans || dark ? 32 : 12, label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.

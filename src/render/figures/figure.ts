@@ -1,5 +1,5 @@
-import { Group, Mesh, type ShaderMaterial, type BufferGeometry, type Object3D } from 'three';
-import { inked, inkSkin, surface, type Surface } from '../materials';
+import { Group, Mesh, type BufferGeometry, type Material, type Object3D } from 'three';
+import { inked, inkSkin, surface, type SurfaceUniforms } from '../materials';
 import { Shapes } from '../shapes';
 
 export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst';
@@ -17,19 +17,25 @@ export interface Mood {
   tense: number;
   /** 0 to 1: looks up at the player. */
   look?: number;
+  /** Which way it is turned, seen from the camera: 0 to the player, a quarter turn to the right. */
+  turn?: number;
+  /** 0 to 1: falls down. */
+  fall?: number;
 }
 
 export interface Figure {
   root: Group;
   /** Moves inside the root: breathing, leaning, recoil. */
   body: Group;
-  skin: Surface;
-  /** The line around the figure. */
-  ink: ShaderMaterial;
+  skin: Material & { own: SurfaceUniforms };
   height: number;
   /** Above hats and masks, where a label does not cover the face. */
   top: number;
   pose: (mood: Mood) => void;
+  /** Made of drawings, which always face the camera. */
+  flat?: boolean;
+  /** Frees what is not shared with others of its kind. */
+  free: () => void;
 }
 
 /** Shapes of every kind of figure, built once and shared by all figures of that kind. */
@@ -70,7 +76,7 @@ export class Rig {
   }
 
   done(height: number, pose: (mood: Mood) => void, top = height): Figure {
-    return { root: this.root, body: this.body, skin: this.skin, ink: this.ink, height, top, pose };
+    return { root: this.root, body: this.body, skin: this.skin, height, top, pose, free: () => this.ink.dispose() };
   }
 }
 

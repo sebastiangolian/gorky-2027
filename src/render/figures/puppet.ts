@@ -1,0 +1,240 @@
+import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, ShaderMaterial, SRGBColorSpace } from 'three';
+import { INK } from '../../ui/drawn';
+import { LIGHT, shared, type SurfaceUniforms } from '../materials';
+import { PITCH } from '../stage';
+import type { Figure, Mood } from './figure';
+
+/**
+ * A figure made of drawings, as in a cut-out film: an arm, a leg, a head are pictures that turn around
+ * their joints. On the screen it looks exactly as on paper. For everything that may hide it, it stands
+ * upright on the board and is as much taller as it has to be to look like that from above.
+ */
+
+/** One picture. Its joint is at 0, 0; y grows downwards, as in every SVG. */
+export interface Part {
+  /** Left, top, width, height. */
+  box: readonly [number, number, number, number];
+  draw: string;
+  /** Drawings made in another size, such as the heads of the portraits. */
+  scale?: number;
+  /** Where the joint is in the drawing, before scaling. */
+  joint?: readonly [number, number];
+}
+export type Parts = Record<string, Part>;
+
+/** Figure units for one cell of the board. */
+export const UNITS = 285;
+const STRETCH = 1 / Math.cos(PITCH);
+/** Pixels of the sheet for one unit. */
+const FINE = 1.15;
+/** How much the line around the whole figure is wider than the lines inside, on each side. */
+const CONTOUR = 4.6;
+const INNER = 1.4;
+const GAP = 4;
+const SHEET = 1024;
+
+type Spot = readonly [u0: number, v0: number, u1: number, v1: number];
+interface Sheet {
+  texture: CanvasTexture;
+  paint: Record<string, Spot>;
+  line: Record<string, Spot>;
+}
+
+/** The same drawing as one dark shape, a little larger: the line around it. */
+const shadowOf = (draw: string, scale: number): string =>
+  draw.replace(/fill="(?!none)[^"]*"/g, `fill="${INK}"`).replace(/stroke="[^"]*"/g, `stroke="${INK}"`).replace(/(fill-)?opacity="[^"]*"/g, '').replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${(Number(w) * INNER + (CONTOUR * 2) / scale).toFixed(2)}"`);
+const bolder = (draw: string): string => draw.replace(/stroke-width="([\d.]+)"/g, (_, w: string) => `stroke-width="${(Number(w) * INNER).toFixed(2)}"`);
+
+/** Puts all pictures of a figure on one sheet. */
+export const layOut = (parts: Parts): { svg: string; width: number; height: number; paint: Record<string, Spot>; line: Record<string, Spot> } => {
+  const cells = Object.entries(parts).flatMap(([name, part]) => (['line', 'paint'] as const).map((layer) => ({ name, part, layer, w: part.box[2] + 2 * GAP, h: part.box[3] + 2 * GAP })));
+  cells.sort((a, b) => b.h - a.h);
+  const wide = SHEET / FINE;
+  let [x, y, row] = [0, 0, 0];
+  const placed = cells.map((cell) => {
+    if (x + cell.w > wide) [x, y, row] = [0, y + row, 0];
+    const at = { ...cell, x, y };
+    x += cell.w;
+    row = Math.max(row, cell.h);
+    return at;
+  });
+  const high = Math.ceil(y + row);
+  const spots: Record<'line' | 'paint', Record<string, Spot>> = { line: {}, paint: {} };
+  const svg = placed.map(({ name, part, layer, x: cx, y: cy }) => {
+    const [bx, by, bw, bh] = part.box;
+    const { scale = 1, joint: [jx, jy] = [0, 0] } = part;
+    spots[layer][name] = [(cx + GAP) / wide, 1 - (cy + GAP) / high, (cx + GAP + bw) / wide, 1 - (cy + GAP + bh) / high];
+    return `<svg x="${cx + GAP}" y="${cy + GAP}" width="${bw}" height="${bh}" viewBox="${bx} ${by} ${bw} ${bh}"><g transform="scale(${scale}) translate(${-jx} ${-jy})">${layer === 'line' ? shadowOf(part.draw, scale) : bolder(part.draw)}</g></svg>`;
+  });
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${SHEET}" height="${Math.round(high * FINE)}" viewBox="0 0 ${wide} ${high}" stroke-linecap="round" stroke-linejoin="round">${svg.join('')}</svg>`,
+    width: SHEET, height: Math.round(high * FINE), ...spots,
+  };
+};
+
+const sheets = new Map<string, Sheet>();
+
+/** Drawn once for each kind and kept: everybody of that kind uses it. */
+const sheetOf = (name: string, parts: () => Parts): Sheet => {
+  const known = sheets.get(name);
+  if (known) return known;
+  const { svg, width, height, paint, line } = layOut(parts());
+  const canvas = document.createElement('canvas');
+  Object.assign(canvas, { width, height });
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.minFilter = LinearMipmapLinearFilter;
+  const picture = new Image(width, height);
+  picture.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  void picture.decode().then(() => {
+    canvas.getContext('2d')!.drawImage(picture, 0, 0, width, height);
+    texture.needsUpdate = true;
+  }, () => undefined);
+  const sheet = { texture, paint, line };
+  sheets.set(name, sheet);
+  return sheet;
+};
+
+const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
+  const own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 } };
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    uniforms: { ...shared, ...own, uSheet: { value: sheet.texture } },
+    vertexShader: /* glsl */ `
+      attribute float tint; varying vec2 vSpot; varying float vTint; varying vec3 vAt, vFoot; varying float vHigh;
+      void main() {
+        vSpot = uv; vTint = tint; vHigh = position.y * ${STRETCH.toFixed(4)};
+        vec4 foot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec2 size = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+        vFoot = foot.xyz;
+        vAt = (modelMatrix * vec4(position.x, vHigh, 0.0, 1.0)).xyz;
+        // Flat on the screen, or people near the edge would lean. Behind and in front of things as if it stood upright.
+        vec4 seen = viewMatrix * foot;
+        seen.xy += position.xy * size;
+        gl_Position = projectionMatrix * seen;
+        vec4 stands = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
+        // The last part puts it in front of the ground it stands on.
+        gl_Position.z = (stands.z / stands.w - 0.0012) * gl_Position.w;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone; varying vec2 vSpot; varying float vTint, vHigh; varying vec3 vAt, vFoot;
+      ${LIGHT}
+      void main() {
+        vec4 paint = texture2D(uSheet, vSpot);
+        if (paint.a < 0.02) discard;
+        float grain = vnoise(vAt.xy * vec2(13.0, 7.0) + vAt.z * 9.0);
+        if (uGone > 0.0 && grain < uGone * 1.05) discard;
+        // One light for the whole drawing, or its lines would drown in shadows.
+        vec3 lamps = lampLight(vFoot + vec3(0.0, 0.45, 0.0), vec3(0.0, 0.8, 0.6));
+        float bright = max(lamps.r, max(lamps.g, lamps.b));
+        float tone = 0.84 + 0.12 * smoothstep(0.06, 0.3, bright) + 0.12 * smoothstep(0.55, 1.0, bright);
+        vec3 hue = mix(vec3(0.8, 0.95, 1.08), lamps / max(bright, 0.001) * vec3(1.0, 1.12, 1.3), smoothstep(0.04, 0.5, bright));
+        vec3 color = paint.rgb * vTint * tone * mix(vec3(1.0), hue, 0.35);
+        color = mix(color, vec3(0.42, 0.62, 0.7) * 0.5, uCrust * smoothstep(0.2, 0.9, grain) * 0.45);
+        float murk = 1.0 - texture2D(uField, (vFoot.xz - uFieldAt.xy) * uFieldAt.zw).a;
+        color = mix(color, vec3(0.02, 0.02, 0.05) + color * 0.3, murk * 0.8 * exp(-max(vHigh, 0.0) * 0.5));
+        color = mix(color, uMistColor, uMist * 0.32 * exp(-max(vHigh, 0.0) * 4.0) * (1.0 - clamp(bright, 0.0, 1.0)));
+        color = mix(color, vec3(1.0, 0.95, 0.86), uHit);
+        gl_FragColor = vec4(color, paint.a);
+        #include <colorspace_fragment>
+      }`,
+  }) as ShaderMaterial & { own: SurfaceUniforms };
+  material.own = own;
+  return material;
+};
+
+const pool = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+const dark = new MeshBasicMaterial({ color: 0x04070b, transparent: true, opacity: 0.42, depthWrite: false });
+
+const QUADS = 48;
+const corners = [0, 1, 2, 2, 1, 3];
+
+export class Puppet {
+  readonly root = new Group();
+  readonly body = new Group();
+  readonly skin;
+  private readonly sheet: Sheet;
+  private readonly geometry = new BufferGeometry();
+  private readonly place = new BufferAttribute(new Float32Array(QUADS * 12), 3).setUsage(DynamicDrawUsage);
+  private readonly spot = new BufferAttribute(new Float32Array(QUADS * 8), 2).setUsage(DynamicDrawUsage);
+  private readonly tint = new BufferAttribute(new Float32Array(QUADS * 4), 1).setUsage(DynamicDrawUsage);
+  private readonly list: { name: string; x: number; y: number; cos: number; sin: number; wide: number; high: number; tint: number }[] = [];
+  private readonly parts: Parts;
+  private readonly shade = new Mesh(pool, dark);
+  /** 1 looks right, -1 looks left, and between them it turns like a sheet of paper. */
+  private side = 1;
+  private goal = 1;
+  private last = 0;
+  /** Seen from behind. */
+  back = false;
+
+  constructor(name: string, parts: () => Parts, private readonly size: number, width: number) {
+    this.parts = parts();
+    this.sheet = sheetOf(name, parts);
+    this.skin = paper(this.sheet);
+    const index = Array.from({ length: QUADS }, (_, i) => corners.map((c) => c + i * 4)).flat();
+    this.geometry.setIndex(index).setAttribute('position', this.place).setAttribute('uv', this.spot).setAttribute('tint', this.tint);
+    const mesh = new Mesh(this.geometry, this.skin);
+    mesh.frustumCulled = false;
+    // Above the marks on the ground, below arrows, blasts and sparks.
+    mesh.renderOrder = 2;
+    // The feet are a little nearer than the middle of the cell, so that the head does not cover the cell behind.
+    mesh.position.set(0, 0.02, 0.2);
+    this.shade.position.set(0, 0.03, 0.2);
+    this.shade.scale.set(width, 1, width * 0.55);
+    this.shade.renderOrder = 0;
+    this.body.add(mesh);
+    this.root.add(this.shade, this.body);
+  }
+
+  /** Decides which way the figure looks. The turn is 0 when it faces the player and grows to the right. */
+  face({ turn = 0, time }: Mood): void {
+    const across = Math.sin(turn);
+    const away = -Math.cos(turn);
+    if (Math.abs(across) > 0.25) this.goal = Math.sign(across);
+    this.back = away > (this.back ? 0.45 : 0.6);
+    const passed = Math.min(0.1, Math.abs(time - this.last));
+    this.last = time;
+    this.side = passed === 0 ? this.goal : this.side + Math.max(-passed * 11, Math.min(passed * 11, this.goal - this.side));
+  }
+
+  /** Adds a picture in front of the ones before it. Here y grows upwards, and a positive angle lifts what points forwards. */
+  put(name: string, x: number, y: number, angle = 0, tint = 1, wide = 1, high = wide): void {
+    this.list.push({ name, x, y, cos: Math.cos(angle), sin: Math.sin(angle), wide, high, tint });
+  }
+
+  /** Writes what was put into the picture. Fall is 0 to 1: how far the figure lies on its back. */
+  show(fall = 0): void {
+    const count = this.list.length;
+    const unit = this.size / UNITS;
+    const lie = fall * 1.5;
+    const [fc, fs] = [Math.cos(lie), Math.sin(lie)];
+    const side = Math.abs(this.side) < 0.12 ? 0.12 * Math.sign(this.side || 1) : this.side;
+    this.list.forEach((item, i) => {
+      const [bx, by, bw, bh] = this.parts[item.name]!.box;
+      // All lines first: one line goes around the whole figure, not around each of its parts.
+      for (const [at, spot] of [[i, this.sheet.line[item.name]!], [i + count, this.sheet.paint[item.name]!]] as const) {
+        for (let c = 0; c < 4; c++) {
+          const px = (bx + (c & 1 ? bw : 0)) * item.wide;
+          const py = -(by + (c & 2 ? bh : 0)) * item.high;
+          const x = item.x + px * item.cos - py * item.sin;
+          const y = item.y + px * item.sin + py * item.cos;
+          this.place.setXYZ(at * 4 + c, (x * fc - y * fs) * unit * side, (x * fs + y * fc) * unit, 0);
+          this.spot.setXY(at * 4 + c, spot[c & 1 ? 2 : 0], spot[c & 2 ? 3 : 1]);
+          this.tint.setX(at * 4 + c, item.tint);
+        }
+      }
+    });
+    this.geometry.setDrawRange(0, count * 12);
+    for (const data of [this.place, this.spot, this.tint]) data.needsUpdate = true;
+    this.list.length = 0;
+  }
+
+  /** Height and top in units of the drawing. */
+  done(height: number, top: number, pose: (mood: Mood) => void): Figure {
+    const up = (this.size / UNITS) * STRETCH;
+    return { root: this.root, body: this.body, skin: this.skin, height: height * up, top: top * up, pose, flat: true, free: () => this.geometry.dispose() };
+  }
+}

@@ -35,6 +35,8 @@ export interface UnitView {
   /** 0 to 1: turned to the player. */
   look: number;
   gone: number;
+  /** 0 to 1: how far it has fallen. */
+  fall: number;
   lit: boolean;
 }
 
@@ -165,7 +167,7 @@ export class BattleView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', since: 0, length: 1, hit: 0,
-      crust: 0, calm: 1, look: 0, gone: 0, lit: true,
+      crust: 0, calm: 1, look: 0, gone: 0, fall: 0, lit: true,
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -532,7 +534,7 @@ export class BattleView {
       this.animate(view, this.lastStep);
       if (drowned) root.position.y = -k * 1.6;
       else if (view.unit.side === 'crew') {
-        root.rotation.x = -k * 1.45;
+        view.fall = k;
         view.gone = Math.max(0, k - 0.6) * 2.5;
       } else view.gone = k;
       view.figure.skin.own.uGone.value = view.gone;
@@ -544,7 +546,7 @@ export class BattleView {
   private removeUnit({ figure }: UnitView): void {
     this.root.remove(figure.root);
     figure.skin.dispose();
-    figure.ink.dispose();
+    figure.free();
   }
 
   private removeProp(id: number): void {
@@ -573,7 +575,7 @@ export class BattleView {
     view.hit = Math.max(0, view.hit - dt * 5);
     view.crust += ((unit.side === 'foe' && !view.lit ? 1 : 0) - view.crust) * Math.min(1, dt * 4);
     figure.root.position.copy(view.at);
-    figure.root.rotation.y = view.turn;
+    figure.root.rotation.y = figure.flat ? front : view.turn;
     // A blow squeezes the body for a moment, as in a cartoon.
     const squeeze = this.still ? 0 : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
     const size = unit.kind === 'undertow' ? 1.08 : 1;
@@ -581,7 +583,7 @@ export class BattleView {
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look });
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);
@@ -615,12 +617,12 @@ export class BattleView {
     let best: { unit: Unit; far: number } | null = null;
     for (const view of this.units.values()) {
       const foot = this.stage.toScreen(view.at.clone());
-      const head = this.stage.toScreen(view.at.clone().setY(view.figure.height));
+      const head = this.stage.over(view.at, view.figure.height, view.figure.flat);
       const tall = Math.hypot(head.x - foot.x, head.y - foot.y);
       // Distance to the line from the feet to the head.
       const along = Math.min(1, Math.max(0, ((x - foot.x) * (head.x - foot.x) + (y - foot.y) * (head.y - foot.y)) / Math.max(1, tall * tall)));
       const far = Math.hypot(x - foot.x - (head.x - foot.x) * along, y - foot.y - (head.y - foot.y) * along);
-      if (far > tall * (view.unit.size === 2 ? 0.52 : 0.36) + 6) continue;
+      if (far > tall * (view.unit.size === 2 ? 0.52 : view.figure.flat ? 0.28 : 0.36) + 6) continue;
       if (!best || far < best.far) best = { unit: view.unit, far };
     }
     return best;
@@ -638,7 +640,7 @@ export class BattleView {
   /** The top of a figure on the screen. */
   head(id: number): { x: number; y: number } | null {
     const view = this.units.get(id);
-    return view ? this.stage.toScreen(view.at.clone().setY(view.figure.height)) : null;
+    return view ? this.stage.over(view.at, view.figure.height, view.figure.flat) : null;
   }
 
   /** The middle of a cell on the screen. */

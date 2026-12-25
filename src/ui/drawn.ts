@@ -9,14 +9,17 @@ import type { CrewKind } from '../game/kinds';
 /** The eyes shut for a moment, or the mouth open in the middle of a word. */
 export type Expression = 'still' | 'blink' | 'talk';
 
-const INK = '#17121a';
+export const INK = '#17121a';
+
+/** The shoulders, then the head in front of them. The head alone is used by the figures on the board. */
+type Bust = readonly [body: string, head: string];
 
 /** A shape with a line around it. */
-const s = (d: string, fill: string, width = 3): string => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${width}"/>`;
+export const s = (d: string, fill: string, width = 3): string => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${width}"/>`;
 /** A shape without a line: a shadow, a patch of colour. */
-const f = (d: string, fill: string, more = ''): string => `<path d="${d}" fill="${fill}" ${more}/>`;
+export const f = (d: string, fill: string, more = ''): string => `<path d="${d}" fill="${fill}" ${more}/>`;
 /** A line alone. */
-const l = (d: string, width = 2, color = INK): string => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
+export const l = (d: string, width = 2, color = INK): string => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`;
 
 interface Eye {
   x: number;
@@ -45,16 +48,17 @@ const speaks = (x: number, y: number, w: number, h: number): string =>
   + f(`M${x - w * 0.8} ${y - h * 0.26}Q${x} ${y - h * 0.62} ${x + w * 0.76} ${y - h * 0.34}L${x + w * 0.66} ${y + h * 0.02}Q${x} ${y - h * 0.18} ${x - w * 0.68} ${y + h * 0.06}z`, '#fdf8ec')
   + f(`M${x - w * 0.45} ${y + h * 0.72}Q${x} ${y + h * 0.2} ${x + w * 0.42} ${y + h * 0.66}Q${x} ${y + h * 1.05} ${x - w * 0.45} ${y + h * 0.72}z`, '#c4565a');
 
-const mara = (look: Expression): string => {
+const mara = (look: Expression): Bust => {
   const [skin, shade] = ['#dda277', '#bd7c55'];
   const [hair, coat, dark] = ['#3d251d', '#f4b92e', '#cf8d17'];
-  return [
+  return [[
     // The plait, over the shoulder that is farther from us.
     s('M60 92C46 104 44 124 52 138C44 146 44 160 54 166C50 174 54 186 62 190L74 184C76 172 72 166 68 160C74 152 72 144 66 136C70 124 72 110 74 98z', hair), l('M50 138Q60 142 68 134M52 165Q62 166 69 158M58 116Q64 120 70 114', 2),
     // The oilskin.
     s('M18 202C20 172 36 160 62 152L92 146L128 150C158 156 174 168 180 202z', coat, 3.4), f('M128 150C158 156 174 168 180 202L146 202C150 180 144 164 124 154z', dark), l('M52 202C50 188 52 176 58 168M154 202C154 192 152 182 148 174', 2.2),
     s('M80 138L78 160L98 172L122 158L118 136z', shade), f('M80 138L79 150Q98 162 119 148L118 136z', '#a1643f'),
     s('M62 152L76 142L98 172L88 190Q66 176 62 152z', coat), s('M132 150L119 142L98 172L108 192Q130 176 132 150z', coat), f('M132 150L121 146L104 176L108 192Q130 176 132 150z', dark), l('M98 172L98 202', 2.6), '<circle cx="106" cy="196" r="3.200" fill="#8a6420" stroke="#17121a" stroke-width="1.600"/>',
+  ].join(''), [
     // Head, ear and hair behind it.
     s('M62 60C56 78 56 96 64 108L80 104L78 60z', hair), s('M70 66C66 92 70 114 84 128C92 137 104 139 112 133C126 122 133 104 132 84L130 60z', skin, 3.4),
     f('M70 66C66 92 70 114 84 128C92 137 104 139 112 133C98 130 88 118 84 102C80 88 82 74 86 64z', shade), s('M72 86C62 80 58 90 62 100C65 108 72 110 76 104z', skin, 2.6), l('M66 90Q70 94 68 101', 1.6),
@@ -68,15 +72,16 @@ const mara = (look: Expression): string => {
     l('M124 74L127 83', 1.8, '#f2cfae'),
     s('M58 62C56 40 74 24 100 23C126 22 142 34 141 54C124 46 84 48 58 62z', '#27435a', 3.4), f('M100 23C126 22 142 34 141 54L126 49C128 38 118 28 100 23z', '#1b3144'), s('M60 64C84 48 124 46 142 56L141 65C122 56 86 58 62 73z', '#1b3144', 3),
     s('M104 60C124 56 142 60 152 72C136 70 120 70 104 71z', '#101c27', 3), s('M96 35Q104 29 111 36Q111 47 103 51Q96 46 96 35z', '#dba63c', 2.4), '<circle cx="103.500" cy="40.500" r="3.200" fill="#fff0c4" stroke="#17121a" stroke-width="1.600"/>',
-  ].join('');
+  ].join('')];
 };
 
-const rook = (look: Expression): string => {
+const rook = (look: Expression): Bust => {
   const [skin, shade] = ['#8a5638', '#673b25'];
   const [beard, suit, dark] = ['#201613', '#33a0a6', '#1f747b'];
-  return [
+  return [[
     s('M4 202C6 172 26 158 60 150L140 150C172 156 190 172 194 202z', suit, 3.4), f('M140 150C172 156 190 172 194 202L160 202C162 178 154 162 132 152z', dark), l('M40 202C38 190 40 178 46 170M164 202C164 192 162 184 158 176', 2.2),
     s('M70 122L66 158Q100 180 136 156L132 120z', shade), s('M54 152L70 146Q86 172 100 178L92 198Q62 182 54 152z', suit), s('M146 152L132 146Q116 170 100 178L108 198Q140 182 146 152z', suit), f('M146 152L135 150Q120 172 104 180L108 198Q140 182 146 152z', dark), l('M100 178V202', 2.6),
+  ].join(''), [
     s('M62 56C56 84 60 112 76 128L128 128C142 112 146 84 140 56z', skin, 3.4), f('M62 56C56 84 60 112 76 128L92 128C80 112 76 84 82 58z', shade),
     s('M62 84C50 78 46 90 50 102C54 111 62 112 67 106z', skin, 2.8), l('M55 90Q60 94 58 102', 1.7),
     // The beard is one heavy shape with a clear edge.
@@ -89,18 +94,19 @@ const rook = (look: Expression): string => {
     // The mask, pushed up, and its strap.
     s('M60 66C82 56 120 56 142 64L141 74C120 66 84 66 60 77z', '#5b4631', 2.8), s('M60 60C54 30 74 10 104 10C134 10 150 28 144 58C120 48 86 48 60 60z', '#5d6a73', 3.6), f('M104 10C134 10 150 28 144 58L128 53C134 34 124 18 104 10z', '#434e56'),
     s('M78 26C94 19 116 19 131 25L129 42C114 36 94 37 80 43z', '#14262b', 2.8), f('M84 28Q98 22 110 23L98 38Q90 38 84 40z', '#4f8089'), '<circle cx="66" cy="54" r="4" fill="#c9973f" stroke="#17121a" stroke-width="2"/><circle cx="138" cy="51" r="4" fill="#c9973f" stroke="#17121a" stroke-width="2"/>',
-  ].join('');
+  ].join('')];
 };
 
-const juno = (look: Expression): string => {
+const juno = (look: Expression): Bust => {
   const [skin, shade] = ['#f6c9a6', '#dc9b78'];
   const [hair, light, suit, dark] = ['#b23a1c', '#dc6231', '#e8632f', '#b0431c'];
-  return [
+  return [[
     s('M30 202C32 180 44 170 66 164L132 164C154 170 166 180 170 202z', suit, 3.4), f('M132 164C154 170 166 180 170 202L142 202C144 186 138 174 122 166z', dark), l('M58 202Q56 190 62 180M146 202Q146 192 142 184', 2),
     s('M84 128L84 156L116 156L114 126z', shade),
     // The collar of the diving suit.
     s('M54 160C54 146 76 140 100 140C124 140 146 146 146 160C146 176 124 184 100 184C76 184 54 176 54 160z', '#d9a43e', 3.4), f('M54 160C54 176 76 184 100 184C124 184 146 176 146 160C142 170 122 174 100 174C78 174 58 170 54 160z', '#a87420'), s('M68 157C70 149 84 146 100 146C116 146 130 149 132 157C128 164 114 167 100 167C86 167 72 164 68 157z', '#4a2a1c', 2.4), s('M88 132L86 156Q100 164 114 155L112 130z', shade, 2.4),
     ...[[62, 168], [82, 178], [118, 178], [138, 168]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.400" fill="#f3d27a" stroke="#17121a" stroke-width="1.800"/>`),
+  ].join(''), [
     s('M60 64C50 80 52 102 62 114L78 108L78 60z', hair), s('M68 66C64 90 68 112 84 126C94 135 106 135 114 127C128 114 133 98 131 78L128 58z', skin, 3.4), f('M68 66C64 90 68 112 84 126C94 135 106 135 114 127C100 126 88 114 83 100C79 88 80 74 84 64z', shade),
     s('M70 88C60 82 56 92 60 101C63 109 70 110 74 104z', skin, 2.6), l('M64 92Q68 96 66 102', 1.5),
     eye({ x: 94, y: 90, size: 1.08, iris: '#2f86b0', skin, lid: 0.1 }, look), eye({ x: 121, y: 89, size: 0.92, iris: '#2f86b0', skin, lid: 0.1 }, look),
@@ -111,14 +117,15 @@ const juno = (look: Expression): string => {
     look === 'talk' ? speaks(108, 117, 11, 8) : l('M95 114Q107 122 121 112', 2.6) + l('M121 109Q124 111 122 115M103 124Q108 126 112 123', 1.5),
     // Short hair that has been under water too often.
     s('M58 80C48 56 58 32 80 26C78 18 90 12 98 18C108 8 124 12 124 22C138 24 146 40 138 54C142 60 138 70 131 74C130 64 126 58 120 54C116 62 106 66 96 62C92 70 84 72 78 68C76 76 72 80 70 88C64 88 60 84 58 80z', hair, 3.4), f('M80 26C78 18 90 12 98 18C108 8 124 12 124 22C110 20 96 26 84 40C78 48 70 50 64 60C62 44 68 32 80 26z', light), l('M96 62Q104 50 102 38M78 68Q80 54 88 46M120 54Q124 44 120 34', 2),
-  ].join('');
+  ].join('')];
 };
 
-const hessel = (look: Expression): string => {
+const hessel = (look: Expression): Bust => {
   const [skin, shade] = ['#e3b390', '#bf835f'];
   const [beard, grey, coat, dark] = ['#f1eee4', '#c3c4c6', '#4463a8', '#2b4176'];
-  return [
+  return [[
     s('M14 202C16 172 34 160 62 152L136 152C166 160 182 172 186 202z', coat, 3.4), f('M136 152C166 160 182 172 186 202L152 202C156 180 148 164 128 154z', dark), s('M52 158L74 146L92 180L78 202L62 202Q50 180 52 158z', dark, 2.8), s('M148 158L126 146L110 180L122 202L138 202Q150 180 148 158z', dark, 2.8),
+  ].join(''), [
     s('M64 62C58 88 62 112 78 126L126 126C138 110 142 88 138 62z', skin, 3.4), f('M64 62C58 88 62 112 78 126L92 126C80 110 78 88 84 64z', shade), s('M54 66C50 84 54 100 62 112L74 104L72 64z', grey, 2.8), s('M66 88C55 82 51 93 55 104C58 112 66 113 71 107z', skin, 2.6), l('M60 94Q64 98 62 105', 1.6),
     // Lines of forty years of looking out to sea.
     l('M80 92Q76 94 75 98M81 97Q78 100 78 103M136 91Q138 93 138 96', 1.4, shade), l('M88 74Q104 70 122 73', 1.3, shade),
@@ -131,16 +138,17 @@ const hessel = (look: Expression): string => {
     s('M78 82Q88 70 107 80Q104 86 97 84Q88 81 80 87Q76 86 78 82z', beard, 2.2), s('M112 80Q124 70 137 78Q138 83 133 84Q124 79 115 85Q111 84 112 80z', beard, 2.2),
     // A knitted cap.
     s('M56 66C50 34 74 16 102 16C130 16 148 34 144 62C116 50 82 52 56 66z', '#5f7796', 3.4), f('M102 16C130 16 148 34 144 62L128 57C132 40 122 24 102 16z', '#465b78'), l('M76 24Q70 38 72 52M94 17Q90 32 91 48M112 17Q114 32 112 48M130 25Q134 38 131 51', 1.8, '#2f3f57'), s('M54 64C80 48 120 46 146 60L146 73C120 60 82 62 56 78z', '#465b78', 3), l('M70 58L71 69M86 53L87 64M102 51L102 62M118 52L117 63M133 56L132 67', 1.6, '#2f3f57'),
-  ].join('');
+  ].join('')];
 };
 
-const edda = (look: Expression): string => {
+const edda = (look: Expression): Bust => {
   const [skin, shade] = ['#eab895', '#cb8a66'];
   const [hair, grey, coat, dark] = ['#c9c4be', '#98938f', '#469a60', '#2c6b41'];
-  return [
+  return [[
     s('M10 202C12 174 30 162 58 154L140 154C170 162 188 174 192 202z', coat, 3.4), f('M140 154C170 162 188 174 192 202L158 202C162 182 152 166 132 156z', dark), l('M36 202Q34 188 42 178M168 202Q168 190 162 182', 2.2),
     s('M80 132L78 162Q100 178 122 160L120 130z', shade), s('M72 152L100 182L128 150L136 162L120 202L80 202L64 164z', '#f3ead4', 3), f('M100 182L128 150L136 162L120 202L104 202z', '#d3c5a4'), l('M100 182V202', 2.2),
     s('M58 154L72 148L82 202L60 202Q52 176 58 154z', coat, 2.8), s('M142 154L128 148L118 202L142 202Q150 176 142 154z', dark, 2.8),
+  ].join(''), [
     s('M84 22C78 8 94 0 106 4C120 4 126 16 118 26z', hair, 3.2), l('M92 14Q102 8 112 14M94 21Q102 15 112 20', 1.8, grey), s('M82 24Q101 16 122 25L120 33Q101 26 84 32z', '#c4553f', 2.6),
     s('M56 70C50 92 58 114 74 124L82 60z', hair, 3), s('M64 68C56 94 62 118 80 132C92 142 112 142 122 132C138 118 142 96 136 70L128 54L74 54z', skin, 3.4), f('M64 68C56 94 62 118 80 132C92 142 112 142 122 132C104 134 88 124 80 106C74 92 76 76 82 62z', shade),
     s('M64 90C53 84 49 95 53 105C57 113 64 113 69 107z', skin, 2.6), l('M58 96Q62 100 60 106', 1.6), '<circle cx="59" cy="113" r="3" fill="#dba63c" stroke="#17121a" stroke-width="1.600"/>',
@@ -153,14 +161,15 @@ const edda = (look: Expression): string => {
     s('M60 78C54 50 72 28 100 28C128 28 146 48 140 76C136 62 126 54 112 52C100 66 76 68 60 78z', hair, 3.4), f('M112 52C126 54 136 62 140 76C146 48 128 28 100 28C116 34 122 44 112 52z', grey), l('M72 66Q80 46 98 38M88 62Q96 50 108 44M128 58Q124 46 116 40', 1.8, grey),
     // A pencil, for whoever owes something.
     s('M44 84L84 70L86 75L46 89L40 89z', '#e8a33a', 2.2), f('M44 84L46 89L40 89z', INK),
-  ].join('');
+  ].join('')];
 };
 
-const tam = (look: Expression): string => {
+const tam = (look: Expression): Bust => {
   const [skin, shade] = ['#f8cfae', '#dfa27e'];
   const [hair, light] = ['#d9a23c', '#f3c869'];
-  return [
+  return [[
     s('M40 202C42 182 54 172 74 166L126 166C146 172 156 182 160 202z', '#efe7d4', 3.4), f('M44 186Q100 174 156 186L159 196Q100 184 41 196zM66 169Q100 160 134 169L142 174Q100 166 58 174z', '#3f69a3'), f('M126 166C146 172 156 182 160 202L138 202C140 188 134 176 118 167z', '#17121a', 'opacity=".22"'), s('M82 140L80 166Q100 178 120 165L118 138z', shade, 2.8),
+  ].join(''), [
     s('M50 74C46 92 50 106 60 114L74 104L70 66z', hair), s('M64 72C60 98 66 120 84 134C94 141 108 141 118 133C132 121 138 102 134 78L128 60L70 60z', skin, 3.4), f('M64 72C60 98 66 120 84 134C94 141 108 141 118 133C102 134 88 122 82 106C77 94 77 80 82 66z', shade),
     s('M65 96C52 88 46 101 51 112C55 120 64 120 69 113z', skin, 2.8), l('M57 102Q61 106 59 113', 1.6),
     eye({ x: 93, y: 98, size: 1.2, iris: '#4f8f58', skin, lid: 0 }, look), eye({ x: 122, y: 97, size: 1.02, iris: '#4f8f58', skin, lid: 0 }, look),
@@ -170,10 +179,12 @@ const tam = (look: Expression): string => {
     s('M52 84C48 70 56 58 68 58L88 60C86 72 78 80 72 82C70 90 64 96 58 96C54 94 52 90 52 84z', hair, 2.8), f('M52 84C48 70 56 58 68 58C62 66 60 76 58 88z', light), s('M112 60C122 58 136 62 139 74C140 82 137 88 133 90C131 80 122 76 112 72z', hair, 2.8),
     // His father's cap. He will grow into it.
     s('M42 62C32 34 60 12 98 10C138 8 164 28 154 54C120 40 78 44 42 62z', '#2c4a66', 3.6), f('M98 10C138 8 164 28 154 54L136 49C144 32 128 16 98 10z', '#1d3349'), s('M42 62C78 42 122 40 154 54L152 66C120 54 80 58 46 74z', '#1d3349', 3), s('M96 62C122 56 148 62 164 78C140 74 118 74 98 76z', '#101c27', 3), s('M92 24Q102 17 111 25Q111 39 101 44Q92 38 92 24z', '#dba63c', 2.4), '<circle cx="101.500" cy="31" r="3.600" fill="#fff0c4" stroke="#17121a" stroke-width="1.600"/>',
-  ].join('');
+  ].join('')];
 };
 
-const PEOPLE: Record<CrewKind, (look: Expression) => string> = { mara, rook, juno, hessel, edda, tam };
+const PEOPLE: Record<CrewKind, (look: Expression) => Bust> = { mara, rook, juno, hessel, edda, tam };
+
+export const headOf = (kind: CrewKind, look: Expression): string => PEOPLE[kind](look)[1];
 
 const made = new Map<string, string>();
 /** The drawing as the address of a picture. Close shows only the face, for small places. */
@@ -181,7 +192,7 @@ export const drawn = (kind: CrewKind, look: Expression = 'still', close = false)
   const key = `${kind}-${look}-${close}`;
   let url = made.get(key);
   if (!url) {
-    url = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${close ? '28 14 144 144' : '0 0 200 200'}" stroke-linecap="round" stroke-linejoin="round">${PEOPLE[kind](look)}</svg>`)}`;
+    url = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${close ? '28 14 144 144' : '0 0 200 200'}" stroke-linecap="round" stroke-linejoin="round">${PEOPLE[kind](look).join('')}</svg>`)}`;
     made.set(key, url);
   }
   return url;

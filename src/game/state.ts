@@ -92,7 +92,7 @@ export type Event =
   | { t: 'hurt'; id: number; amount: number; hp: number; dark: boolean }
   | { t: 'heal'; id: number; amount: number; hp: number }
   | { t: 'push'; id: number; to: Cell; drag: boolean }
-  | { t: 'bump'; id: number; dir: Dir }
+  | { t: 'bump'; id: number; dir: Dir; /** Whom it was knocked into. */ into?: number }
   | { t: 'splash'; id: number; at: Cell }
   | { t: 'die'; id: number; drowned: boolean }
   | { t: 'boom'; at: Cell }

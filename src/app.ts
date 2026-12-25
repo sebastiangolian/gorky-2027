@@ -2,7 +2,6 @@ import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
 import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
-import { floodRow } from './game/battle';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { wardOf } from './game/board';
@@ -21,7 +20,7 @@ import { BattleView } from './render/view';
 import { Awake } from './awake';
 import { share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Settings } from './store';
-import { Screens, type Moving } from './ui/screens';
+import { Screens, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -303,7 +302,7 @@ export class App {
       onEnd: (after) => {
         this.audio.play('lost');
         const turns = after.turn - 1;
-        this.screens.watched(turns, best, wereThere(after), {
+        this.screens.watched(turns, best, wereThere(after), this.play?.fates ?? [], {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
         });
@@ -358,14 +357,15 @@ export class App {
         if (reward) this.won(mission, reward, first, after.fallen);
         else {
           const ward = wardOf(after);
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
+          const fates = this.play?.fates ?? [];
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : fates.at(-1)?.sea ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
         }
       },
     });
   }
 
   private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
-    // Nobody counts salvage at the end of the story.
+    // Nobody needs to rest at the end of the story.
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
     this.screens.won(mission, reward, rest, fallen, { go: () => {
       // Side missions can be left for after the end. They lead back to the chart.
@@ -379,14 +379,15 @@ export class App {
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */
-  private revival(): (() => void) | undefined {
+  private revival(): Chance | undefined {
     const { play } = this;
-    if (!play?.canRevive) return undefined;
-    return () => {
+    const chances = play?.chances;
+    if (!play || !chances) return undefined;
+    return { ...chances, to: (turn) => {
       this.screens.close();
-      play.revive();
+      play.revive(turn);
       this.audio.place(mood(play.battle, play.theme));
-    };
+    } };
   }
 
   /** Holds out in a random place for as long as possible, with everybody rested. */
@@ -412,7 +413,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, best, wereThere(after), { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
+        this.screens.watched(after.turn - 1, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
       },
     });
   }

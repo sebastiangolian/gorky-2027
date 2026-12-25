@@ -153,7 +153,7 @@ class Turn {
       if (kind === 'wall' || kind === 'rubble' || other || prop) {
         // Dragged things stop next to whoever drags them. That is not a collision.
         if (drag && other) return;
-        this.say({ t: 'bump', id: unit.id, dir });
+        this.say({ t: 'bump', id: unit.id, dir, ...(other ? { into: other.id } : {}) });
         this.hurt(unit, 1, true);
         if (other) this.hurt(other, 1, true);
         // Something to guard takes no harm from it: it makes a good anvil.
@@ -493,13 +493,16 @@ export const floodRow = (b: Battle): number | null => {
   return null;
 };
 
+/** How much more health creatures have on Grim, and how much harder they hit. */
+export const GRIM = { hp: 1, boss: 4, damage: 1 } as const;
+
 export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
   const info = FOES[kind];
   // The longer the watch, the thicker the crust and the harder the blow.
   const late = b.goal.kind === 'watch' ? Math.floor(b.turn / 4) : 0;
-  const hp = info.hp + (b.grim ? (info.boss ? 4 : 1) : 0) + late;
+  const hp = info.hp + (b.grim ? (info.boss ? GRIM.boss : GRIM.hp) : 0) + late;
   const mods: Unit['mods'] = {};
-  const harder = Math.max(0, late - 1) + (b.grim ? 1 : 0);
+  const harder = Math.max(0, late - 1) + (b.grim ? GRIM.damage : 0);
   if (harder > 0) for (const id of info.attacks) mods[id] = { damage: ATTACKS[id].damage + harder };
   return {
     id: b.nextId++, side: 'foe', kind, x, y, size: info.size ?? 1, hp, maxHp: hp, move: info.move, attacks: [...info.attacks],

@@ -121,7 +121,7 @@ svg { width: 24px; height: 24px; flex: none; }
 
 /* A phone on its side: the board on the left, orders on the right. */
 @media (orientation: landscape) and (max-height: 620px) {
-  .top { right: 330px; }
+  .top { padding-right: 340px; }
   .panel { left: auto; top: 0; width: 330px; justify-content: flex-end; background: linear-gradient(to left, rgb(5 14 19 / 94%) 85%, transparent); padding-left: 18px; }
   .hint { flex: 1; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; }
   .hint p { flex: 1 0 60%; }

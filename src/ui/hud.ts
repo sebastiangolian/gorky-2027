@@ -223,8 +223,8 @@ export class Hud {
       label.root.classList.toggle('marked', marked === unit.id);
       const foot = feet.find((one) => one.view === view)!;
       const column = feet.filter((one) => one.view !== view && Math.abs(one.x - foot.x) < cell * 0.45);
-      // Somebody with a creature right behind them carries the label under the feet, or it would lie on the creature.
-      const under = unit.side === 'crew' && column.some((one) => one.view.unit.side === 'foe' && foot.y - one.y > 0 && foot.y - one.y < cell * 1.4) && !column.some((one) => one.y > foot.y && one.y - foot.y < cell * 2.2);
+      // Somebody with a creature or a friend right behind them carries the label under the feet, or it would lie on the one behind.
+      const under = unit.side === 'crew' && column.some((one) => foot.y - one.y > 0 && foot.y - one.y < cell * 1.4) && !column.some((one) => one.y > foot.y && one.y - foot.y < cell * 2.2);
       label.root.classList.toggle('under', under);
       if (under) {
         below.push({ x: foot.x, y: foot.y + cell * 0.3, label });

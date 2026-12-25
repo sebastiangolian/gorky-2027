@@ -791,4 +791,30 @@ test('after a quiet turn of the watch one of three things can be chosen, also af
   await settled(page);
   await expect(page.locator('.screens.open')).toHaveCount(0);
   expect(await page.evaluate(() => [window.app.play!.battle.gifts?.length, window.app.play!.battle.taken?.length, window.app.play!.battle.turn])).toEqual([0, 1, 6]);
+  // Nothing was done in this turn, so the clock goes to the one before: here the first, as this test jumped from there.
+  await page.evaluate(() => window.app.play!.rewind());
+  expect(await page.evaluate(() => [window.app.play!.battle.turn, window.app.play!.chances])).toEqual([1, null]);
+});
+
+test('a turn can still be taken back to its start after the page was closed in the middle of it', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const starts = await page.evaluate(async () => {
+    const play = window.app.play!;
+    await play.send({ do: 'end' });
+    const start = JSON.stringify(play.battle);
+    const unit = play.battle.units.find(({ side }) => side === 'crew')!;
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (play.battle.units.find(({ id }) => id === unit.id)!.moved === false) await play.send({ do: 'move', id: unit.id, to: { x: unit.x + x, y: unit.y + y } });
+    return { start, now: JSON.stringify(play.battle) };
+  });
+  expect(starts.now).not.toBe(starts.start);
+  await page.reload();
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(starts.now);
+  await page.evaluate(() => window.app.play!.rewind());
+  expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(starts.start);
 });

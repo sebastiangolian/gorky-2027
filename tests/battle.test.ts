@@ -298,6 +298,23 @@ describe('when nobody is left to stop the crew', () => {
     // Time is what counts here.
     expect(last(['Ms.....', '.......'], { kind: 'survive', turns: 5 }).battle.result).toBe('playing');
   });
+
+  it('also when somebody was thrown onto spikes, which can be left', () => {
+    const thrown = (goal: Goal) => {
+      const b = scene(['Ms....$', '......E'], { goal });
+      b.terrain[0] = 'spikes';
+      find(b, 'shuck').hp = 1;
+      return run(b, { do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: 1, y: 0 } }).battle;
+    };
+    expect(thrown({ kind: 'exit' }).result).toBe('won');
+    expect(thrown({ kind: 'clear' })).toMatchObject({ result: 'won', crates: 1 });
+  });
+
+  it('chests are opened in the morning too, if nobody is left', () => {
+    const morning = (map: string[]) => run({ ...scene(map, { goal: { kind: 'survive', turns: 1 } }) }, { do: 'end' }).battle;
+    expect(morning(['M....$', '......'])).toMatchObject({ result: 'won', crates: 1 });
+    expect(morning(['M....$', '.....s'])).toMatchObject({ result: 'won', crates: 0 });
+  });
 });
 
 describe('a work lamp', () => {

@@ -19,17 +19,20 @@ import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
 import { Awake } from './awake';
 import { share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Settings } from './store';
+import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { Screens, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 
+type Kept = Pick<Interrupted, 'rewinds' | 'turns'>;
+
 interface Fight {
   kind: BattleKind;
   /** A mission, the date of a watch of the day, or null for any other watch. */
   mission: string | null;
-  rewinds: number | undefined;
+  /** What is left of a battle that was begun before. */
+  kept: Kept | undefined;
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -258,7 +261,7 @@ export class App {
     const notes = (): void => this.screens.notes(this.campaign!, { back: () => this.left() }, this.feats);
     this.screens.left(this.campaign!, this.feats.length, { chart: () => this.chart(), side: () => this.chart(), notes, grim: () => this.level(() => this.left(), () => {
       // The same nights again, from the first one that is still to be won there.
-      if (this.campaign!.difficulty === 'grim') this.screens.point((STORY.find(({ id }) => !this.campaign!.grim?.includes(id)) ?? STORY[0]!).id);
+      if (this.campaign!.difficulty === 'grim') this.screens.point(([...STORY, ...ALL_MISSIONS].find(({ id }) => !this.campaign!.grim.includes(id)) ?? STORY[0]!).id);
       this.chart();
     }), watch: () => this.watches(), back: () => this.title() });
   }
@@ -315,10 +318,10 @@ export class App {
     this.play?.begin();
   }
 
-  private enterDaily(day: string, theme: Theme, battle: Battle, rewinds: number = REWINDS.steady): void {
+  private enterDaily(day: string, theme: Theme, battle: Battle, kept: Kept = { rewinds: REWINDS.steady }): void {
     let best = false;
     this.fight(battle, { theme, goalText: 'Hold as long as you can' }, {
-      kind: 'daily', mission: day, rewinds, again: () => this.startDaily(day),
+      kind: 'daily', mission: day, kept, again: () => this.startDaily(day),
       onDecided: (after) => {
         best = this.daily?.day !== day || after.turn - 1 > this.daily.best;
         this.daily = keepDaily(this.daily, day, after.turn - 1);
@@ -363,11 +366,11 @@ export class App {
     if (begin) this.play?.begin();
   }
 
-  private enter(mission: Mission, battle: Battle, rewinds?: number): void {
+  private enter(mission: Mission, battle: Battle, kept?: Kept): void {
     let reward: Reward | null = null;
     const first = this.campaign!.stars[mission.id] === undefined;
     this.fight(battle, mission, {
-      kind: 'mission', mission: mission.id, rewinds, again: () => this.start(mission),
+      kind: 'mission', mission: mission.id, kept, again: () => this.start(mission),
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || mission === STORY.at(-1)) this.stage.dawn = true;
@@ -431,10 +434,10 @@ export class App {
     this.play?.begin();
   }
 
-  private enterWatch(theme: Theme, battle: Battle, rewinds?: number): void {
+  private enterWatch(theme: Theme, battle: Battle, kept?: Kept): void {
     let best = false;
     this.fight(battle, { theme, goalText: 'Hold as long as you can' }, {
-      kind: 'watch', mission: null, rewinds, again: () => this.watch(),
+      kind: 'watch', mission: null, kept, again: () => this.watch(),
       onDecided: (after) => {
         best = after.turn - 1 > this.campaign!.watch;
         if (best) this.keep({ ...this.campaign!, watch: after.turn - 1 });
@@ -452,9 +455,9 @@ export class App {
     if (!kept) return false;
     const mission = kind !== 'mission' || kept.mission === null ? undefined : missionById(kept.mission);
     try {
-      if (kind === 'mission' && mission) this.enter(mission, kept.battle, kept.rewinds);
-      else if (kind === 'watch' && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept.rewinds);
-      else if (kind === 'daily' && kept.theme in PALETTES) this.enterDaily(kept.mission!, kept.theme as Theme, kept.battle, kept.rewinds);
+      if (kind === 'mission' && mission) this.enter(mission, kept.battle, kept);
+      else if (kind === 'watch' && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept);
+      else if (kind === 'daily' && kept.theme in PALETTES) this.enterDaily(kept.mission!, kept.theme as Theme, kept.battle, kept);
       else return false;
       this.play?.begin();
       return true;
@@ -464,7 +467,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.clear();
     this.paused = false;
@@ -472,9 +475,9 @@ export class App {
     this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
     const tally = newTally(battle);
-    const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
+    const keep = (now: Battle, left: number, starts: readonly Battle[]): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
     this.play = new Play(this.stage, this.root, {
-      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, sound: this.noise, tips: place.tips,
+      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
       onPlayed: (before, command, events, after) => {
         const fresh = feats(tally, before, command, events, after).filter((id) => !this.feats.includes(id));
         if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
@@ -486,8 +489,8 @@ export class App {
         this.audio.play('buy');
         take(gift);
       } }),
-      onChange: (now, left) => {
-        keep(now, left);
+      onChange: (now, left, starts) => {
+        keep(now, left, starts);
         this.keep();
       },
     });

@@ -61,7 +61,7 @@ export interface Member {
 export interface Campaign {
   difficulty: Difficulty;
   /** Missions that were won on Grim. Their stars look different. */
-  grim?: string[];
+  grim: string[];
   salvage: number;
   /** Stars for every finished mission: 1 for the goal, 1 if nobody fell, 1 for all crates or for being quick. */
   stars: Record<string, number>;
@@ -78,17 +78,22 @@ const CALM_HP = 3;
 /** Somebody new, in full health. */
 const member = (kind: CrewKind, difficulty: Difficulty): Member => ({ hp: CREW[kind].hp + (difficulty === 'calm' ? CALM_HP : 0), upgrades: [] });
 
-export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara', difficulty), rook: member('rook', difficulty) }, watch: 0, met: [], learned: [] });
+export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara', difficulty), rook: member('rook', difficulty) }, grim: [], watch: 0, met: [], learned: [] });
 
 export const upgradesOf = (campaign: Campaign, kind: CrewKind): Upgrade[] => UPGRADES.filter(({ id }) => campaign.crew[kind]?.upgrades.includes(id));
 
 export const maxHp = (campaign: Campaign, kind: CrewKind): number =>
   CREW[kind].hp + (campaign.difficulty === 'calm' ? CALM_HP : 0) + upgradesOf(campaign, kind).reduce((sum, { hp = 0 }) => sum + hp, 0);
 
+/** On Calm everybody is always well. What is written down is what they have on any other level. */
+export const healthOf = (campaign: Campaign, kind: CrewKind): number => {
+  const most = maxHp(campaign, kind);
+  return campaign.difficulty === 'calm' ? most : Math.min(most, campaign.crew[kind]?.hp ?? most);
+};
+
 export const fighter = (campaign: Campaign, kind: CrewKind): Fighter => {
   const base = recruit(kind);
-  const most = maxHp(campaign, kind);
-  const one: Fighter = { ...base, maxHp: most, hp: Math.min(most, campaign.crew[kind]?.hp ?? most) };
+  const one: Fighter = { ...base, maxHp: maxHp(campaign, kind), hp: healthOf(campaign, kind) };
   for (const { move = 0, learns, mod } of upgradesOf(campaign, kind)) {
     one.move += move;
     if (learns) one.attacks.push(learns);
@@ -135,11 +140,11 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     ['chests', first ? battle.salvage : 0],
     ['stars', Math.max(0, stars - Math.max(1, before))],
     ['great creature', first && goal.kind === 'hunt' && FOES[goal.foe].boss ? 2 : 0],
-    ['Grim', battle.grim && !campaign.grim?.includes(mission.id) ? 2 : 0],
+    ['Grim', battle.grim && !campaign.grim.includes(mission.id) ? 2 : 0],
   ] as const).filter(([, amount]) => amount > 0);
   const salvage = parts.reduce((sum, [, amount]) => sum + amount, 0);
   after.stars[mission.id] = Math.max(before, stars);
-  if (battle.grim && !after.grim?.includes(mission.id)) after.grim = [...(after.grim ?? []), mission.id];
+  if (battle.grim && !after.grim.includes(mission.id)) after.grim.push(mission.id);
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
@@ -188,8 +193,7 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
   const after = { ...structuredClone(campaign), difficulty };
   for (const kind of CREW_KINDS) {
     const one = after.crew[kind];
-    // On Calm everybody is always well.
-    if (one) one.hp = difficulty === 'calm' ? maxHp(after, kind) : Math.min(one.hp, maxHp(after, kind));
+    if (one) one.hp = Math.min(one.hp, maxHp(after, kind));
   }
   return after;
 };
@@ -197,7 +201,7 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
 export const TREAT_COST = 1;
 export const treat = (campaign: Campaign, kind: CrewKind): Campaign => {
   const one = campaign.crew[kind];
-  if (!one || campaign.salvage < TREAT_COST || one.hp >= maxHp(campaign, kind)) return campaign;
+  if (!one || campaign.salvage < TREAT_COST || healthOf(campaign, kind) >= maxHp(campaign, kind)) return campaign;
   const after = structuredClone(campaign);
   after.salvage -= TREAT_COST;
   after.crew[kind]!.hp = maxHp(campaign, kind);
@@ -207,4 +211,4 @@ export const treat = (campaign: Campaign, kind: CrewKind): Campaign => {
 /** Is there anything worth doing in the camp? */
 export const canSpend = (campaign: Campaign): boolean =>
   UPGRADES.some((upgrade) => isOffered(campaign, upgrade) && upgrade.cost <= campaign.salvage) ||
-  (campaign.salvage >= TREAT_COST && CREW_KINDS.some((kind) => campaign.crew[kind] && campaign.crew[kind]!.hp < maxHp(campaign, kind)));
+  (campaign.salvage >= TREAT_COST && CREW_KINDS.some((kind) => campaign.crew[kind] && healthOf(campaign, kind) < maxHp(campaign, kind)));

@@ -35,8 +35,9 @@ export const readCampaign = (value: unknown): Campaign | null => {
     };
   }
   if (!crew.mara || !crew.rook) return null;
+  // The level could not be changed before the missions won on Grim were written down: there every star was won on it.
   const stars = Object.fromEntries(Object.entries(value.stars).filter((entry): entry is [string, number] => count(entry[1]) && entry[1] <= 3));
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, ...(Array.isArray(value.grim) ? { grim: value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) } : {}), watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [] };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [] };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = localStorage): Saved => {
@@ -75,6 +76,8 @@ export interface Interrupted {
   theme: string;
   battle: Battle;
   rewinds: number;
+  /** The starts of the last turns, to go back to. Older versions did not keep them. */
+  turns?: readonly Battle[] | undefined;
 }
 
 /** Kept side by side: starting one must not throw away the others. */
@@ -100,9 +103,10 @@ export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> =
   try {
     const value: unknown = JSON.parse(storage.getItem(BATTLE_KEYS[kind]) ?? 'null');
     if (!isRecord(value) || value.version !== BATTLE_VERSION || !isRecord(value.battle) || !count(value.rewinds)) return null;
-    const { battle } = value as unknown as Interrupted;
-    const whole = battle.result === 'playing' && battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length && battle.units.some((unit) => unit.side === 'crew');
-    return whole ? (value as unknown as Interrupted) : null;
+    const { battle, turns } = value as unknown as Interrupted;
+    const isWhole = (battle: Battle): boolean => battle.result === 'playing' && battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length && battle.units.some((unit) => unit.side === 'crew');
+    if (!isWhole(battle)) return null;
+    return { ...(value as unknown as Interrupted), turns: Array.isArray(turns) && turns.every(isWhole) ? turns : undefined };
   } catch {
     return null;
   }

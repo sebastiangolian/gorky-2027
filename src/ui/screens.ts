@@ -1,4 +1,4 @@
-import { buy, giveBack, canSpend, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
+import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { ATTACKS } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
@@ -232,7 +232,7 @@ export class Screens {
   left(campaign: Campaign, tricks: number, actions: { chart: () => void; side: () => void; notes: () => void; grim: () => void; watch: () => void; back: () => void }): void {
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const unseen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] === undefined).length;
-    const cold = campaign.grim?.length ?? 0;
+    const cold = campaign.grim.length;
     const line = (go: string, text: string, more: string): string => `<button type="button" data-go="${go}">${text}<small>${more}</small></button>`;
     this.show('choice menu left', `
       <h2>The light is burning</h2>
@@ -250,7 +250,7 @@ export class Screens {
     const picked = this.picked === null ? undefined : missionById(this.picked);
     // When the story is over: a place nobody has been to, if there is one.
     const start = picked && isOpen(campaign, picked) ? picked : next ?? ALL_MISSIONS.find(({ id }) => campaign.stars[id] === undefined) ?? STORY.at(-1)!;
-    const cold = (id: string): string => (campaign.grim?.includes(id) ? ', won on Grim' : '');
+    const cold = (id: string): string => (campaign.grim.includes(id) ? ', won on Grim' : '');
     const shine = (id: string): string => (cold(id) ? ' class="cold"' : '');
     // Two charts: the island, and what the sea left behind.
     const out = [...EBB_MISSIONS, ...EBB_ASIDE].includes(start);
@@ -296,7 +296,7 @@ export class Screens {
     fit();
     new ResizeObserver(fit).observe(isle);
     const about = page.querySelector<HTMLElement>('.about')!;
-    const health = (kind: CrewKind): { hp: number; most: number } | null => (campaign.crew[kind] ? { hp: Math.min(campaign.crew[kind].hp, maxHp(campaign, kind)), most: maxHp(campaign, kind) } : null);
+    const health = (kind: CrewKind): { hp: number; most: number } | null => (campaign.crew[kind] ? { hp: healthOf(campaign, kind), most: maxHp(campaign, kind) } : null);
     const bar = (kind: CrewKind): string => {
       const own = health(kind);
       return own ? `<i class="${own.hp * 2 <= own.most ? 'low' : ''}"><b style="width:${Math.round((own.hp / own.most) * 100)}%"></b></i>` : '';
@@ -392,15 +392,14 @@ export class Screens {
     const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     const one = campaign.crew[who]!;
     const most = maxHp(campaign, who);
-    const hp = Math.min(one.hp, most);
+    const hp = healthOf(campaign, who);
     const list = UPGRADES.filter((upgrade) => upgrade.who === who);
     // The mission chosen on the chart, or else the next one.
     const ahead = (this.picked === null ? undefined : missionById(this.picked)) ?? nextMission(campaign);
     this.show('camp', `
       <header><button type="button" class="round" data-go="back" aria-label="Back to the chart">${ICONS.undo}</button><h2>Camp</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
       <nav class="people">${people.map((kind) => {
-        const own = campaign.crew[kind]!;
-        return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(Math.min(own.hp, maxHp(campaign, kind)) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
+        return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
       <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${hp} of ${most} health${ahead ? (ahead.crew.includes(who) ? ' · goes next' : ' · stays at home next') : ''}</small></div>
         <button type="button" class="yes" data-go="treat" ${hp >= most || campaign.salvage < TREAT_COST ? 'disabled' : ''}>${hp >= most ? 'Healthy' : `Treat ${ICONS.salvage}${TREAT_COST}`}</button></div>

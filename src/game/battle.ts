@@ -311,21 +311,27 @@ class Turn {
     if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
     else if (won) {
       b.result = 'won';
-      if (quiet || goal.kind === 'clear' || goal.kind === 'hunt' || goal.kind === 'lamps') this.collect(crew);
+      if (quiet || goal.kind === 'clear' || goal.kind === 'hunt' || goal.kind === 'lamps' || (goal.kind === 'survive' && foes.length === 0)) this.collect(crew);
     }
     if (b.result !== 'playing') this.say({ t: 'end', result: b.result, ...(quiet && b.result === 'won' ? { quiet } : {}) });
+  }
+
+  /** How far somebody would have to walk with nobody in the way. Nobody walks onto spikes, but whoever was thrown there can walk off. */
+  private walk(unit: Unit, targets: Cell[]): number {
+    const { b } = this;
+    const far = distances({ ...b, units: [] }, unit, targets);
+    return Math.min(far[at(b, unit)]!, ...DIRS.map((dir) => step(unit, dir)).filter((cell) => inside(b, cell)).map((cell) => far[at(b, cell)]! + 1));
   }
 
   /** With nobody left to stop them, the last walk to a gate, a lamp or a chest is not worth a turn. Says whether they can do it, and lights the lamps. */
   private finish(crew: readonly Unit[]): boolean {
     const { b } = this;
-    const empty = { ...b, units: [] };
-    const near = (unit: Unit, cell: Cell): boolean => [cell, ...DIRS.map((dir) => step(cell, dir))].some((one) => inside(b, one) && distances(empty, unit, [one])[at(b, unit)]! < Infinity);
+    const near = (unit: Unit, cell: Cell): boolean => [cell, ...DIRS.map((dir) => step(cell, dir))].some((one) => inside(b, one) && this.walk(unit, [one]) < Infinity);
     if (b.goal.kind === 'exit') {
       const exits = b.terrain.flatMap((kind, i) => (kind === 'exit' ? [cellOf(b, i)] : []));
-      return crew.every((unit) => distances(empty, unit, exits)[at(b, unit)]! < Infinity);
+      return crew.every((unit) => this.walk(unit, exits) < Infinity);
     }
-    if (b.goal.kind === 'gather') return b.props.filter(({ kind }) => kind === 'crate').every((prop) => crew.some((unit) => distances(empty, unit, [prop])[at(b, unit)]! < Infinity));
+    if (b.goal.kind === 'gather') return b.props.filter(({ kind }) => kind === 'crate').every((prop) => crew.some((unit) => this.walk(unit, [prop]) < Infinity));
     if (b.goal.kind !== 'lamps') return false;
     const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
     if (!dark.every((lamp) => crew.some((unit) => near(unit, lamp)))) return false;
@@ -340,9 +346,8 @@ class Turn {
   /** Nothing is left that could stop anybody, so the last blow does not cost the chests that are still shut. They have to be within walking distance. */
   private collect(crew: readonly Unit[]): void {
     const { b } = this;
-    const empty = { ...b, units: [] };
     for (const prop of b.props.filter(({ kind }) => kind === 'crate')) {
-      const [near] = crew.map((unit) => ({ unit, far: distances(empty, unit, [prop])[at(b, unit)]! })).filter(({ far }) => far < Infinity).sort((one, two) => one.far - two.far);
+      const [near] = crew.map((unit) => ({ unit, far: this.walk(unit, [prop]) })).filter(({ far }) => far < Infinity).sort((one, two) => one.far - two.far);
       if (!near) continue;
       b.props.splice(b.props.indexOf(prop), 1);
       b.salvage += 1;

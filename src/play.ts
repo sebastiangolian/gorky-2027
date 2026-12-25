@@ -23,6 +23,8 @@ export interface PlayOptions {
   goalText: string;
   par?: number | undefined;
   rewinds: number;
+  /** The starts of the last turns, if the battle was begun before. */
+  turns?: readonly Battle[] | undefined;
   sound: (name: string) => void;
   /** What is special about this mission, by turn. */
   tips?: Partial<Record<number, string>>;
@@ -38,7 +40,7 @@ export interface PlayOptions {
   /** Later, when the last blow has been shown. */
   onEnd: (battle: Battle) => void;
   /** Called after everything that changes the battle, so that it can be kept. */
-  onChange: (battle: Battle, rewinds: number) => void;
+  onChange: (battle: Battle, rewinds: number, turns: readonly Battle[]) => void;
   /** After every command, before it is shown. */
   onPlayed: (before: Battle, command: Command, events: readonly Event[], after: Battle) => FeatId[];
 }
@@ -114,7 +116,9 @@ export class Play {
 
   constructor(private readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
     this.battle = options.battle;
-    this.turns = [options.battle];
+    // A turn nothing has been done in yet is the battle itself.
+    const kept = options.turns ?? [];
+    this.turns = kept.length === 0 ? [options.battle] : JSON.stringify(kept.at(-1)) === JSON.stringify(options.battle) ? [...kept.slice(0, -1), options.battle] : [...kept];
     this.rewinds = options.rewinds;
     this.hud = new Hud(parent, {
       select: (id) => this.select(id),
@@ -147,7 +151,7 @@ export class Play {
       this.refresh();
     }
     // Kept only now: a page closed during the conversation starts with the conversation again.
-    this.options.onChange(this.battle, this.rewinds);
+    this.options.onChange(this.battle, this.rewinds, this.turns);
     this.offer();
   }
 
@@ -594,7 +598,7 @@ export class Play {
   private restore(battle: Battle): void {
     this.battle = battle;
     this.fates = this.fates.filter(({ kind }) => battle.fallen.includes(kind));
-    this.options.onChange(battle, this.rewinds);
+    this.options.onChange(battle, this.rewinds, this.turns);
     this.view.show(battle);
     this.settle();
     if (!this.unit) this.selected = this.crew()[0]?.id ?? null;
@@ -770,9 +774,15 @@ export class Play {
     if (command.do === 'move') this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;
+    if (command.do === 'end' && battle.result === 'playing') {
+      this.turns.push(battle);
+      if (this.turns.length > KEPT) this.turns.shift();
+    }
+    // The turn begins with what was given, so that the clock goes to the turn before.
+    if (command.do === 'gift') this.turns[this.turns.length - 1] = battle;
     this.fates.push(...fates(before, events));
     // Kept before the animation, so that closing the page does not undo a turn.
-    this.options.onChange(battle, this.rewinds);
+    this.options.onChange(battle, this.rewinds, this.turns);
     // Whoever has beaten one of them does not need to be introduced to the next.
     for (const event of events) {
       const gone = event.t === 'die' ? unitById(before, event.id) : undefined;
@@ -815,8 +825,6 @@ export class Play {
       return;
     }
     if (command.do === 'end') {
-      this.turns.push(battle);
-      if (this.turns.length > KEPT) this.turns.shift();
       this.hud.announce(`Turn ${battle.turn}`, 'ours');
       this.selected = this.crew()[0]?.id ?? null;
       this.introduce();

@@ -252,6 +252,10 @@ export class Overlay {
           if (has(bits, 8.0)) {
             float stripe = smoothstep(0.42, 0.5, abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5) + 0.22);
             c = mix(c, vec4(1.0, 0.24, 0.16, 1.0), max(frame * 0.95, inside * (0.2 + 0.32 * stripe)));
+            // Hatched with ink as well: not everybody sees red, but everybody sees dark lines.
+            float slope = abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5);
+            float ink = max(1.0 - smoothstep(0.05, 0.09, slope), smoothstep(0.355, 0.37, edge) * (1.0 - smoothstep(0.385, 0.4, edge)));
+            c = mix(c, vec4(0.09, 0.03, 0.05, 1.0), inside * (1.0 - frame) * ink * 0.72);
           }
           // Red, but still a place to walk to: the blue frame stays.
           if (has(bits, 1.0) && has(bits, 8.0)) c = mix(c, vec4(0.4, 0.8, 1.0, 1.0), frame);

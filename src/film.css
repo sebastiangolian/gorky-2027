@@ -139,6 +139,7 @@
 /* The menu of the cover is dark by itself: only the name of the game needs some night behind it. */
 .title .scene::after { background: linear-gradient(rgb(5 12 24 / 60%), transparent 26%, transparent 62%, rgb(5 12 18 / 45%)); }
 .choice .scene::after { background: rgb(5 12 18 / 64%); }
+.watches .scene::after { background: rgb(5 12 18 / 30%); }
 .chart .scene::after { background: rgb(5 15 21 / 88%); }
 .notes .scene::after { background: rgb(5 15 21 / 88%); }
 .help .scene::after { background: rgb(5 15 21 / 95%); }

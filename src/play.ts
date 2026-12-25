@@ -130,10 +130,10 @@ export class Play {
   private theirs = false;
   /** An attack that was swapped for one that reaches. */
   private swapped: { command: Command; from: AttackId } | null = null;
-  /** The screen the board was last fitted to, and where the panel began. */
-  private fitted = { w: 0, h: 0, top: Infinity, bottom: -Infinity };
+  /** The screen the board was last fitted to, where the panel began, and how many rows are seen. */
+  private fitted = { w: 0, h: 0, top: Infinity, bottom: -Infinity, rows: 0 };
 
-  constructor(private readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
+  constructor(readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
     this.battle = options.battle;
     // A turn nothing has been done in yet is the battle itself.
     const kept = options.turns ?? [];
@@ -275,9 +275,11 @@ export class Play {
     this.view.mark(marks);
     this.hud.draw(this.state());
     // A longer text makes the panel higher. The board gives way once and stays there, so that it does not jump about.
-    const { w, h, top, bottom } = this.fitted;
+    const { w, h, top, bottom, rows } = this.fitted;
     const free = this.hud.free(w, h);
-    if (free.bottom < bottom - 1 || free.top > top + 1) this.resize(w, h);
+    // Rows that have gone under need no room: the camera comes nearer, or goes back if the turn is taken back.
+    if (!this.busy && rows > 0 && rows !== this.rows()) this.resize(w, h, !this.view.still);
+    else if (free.bottom < bottom - 1 || free.top > top + 1) this.resize(w, h);
   }
 
   /** What the creatures' turn will do to people where they stand now. */
@@ -984,10 +986,19 @@ export class Play {
     this.refresh();
   }
 
-  resize(w: number, h: number): void {
+  resize(w: number, h: number, travel = false): void {
     const free = this.hud.free(w, h);
-    this.fitted = { w, h, top: free.top, bottom: free.bottom };
-    this.stage.fit(w, h, this.battle, free);
+    const rows = this.rows();
+    const known = this.fitted.w === w && this.fitted.h === h;
+    this.fitted = { w, h, top: free.top, bottom: free.bottom, rows };
+    this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known });
+  }
+
+  /** The rows that are still above the water, or have somebody in them. */
+  private rows(): number {
+    const { battle } = this;
+    const last = floodRow(battle);
+    return last === null ? battle.h : Math.max(3, last + 1, ...battle.units.map(({ y, size }) => y + size));
   }
 
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */

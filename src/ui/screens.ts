@@ -1,5 +1,5 @@
 import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Reward } from '../game/campaign';
-import { ATTACKS } from '../game/attacks';
+import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Feeling, type Line, type Mission } from '../game/missions';
@@ -84,6 +84,8 @@ const goBack = (chance: Chance | 'spent' | undefined) => (turn: string): void =>
 };
 
 export interface Folk {
+  /** Skills that run out, and how often each can still be used. */
+  uses?: readonly { attack: AttackId; left: number; most: number }[];
   kind: CrewKind;
   hp: number;
   most: number;
@@ -91,7 +93,7 @@ export interface Folk {
 
 /** Faces with their health under them. */
 const folk = (crew: readonly Folk[]): string =>
-  `<div class="folk">${crew.map(({ kind, hp, most }) => `<span role="img" aria-label="${CREW[kind].name}: ${hp} of ${most} health"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${hp}</em></span>`).join('')}</div>`;
+  `<div class="folk">${crew.map(({ kind, hp, most, uses = [] }) => `<span role="img" aria-label="${[`${CREW[kind].name}: ${hp} of ${most} health`, ...uses.map(({ attack, left, most: all }) => `${ATTACKS[attack].name} ${left} of ${all}`)].join(', ')}"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${hp}</em>${uses.length > 0 ? `<small>${uses.map(({ attack, left, most: all }) => `<u class="${left === 0 ? 'out' : ''}">${attackIcon(attack)}${left}/${all}</u>`).join('')}</small>` : ''}</span>`).join('')}</div>`;
 
 /** After a side mission the chart stays where one was: another side mission next to it, if one is open. Otherwise the story decides. */
 export const beside = (campaign: Campaign, mission: Mission): string | null => {
@@ -568,20 +570,21 @@ export class Screens {
   /** A quiet hour of the night watch. One has to choose. */
   gifts(gifts: readonly GiftId[], crew: readonly Folk[], actions: { take: (gift: GiftId) => void }): void {
     this.show('choice levels gifts', `
-      <h2>A quiet hour</h2>
+      <section class="slip"><h2>A quiet hour</h2>
       <p>Nothing came up this time. That leaves time for one thing.</p>
-      ${folk(crew)}
+      ${folk(crew)}</section>
       <div class="stack">${gifts.map((id, i) => `<button type="button" class="card" data-go="take" data-value="${id}" ${i === 0 ? 'data-first' : ''}><b>${GIFTS[id].name}</b><small>${GIFTS[id].text}</small></button>`).join('')}</div>`, { take: (id: string) => actions.take(id as GiftId) }, null);
   }
 
-  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share?: () => Promise<string> }, where?: Where): void {
-    this.set(where && { ...where, dark: !best });
-    const page = this.show('result', `
+  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share: () => Promise<string> }, where: Where & { tonight: boolean }): void {
+    const { tonight } = where;
+    this.set({ ...where, dark: !best });
+    const page = this.show('result watched', `
       ${this.cast(crew, () => (best ? 'glad' : 'worried'))}<div class="slip">
-      <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}${beaten > 0 ? ` and beat <b>${beaten}</b> ${beaten === 1 ? 'creature' : 'creatures'}` : ''}.</p>${fellTo(fates)}
-      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div></div>`, {
+      <h2>${!best ? 'The watch is over' : tonight ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}${beaten > 0 ? ` and beat <b>${beaten}</b> ${beaten === 1 ? 'creature' : 'creatures'}` : ''}.</p>${fellTo(fates)}
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${tonight ? 'Try again' : 'Another place'}</button><button type="button" data-go="share">Tell somebody</button><button type="button" data-go="back">Leave</button></div></div>`, {
       ...actions, rewind: goBack(actions.rewind),
-      share: () => void actions.share?.().then((how) => {
+      share: () => void actions.share().then((how) => {
         if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = 'Tell somebody<small role="status">Copied</small>';
       }),
     }, null);

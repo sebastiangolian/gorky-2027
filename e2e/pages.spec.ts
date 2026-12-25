@@ -257,3 +257,17 @@ test('after the last film the game says what is left to do', async ({ page }) =>
   // It leads to one of them, not to the last mission again.
   await expect(page.locator('.about .yes')).toHaveText('Go');
 });
+
+test('on a lying phone nothing of a long page is out of reach above the edge', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await open(page, veteran());
+  await go(page, 'The Cisterns');
+  await page.evaluate(() => {
+    // Longer than any phone, whatever the font.
+    const fates = Array.from({ length: 9 }, () => ({ kind: 'mara' as const, turn: 3, how: 'Pinch 2, Pinch 2, knocked into something 1', sea: false }));
+    (window.app as unknown as { screens: { lost: (...rest: unknown[]) => void } }).screens.lost('Nobody is left standing.', ['mara', 'rook', 'juno', 'hessel'], fates, { rewind: { turns: [1, 2, 3, 4, 5], best: 3, left: 1, to: () => undefined }, again: () => undefined, back: () => undefined });
+  });
+  await expect(page.locator('.turns')).toContainText('This can be done once');
+  const top = await page.getByRole('heading', { name: 'The dark closes in' }).evaluate((node) => node.getBoundingClientRect().top);
+  expect(top).toBeGreaterThanOrEqual(0);
+});

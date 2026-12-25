@@ -400,10 +400,12 @@ export class App {
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */
-  private revival(): Chance | undefined {
+  private revival(): Chance | 'spent' | undefined {
     const { play } = this;
     const chances = play?.chances;
-    if (!play || !chances) return undefined;
+    if (!play) return undefined;
+    // On Grim there never was one.
+    if (!chances) return play.battle.grim ? undefined : 'spent';
     return { ...chances, to: (turn) => {
       this.screens.close();
       play.revive(turn);
@@ -474,7 +476,7 @@ export class App {
         return fresh;
       },
       met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
-      onGifts: (gifts, take) => this.screens.gifts(gifts, { take: (gift) => {
+      onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map(({ kind, hp, maxHp: most }) => ({ kind: kind as CrewKind, hp, most })), { take: (gift) => {
         this.screens.close();
         this.audio.play('buy');
         take(gift);

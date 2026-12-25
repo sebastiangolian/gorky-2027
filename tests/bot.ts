@@ -92,7 +92,8 @@ const options = (b: Battle, unit: Unit): Command[][] => {
 };
 
 export const playTurn = (start: Battle, player: Player): Battle => {
-  let b = start;
+  // Whatever is offered in a quiet hour is better than nothing.
+  let b = start.gifts?.length ? run(start, { do: 'gift', gift: player.random.pick(start.gifts) }).battle : start;
   const waiting = b.units.filter((unit) => unit.side === 'crew').map(({ id }) => id);
   while (waiting.length > 0 && b.result === 'playing') {
     let best: { score: number; id: number; after: Battle } | null = null;

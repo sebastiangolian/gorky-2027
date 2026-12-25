@@ -3,6 +3,7 @@ import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf, type Hit } from './board';
 import { plan } from './foes';
+import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
 import type { Aim, Battle, Command, Event, Prop, Unit } from './state';
@@ -92,6 +93,7 @@ class Turn {
     if (!this.b.units.includes(unit)) return;
     this.b.units.splice(this.b.units.indexOf(unit), 1);
     this.say({ t: 'die', id: unit.id, drowned });
+    if (unit.side === 'foe' && this.b.goal.kind === 'watch') this.b.beaten = (this.b.beaten ?? 0) + 1;
     if (unit.side === 'crew') this.b.fallen.push(unit.kind as CrewKind);
     else if (FOES[unit.kind as FoeKind].bursts && !drowned && !spent) this.blast(unit, 0);
     else if (FOES[unit.kind as FoeKind].splits && !drowned) this.split(unit);
@@ -360,6 +362,7 @@ class Turn {
       if (seen) foe.facing = towards(foe, seen);
       this.say({ t: 'intents', id: foe.id, intents });
     }
+    if (b.goal.kind === 'watch') b.gifts = isQuiet(b.turn - 1) ? offer(b) : [];
     this.call();
     for (const unit of b.units) unit.moved = unit.acted = false;
     this.say({ t: 'phase', side: 'crew', turn: b.turn });
@@ -452,6 +455,16 @@ class Turn {
     }
   }
 
+  give(gift: GiftId): void {
+    const { b } = this;
+    for (const unit of b.units.filter(({ side }) => side === 'crew')) {
+      const amount = receive(unit, gift);
+      if (amount > 0) this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });
+    }
+    b.taken = [...(b.taken ?? []), gift];
+    b.gifts = [];
+  }
+
   /** Shows where creatures will come up at the end of the turn that starts now. */
   private call(): void {
     const { b } = this;
@@ -533,6 +546,7 @@ export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
 export const allowed = (b: Battle, command: Command): boolean => {
   if (b.result !== 'playing') return false;
   if (command.do === 'end') return true;
+  if (command.do === 'gift') return b.gifts?.includes(command.gift) ?? false;
   const unit = unitById(b, command.id);
   if (unit?.side !== 'crew') return false;
   if (command.do === 'move') return !unit.moved && reachable(b, unit).some((cell) => cell.path.length > 0 && same(cell, command.to));
@@ -549,6 +563,10 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
   const turn = new Turn(battle);
   if (command.do === 'end') {
     turn.end();
+    return { battle, events: turn.events };
+  }
+  if (command.do === 'gift') {
+    turn.give(command.gift);
     return { battle, events: turn.events };
   }
   const unit = unitById(battle, command.id)!;

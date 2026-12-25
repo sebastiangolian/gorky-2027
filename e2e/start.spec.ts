@@ -768,3 +768,27 @@ test('a lost battle says who fell to what, and goes on from the turn one chooses
   expect(await page.evaluate(() => [window.app.play!.battle.turn, window.app.play!.battle.units.filter(({ side }) => side === 'crew').length])).toEqual([2, 4]);
   await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
 });
+
+test('after a quiet turn of the watch one of three things can be chosen, also after the page was closed', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, turn: 5, marks: [], units: play.battle.units.filter(({ side }) => side === 'crew') };
+    await play.send({ do: 'end' });
+  });
+  const cards = page.locator('.gifts .card');
+  await expect(page.getByRole('heading', { name: 'A quiet hour' })).toBeVisible();
+  await expect(cards).toHaveCount(3);
+  const names = await cards.allTextContents();
+  await page.reload();
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await expect(cards).toHaveText(names);
+  await cards.nth(1).tap();
+  await settled(page);
+  await expect(page.locator('.screens.open')).toHaveCount(0);
+  expect(await page.evaluate(() => [window.app.play!.battle.gifts?.length, window.app.play!.battle.taken?.length, window.app.play!.battle.turn])).toEqual([0, 1, 6]);
+});

@@ -1,5 +1,6 @@
 import type { Cell, Dir } from '../core/grid';
 import type { Attack, AttackId } from './attacks';
+import type { GiftId } from './gifts';
 import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 
 export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'exit';
@@ -84,6 +85,10 @@ export interface Battle {
   nextId: number;
   /** Extra health and damage of creatures on the hardest setting. */
   grim: boolean;
+  /** During a night watch: what can be chosen right now, what has been, and how many creatures are gone. */
+  gifts?: GiftId[];
+  taken?: GiftId[];
+  beaten?: number;
 }
 
 export type Event =
@@ -112,4 +117,5 @@ export type Command =
   | { do: 'move'; id: number; to: Cell }
   | { do: 'attack'; id: number; attack: AttackId; at: Cell }
   | { do: 'kindle'; id: number; lamp: number }
+  | { do: 'gift'; gift: GiftId }
   | { do: 'end' };

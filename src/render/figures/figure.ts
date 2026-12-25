@@ -21,7 +21,7 @@ export interface Mood {
   look?: number;
   /** Which way it is turned, seen from the camera: 0 to the player, a quarter turn to the right. */
   turn?: number;
-  /** 0 to 1: falls down. */
+  /** 0 to 1: people sink to their knees and fall over, creatures break into pieces. */
   fall?: number;
 }
 

@@ -252,7 +252,7 @@ export const foeFigure = (kind: FoeKind): Figure => {
   return puppet.done(height * 0.9, height + 4, (mood) => {
     puppet.face(mood);
     stand(puppet, CREATURES[kind], mood);
-    puppet.show(mood.fall);
+    puppet.show(0, mood.fall);
   });
 };
 

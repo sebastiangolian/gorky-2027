@@ -5,7 +5,7 @@ import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign,
 import { floodRow } from './game/battle';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
-import { CREW_KINDS, FOES, type FoeKind } from './game/kinds';
+import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
@@ -36,6 +36,9 @@ interface Fight {
 }
 
 const mood = (battle: Battle, theme: Theme): Mood => (battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : MOODS[theme]);
+
+/** The crew of a battle, those who fell as well. */
+const wereThere = ({ units, fallen }: Battle): CrewKind[] => CREW_KINDS.filter((kind) => fallen.includes(kind) || units.some((unit) => unit.kind === kind));
 
 export class App {
   play: Play | null = null;
@@ -299,7 +302,7 @@ export class App {
       onEnd: (after) => {
         this.audio.play('lost');
         const turns = after.turn - 1;
-        this.screens.watched(turns, best, {
+        this.screens.watched(turns, best, wereThere(after), {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
         });
@@ -351,16 +354,16 @@ export class App {
       onEnd: (after) => {
         this.audio.play(after.result);
         this.audio.place(reward ? 'dawn' : 'shore');
-        if (reward) this.won(mission, reward, first);
-        else this.screens.lost(after.fallen.includes('tam') ? 'Tam has to be carried home.' : floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
+        if (reward) this.won(mission, reward, first, after.fallen);
+        else this.screens.lost(after.fallen.includes('tam') ? 'Tam has to be carried home.' : floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
       },
     });
   }
 
-  private won(mission: Mission, reward: Reward, first: boolean): void {
+  private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
     // Nobody counts salvage at the end of the story.
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
-    this.screens.won(mission, reward, rest, { go: () => {
+    this.screens.won(mission, reward, rest, fallen, { go: () => {
       // Side missions can be left for after the end. They lead back to the chart.
       const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
       if (ending) this.ashore();
@@ -405,7 +408,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, best, { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
+        this.screens.watched(after.turn - 1, best, wereThere(after), { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
       },
     });
   }

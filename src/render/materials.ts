@@ -157,7 +157,7 @@ export interface SurfaceUniforms {
   uHit: IUniform<number>;
   /** 1 for a creature in the dark, which has no colours. */
   uCrust: IUniform<number>;
-  /** 0 to 1: falls apart into grains. */
+  /** 0 to 1: fades out. */
   uGone: IUniform<number>;
 }
 

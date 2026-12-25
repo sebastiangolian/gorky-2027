@@ -37,7 +37,6 @@ export interface UnitView {
   calm: number;
   /** 0 to 1: turned to the player. */
   look: number;
-  gone: number;
   /** 0 to 1: how far it has fallen. */
   fall: number;
   lit: boolean;
@@ -119,7 +118,7 @@ export class BattleView {
       view.unit = unit;
       view.at.copy(this.place(unit));
       view.turnGoal = FACING[unit.facing];
-      view.gone = 0;
+      view.fall = 0;
     }
     for (const id of [...this.props.keys()]) if (!battle.props.some((prop) => prop.id === id)) this.removeProp(id);
     for (const prop of battle.props) {
@@ -171,7 +170,7 @@ export class BattleView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
-      crust: 0, calm: 1, look: 0, gone: 0, fall: 0, lit: true,
+      crust: 0, calm: 1, look: 0, fall: 0, lit: true,
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -352,7 +351,7 @@ export class BattleView {
         if (this.carriesDark(view)) this.shadow();
         signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : 'shatter');
         void this.fall(view, event.drowned);
-        await this.wait(FOES[view.unit.kind as FoeKind]?.boss ? 1.1 : 0.2);
+        await this.wait(FOES[view.unit.kind as FoeKind]?.boss ? 1.5 : view.unit.side === 'crew' ? 0.6 : 0.2);
         break;
       }
       case 'boom':
@@ -560,24 +559,39 @@ export class BattleView {
   }
 
   private async fall(view: UnitView, drowned: boolean): Promise<void> {
-    const { root } = view.figure;
+    const { root, skin, height } = view.figure;
     const big = view.unit.size === 2;
-    if (!drowned && view.unit.side === 'foe') {
-      this.effects.salt(this.chest(view), big ? 90 : 26);
+    const crew = view.unit.side === 'crew';
+    const seconds = drowned ? 0.55 : big ? 1.5 : crew ? 1.1 : 0.7;
+    if (!drowned && !crew) {
+      const at = this.chest(view);
+      this.effects.salt(at, big ? 60 : 12);
+      this.effects.shards(at, big ? 16 : 6, big ? 0.55 : 0.28, big ? 2 : 0.8);
       this.effects.puff(view.at.clone(), big ? 12 : 5, big ? 1 : 0.5);
+      view.hit = 1;
     }
     if (big) this.effects.shake = 0.5;
-    let k = 0;
+    let [k, bang, dust] = [0, 0, false];
     while (k < 1 && !this.stopped) {
       await this.wait(0);
-      k = Math.min(1, k + this.lastStep / (big ? 1.4 : 0.55));
+      k = Math.min(1, k + this.lastStep / seconds);
       this.animate(view, this.lastStep);
       if (drowned) root.position.y = -k * 1.6;
-      else if (view.unit.side === 'crew') {
-        view.fall = k;
-        view.gone = Math.max(0, k - 0.6) * 2.5;
-      } else view.gone = k;
-      view.figure.skin.own.uGone.value = view.gone;
+      else {
+        // A big one cracks here and there before it goes to pieces.
+        const whole = big ? 0.45 : 0;
+        view.fall = Math.max(0, (k - whole) / (1 - whole));
+        if (big && k < whole && k * 9 > bang) {
+          bang += 1;
+          view.hit = 0.7;
+          this.effects.pow(new Vector3(view.at.x + Math.sin(bang * 2.4) * 0.6, height * (0.35 + 0.2 * (bang % 3)), view.at.z + 0.5), 0xffd45e, 1);
+        }
+        if (crew && !dust && view.fall > 0.58) {
+          dust = true;
+          this.effects.puff(view.at.clone(), 5, 0.4);
+        }
+      }
+      skin.own.uGone.value = Math.max(0, view.fall - 0.8) * 5;
     }
     this.removeUnit(view);
   }

@@ -130,8 +130,6 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
       void main() {
         vec4 paint = texture2D(uSheet, vSpot);
         if (paint.a < 0.02) discard;
-        float grain = vnoise(vAt.xy * vec2(13.0, 7.0) + vAt.z * 9.0);
-        if (uGone > 0.0 && grain < uGone * 1.05) discard;
         // One light for the whole drawing, or its lines would drown in shadows.
         vec3 lamps = lampLight(vFoot + vec3(0.0, 0.45, 0.0), vec3(0.0, 0.8, 0.6));
         float bright = max(lamps.r, max(lamps.g, lamps.b));
@@ -145,7 +143,7 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
         color = mix(color, grey * vec3(0.42, 0.44, 0.85), murk * 0.6);
         color = mix(color, uMistColor, uMist * 0.32 * exp(-max(vHigh, 0.0) * 4.0) * (1.0 - clamp(bright, 0.0, 1.0)));
         color = mix(color, vec3(1.0, 0.95, 0.86), uHit);
-        gl_FragColor = vec4(color, paint.a);
+        gl_FragColor = vec4(color, paint.a * (1.0 - uGone));
         #include <colorspace_fragment>
       }`,
   }) as ShaderMaterial & { own: SurfaceUniforms };
@@ -267,26 +265,36 @@ export class Puppet extends Hand {
     this.view = view;
   }
 
-  /** Writes what was put into the picture. Fall is 0 to 1: how far the figure lies on its back. */
-  show(fall = 0): void {
+  /** Writes what was put into the picture. Lie is 0 to 1: how far the figure lies on its back. Apart is 0 to 1: how far it has gone to pieces. */
+  show(lie = 0, apart = 0): void {
     const count = this.list.length;
     const unit = this.size / UNITS;
-    const lie = fall * 1.5;
-    const [fc, fs] = [Math.cos(lie), Math.sin(lie)];
+    const [fc, fs] = [Math.cos(lie * 1.5), Math.sin(lie * 1.5)];
+    // Lying in the middle of its place, not across the next one.
+    const [mx, my] = [lie * 120, lie * 26];
     const { side, squeeze } = this;
     const wide = unit * side * (1 - 0.24 * squeeze + 0.3 * squeeze * (1 - squeeze));
     const high = unit * (1 + 0.1 * squeeze - 0.24 * squeeze * (1 - squeeze));
     this.list.forEach((item, i) => {
       const [bx, by, bw, bh] = roomy(this.parts[item.name]!);
+      // Every drawing flies off on its own, falls and stays on the ground until it is gone.
+      const [ma, mb, mc, md, me, mf] = item.matrix;
+      const [cx, cy] = [me + (bx + bw / 2) * ma + (by + bh / 2) * mc, mf + (bx + bw / 2) * mb + (by + bh / 2) * md];
+      const luck = ((i * 7919) % 13) / 13 - 0.5;
+      const spin = (luck * 4 - cx * 0.006) * Math.min(1, apart * 1.6);
+      const [sc, ss] = [Math.cos(spin), Math.sin(spin)];
+      const small = apart > 0.7 ? 1 - (apart - 0.7) * 2.4 : 1;
+      const dx = (cx * 1.5 + luck * 170) * apart;
+      const dy = Math.max(26 - cy, (270 + luck * 180) * apart - 700 * apart * apart) * (apart > 0 ? 1 : 0);
       // All lines first: one line goes around the whole figure, not around each of its parts.
       for (const [at, spot] of [[i, this.sheet.line[item.name]!], [i + count, this.sheet.paint[item.name]!]] as const) {
         for (let c = 0; c < 4; c++) {
           const px = bx + (c & 1 ? bw : 0);
           const py = by + (c & 2 ? bh : 0);
-          const [ma, mb, mc, md, me, mf] = item.matrix;
-          const x = px * ma + py * mc + me;
-          const y = px * mb + py * md + mf;
-          this.place.setXYZ(at * 4 + c, (x * fc - y * fs) * wide, (x * fs + y * fc) * high, 0);
+          let x = px * ma + py * mc + me;
+          let y = px * mb + py * md + mf;
+          if (apart > 0) [x, y] = [cx + dx + ((x - cx) * sc - (y - cy) * ss) * small, cy + dy + ((x - cx) * ss + (y - cy) * sc) * small];
+          this.place.setXYZ(at * 4 + c, (x * fc - y * fs + mx) * wide, (x * fs + y * fc + my) * high, 0);
           this.spot.setXY(at * 4 + c, spot[c & 1 ? 2 : 0], spot[c & 2 ? 3 : 1]);
           this.tint.setX(at * 4 + c, item.tint);
         }

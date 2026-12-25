@@ -103,6 +103,11 @@ const star = (pen: CanvasRenderingContext2D): void => {
     pen.lineTo(Math.cos((i / 18) * Math.PI * 2) * far, Math.sin((i / 18) * Math.PI * 2) * far);
   }
 };
+/** Pieces of a crust of salt, each a little different. */
+const shard = (which: number) => (pen: CanvasRenderingContext2D): void => {
+  const points = [[-40, 10, -14, -38, 30, -22, 38, 20, -4, 40], [-30, -30, 34, -36, 16, 38], [-42, -8, 4, -30, 44, 2, 10, 30, -24, 26]][which]!;
+  for (let i = 0; i < points.length; i += 2) pen.lineTo(points[i]!, points[i + 1]!);
+};
 const cloud = (pen: CanvasRenderingContext2D): void => {
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
@@ -181,6 +186,23 @@ export class Effects {
         sprite.position.set(at.x + Math.cos(way) * far, at.y + 0.12 + k * 0.22, at.z + Math.sin(way) * far);
         sprite.scale.setScalar(own * (k < 0.3 ? 0.4 + k * 2 : 1 - (k - 0.3) * 0.9));
         material.opacity = k < 0.5 ? 0.95 : (1 - k) * 1.9;
+      });
+    }
+  }
+
+  /** Pieces that fly up, tumble and drop to the ground. */
+  shards(at: Vector3, count: number, size: number, far = 1): void {
+    for (let i = 0; i < count; i++) {
+      const which = i % 3;
+      const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing(`shard${which}`, shard(which)), color: [0xeef3ea, 0xb3c6c8, 0xd8e4e0][which]!, transparent: true, depthWrite: false });
+      const sprite = new Sprite(material);
+      const way = (i / count) * Math.PI * 2 + Math.random() * 0.7;
+      const [fast, up, own, spin] = [far * (0.5 + Math.random() * 0.6), 1.7 + Math.random() * 1.3, size * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * 14];
+      this.add(sprite, 0.75 + Math.random() * 0.25, (k) => {
+        const t = k * 0.85;
+        sprite.position.set(at.x + Math.cos(way) * fast * k, Math.max(0.08, at.y + up * t - 5 * t * t), at.z + Math.sin(way) * fast * k * 0.7);
+        material.rotation = spin * Math.min(k, 0.7);
+        sprite.scale.setScalar(own * (k > 0.75 ? (1 - k) * 4 : 1));
       });
     }
   }

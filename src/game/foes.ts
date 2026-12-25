@@ -86,11 +86,15 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   const far = distances(b, foe, goals.map(({ x, y }) => ({ x, y })));
   // Nobody can be reached on foot: stand as near as possible.
   if (far[at(b, foe)] === Infinity) for (let i = 0; i < far.length; i++) far[i] = Math.min(...goals.map((goal) => spread(goal, cellOf(b, i))));
-  let near = { score: far[at(b, foe)]!, path: [] as Cell[] };
+  // Whoever mends stays out of reach of people, as far as the patients let it.
+  const shy = (cell: Cell): number => (info.mends ? b.units.filter((unit) => unit.side === 'crew' && spread(unit, cell) <= 4).length * 1.5 : 0);
+  // Close enough to mend is close enough.
+  const left = (cell: Cell): number => (info.mends && patients.some((unit) => cellsOf(unit).some((own) => spread(own, cell) <= info.mends!.reach)) ? 0 : far[at(b, cell)]!);
+  let near = { score: left(foe) + shy(foe), path: [] as Cell[] };
   for (const cell of reachable(b, foe, steps)) {
     const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? 3 : 0;
     const wet = terrain(b, cell) === 'brine' ? 0.2 : 0;
-    const score = far[at(b, cell)]! + burning + wet + random.range(0, 0.3);
+    const score = left(cell) + burning + wet + shy(cell) + random.range(0, 0.3);
     if (score < near.score) near = { score, path: cell.path };
   }
   return { path: near.path, intents: [] };

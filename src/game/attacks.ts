@@ -95,7 +95,7 @@ const attacks = {
   wave: { name: 'Breaker', text: 'Falls on nine cells and leaves brine.', shape: 'lob', range: 12, damage: 2, splash: true, brine: true },
   // Number Nine
   bore: { name: 'Bore', text: 'Runs in a straight line and pushes what it hits.', shape: 'charge', range: 9, damage: 3, push: 1, breaks: true },
-  spoil: { name: 'Spoil', text: 'Throws brine over nine cells.', shape: 'lob', range: 6, damage: 1, splash: true, brine: true },
+  spoil: { name: 'Spoil', text: 'Throws brine over nine cells.', shape: 'lob', range: 6, damage: 2, splash: true, brine: true },
   surge: { name: 'Surge', text: 'A wide beam that pushes 1.', shape: 'beam', range: 10, damage: 2, push: 1 },
 } as const satisfies Record<string, Attack>;
 

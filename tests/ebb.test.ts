@@ -82,6 +82,16 @@ describe('creatures of the sea bed', () => {
     expect(one(battle, 'tender').intents).toEqual([]);
   });
 
+  it('a Tender mends from the side where no people are', () => {
+    for (let seed = 1; seed < 9; seed++) {
+      const b = battleOf(['.......', '.......', '.......', '..Md..t', '.......', '.......']);
+      const hurt = { ...b, random: seed, units: b.units.map((unit) => (unit.kind === 'drudge' ? { ...unit, hp: 1, move: 0 } : unit)) };
+      const tender = one(run(hurt, { do: 'end' }).battle, 'tender');
+      expect((tender.x - 3) ** 2 + (tender.y - 3) ** 2, `seed ${seed}`).toBeLessThanOrEqual(2);
+      expect((tender.x - 2) ** 2 + (tender.y - 3) ** 2, `seed ${seed}`).toBeGreaterThan(4);
+    }
+  });
+
   it('a Tender goes to whoever is hurt', () => {
     // Away from the people, and past a creature that is well.
     const b = battleOf(['M......', '.......', '.......', 'h..t...', '.......', '.......', '......d']);

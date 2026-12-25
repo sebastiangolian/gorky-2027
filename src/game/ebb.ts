@@ -4,12 +4,12 @@ import type { Mission } from './missions';
 export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'ebb', name: 'The Long Ebb', theme: 'ebb', goalText: 'Get everyone to the wreck', crew: ['mara', 'rook', 'juno', 'edda'], joins: 'edda', spot: [32, 83], films: { before: 'ebb' },
-    goal: { kind: 'exit' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'wheeze'], 4: ['shuck'] },
+    goal: { kind: 'exit' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['shuck', 'wheeze'], 4: ['drudge'], 5: ['shuck', 'shuck'] },
     map: [
       '##EEEE#',
       '*.....*',
       '.m.%.s.',
-      '..~~...',
+      '..~~.w.',
       '#..L..#',
       '.s...d.',
       '..%.~..',
@@ -59,7 +59,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'channel', name: 'The Channel Lights', theme: 'ebb', goalText: 'Light all four channel lamps', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [30, 55],
-    goal: { kind: 'lamps' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['shuck', 'burr'], 4: ['wickeater'], 6: ['drudge', 'wickeater'] },
+    goal: { kind: 'lamps' }, waves: { 1: ['shuck', 'burr'], 2: ['wickeater'], 3: ['shuck', 'angler'], 4: ['wickeater', 'shuck'], 6: ['drudge', 'wickeater'] },
     map: [
       '#l...l#',
       '...*...',
@@ -68,7 +68,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       'l.~.m.l',
       '..%.%..',
       '*.....*',
-      '.s.$.s.',
+      '.s.$.d.',
       '.......',
       '#RJHD.#',
     ],
@@ -83,14 +83,14 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'legs', name: 'The Landing Stage', theme: 'rig', goalText: 'Stop the three Tenders', crew: ['mara', 'rook', 'juno', 'edda'], spot: [66, 42],
-    goal: { kind: 'hunt', foe: 'tender' }, waves: { 2: ['shuck'], 3: ['burr'], 5: ['drudge'], 7: ['shuck', 'shuck'] },
+    goal: { kind: 'hunt', foe: 'tender' }, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['wheeze'], 4: ['drudge'], 6: ['shuck', 'shuck'] },
     map: [
       '#..t..#',
       '.t%.%t.',
-      '..d.d..',
+      '..d.r..',
       '*.....*',
       '.%.%.%.',
-      '..r.a..',
+      '.h...a.',
       '*..L..*',
       '.......',
       'o..$..o',
@@ -109,7 +109,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'tide', name: 'The Tide Turns', theme: 'rig', weather: 'rain', goalText: 'Climb before the sea is back', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 28],
-    goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'drudge'], 5: ['shuck', 'wheeze'] },
+    goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck', 'wheeze'], 2: ['burr'], 3: ['shuck', 'drudge'], 4: ['shuck'], 5: ['shuck', 'wheeze'] },
     map: [
       '#EEEEE#',
       '*.EEE.*',
@@ -133,7 +133,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },
-    goal: { kind: 'hunt', foe: 'auger' }, waves: { 2: ['shuck'], 3: ['burr'], 5: ['wheeze', 'shuck'], 7: ['shuck', 'burr'] },
+    goal: { kind: 'hunt', foe: 'auger' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'wheeze'], 5: ['drudge', 'shuck'], 7: ['shuck', 'burr'] },
     map: [
       '#.....#',
       '*.A...*',

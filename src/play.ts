@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
@@ -144,6 +145,7 @@ export class Play {
   begin(): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
+    if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
     const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
     if (boss && this.battle.turn === 1) void this.meet(boss);
     else {

@@ -226,6 +226,8 @@ svg { width: 24px; height: 24px; flex: none; }
 
 .about, .health, .list .card { display: flex; align-items: center; gap: 12px; }
 .about > div, .health > div, .list .card > div { flex: 1; min-width: 0; }
+/* The feet stand on the edge of the card. */
+.health img { width: 62px; height: 99px; margin: -4px -4px -14px -6px; }
 .about b { font: 600 19px/1.2 var(--serif); }
 .stars { display: flex; gap: 2px; margin-top: 4px; }
 .stars i { color: #35525a; }
@@ -321,9 +323,11 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .camp .page { max-width: 860px; display: grid; grid-template-columns: 230px 1fr; grid-template-rows: auto auto 1fr; gap: 10px 16px; }
   .camp header { grid-column: 1 / -1; }
   .camp .people { flex-wrap: wrap; }
-  .camp .people button { flex: 1 1 45%; }
-  .camp .people img { max-width: 48px; }
-  .camp .health { grid-column: 1; align-self: start; }
+  /* Five people in two rows, so that the card under them stays on the screen. */
+  .camp .people button { flex: 1 1 28%; }
+  .camp .people img { max-width: 40px; }
+  .camp .health { grid-column: 1; align-self: start; flex-direction: column; align-items: stretch; gap: 6px; padding-block: 8px; }
+  .health img { display: none; }
   .camp .list { grid-column: 2; grid-row: 2 / 4; }
   .choice .page { justify-content: flex-start; }
   .levels .page { max-width: 860px; }
@@ -349,3 +353,7 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
 .screens.open.help { background: rgb(5 15 21 / 95%); }
 dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 5px; font: 800 13px/18px system-ui; text-align: center; }
+
+@media (max-width: 350px) {
+  .health img { width: 44px; height: 70px; margin-block: 0 -8px; }
+}

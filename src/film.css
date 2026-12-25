@@ -26,7 +26,7 @@
 .film svg .halo { fill: #ffd890; stroke: none; opacity: 0.35; filter: blur(2px); }
 .film svg .halo.dies { animation: film-fade 1.4s 0.9s both; }
 .film svg .halo.wakes { animation: film-fade 1.4s 0.5s reverse both; }
-.film svg .beam path { fill: #ffe6a4; stroke: none; opacity: 0.42; filter: blur(0.6px); }
+.film svg .beam path { stroke: none; opacity: 0.55; filter: blur(0.6px); }
 .film svg .beam.dies { animation: film-fade 1.5s 0.9s both; }
 .film svg .beam.wakes { animation: film-fade 1.5s 0.5s reverse both; }
 .film svg .sweep { transform-origin: 0 -29px; animation: film-sweep 11s linear infinite; }
@@ -41,6 +41,7 @@
 .film svg .crust { animation: film-crust 0.9s both; }
 .film svg .flake { stroke-width: 0.25; opacity: 0; animation: film-flake 1.5s ease-in both; }
 .film svg .leaving { animation: film-leave 7s ease-in-out both; }
+.film svg .left { animation: film-fade 1.5s 5s reverse both; }
 .film svg .rising { animation: film-rise 6s 1s ease-out both; }
 .film svg .drill { animation: film-drill 0.5s ease-in-out infinite alternate; }
 .film svg .rig.stops .drill { animation-iteration-count: 5; }
@@ -64,7 +65,7 @@
 @keyframes film-arm { 30% { transform: translate(0, -2px); } 100% { transform: translate(0, 42px); } }
 @keyframes film-crust { to { opacity: 0; } }
 @keyframes film-flake { 0% { opacity: 0; } 10% { opacity: 1; } 100% { opacity: 0; transform: translateY(16px); } }
-@keyframes film-leave { from { transform: translateY(16px); } to { transform: translateY(-3px); } }
+@keyframes film-leave { from { transform: translateY(56px); } to { transform: translateY(0); } }
 @keyframes film-rise { from { transform: translateY(26px); } to { transform: translateY(-4px); } }
 @keyframes film-drill { from { transform: translateY(-1.5px); } to { transform: translateY(2.5px); } }
 @keyframes film-gull { 50% { transform: translate(5px, -4px); } }

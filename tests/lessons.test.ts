@@ -52,6 +52,26 @@ describe('what somebody is about to lose', () => {
     b.marks = [{ x: 0, y: 0, foe: 'shuck' }];
     expect(why(b)).toBe('fire 1, ring 1');
   });
+
+  it('goes by where they are thrown, not by where they stood', () => {
+    const ram = (map: string[]) => declare(scene(map), 'hullback', 'ram', { dir: 3 });
+    const into = ram(['......', '...M.h', '......']);
+    into.fire[6 + 1] = 2;
+    expect(why(into)).toBe('Ram 3, fire 1');
+    const off = ram(['......', '...M.h', '......']);
+    off.fire[6 + 3] = 2;
+    off.marks = [{ x: 1, y: 1, foe: 'shuck' }];
+    expect(why(off)).toBe('Ram 3, ring 1');
+  });
+
+  it('does not blame an explosion far away', () => {
+    const b = scene(['.......', '.M....b', '.......']);
+    b.marks = [{ x: 1, y: 1, foe: 'shuck' }];
+    find(b, 'burr').hp = 1;
+    b.fire[7 + 6] = 1;
+    expect(run(b, { do: 'end' }).events.some(({ t }) => t === 'boom')).toBe(true);
+    expect(why(b)).toBe('ring 1');
+  });
 });
 
 describe('how somebody fell', () => {
@@ -62,6 +82,14 @@ describe('how somebody fell', () => {
     const low = scene(['s....', '.....', '.....', 'M....'], { flood: 1 });
     find(low, 'mara').hp = 1;
     expect(fates(low, run(low, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: true }]);
+    // Washed onto a chest: opening it does not hide what took them.
+    const chest = scene(['s....', '.....', '..$..', '..M..'], { flood: 1 });
+    find(chest, 'mara').hp = 1;
+    expect(fates(chest, run(chest, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: 'sea 1', sea: true }]);
+    // Thrown into the water by a creature, long before the sea rises.
+    const thrown = declare(scene(['.......', '~.M..h.', '.......'], { flood: 9 }), 'hullback', 'ram', { dir: 3 });
+    find(thrown, 'mara').hp = 4;
+    expect(fates(thrown, run(thrown, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: false }]);
   });
 });
 

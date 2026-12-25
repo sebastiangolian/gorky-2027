@@ -108,6 +108,9 @@ const shard = (which: number) => (pen: CanvasRenderingContext2D): void => {
   const points = [[-40, 10, -14, -38, 30, -22, 38, 20, -4, 40], [-30, -30, 34, -36, 16, 38], [-42, -8, 4, -30, 44, 2, 10, 30, -24, 26]][which]!;
   for (let i = 0; i < points.length; i += 2) pen.lineTo(points[i]!, points[i + 1]!);
 };
+const bubble = (pen: CanvasRenderingContext2D): void => {
+  pen.arc(0, 0, 40, 0, Math.PI * 2);
+};
 const cloud = (pen: CanvasRenderingContext2D): void => {
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
@@ -188,6 +191,17 @@ export class Effects {
         material.opacity = k < 0.5 ? 0.95 : (1 - k) * 1.9;
       });
     }
+  }
+
+  /** One bubble that rises and bursts. */
+  bubble(at: Vector3): void {
+    const sprite = new Sprite(new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('bubble', bubble), color: 0xc9f1f4, transparent: true, depthWrite: false }));
+    const size = 0.14 + Math.random() * 0.12;
+    this.add(sprite, 0.6 + Math.random() * 0.3, (k) => {
+      sprite.position.set(at.x + Math.sin(k * 9) * 0.03, at.y + k * 0.5, at.z);
+      sprite.scale.setScalar(size * (k < 0.85 ? 0.5 + k * 0.6 : 1.3));
+      sprite.material.opacity = k < 0.85 ? 0.95 : (1 - k) * 6;
+    });
   }
 
   /** Pieces that fly up, tumble and drop to the ground. */

@@ -77,7 +77,8 @@ export const release = (root: Object3D): void =>
 
 export const propView = (prop: Prop): PropView => {
   const { kind } = prop;
-  const puppet = new Puppet(kind, THINGS[kind], 1, kind === 'lamp' ? 0.2 : 0.27, 0.16);
+  // Creatures walk over chests, so a chest is always behind them.
+  const puppet = new Puppet(kind, THINGS[kind], 1, kind === 'lamp' ? 0.2 : 0.27, 0.16, undefined, kind === 'crate' ? 1.9 : 2);
   const glow = kind === 'barrel' ? null : glowSprite(kind === 'lamp' ? 0xffa040 : 0xffd98a, 1, 0.2);
   if (glow) {
     glow.position.set(0, kind === 'lamp' ? 1 : 0.4, 0.16);

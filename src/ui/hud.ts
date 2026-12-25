@@ -197,7 +197,8 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Cell[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, lit: ReadonlySet<number>): void {
+  label(views: Iterable<UnitView>, props: readonly Cell[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, aiming, focus }: { lit: ReadonlySet<number>; aiming: boolean; focus: boolean }): void {
+    this.labels.classList.toggle('focus', focus);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
     const all = [...views];
@@ -227,7 +228,8 @@ export class Hud {
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan">${damage}</b>`).join('') : '';
-      const dark = unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
+      // It matters when somebody aims. At other times the creature is grey, and that says enough.
+      const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
       const html = `<span class="signs">${news}${plans}${dark}</span>${bar}`;
       if (html !== label.html) {
         label.root.innerHTML = html;
@@ -247,12 +249,15 @@ export class Hud {
       label.root.classList.toggle('under', behind && !before);
       // No room above or below: it lies across their own boots.
       label.root.classList.toggle('across', behind && before);
+      // In a crowd the sign stands beside the bar, so that it is clear whose it is, and takes less height.
+      const beside = !behind && hides && news === '';
+      label.root.classList.toggle('beside', beside);
       if (behind) {
         below.push({ x: foot.x, y: foot.y + cell * ((before ? 0.08 : 0.3) + (big ? 0.62 : 0)), high: before ? 100 : 0, label });
         continue;
       }
       const at = stage.over(view.at, figure.top + 0.06, figure.near);
-      placed.push({ ...at, high: news || plans || dark ? 32 : 12, label });
+      placed.push({ ...at, high: beside ? 16 : news || plans || dark ? 32 : 12, label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
     const size = Math.min(1, Math.max(0.68, cell / 46));

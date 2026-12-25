@@ -23,6 +23,8 @@ export interface Mood {
   turn?: number;
   /** 0 to 1: people sink to their knees and fall over, creatures break into pieces. */
   fall?: number;
+  /** 0 to 1: how much of it is under water. */
+  sunk?: number;
 }
 
 export interface Figure {

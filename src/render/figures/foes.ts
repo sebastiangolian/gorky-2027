@@ -264,6 +264,7 @@ export const foeFigure = (kind: FoeKind): Figure => {
   return puppet.done(height * 0.9, height + 4, (mood) => {
     puppet.face(mood);
     stand(puppet, CREATURES[kind], mood);
+    puppet.sink((mood.sunk ?? 0) * (height + 40));
     puppet.show(0, mood.fall);
   });
 };

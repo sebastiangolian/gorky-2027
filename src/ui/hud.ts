@@ -95,6 +95,7 @@ export class Hud {
   readonly root: HTMLElement;
   private readonly goal: HTMLElement;
   private readonly turn: HTMLElement;
+  private readonly boss: HTMLElement;
   private readonly who: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly crew: HTMLElement;
@@ -120,6 +121,8 @@ export class Hud {
     const middle = make('div', 'goal', this.top);
     this.goal = make('strong', '', middle);
     this.turn = make('span', '', middle);
+    this.boss = make('div', 'boss', middle);
+    this.boss.setAttribute('aria-hidden', 'true');
     this.rewind = make('button', 'round rewind', this.top, 'Take back a turn');
     this.rewind.onclick = actions.rewind;
     this.panel = make('section', 'panel', this.root, 'Orders');
@@ -208,6 +211,11 @@ export class Hud {
     const below: { x: number; y: number; high: number; label: Label }[] = [];
     const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
+    // How high a cell looks: the board is seen from above and in front.
+    const deep = Math.max(...[new Vector3(0, 0, 5), new Vector3(1, 0, 4)].map((at) => Math.abs(stage.toScreen(at).y - here!.y)));
+    /** A label never leaves the cell of its owner: it stands on the lower edge of it, or, with somebody in front, on the chest. */
+    const within = (foot: { x: number; y: number }, front: boolean): { x: number; y: number; high: number } => ({ x: foot.x, y: front ? foot.y - cell * 0.4 : foot.y + deep * 0.46, high: 100 });
+    let boss = '';
     for (const view of all) {
       const { unit, figure } = view;
       seen.add(unit.id);
@@ -220,9 +228,13 @@ export class Hud {
       // One sign for every attack that is coming.
       const hits = unit.intents.map((intent) => attackOf(unit, intent.attack).damage).filter((damage) => damage > 0);
       const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss) : unit.hp;
-      const bar = unit.maxHp > 9
-        ? `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`
-        : `<span class="pips">${pips(shown, unit.maxHp)}</span>`;
+      const big = unit.size === 2;
+      const life = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`;
+      // The health of a big one stands at the top of the screen, where it covers nobody.
+      if (big) boss = life;
+      const bar = big ? '' : unit.maxHp > 14
+        ? life
+        : `<span class="pips${unit.maxHp > 9 ? ' many' : ''}">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
       const kind = !coming?.threat ? 'loss' : unit.side === 'foe' ? 'own' : 'threat';
       if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
@@ -240,21 +252,21 @@ export class Hud {
       const foot = feet.find((one) => one.view === view)!;
       const column = feet.filter((one) => one.view !== view && Math.abs(one.x - foot.x) < cell * 0.45);
       // Somebody with a creature or a friend right behind them carries the label under the feet, or it would lie on the one behind.
-      const big = unit.size === 2;
       const close = (one: { x: number; y: number }): boolean => foot.y - one.y > 0 && foot.y - one.y < cell * (big ? 2.3 : 1.4) && Math.abs(one.x - foot.x) < cell * (big ? 1.1 : 0.45);
       // The same goes for a lamp, a barrel or a chest.
       const hides = [...things, ...feet].some(close);
       const before = column.some((one) => one.y > foot.y && one.y - foot.y < cell * (big ? 2.7 : 2.2));
       // A small creature only gives way if there is room below.
       const behind = hides && (unit.side === 'crew' || big || !before);
-      label.root.classList.toggle('under', behind && !before);
-      // No room above or below: it lies across their own boots.
-      label.root.classList.toggle('across', behind && before);
+      const front = before || big;
+      label.root.classList.toggle('under', behind && !front);
+      // Somebody in front as well: it lies on their own chest.
+      label.root.classList.toggle('across', behind && front);
       // In a crowd the sign stands beside the bar, so that it is clear whose it is, and takes less height.
       const beside = !behind && hides && news === '';
       label.root.classList.toggle('beside', beside);
       if (behind) {
-        below.push({ x: foot.x, y: foot.y + cell * ((before ? 0.08 : 0.3) + (big ? 0.62 : 0)), high: before ? 100 : 0, label });
+        below.push({ ...within(foot, front), label });
         continue;
       }
       const at = stage.over(view.at, figure.top + 0.06, figure.near);
@@ -277,10 +289,11 @@ export class Hud {
         label.root.innerHTML = html;
         label.html = html;
       }
-      // It never moves, so its bar has a place of its own: at its foot, where it covers nobody behind it.
       const foot = stage.toScreen(new Vector3(prop.x, 0, prop.y));
-      label.root.classList.add('beside');
-      below.push({ x: foot.x, y: foot.y + cell * 0.32, high: 0, label });
+      const front = feet.some((one) => Math.abs(one.x - foot.x) < cell * 0.6 && one.y > foot.y && one.y - foot.y < deep * 1.6);
+      label.root.classList.toggle('under', !front);
+      label.root.classList.toggle('across', front);
+      below.push({ ...within(foot, front), label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
     const size = Math.min(1, Math.max(0.68, cell / 46));
@@ -291,6 +304,7 @@ export class Hud {
       if (lower) one.y = Math.max(one.y - 16, lower.y - lower.high * size - 1);
       one.label.root.style.transform = `translate(${one.x.toFixed(1)}px, ${one.y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, -100%)`;
     });
+    if (this.boss.innerHTML !== boss) this.boss.innerHTML = boss;
     for (const [id, label] of this.shown) {
       if (seen.has(id)) continue;
       label.root.remove();

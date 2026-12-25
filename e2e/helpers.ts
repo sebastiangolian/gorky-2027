@@ -30,10 +30,16 @@ export const open = async (page: Page, campaign?: Campaign): Promise<void> => {
   await expect(page.getByRole('heading', { name: 'Saltlight' })).toBeVisible();
 };
 
+/** Past the film, if there is one, and past the conversation. */
+export const skip = async (page: Page): Promise<void> => {
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  if ((await page.locator('.screens.talk').count()) > 0) await page.getByRole('button', { name: 'Skip' }).tap();
+};
+
 export const newGame = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'New game' }).tap();
   await page.getByRole('button', { name: /^Steady/ }).tap();
-  await page.getByRole('button', { name: 'Skip' }).tap();
+  await skip(page);
   await settled(page);
 };
 
@@ -42,7 +48,7 @@ export const go = async (page: Page, mission: string): Promise<void> => {
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: new RegExp(`^\\d+\\. ${mission}`) }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
-  await page.getByRole('button', { name: 'Skip' }).tap();
+  await skip(page);
   await settled(page);
 };
 

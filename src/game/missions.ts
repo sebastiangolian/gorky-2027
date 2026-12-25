@@ -21,6 +21,8 @@ export interface Mission extends MissionMap {
   tips?: Partial<Record<number, string>>;
   /** A mission off the main way: it opens after the named one, and the story goes on without it. */
   opens?: string;
+  /** Short films before and after the first visit. They tell what the first line of the conversation says otherwise. */
+  films?: { before?: 'opening' | 'ebb'; after?: 'dawn' | 'home' };
   /** Turns for the third star, where the crates are the goal themselves. */
   par?: number;
   /** Place on the chart, in percent. */
@@ -29,7 +31,7 @@ export interface Mission extends MissionMap {
 
 export const MISSIONS: readonly Mission[] = [
   {
-    id: 'landfall', name: 'Landfall', theme: 'pier', goalText: 'Clear the pier', crew: ['mara', 'rook'], spot: [50, 92],
+    id: 'landfall', name: 'Landfall', theme: 'pier', goalText: 'Clear the pier', crew: ['mara', 'rook'], spot: [50, 92], films: { before: 'opening' },
     goal: { kind: 'clear' }, waves: { 2: ['shuck'] },
     map: [
       '~~...~~',
@@ -290,7 +292,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Hullbacks cannot be pushed. They can be made to ram each other.' },
   },
   {
-    id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8],
+    id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
     goal: { kind: 'hunt', foe: 'undertow' }, waves: { 2: ['wheeze'], 3: ['shuck'], 4: ['wickeater', 'drudge'], 6: ['wickeater', 'angler'] },
     map: [
       '~~~~~~~',

@@ -3,7 +3,7 @@ import type { Mission } from './missions';
 /** The second chapter: the lamp burns, the sea has gone out, and the last pump of the company still runs. */
 export const EBB_MISSIONS: readonly Mission[] = [
   {
-    id: 'ebb', name: 'The Long Ebb', theme: 'ebb', goalText: 'Get everyone to the wreck', crew: ['mara', 'rook', 'juno', 'edda'], joins: 'edda', spot: [32, 83],
+    id: 'ebb', name: 'The Long Ebb', theme: 'ebb', goalText: 'Get everyone to the wreck', crew: ['mara', 'rook', 'juno', 'edda'], joins: 'edda', spot: [32, 83], films: { before: 'ebb' },
     goal: { kind: 'exit' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'wheeze'], 4: ['shuck'] },
     map: [
       '##EEEE#',
@@ -132,7 +132,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
     tips: { 1: 'The lowest row goes under at the end of every turn. Edda can pull somebody who is slow up the deck.' },
   },
   {
-    id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14],
+    id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },
     goal: { kind: 'hunt', foe: 'auger' }, waves: { 2: ['shuck'], 3: ['burr'], 5: ['wheeze', 'shuck'], 7: ['shuck', 'burr'] },
     map: [
       '#.....#',

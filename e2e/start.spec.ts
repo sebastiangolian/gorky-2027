@@ -199,7 +199,11 @@ test('the story ends with the lamp burning', async ({ page }) => {
   // The longest scene of the game, and CI draws it without a graphics card.
   await expect(page.getByRole('heading', { name: 'The Great Lamp' })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Go on' }).tap();
-  await expect(page.locator('.say')).toContainText('The lens turned once');
+  await expect(page.locator('.tell')).toContainText('The lens turned once');
+  await page.locator('.tell').tap();
+  await expect(page.locator('.tell')).toContainText('somebody sneezed');
+  await page.locator('.tell').tap();
+  await expect(page.locator('.say')).toContainText('Count it');
   await page.getByRole('button', { name: 'Skip' }).tap();
   await expect(page.locator('.lead')).toHaveText('The light is burning. The sea has gone out.');
   expect(errors).toEqual([]);

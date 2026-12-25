@@ -288,11 +288,14 @@ export class App {
   private brief(mission: Mission): void {
     // The place is already there behind the conversation.
     this.start(mission, false);
-    this.screens.talk(mission.before, () => {
+    const begin = (): void => {
       this.screens.close();
       this.resize();
       this.play?.begin();
-    }, () => this.chart());
+    };
+    const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
+    if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart()), () => this.chart());
+    else this.screens.talk(mission.before, begin, () => this.chart());
   }
 
   start(mission: Mission, begin = true): void {
@@ -329,7 +332,10 @@ export class App {
       // Side missions can be left for after the end. They lead back to the chart.
       const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
       if (ending) this.ashore();
-      this.screens.talk(first ? mission.after : [], () => (ending ? this.title() : this.chart()));
+      const on = (): void => (ending ? this.title() : this.chart());
+      const film = first ? mission.films?.after : undefined;
+      if (film) this.screens.film(film, () => this.screens.talk(mission.after.filter(([who]) => who !== null), on));
+      else this.screens.talk(first ? mission.after : [], on);
     } });
   }
 

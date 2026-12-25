@@ -7,6 +7,7 @@ import { NOTES } from '../game/notes';
 import { portrait, speaker } from '../render/portraits';
 import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
+import { film, frame, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
 import { seabed } from './seabed';
@@ -198,6 +199,19 @@ export class Screens {
       const shown = speaker(who, i % 31 === 12 ? 'blink' : open ? 'talk' : 'still');
       if (image.src !== shown) image.src = shown;
     }, STEP);
+  }
+
+  /** A few moving pictures, one tap each. */
+  film(id: FilmId, done: () => void, back?: () => void): void {
+    const shots = film(id);
+    const draw = (i: number): void => {
+      const shot = shots[i]!;
+      const next = i + 1 < shots.length ? () => draw(i + 1) : done;
+      this.show('film', `${frame(shot, window.innerWidth > window.innerHeight)}<button type="button" class="tell" data-go="next" data-first><span>${shot.text}<i aria-hidden="true">${i + 1 < shots.length ? '▾' : '●'}</i></span></button>
+        <button type="button" class="skip" data-go="skip">Skip</button>`, { next, skip: done, back });
+      if (shot.sound) this.sound(shot.sound);
+    };
+    draw(0);
   }
 
   camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara'): void {

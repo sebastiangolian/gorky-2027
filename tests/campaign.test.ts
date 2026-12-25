@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buy, crewFor, fighter, finish, isOpen, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
-import { ALL_MISSIONS, MISSIONS, SIDE_MISSIONS, missionById } from '../src/game/missions';
+import { buy, crewFor, fighter, finish, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { ALL_MISSIONS, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { distances, terrain } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, moveOldWatch, save, saveBattle } from '../src/store';
@@ -71,7 +71,19 @@ describe('the campaign', () => {
       const joined = MISSIONS.slice(0, at + 1).flatMap(({ crew }) => crew);
       for (const kind of mission.crew) expect(joined, mission.id).toContain(kind);
     }
-    expect(nextMission({ ...campaign, stars: Object.fromEntries(MISSIONS.map(({ id }) => [id, 1])) })).toBeUndefined();
+  });
+
+  it('goes on with the sea bed once the lamp burns, and ends after that', () => {
+    const campaign = newCampaign('steady');
+    const lit = { ...campaign, stars: Object.fromEntries(MISSIONS.map(({ id }) => [id, 1])) };
+    expect(EBB_MISSIONS.some((mission) => isOpen(campaign, mission))).toBe(false);
+    expect(lampBurns(lit)).toBe(true);
+    expect(nextMission(lit)?.id).toBe('ebb');
+    expect(EBB_MISSIONS.filter((mission) => isOpen(lit, mission))).toHaveLength(1);
+    lit.crew.juno = { hp: 6, upgrades: [] };
+    const { mission, battle } = won('ebb');
+    expect(finish(lit, mission, battle).reward.joined).toBe('edda');
+    expect(nextMission({ ...lit, stars: Object.fromEntries(STORY.map(({ id }) => [id, 1])) })).toBeUndefined();
   });
 
   it('gives the third star for being quick where the crates are the goal', () => {

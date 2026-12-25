@@ -81,7 +81,7 @@ const LOOKS: Record<CrewKind, Look> = {
       s.ball(0x3a231b, 0.05, 1, { at: [-0.13, 0.2, 0.09], size: [0.6, 1.5, 0.7], turn: [0, 0, -0.2] });
       face(s, { skin: 0xd49a70, lip: 0x8c3b34, brow: 0x2a1710, iris: 0x3f7a58, frown: 0.28, nose: [0.026, 0.042, 0.044] }, look);
     },
-    back: (s) => s.tube(WOOD, 0.018, 0.018, 0.95, 5, { at: [0.02, 0.2, -0.17], turn: [0, 0, 0.6] }).cone(STEEL, 0.045, 0.14, 4, { at: [-0.27, 0.6, -0.17], turn: [0, 0, 0.6] }),
+    back: (s) => s.tube(WOOD, 0.018, 0.018, 0.95, 5, { at: [0.02, 0.14, -0.17], turn: [0, 0, 1] }).cone(STEEL, 0.045, 0.14, 4, { at: [-0.42, 0.42, -0.17], turn: [0, 0, 1] }),
     tool: (s) => {
       s.box(0x39444a, 0.07, 0.09, 0.42, { at: [0, 0, 0.14] }).box(WOOD, 0.06, 0.12, 0.13, { at: [0, -0.03, -0.09] });
       s.tube(STEEL, 0.016, 0.016, 0.42, 5, { at: [0, 0.06, 0.32], turn: [Math.PI / 2, 0, 0] }).cone(STEEL, 0.05, 0.13, 4, { at: [0, 0.06, 0.57], turn: [Math.PI / 2, 0, 0] });
@@ -168,7 +168,7 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
   }, [0, 0.05, 0], hips);
   const head = rig.part((s) => look.head(s, expression), [0, 0.41, 0.01], chest);
   // Drawn people have large heads. On a phone it is the face that tells them apart.
-  head.scale.setScalar(1.22);
+  head.scale.setScalar(1.3);
   const arm = (side: number, holds?: (s: Shapes) => void): { arm: Group; hand: Group } => {
     const joint = rig.part((s) => {
       s.taper(look.coat, 0.105, 0.21, 0.115, 1.15, { at: [0, -0.09, 0] });
@@ -183,7 +183,7 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
   const left = arm(-1, look.off);
   rig.body.scale.setScalar(look.tall);
 
-  return rig.done(1.2 * look.tall, ({ time, walk, stride, action, k }) => {
+  return rig.done(1.2 * look.tall, ({ time, walk, stride, action, k, look: up = 0 }) => {
     const breath = Math.sin(time * 2.1) * (1 - walk);
     const swing = Math.sin(stride * 7.5) * walk;
     hips.position.y = 0.36 + Math.abs(Math.cos(stride * 7.5)) * 0.045 * walk + breath * 0.006;
@@ -191,7 +191,7 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
     legs[1].rotation.x = -swing * 0.85;
     chest.rotation.set(0.05 + walk * 0.14, swing * 0.12, 0);
     chest.scale.y = 1 + breath * 0.012;
-    head.rotation.set(-0.04 - walk * 0.1, Math.sin(time * 0.6) * 0.18 * (1 - walk), 0);
+    head.rotation.set(-0.04 - walk * 0.1 - up * 0.5, Math.sin(time * 0.6) * 0.18 * (1 - walk), 0);
     right.arm.rotation.set(-0.35 - swing * 0.5, 0, 0.1);
     left.arm.rotation.set(-0.2 + swing * 0.7, 0, -0.12);
     right.hand.rotation.set(0, 0, 0);
@@ -232,5 +232,5 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
       left.arm.rotation.z = -0.12 - back * 0.8;
       right.arm.rotation.z = 0.1 + back * 0.8;
     }
-  });
+  }, 1.48 * look.tall + (kind === 'rook' ? 0.06 : 0));
 };

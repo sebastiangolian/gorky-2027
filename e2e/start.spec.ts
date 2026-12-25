@@ -496,3 +496,24 @@ test('whoever talks moves, and stops when the line is over or motion is not want
   await page.reload();
   expect(await talk()).toBe(1);
 });
+
+for (const [name, viewport] of [['an upright', { width: 390, height: 844 }], ['a lying', { width: 844, height: 390 }]] as const) {
+  test(`people turn their faces to the player between orders on ${name} phone`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await open(page);
+    await newGame(page);
+    // Everybody walks away from the camera, so without this one sees only backs.
+    const away = (): Promise<number> => page.evaluate(() => {
+      const { view } = window.app.play! as unknown as { view: { stage: { camera: { position: { x: number; z: number } } }; units: Map<number, { at: { x: number; z: number }; turn: number; unit: { side: string } }> } };
+      const eye = view.stage.camera.position;
+      return Math.max(...[...view.units.values()].filter(({ unit: { side } }) => side === 'crew').map(({ at, turn }) => {
+        const far = turn - Math.atan2(eye.x - at.x, eye.z - at.z);
+        return Math.abs(Math.atan2(Math.sin(far), Math.cos(far)));
+      }));
+    });
+    await expect.poll(away).toBeLessThan(1);
+    await tapCell(page, 1, 6);
+    await settled(page);
+    await expect.poll(away).toBeLessThan(1);
+  });
+}

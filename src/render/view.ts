@@ -29,6 +29,10 @@ export interface UnitView {
   length: number;
   hit: number;
   crust: number;
+  /** Seconds since it last did anything. */
+  calm: number;
+  /** 0 to 1: turned to the player. */
+  look: number;
   gone: number;
   lit: boolean;
 }
@@ -141,7 +145,7 @@ export class BattleView {
     if (unit.kind === 'undertow') figure.root.scale.setScalar(1.08);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', since: 0, length: 1, hit: 0,
-      crust: 0, gone: 0, lit: true,
+      crust: 0, calm: 1, look: 0, gone: 0, lit: true,
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -517,7 +521,13 @@ export class BattleView {
     view.since += dt;
     const k = view.since / view.length;
     if (k >= 1) view.action = 'idle';
-    let turn = (view.turnGoal - view.turn) % (Math.PI * 2);
+    view.calm = view.walk > 0 || view.action !== 'idle' ? 0 : view.calm + dt;
+    // Between orders people turn to the player, or one would see nothing but backs: they always walk away from the camera.
+    const rests = unit.side === 'crew' && view.calm > 0.3;
+    const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    const goal = rests ? front + Math.sin(view.turnGoal - front) * 0.5 : view.turnGoal;
+    view.look += ((rests ? 1 : 0) - view.look) * Math.min(1, dt * 8);
+    let turn = (goal - view.turn) % (Math.PI * 2);
     if (turn > Math.PI) turn -= Math.PI * 2;
     if (turn < -Math.PI) turn += Math.PI * 2;
     view.turn += turn * Math.min(1, dt * 14);
@@ -528,7 +538,7 @@ export class BattleView {
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0 });
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);

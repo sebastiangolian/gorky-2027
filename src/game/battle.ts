@@ -328,7 +328,8 @@ class Turn {
       const { path, intents } = plan(b, foe);
       this.move(foe, path);
       foe.intents = intents;
-      if (intents[0] && 'dir' in intents[0].aim) foe.facing = intents[0].aim.dir;
+      const way = intents.map(({ aim }) => aim).find((aim) => 'dir' in aim);
+      if (way && 'dir' in way) foe.facing = way.dir;
       this.say({ t: 'intents', id: foe.id, intents });
     }
     this.call();

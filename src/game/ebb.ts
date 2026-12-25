@@ -168,7 +168,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
 /** Off the way, on the ground where the sea was. Nobody has to go there. */
 export const EBB_ASIDE: readonly Mission[] = [
   {
-    id: 'boy', name: 'The Boy Who Counted', theme: 'ebb', goalText: 'Bring Tam back', crew: ['rook', 'juno', 'edda', 'tam'], spot: [90, 80], opens: 'wrecks',
+    id: 'boy', name: 'The Boy Who Counted', theme: 'ebb', goalText: 'Bring Tam back', crew: ['rook', 'juno', 'edda', 'tam'], spot: [56, 88], opens: 'wrecks',
     goal: { kind: 'exit' }, waves: { 2: ['shuck'], 3: ['shuck'], 5: ['burr', 'shuck'] },
     map: [
       '#..B..#',

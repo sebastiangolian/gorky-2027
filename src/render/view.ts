@@ -144,6 +144,12 @@ export class BattleView {
       return reach ? [{ x: Math.round(at.x), y: Math.round(at.z), reach, color: [0, 0, 0] as const }] : [];
     });
     this.field.set(this.battle, murks);
+    // A lamp that burns where its light is swallowed must not look as if it were out.
+    for (const prop of this.battle.props) this.props.get(prop.id)?.set(prop.lit, prop.kind === 'lamp' && prop.lit && this.swallowed(prop));
+  }
+
+  private swallowed(lamp: Cell): boolean {
+    return [...this.units.values()].some(({ unit, at }) => unit.side === 'foe' && (FOES[unit.kind as FoeKind].murk ?? -1) >= Math.hypot(Math.round(at.x) - lamp.x, Math.round(at.z) - lamp.y) ** 2);
   }
 
   private carriesDark(view: UnitView): boolean {
@@ -419,7 +425,8 @@ export class BattleView {
       case 'intents': {
         const view = this.units.get(event.id);
         if (view) view.unit = { ...view.unit, intents: event.intents };
-        const aim = event.intents[0]?.aim;
+        // Of two attacks the one that goes in a direction says where it looks.
+        const aim = event.intents.map((intent) => intent.aim).find((one) => 'dir' in one);
         if (view && aim && 'dir' in aim) view.turnGoal = FACING[aim.dir];
         break;
       }

@@ -86,6 +86,8 @@ svg { width: 24px; height: 24px; flex: none; }
 @keyframes beat { 50% { box-shadow: 0 0 0 5px rgb(255 190 92 / 25%); } }
 
 .label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; will-change: transform; transform-origin: 0 0; }
+.label.under { flex-direction: column-reverse; }
+.label.under .signs { min-height: 0; }
 .pips { display: flex; gap: 1px; padding: 1.5px; border-radius: 3px; background: rgb(3 10 14 / 82%); }
 .pips i { width: 4.5px; height: 6px; border-radius: 1px; background: #34454b; }
 .label.crew .pips .on, .label.crew .long i { background: var(--green); }
@@ -221,6 +223,11 @@ svg { width: 24px; height: 24px; flex: none; }
 .stars i.on { color: var(--amber); }
 .stars svg { width: 18px; height: 18px; display: block; }
 .about .yes { min-width: 84px; padding: 0 16px; }
+.about .line { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.about .stars { margin: 0; }
+.about .goes { display: flex; gap: 2px; }
+.about .goes img { width: 28px; height: 28px; border-radius: 8px; background: #12303a; }
+@media (max-width: 350px) { .about .line { gap: 6px; } .about .goes img { width: 21px; height: 21px; } }
 .yes:disabled { background: #29424a; color: var(--dim); }
 
 .talk .page { justify-content: flex-end; }

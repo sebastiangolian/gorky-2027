@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { createDaily, dayOf, keepDaily, streakOn } from '../src/game/daily';
+import { createBattle } from '../src/game/setup';
+import { readDaily } from '../src/store';
+
+describe('the watch of the day', () => {
+  it('is the same for everybody on one day, and another one the day after', () => {
+    expect(createDaily('2027-01-31')).toEqual(createDaily('2027-01-31'));
+    expect(createDaily('2027-01-31').place.map).not.toEqual(createDaily('2027-02-01').place.map);
+  });
+
+  it('gives everybody full health and one upgrade, on every day of a year', () => {
+    for (let i = 0; i < 366; i++) {
+      const { place, crew, seed, gifts } = createDaily(dayOf(new Date(2027, 0, 1 + i, 12)));
+      const battle = createBattle(place, crew, seed);
+      expect(battle.units.filter(({ side }) => side === 'crew').map(({ kind }) => kind).sort()).toEqual(['juno', 'mara', 'rook']);
+      for (const { hp, maxHp } of crew) expect(hp).toBe(maxHp);
+      expect(new Set(gifts.map(({ who }) => who)).size).toBe(3);
+    }
+  });
+
+  it('counts days in a row, over the end of a month and a year', () => {
+    let kept = keepDaily(null, '2026-12-31', 5);
+    kept = keepDaily(kept, '2027-01-01', 9);
+    expect(kept).toEqual({ day: '2027-01-01', best: 9, streak: 2, record: 9 });
+    // The same day again keeps the better result and is not another day.
+    expect(keepDaily(kept, '2027-01-01', 4)).toEqual(kept);
+    expect(streakOn(kept, '2027-01-02')).toBe(2);
+    expect(streakOn(kept, '2027-01-03')).toBe(0);
+    expect(keepDaily(kept, '2027-01-03', 3)).toEqual({ day: '2027-01-03', best: 3, streak: 1, record: 9 });
+  });
+
+  it('does not trust what was saved', () => {
+    const good = { day: '2027-01-01', best: 9, streak: 2, record: 9 };
+    expect(readDaily(good)).toEqual(good);
+    for (const bad of [null, [], 'x', { ...good, day: 'today' }, { ...good, best: -1 }, { ...good, streak: null }]) expect(readDaily(bad)).toBeNull();
+  });
+});

@@ -6,6 +6,7 @@ import type { Plugin } from 'vite';
 /** The service worker. `FILES` and `VERSION` are filled in by the build. */
 export const worker = (files: string[], version: string): string => `
 const CACHE = 'saltlight-${version}';
+const PATIENCE = 3000;
 const FILES = ${JSON.stringify(files)};
 
 self.addEventListener('install', (event) => {
@@ -26,7 +27,13 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   // The page itself comes from the network when there is one, so a new version shows up at once.
-  if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => caches.match('./')));
+  // A network that is there but does not answer, as in a train, must not keep anybody waiting.
+  if (request.mode === 'navigate') {
+    const kept = () => caches.match('./');
+    const page = fetch(request);
+    const late = new Promise((done) => setTimeout(done, PATIENCE)).then(kept).then((hit) => hit ?? page);
+    event.respondWith(Promise.race([page, late]).catch(kept));
+  }
   else event.respondWith(caches.match(request, { ignoreVary: true }).then((hit) => hit ?? fetch(request)));
 });
 `;

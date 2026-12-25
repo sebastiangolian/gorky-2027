@@ -23,8 +23,11 @@ const copy = (b: Battle): Battle => ({
 class Turn {
   readonly events: Event[] = [];
   private light: number[];
+  /** Was there anybody to beat when this began? */
+  private readonly met: boolean;
 
   constructor(readonly b: Battle) {
+    this.met = b.marks.length > 0 || b.units.some(({ side }) => side === 'foe');
     this.light = lightOf(b);
   }
 
@@ -303,12 +306,35 @@ class Turn {
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
+    const quiet = !won && this.met && crew.length > 0 && foes.length === 0 && b.marks.length === 0 && b.flood === null && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn) && this.finish(crew);
+    won ||= quiet;
     if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
     else if (won) {
       b.result = 'won';
-      if (goal.kind === 'clear' || goal.kind === 'hunt' || goal.kind === 'lamps') this.collect(crew);
+      if (quiet || goal.kind === 'clear' || goal.kind === 'hunt' || goal.kind === 'lamps') this.collect(crew);
     }
-    if (b.result !== 'playing') this.say({ t: 'end', result: b.result });
+    if (b.result !== 'playing') this.say({ t: 'end', result: b.result, ...(quiet && b.result === 'won' ? { quiet } : {}) });
+  }
+
+  /** With nobody left to stop them, the last walk to a gate, a lamp or a chest is not worth a turn. Says whether they can do it, and lights the lamps. */
+  private finish(crew: readonly Unit[]): boolean {
+    const { b } = this;
+    const empty = { ...b, units: [] };
+    const near = (unit: Unit, cell: Cell): boolean => [cell, ...DIRS.map((dir) => step(cell, dir))].some((one) => inside(b, one) && distances(empty, unit, [one])[at(b, unit)]! < Infinity);
+    if (b.goal.kind === 'exit') {
+      const exits = b.terrain.flatMap((kind, i) => (kind === 'exit' ? [cellOf(b, i)] : []));
+      return crew.every((unit) => distances(empty, unit, exits)[at(b, unit)]! < Infinity);
+    }
+    if (b.goal.kind === 'gather') return b.props.filter(({ kind }) => kind === 'crate').every((prop) => crew.some((unit) => distances(empty, unit, [prop])[at(b, unit)]! < Infinity));
+    if (b.goal.kind !== 'lamps') return false;
+    const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
+    if (!dark.every((lamp) => crew.some((unit) => near(unit, lamp)))) return false;
+    for (const lamp of dark) {
+      lamp.lit = true;
+      this.say({ t: 'prop', prop: lamp });
+    }
+    this.relight();
+    return true;
   }
 
   /** Nothing is left that could stop anybody, so the last blow does not cost the chests that are still shut. They have to be within walking distance. */

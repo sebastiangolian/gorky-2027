@@ -328,10 +328,10 @@ export const MISSIONS: readonly Mission[] = [
 export const SIDE_MISSIONS: readonly Mission[] = [
   {
     id: 'store', name: 'The Lamp Store', theme: 'works', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
-    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['wickeater', 'shuck'], 5: ['drudge'] },
+    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'shuck'], 3: ['wickeater', 'shuck'], 5: ['drudge'] },
     map: [
       '#$.#.$#',
-      '...#...',
+      '.d.#.w.',
       '.l.*.k.',
       '..%.%..',
       '*..b..*',
@@ -350,10 +350,10 @@ export const SIDE_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'office', name: 'The Harbour Office', theme: 'pier', weather: 'rain', goalText: 'Open all three chests', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
-    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['shuck', 'wheeze'], 4: ['burr', 'shuck'] },
+    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['shuck', 'wheeze'], 3: ['gaff'], 4: ['burr', 'shuck'] },
     map: [
       '~$...$~',
-      '~.....~',
+      '~..h..~',
       '~~.*.~~',
       '..a.a..',
       '*.~~~.*',

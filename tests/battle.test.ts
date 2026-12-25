@@ -274,6 +274,32 @@ describe('chests that are still shut after the last blow', () => {
   });
 });
 
+describe('when nobody is left to stop the crew', () => {
+  const last = (map: string[], goal: Goal, rest: Partial<Battle> = {}) => {
+    const b = { ...scene(map, { goal }), ...rest };
+    find(b, 'shuck').hp = 1;
+    return run(b, { do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: find(b, 'shuck').x, y: find(b, 'shuck').y } });
+  };
+
+  it('they walk out, light the lamps and open the chests without a turn for every step', () => {
+    const out = last(['Ms....E', '.......'], { kind: 'exit' });
+    expect(out.battle.result).toBe('won');
+    expect(out.events.at(-1)).toEqual({ t: 'end', result: 'won', quiet: true });
+    const lit = last(['Ms....l', '.......'], { kind: 'lamps' }).battle;
+    expect(lit).toMatchObject({ result: 'won', props: [{ kind: 'lamp', lit: true }] });
+    expect(last(['Ms....$', '.......'], { kind: 'gather' }).battle).toMatchObject({ result: 'won', crates: 1 });
+  });
+
+  it('but not when something is still to come, the sea is rising, or there is no way', () => {
+    expect(last(['Ms....E', '.......'], { kind: 'exit' }, { waves: { 3: ['shuck'] } }).battle.result).toBe('playing');
+    expect(last(['Ms....E', '.......'], { kind: 'exit' }, { marks: [{ x: 4, y: 1, foe: 'shuck' }] }).battle.result).toBe('playing');
+    expect(last(['Ms....E', '.......'], { kind: 'exit' }, { flood: 3 }).battle.result).toBe('playing');
+    expect(last(['Ms.#..E', '...#...'], { kind: 'exit' }).battle.result).toBe('playing');
+    // Time is what counts here.
+    expect(last(['Ms.....', '.......'], { kind: 'survive', turns: 5 }).battle.result).toBe('playing');
+  });
+});
+
 describe('a work lamp', () => {
   const spots = (map: string[]) => {
     const b = scene(map);

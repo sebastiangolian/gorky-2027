@@ -16,7 +16,8 @@
 .film svg .grain { fill: none; }
 .film svg .swell { fill: none; stroke: #04121c; stroke-width: 0.4; opacity: 0.4; }
 .film svg .ripple { fill: none; stroke: #8f7a52; }
-.film svg .steel { fill: none; stroke: #8f4a2c; stroke-width: 1.3; }
+.film svg .steel { fill: none; stroke: #b0603a; stroke-width: 1.3; }
+.film svg .steel.inked { stroke: #0b1016; stroke-width: 2.3; }
 .film svg .star { fill: #fdf3d6; stroke: none; animation: film-star 4s infinite; }
 .film svg .sun { fill: #ffdf9a; stroke: none; filter: drop-shadow(0 0 8px #ffdc8c); }
 .film svg .gull { fill: none; stroke: #23313d; stroke-width: 0.7; animation: film-gull 9s ease-in-out infinite; }

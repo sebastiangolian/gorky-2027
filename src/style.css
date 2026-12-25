@@ -264,7 +264,10 @@ svg { width: 24px; height: 24px; flex: none; }
 .isle svg .wall { fill: #1a5f73; stroke-width: 2.4; }
 .isle svg .foam { fill: none; stroke: #d9f0ee; stroke-width: 2.4; }
 .isle svg .rib { fill: none; stroke: #6a4630; stroke-width: 4; }
-.isle svg .steel { fill: none; stroke: #8f4a2c; stroke-width: 3; }
+.isle svg .steel { fill: none; stroke: #b0603a; stroke-width: 3; }
+.isle svg .twig { fill: none; stroke-width: 3.4; }
+.isle svg .inked { stroke: #0c1318; stroke-width: 6.4; }
+.isle svg .glint { fill: none; stroke: #9fdce2; stroke-width: 1.5; }
 
 .about, .health, .list .card { display: flex; align-items: center; gap: 12px; }
 .about > div, .health > div, .list .card > div { flex: 1; min-width: 0; }

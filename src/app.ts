@@ -246,17 +246,21 @@ export class App {
     });
   }
 
-  private level(back: () => void): void {
+  private level(back: () => void, done = back): void {
     this.screens.level(this.campaign!, { pick: (difficulty) => {
       this.keep(changeLevel(this.campaign!, difficulty));
-      back();
+      done();
     }, back });
   }
 
   /** What there is to do when the story is over. */
   private left(): void {
     const notes = (): void => this.screens.notes(this.campaign!, { back: () => this.left() }, this.feats);
-    this.screens.left(this.campaign!, this.feats.length, { chart: () => this.chart(), side: () => this.chart(), notes, grim: () => this.level(() => this.left()), watch: () => this.watches(), back: () => this.title() });
+    this.screens.left(this.campaign!, this.feats.length, { chart: () => this.chart(), side: () => this.chart(), notes, grim: () => this.level(() => this.left(), () => {
+      // The same nights again, from the first one that is still to be won there.
+      if (this.campaign!.difficulty === 'grim') this.screens.point((STORY.find(({ id }) => !this.campaign!.grim?.includes(id)) ?? STORY[0]!).id);
+      this.chart();
+    }), watch: () => this.watches(), back: () => this.title() });
   }
 
   /** The way of a game from one device to another. */
@@ -388,7 +392,7 @@ export class App {
   private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
     // Nobody needs to rest at the end of the story.
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
-    this.screens.won(mission, reward, rest, fallen, { go: () => {
+    this.screens.won(this.campaign!, mission, reward, rest, fallen, { go: () => {
       // Side missions can be left for after the end. They lead back to the chart.
       const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
       if (ending) this.ashore();

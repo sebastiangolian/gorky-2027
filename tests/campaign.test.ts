@@ -3,6 +3,7 @@ import { buy, changeLevel, crewFor, fighter, finish, giveBack, isOpen, lampBurns
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
+import { beside } from '../src/ui/screens';
 import { distances, terrain } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
 
@@ -163,6 +164,25 @@ describe('the campaign', () => {
     expect(buy(campaign, 'mara-anchor')).toBe(campaign);
     campaign.crew.mara!.hp = 1;
     expect(treat(campaign, 'mara')).toMatchObject({ salvage: 1, crew: { mara: { hp: maxHp(campaign, 'mara') } } });
+  });
+});
+
+describe('the chart after a side mission', () => {
+  const all = Object.fromEntries(STORY.map(({ id }) => [id, 2]));
+  const { ebb: _, ...upToNine } = all;
+  const after = (id: string, stars: Record<string, number>) => beside({ ...newCampaign('steady'), stars: { ...stars, [id]: 3 } }, missionById(id)!);
+
+  it('stays on the sheet, at the nearest side mission that is still open', () => {
+    const one = after('constance', all)!;
+    expect(EBB_ASIDE.map(({ id }) => id)).toContain(one);
+    expect(one).not.toBe('constance');
+    // All of them are done: it stays where it was.
+    expect(after('constance', { ...all, ...Object.fromEntries(EBB_ASIDE.map(({ id }) => [id, 1])) })).toBe('constance');
+  });
+
+  it('goes on with the story when that is on the same sheet, and after every mission of the story', () => {
+    expect(after('constance', upToNine)).toBeNull();
+    expect(after('toll', { landfall: 1 })).toBeNull();
   });
 });
 

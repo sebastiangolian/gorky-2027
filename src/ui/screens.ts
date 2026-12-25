@@ -12,7 +12,7 @@ import { attackIcon, ICONS } from './icons';
 import { island } from './island';
 import { seabed } from './seabed';
 
-const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower', ebb: 'The sea bed', rig: 'The iron deck' };
+const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower', ebb: 'The sea bed', rig: 'The iron deck', stage: 'The landing stage' };
 
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {

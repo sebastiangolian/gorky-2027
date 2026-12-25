@@ -408,6 +408,16 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       return seabed(s, place, random);
     },
   ],
+  stage: [
+    (s, place, random) => {
+      derrick(s, 1.1, -2.4);
+      tank(s, 4.1, -2.3);
+      tank(s, 5.8, -2.8);
+      for (const x of [2.6, 5]) s.tube(0x8d9ca3, 0.09, 0.09, 1.5, 7, { at: [x, 0.05, -1.9], turn: [0, 0, Math.PI / 2] });
+      anchor(s, place.mid - 1.4, place.h + 1.1);
+      return [...seabed(s, place, random), ...cells(ALONG, [-1])];
+    },
+  ],
   rig: [
     (s, { h, mid }) => {
       derrick(s, 1.1, -2.2);
@@ -448,7 +458,7 @@ export const viewFor = (theme: Theme, { w, terrain, gates }: Pick<Battle, 'w' | 
 };
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 18, mine: 8, tower: 0, ebb: 209, rig: 4 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 18, mine: 8, tower: 0, ebb: 209, rig: 4, stage: 0 };
 
 export const landmarks = (s: Shapes, theme: Theme, battle: Battle): { x: number; y: number }[] =>
   SIGHTS[theme][viewFor(theme, battle)]!(s, { w: battle.w, h: battle.h, mid: (battle.w - 1) / 2 }, Random.for(battle.w, battle.h, 6));

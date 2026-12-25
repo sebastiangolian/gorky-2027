@@ -196,7 +196,9 @@ export class App {
     if (this.scenery && over !== (this.beacon !== null)) this.clear();
     if (!this.scenery) {
       const map = over ? ['~~~~~~~', '~.....~', '..#.#..', '...#...', '~RM.JH~', '~.....~', '~~...~~'] : ['~~...~~', '~.#..L~', '~..MR.~', '~L.....', '~...#.~', '~~...~~'];
-      const battle = createBattle({ map: over ? map.map((row) => row.replaceAll('#', '.')) : map, goal: { kind: 'clear' } }, CREW_KINDS.map(recruit), 3);
+      // Edda stands there too, once she has joined.
+      const drawn = over ? map.map((row) => row.replaceAll('#', '.').replace('RM.JH', this.campaign?.crew.edda ? 'RMDJH' : 'RM.JH')) : map;
+      const battle = createBattle({ map: drawn, goal: { kind: 'clear' } }, CREW_KINDS.map(recruit), 3);
       battle.units.forEach((unit, i) => (unit.facing = i === 0 ? 1 : 2));
       this.scenery = new BattleView(this.stage, battle, over ? 'tower' : 'pier', { sound: () => undefined, float: () => undefined });
       this.scenery.mark({});
@@ -315,7 +317,7 @@ export class App {
       kind: 'mission', mission: mission.id, rewinds, again: () => this.start(mission),
       onDecided: (after) => {
         if (after.result !== 'won') return;
-        if (mission.goal.kind === 'survive') this.stage.dawn = true;
+        if (mission.goal.kind === 'survive' || mission === STORY.at(-1)) this.stage.dawn = true;
         const result = finish(this.campaign!, mission, after);
         reward = result.reward;
         this.keep(result.campaign);

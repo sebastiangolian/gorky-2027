@@ -4,7 +4,7 @@ import type { Battle } from '../game/state';
 import { landmarks } from './landmarks';
 import { house, kelp, PLASTER, ROOFS, shell, SOOT } from './pieces';
 import type { Shapes } from './shapes';
-import { PALETTES, type Theme } from './themes';
+import { isIron, PALETTES, type Theme } from './themes';
 
 /** What the places are made of: ground, houses, machines, and everything that lies around the board. */
 
@@ -42,7 +42,7 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
     if (random.chance(0.14)) shell(s, x + random.range(-0.3, 0.3), y + random.range(-0.3, 0.3), random);
     return;
   }
-  if (theme === 'rig') {
+  if (isIron(theme)) {
     s.box(color, 0.97, 0.12, 0.97, { at: [x, top - 0.06, y], shade: 0.4 }).box(0x3d484e, 0.97, 0.16, 0.12, { at: [x, -0.18, y] });
     for (const [dx, dy] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]] as const) s.box(0x8d9ca3, 0.05, 0.02, 0.05, { at: [x + dx, top + 0.005, y + dy], shade: 0 });
     if (!sunk && random.chance(0.35)) for (let i = 0; i < 4; i++) s.box(0x3d484e, 0.5, 0.012, 0.035, { at: [x, top + 0.004, y - 0.18 + i * 0.12], shade: 0 });
@@ -107,7 +107,7 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     if (!front) coral(s, x + random.range(-0.2, 0.2), h, y, random);
     return;
   }
-  if (theme === 'rig') {
+  if (isIron(theme)) {
     // A pump: a painted drum in a frame, with a wheel on top.
     const r = 0.38;
     s.box(0x3d484e, 0.98, 0.1, 0.98, { at: [x, 0.05, y] }).tube(color, r, r, h, 10, { at: [x, h / 2 + 0.05, y], shade: 0.45 }).tube(trim, r + 0.015, r + 0.015, 0.09, 10, { at: [x, h * 0.6, y], shade: 0 });
@@ -158,7 +158,7 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
     if (random.chance(0.5)) kelp(s, x + 0.2, y, random, 0.4);
     return;
   }
-  if (theme === 'rig') {
+  if (isIron(theme)) {
     for (const [dx, high, dy] of [[-0.2, 0.13, -0.12], [0.23, 0.13, 0.08], [0, 0.36, 0]] as const) s.box(rubble, 0.42, 0.24, 0.42, { at: [x + dx, high, y + dy], turn: [0, dx, 0] }).box(trim, 0.44, 0.05, 0.1, { at: [x + dx, high + 0.05, y + dy], turn: [0, dx, 0], shade: 0 });
     s.ring(0x4a565c, 0.12, 0.035, { at: [x - 0.3, 0.05, y + 0.32], turn: [Math.PI / 2, 0, 0] });
     return;
@@ -180,7 +180,7 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
       if (palette.around === 'land') {
         ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5 });
         if (random.chance(0.13)) {
-          if (free && theme === 'ebb') kelp(tall, x, y, random, 0.5);
+          if (free && (theme === 'ebb' || theme === 'stage')) kelp(tall, x, y, random, 0.5);
           else if (free) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);
         // Nothing tall in front of the board, or it would cover the first row.
         } else if (gap > 1 && y < battle.h && random.chance(0.22) && free) wall(tall, theme, x, y, random, battle);
@@ -189,7 +189,7 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
         tall.ball(0x39464a, 0.42, 1, { at: [x, -0.4, y], size: [1.1, 0.7, 1], rough: 0.08 });
         if (random.chance(0.5)) tall.crystals(0xb9cfd0, 4, 0.2, 0.4, [x, -0.2, y]);
       } else if (gap === 1 && y > -2 && y < battle.h && (x === -1 || x === battle.w) && y % 3 === 1) {
-        tall.tube(theme === 'rig' ? 0x8f4a2c : 0x4a3a2c, 0.09, 0.1, 0.95, 7, { at: [x + (x < 0 ? 0.35 : -0.35), -0.1, y] }).tube(0xdfe8e6, 0.1, 0.1, 0.06, 7, { at: [x + (x < 0 ? 0.35 : -0.35), 0.38, y] });
+        tall.tube(isIron(theme) ? 0x8f4a2c : 0x4a3a2c, 0.09, 0.1, 0.95, 7, { at: [x + (x < 0 ? 0.35 : -0.35), -0.1, y] }).tube(0xdfe8e6, 0.1, 0.1, 0.06, 7, { at: [x + (x < 0 ? 0.35 : -0.35), 0.38, y] });
       }
     }
   }

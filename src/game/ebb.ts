@@ -78,11 +78,11 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'When, she says. Not if.'],
       ['juno', 'It is holding its breath out there. Nobody can do that for ever. I have tried.'],
     ],
-    after: [['hessel', 'Look back. There is the big one, turning, and these four in a row. That is a harbour again.'], ['juno', 'And what are those legs?']],
+    after: [['hessel', 'Look back. There is the big one, turning, and these four to show the way. That is a harbour again.'], ['juno', 'And what are those legs?']],
     tips: { 1: 'A Murk swallows the light around it. A lamp next to it still counts as lit, but the Murk will try to put it out.' },
   },
   {
-    id: 'legs', name: 'The Landing Stage', theme: 'rig', goalText: 'Stop the three Tenders', crew: ['mara', 'rook', 'juno', 'edda'], spot: [66, 42],
+    id: 'legs', name: 'The Landing Stage', theme: 'stage', goalText: 'Stop the three Tenders', crew: ['mara', 'rook', 'juno', 'edda'], spot: [66, 42],
     goal: { kind: 'hunt', foe: 'tender' }, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['wheeze'], 4: ['drudge'], 6: ['shuck', 'shuck'] },
     map: [
       '#..t..#',
@@ -224,7 +224,7 @@ export const EBB_ASIDE: readonly Mission[] = [
     tips: { 1: 'You win when every crate is open. Fire, flares and the mirror work where a Murk drinks the lamps.' },
   },
   {
-    id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Hold the door for 6 turns', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'legs',
+    id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Hold the door for 6 turns', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'tide',
     goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood'], 3: ['burr', 'burr'], 4: ['drudge', 'brood'], 5: ['hullback', 'shuck'] },
     map: [
       '#*...*#',

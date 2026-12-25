@@ -211,7 +211,11 @@ describe('another level in the middle of a game', () => {
     const grim = changeLevel(calm, 'grim');
     expect(grim).toMatchObject({ difficulty: 'grim', salvage: 4, stars: { landfall: 3 } });
     expect(grim.crew.mara!.hp).toBe(CREW.mara.hp);
-    expect(changeLevel({ ...grim, crew: { ...grim.crew, mara: { hp: 1, upgrades: [] } } }, 'calm').crew.mara!.hp).toBe(CREW.mara.hp + 3);
+    // On Calm everybody is well, but a look at it heals nobody on the way back.
+    const hurt = changeLevel({ ...grim, crew: { ...grim.crew, mara: { hp: 1, upgrades: [] } } }, 'calm');
+    expect(fighter(hurt, 'mara')).toMatchObject({ hp: CREW.mara.hp + 3, maxHp: CREW.mara.hp + 3 });
+    expect(treat(hurt, 'mara')).toBe(hurt);
+    expect(fighter(changeLevel(hurt, 'steady'), 'mara').hp).toBe(1);
     expect(calm.difficulty).toBe('calm');
   });
 
@@ -219,10 +223,14 @@ describe('another level in the middle of a game', () => {
     const mission = MISSIONS[0]!;
     const start = newCampaign('steady');
     const won = (grim: boolean) => finish(start, mission, { ...createBattle(mission, crewFor(start, mission), 1, grim), result: 'won' }).campaign;
-    expect(won(false).grim).toBeUndefined();
+    expect(won(false).grim).toEqual([]);
     expect(won(true).grim).toEqual(['landfall']);
     expect(finish(won(true), mission, { ...createBattle(mission, crewFor(start, mission), 1, true), result: 'won' }).campaign.grim).toEqual(['landfall']);
     expect(readCampaign(JSON.parse(JSON.stringify(won(true))))!.grim).toEqual(['landfall']);
+    // From the time when the level could not be changed.
+    expect(readCampaign({ ...won(false), difficulty: 'grim', grim: undefined })!.grim).toEqual(['landfall']);
+    expect(readCampaign({ ...won(false), grim: undefined })!.grim).toEqual([]);
+    expect(readCampaign(JSON.parse(JSON.stringify(changeLevel(won(false), 'grim'))))!.grim).toEqual([]);
     expect(readCampaign({ ...won(true), grim: ['landfall', 'toll', 7] })!.grim).toEqual(['landfall']);
   });
 });
@@ -259,13 +267,15 @@ describe('an interrupted battle', () => {
     let text = '';
     const mission = MISSIONS[3]!;
     const battle = createBattle(mission, mission.crew.map(recruit), 1);
-    saveBattle('mission', { mission: mission.id, theme: mission.theme, battle, rewinds: 1 }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
+    saveBattle('mission', { mission: mission.id, theme: mission.theme, battle, rewinds: 1, turns: [battle] }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
     return { text, battle };
   };
 
   it('comes back exactly as it was', () => {
     const { text, battle } = kept();
-    expect(loadBattle('mission', box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle });
+    expect(loadBattle('mission', box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle, turns: [battle] });
+    // Older versions kept only the battle.
+    expect(loadBattle('mission', box(text.replace('"turns":', '"other":')))).toMatchObject({ battle, turns: undefined });
   });
 
   it('of an older version, kept in the wrong place, is moved to the night watch', () => {

@@ -60,6 +60,8 @@ export interface Member {
 
 export interface Campaign {
   difficulty: Difficulty;
+  /** Missions that were won on Grim. Their stars look different. */
+  grim?: string[];
   salvage: number;
   /** Stars for every finished mission: 1 for the goal, 1 if nobody fell, 1 for all crates or for being quick. */
   stars: Record<string, number>;
@@ -127,6 +129,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   // Playing a mission again pays only for new stars.
   const salvage = (first ? 2 + battle.salvage : 0) + Math.max(0, stars - Math.max(1, before));
   after.stars[mission.id] = Math.max(before, stars);
+  if (battle.grim && !after.grim?.includes(mission.id)) after.grim = [...(after.grim ?? []), mission.id];
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
@@ -167,6 +170,17 @@ export const giveBack = (campaign: Campaign, id: string): Campaign => {
   const one = after.crew[upgrade.who]!;
   one.upgrades = one.upgrades.filter((own) => own !== id);
   one.hp = Math.max(1, Math.min(one.hp - (upgrade.hp ?? 0), maxHp(after, upgrade.who)));
+  return after;
+};
+
+/** Another level for the missions from now on. What has been won and bought stays. */
+export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaign => {
+  const after = { ...structuredClone(campaign), difficulty };
+  for (const kind of CREW_KINDS) {
+    const one = after.crew[kind];
+    // On Calm everybody is always well.
+    if (one) one.hp = difficulty === 'calm' ? maxHp(after, kind) : Math.min(one.hp, maxHp(after, kind));
+  }
   return after;
 };
 

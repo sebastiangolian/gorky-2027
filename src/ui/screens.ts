@@ -66,6 +66,12 @@ const goBack = (chance: Chance | undefined) => (turn: string): void => chance?.t
 const fellTo = (fates: readonly Fate[]): string =>
   fates.length > 0 ? `<ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b> turn ${turn}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
 
+export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
+  calm: { name: 'Calm', text: 'More health, everyone rests between missions, three turns can be taken back.' },
+  steady: { name: 'Steady', text: 'The way the game was made. One turn can be taken back.' },
+  grim: { name: 'Grim', text: 'Tougher creatures, and more of them. Whoever has acted can only walk 1 more cell. No turn can be taken back.' },
+};
+
 export class Screens {
   private readonly root: HTMLElement;
   /** Moves the face of whoever is talking. */
@@ -119,7 +125,7 @@ export class Screens {
 
   title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
-    const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, turn ${kept.mission.battle.turn}` : next ? next.name : 'The light is burning';
+    const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, turn ${kept.mission.battle.turn}` : next ? next.name : `${Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0)} of ${ALL_MISSIONS.length * 3} stars`;
     const lit = lampBurns(campaign);
     const lead = !lit ? 'The light on Varn Skerry has gone out.' : next ? 'The light is burning. The sea has gone out.' : 'The light on Varn Skerry is burning.';
     this.show(lit ? 'title dawn' : 'title', `
@@ -151,15 +157,10 @@ export class Screens {
   }
 
   difficulty(old: Campaign | null, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
-    const levels: [Difficulty, string, string][] = [
-      ['calm', 'Calm', 'More health, everyone rests between missions, three turns can be taken back.'],
-      ['steady', 'Steady', 'The way the game was made. One turn can be taken back.'],
-      ['grim', 'Grim', 'Tougher creatures, and more of them. Whoever has acted can only walk 1 more cell. No turn can be taken back.'],
-    ];
     this.show('choice levels', `
       <h2>How dark is the night?</h2>
       ${old ? '<p class="warn">A new game replaces the one you have.</p>' : ''}
-      <div class="stack">${levels.map(([id, name, text]) => `<button type="button" class="card" data-go="pick" data-value="${id}" ${id === 'steady' ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
+      <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" ${id === 'steady' ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
       <button type="button" data-go="back">Back</button></div>`, {
       // Hours of play are not lost to one tap.
       pick: (value: string) => (old && Object.keys(old.stars).length > 0 ? this.replace(old, () => actions.pick(value as Difficulty), actions.back) : actions.pick(value as Difficulty)),
@@ -176,10 +177,39 @@ export class Screens {
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Keep my game</button><button type="button" data-go="go">Start again</button></div>`, { go, back });
   }
 
+  /** The same choice in the middle of a game. */
+  level(campaign: Campaign, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
+    this.show('choice levels', `
+      <h2>How dark is the night?</h2>
+      <p>From the next mission on. Everything you have won and bought stays. Stars won on Grim shine cold.</p>
+      <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" aria-pressed="${id === campaign.difficulty}" ${id === campaign.difficulty ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
+      <button type="button" data-go="back">Back</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
+  }
+
+  /** After the last film: what is still there to do. */
+  left(campaign: Campaign, tricks: number, actions: { chart: () => void; side: () => void; notes: () => void; grim: () => void; watch: () => void; back: () => void }): void {
+    const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
+    const unseen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] === undefined).length;
+    const cold = campaign.grim?.length ?? 0;
+    const line = (go: string, text: string, more: string): string => `<button type="button" data-go="${go}">${text}<small>${more}</small></button>`;
+    this.show('choice left', `
+      <h2>The light is burning</h2>
+      <p>The story is over. The island is still there.</p>
+      <div class="stack"><button type="button" class="big" data-go="back" data-first>Good night</button>
+      ${unseen > 0 ? line('side', `${unseen} ${unseen === 1 ? 'place' : 'places'} nobody has been to`, 'Show me') : ''}
+      ${total < ALL_MISSIONS.length * 3 ? line('chart', `${total} of ${ALL_MISSIONS.length * 3} stars`, 'Chart') : ''}
+      ${tricks < FEAT_IDS.length ? line('notes', `${tricks} of ${FEAT_IDS.length} tricks`, 'Notes') : ''}
+      ${cold < ALL_MISSIONS.length ? line('grim', cold > 0 ? `${cold} of ${ALL_MISSIONS.length} won on Grim` : 'The same nights on Grim', LEVELS[campaign.difficulty].name) : ''}
+      ${line('watch', 'Night watch', 'A new place every night')}</div>`, actions);
+  }
+
   chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, far?: boolean): void {
     const next = nextMission(campaign);
     const picked = this.picked === null ? undefined : missionById(this.picked);
-    const start = picked && isOpen(campaign, picked) ? picked : next ?? STORY.at(-1)!;
+    // When the story is over: a place nobody has been to, if there is one.
+    const start = picked && isOpen(campaign, picked) ? picked : next ?? ALL_MISSIONS.find(({ id }) => campaign.stars[id] === undefined) ?? STORY.at(-1)!;
+    const cold = (id: string): string => (campaign.grim?.includes(id) ? ', won on Grim' : '');
+    const shine = (id: string): string => (cold(id) ? ' class="cold"' : '');
     // Two charts: the island, and what the sea left behind.
     const out = [...EBB_MISSIONS, ...EBB_ASIDE].includes(start);
     const ebb = far ?? out;
@@ -194,11 +224,11 @@ export class Screens {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
           const number = STORY.indexOf(mission) + 1;
-          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${number}</span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars${cold(mission.id)}` : open ? '' : ', closed'}"><span>${number}</span>${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${(ebb ? EBB_ASIDE : SIDE_MISSIONS).filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
-          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : ''}"><span></span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
+          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars${cold(mission.id)}` : ''}"><span></span>${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${lampBurns(campaign) ? `<button type="button" class="leaf" data-go="leaf">${ebb ? 'Island' : 'Sea bed'}</button>` : ''}
       </div></div>
@@ -227,7 +257,7 @@ export class Screens {
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">If you like, for up to ${mission.map.join('').split('$').length + 3} salvage</i>` : ''}${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">If you like, for up to ${mission.map.join('').split('$').length + 3} salvage</i>` : ''}${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${stars} of 3 stars${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
         <span class="goes" role="img" aria-label="Goes: ${mission.crew.map((kind) => CREW[kind].name).join(', ')}">${mission.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span></span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
@@ -420,11 +450,11 @@ export class Screens {
     }, actions.go);
   }
 
-  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; luggage: Moving }): void {
+  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
     this.show('choice', `
       <h2>Settings</h2>
-      <div class="stack">${this.switches(settings)}<button type="button" data-go="help">How to play</button><button type="button" data-go="move">Move the game<small>To another device</small></button><button type="button" data-go="back">Back</button></div>`, {
-      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),
+      <div class="stack">${this.switches(settings)}${actions.level ? `<button type="button" data-go="level">How dark is the night?<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">How to play</button><button type="button" data-go="move">Move the game<small>To another device</small></button><button type="button" data-go="back">Back</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), level: actions.level?.open, move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),
     });
   }
 

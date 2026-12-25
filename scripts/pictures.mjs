@@ -47,6 +47,10 @@ await Promise.all([
     await start(page, 'cottage', 1);
   }),
   picture('boss', (page) => start(page, 'nine', 1)),
+  picture('guard', (page) => start(page, 'rope', 2)),
+  picture('chart', async (page) => {
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+  }),
 ]);
 
 // The picture shown with a link to the game.

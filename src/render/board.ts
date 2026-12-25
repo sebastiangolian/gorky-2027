@@ -136,6 +136,8 @@ export class BoardView {
         const kind = terrain(battle, { x, y });
         const random = Random.for(x, y, theme.length * 77);
         if (kind === 'water') continue;
+        // What one sees between the stones: shade, not the sea.
+        ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
         floor(ground, theme, x, y, random, kind === 'exit' ? 0xb99a5a : random.pick(palette.floor), kind === 'brine');
         if (kind === 'brine') {
           const pool = new Mesh(new PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), this.brineSkin);

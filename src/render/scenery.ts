@@ -52,16 +52,27 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
   if (theme !== 'tower' && !sunk && random.chance(0.3)) s.crystals(PALETTES[theme].trim, 3, 0.08, 0.1, [x + random.range(-0.35, 0.35), -0.02, y + random.range(-0.35, 0.35)]);
 };
 
-/** A boiler lying on a brick base, with bands, a pipe and a gauge. */
+/** A boiler that stands on bricks: rivets, a dome, a fire behind its door and a pipe. Lying ones looked like treasure chests. */
 const boiler = (s: Shapes, x: number, y: number, random: Random, h: number): void => {
-  const copper = random.pick([0xa8593a, 0x4d7f80, 0x8d6a3c]);
-  const base = h * 0.4;
-  s.box(0x7d4a38, 1, base, 0.96, { at: [x, base / 2, y], shade: 0.5, drawn: 'bricks' }).box(0x9a9c94, 1.03, 0.05, 1, { at: [x, base, y] });
-  const r = Math.min(0.36, (h - base) * 0.72 + 0.08);
-  s.tube(copper, r, r, 0.86, 10, { at: [x, base + r * 0.72, y], turn: [0, 0, Math.PI / 2], shade: 0.4 });
-  for (const at of [-0.3, 0, 0.3]) s.tube(SOOT, r + 0.018, r + 0.018, 0.06, 10, { at: [x + at, base + r * 0.72, y], turn: [0, 0, Math.PI / 2], shade: 0.2 });
-  if (random.chance(0.5)) s.tube(0xf2ead6, 0.1, 0.1, 0.05, 9, { at: [x + 0.15, base + r * 1.3, y + r * 0.72], turn: [0.9, 0, 0], shade: 0 }).box(0xb7472e, 0.02, 0.03, 0.09, { at: [x + 0.15, base + r * 1.38, y + r * 0.75], turn: [0.9, 0.6, 0], shade: 0 });
-  else s.tube(SOOT, 0.09, 0.11, 0.2, 8, { at: [x - 0.16, base + r * 1.75, y] }).tube(BRASS, 0.12, 0.12, 0.04, 8, { at: [x - 0.16, base + r * 1.75 + 0.1, y] });
+  const copper = random.pick([0xb8653a, 0x4d8586, 0x9c7540]);
+  const [r, high] = [0.4, h * 0.95 + 0.06];
+  s.box(0x7d4a38, 0.98, 0.14, 0.96, { at: [x, 0.07, y], shade: 0.4, drawn: 'bricks' });
+  s.tube(copper, r, r, high, 14, { at: [x, 0.14 + high / 2, y], shade: 0.4 });
+  for (const at of [0.12, 0.92]) s.tube(SOOT, r + 0.02, r + 0.02, 0.06, 14, { at: [x, 0.14 + high * at, y], shade: 0.2 });
+  s.ball(copper, r * 0.97, 2, { at: [x, 0.14 + high, y], size: [1, 0.36, 1] });
+  // The fire is out in some of them.
+  const burns = random.chance(0.6);
+  s.box(SOOT, 0.34, Math.min(0.26, high * 0.6), 0.06, { at: [x, 0.16 + high * 0.42, y + r - 0.01], shade: 0 }).box(burns ? 0xffa23c : 0x2b2622, 0.22, Math.min(0.12, high * 0.32), 0.07, { at: [x, 0.15 + high * 0.4, y + r], shade: 0, glow: burns ? 1.7 : 1 });
+  if (random.chance(0.5)) s.tube(SOOT, 0.09, 0.09, 0.3, 8, { at: [x - 0.12, 0.3 + high, y - 0.08] }).tube(BRASS, 0.12, 0.12, 0.05, 8, { at: [x - 0.12, 0.45 + high, y - 0.08] });
+  else s.tube(0xf2ead6, 0.12, 0.12, 0.05, 10, { at: [x, 0.32 + high, y + 0.06], turn: [0.6, 0, 0], shade: 0 }).box(0xb7472e, 0.02, 0.03, 0.1, { at: [x, 0.35 + high, y + 0.08], turn: [0.6, 0.6, 0], shade: 0 });
+};
+
+/** Boulders that lean on each other and fill a cell. */
+const boulders = (s: Shapes, color: number, x: number, y: number, high: number, random: Random): void => {
+  const side = random.chance(0.5) ? 1 : -1;
+  s.ball(color, 0.5, 2, { at: [x - side * 0.08, high * 0.34, y - 0.04], size: [0.98, high * 1.32, 0.94], turn: [0, random.range(0, 3), 0], rough: 0.032, shade: 0.5, drawn: 'rock' });
+  s.ball(color, 0.3, 2, { at: [x + side * 0.27, high * 0.2, y + 0.22], size: [0.95, high * 1.2, 0.85], turn: [0, random.range(0, 3), 0], rough: 0.024, shade: 0.5, drawn: 'rock' });
+  s.ball(color, 0.2, 2, { at: [x - side * 0.34, high * 0.14, y + 0.3], size: [1, 0.8, 0.8], turn: [0, random.range(0, 3), 0], rough: 0.03, shade: 0.45, drawn: 'rock' });
 };
 
 /** A buttress of the chapel with a slate cap and a narrow window. */
@@ -96,13 +107,14 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
   }
   if (theme === 'mine') {
     const high = h + (hides && !front ? 0.1 : 0.25);
-    s.taper(color, 1.02, high, 1.02, front ? 0.85 : 0.72, { at: [x, high / 2, y], rough: 0.09, shade: 0.55, drawn: 'rock' });
+    boulders(s, color, x, y, high, random);
     if (random.chance(0.55)) s.crystals(trim, 5, 0.22, 0.4, [x + random.range(-0.15, 0.15), h + 0.1, y]);
     return;
   }
   if (theme === 'works') return boiler(s, x, y, random, h);
   if (theme === 'ebb') {
-    s.taper(color, 1.02, h, 1.02, 0.7, { at: [x, h / 2, y], rough: 0.08, shade: 0.5, drawn: 'rock' }).ball(0x5d6a5c, 0.3, 2, { at: [x + random.range(-0.15, 0.15), h, y], size: [1.2, 0.3, 1] });
+    boulders(s, color, x, y, h, random);
+    s.ball(0x5d7a5c, 0.26, 2, { at: [x + random.range(-0.08, 0.08), h * 0.92, y - 0.02], size: [1.2, 0.36, 1] });
     if (!front) coral(s, x + random.range(-0.2, 0.2), h, y, random);
     return;
   }
@@ -117,8 +129,9 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
   }
   if (theme === 'chapel') return pillar(s, x, y, random, front ? 0.3 : h, front);
   if (theme === 'tower') {
-    s.box(0xe8e2d2, 0.98, h * 0.75, 0.98, { at: [x, h * 0.375, y], shade: 0.4, drawn: 'blocks' }).box(color, 1, h * 0.26, 1, { at: [x, h * 0.4, y] });
-    s.taper(color, 1.06, 0.26, 1.06, 0.3, { at: [x, h * 0.75 + 0.13, y], shade: 0.3 }).box(0xe8e2d2, 0.34, 0.05, 0.34, { at: [x, h * 0.75 + 0.27, y] });
+    // A turret of the gallery, painted like the tower itself.
+    s.tube(0xe8e2d2, 0.4, 0.44, h, 12, { at: [x, h / 2, y], shade: 0.4, drawn: 'blocks' }).tube(color, 0.43, 0.445, h * 0.28, 12, { at: [x, h * 0.42, y], shade: 0.2 });
+    s.tube(0xe8e2d2, 0.48, 0.48, 0.06, 12, { at: [x, h + 0.02, y], shade: 0.1 }).cone(color, 0.45, 0.4, 12, { at: [x, h + 0.25, y], shade: 0.35 }).ball(BRASS, 0.08, 2, { at: [x, h + 0.47, y] });
     return;
   }
   // Cells in a row are one house, so they have one roof.
@@ -162,7 +175,11 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
     s.ring(0x4a565c, 0.12, 0.035, { at: [x - 0.3, 0.05, y + 0.32], turn: [Math.PI / 2, 0, 0] });
     return;
   }
-  for (let i = 0; i < 5; i++) s.box(i === 4 ? trim : rubble, random.range(0.18, 0.4), random.range(0.14, 0.3), random.range(0.18, 0.36), { at: [x + random.range(-0.26, 0.26), 0.1 + (i > 2 ? 0.14 : 0), y + random.range(-0.26, 0.26)], turn: [random.range(-0.3, 0.3), random.range(0, 3), random.range(-0.3, 0.3)], rough: 0.02 });
+  // Broken stones, the big ones below.
+  const flip = random.chance(0.5) ? 1 : -1;
+  for (const [dx, high, dy, r] of [[-0.24, 0.12, -0.12, 0.21], [0.2, 0.13, -0.14, 0.23], [0.02, 0.12, 0.14, 0.22], [-0.33, 0.07, 0.22, 0.12], [0.34, 0.07, 0.2, 0.13], [0, 0.33, -0.04, 0.17]] as const) {
+    s.ball(high > 0.3 ? trim : rubble, r, 1, { at: [x + dx * flip, high, y + dy], size: [1.1, 0.8, 1], turn: [random.range(-0.3, 0.3), random.range(0, 3), 0], rough: r * 0.16, shade: 0.45, drawn: 'rock' });
+  }
 };
 
 /** Beyond the edge: the sea with whatever lies in it, or dark ground with whatever the place is known for. */

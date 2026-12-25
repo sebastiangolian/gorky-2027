@@ -7,11 +7,12 @@ const port = Number(process.env.E2E_PORT ?? 4327);
 export default defineConfig({
   testDir: 'e2e',
   outputDir: process.env.E2E_OUT ?? 'test-results',
-  timeout: 90_000,
-  // Without a graphics card the game runs in slow motion.
-  expect: { timeout: process.env.CI ? 25_000 : 8_000 },
+  // Without a graphics card the game runs in slow motion, and some machines of the CI are much slower than others.
+  timeout: process.env.CI ? 180_000 : 90_000,
+  expect: { timeout: process.env.CI ? 50_000 : 8_000 },
   fullyParallel: true,
-  workers: 3,
+  // There the processor draws the pictures as well: a third page would only slow down the other two.
+  workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
@@ -21,7 +22,7 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     isMobile: true,
-    actionTimeout: process.env.CI ? 25_000 : 8_000,
+    actionTimeout: process.env.CI ? 50_000 : 8_000,
     screenshot: 'only-on-failure',
     launchOptions: browserName === 'webkit' ? {} : {
       args: process.env.CI

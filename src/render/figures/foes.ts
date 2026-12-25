@@ -103,8 +103,20 @@ const CREATURES: Record<FoeKind, Creature> = {
     },
   },
   hullback: {
-    height: 190, wide: 0.42, pose: (pen, mood) => {
+    height: 190, wide: 0.42, round: true, pose: (pen, mood) => {
       const { time, walk, stride, tense, hit, wind, hurt } = mood;
+      const up = -cos(mood.turn ?? PI / 2);
+      if (abs(up) > 0.75) {
+        // It runs where it looks, so one has to see where that is.
+        pen.base(0, (hit * 32 - wind * 14 - hurt * 10) * Math.sign(up), hurt * 0.08, 0.88);
+        legs(pen, [-58, 58], 60, mood, FAR);
+        if (up > 0) legs(pen, [-80, 80], 40, mood);
+        pen.put('dome', 0, 52 + sin(time * 1.6) * 2, sin(stride * 9) * 0.04 * walk);
+        if (up > 0) return;
+        legs(pen, [-80, 80], 40, mood);
+        pen.put('mask', 0, 50 - hit * 14 + tense * 3 + sin(time * 1.6 + 0.5) * 2, sin(time * 0.8) * 0.04);
+        return;
+      }
       pen.base(hit * 40 - wind * 18 - hurt * 12 - 12, 0, 0, 0.84);
       legs(pen, [-66, -20, 62], 54, mood, FAR);
       pen.put('hull', 0, 66 + sin(time * 1.6) * 2, sin(stride * 9) * 0.03 * walk - hit * 0.07 + tense * 0.03 + hurt * 0.08);

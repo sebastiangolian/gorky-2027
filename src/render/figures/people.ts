@@ -61,10 +61,11 @@ const lantern = (x: number, y: number): string =>
 const belt = (wide: number, y: number, color: string): string => s(`M${-wide} ${y - 5}Q0 ${y + 5} ${wide} ${y - 6}L${wide + 1} ${y + 5}Q0 ${y + 16} ${-wide - 1} ${y + 6}z`, color, 2.6);
 
 const torsos: Record<CrewKind, (back: boolean) => string> = {
+  // From behind the belt is a strap with two buttons, or it would look like the front.
   mara: (back) => {
     const { coat, dark } = CLOTHES.mara;
     const cut = s('M-15 -87C-32 -84 -45 -78 -45 -64L-34 -6L-41 36Q0 48 43 34L34 -8L43 -64C43 -78 32 -84 18 -87z', coat, 3.4) + f('M18 -87C32 -84 43 -78 43 -64L34 -8L43 34Q32 39 18 41L17 -6L22 -58z', dark);
-    if (back) return cut + l('M0 -78Q-2 -30 1 42', 2) + l('M-30 -56Q0 -46 30 -58', 2) + belt(35, -6, '#6b4427') + s('M-9 -12H9V6H-9z', BRASS, 2.2);
+    if (back) return cut + l('M0 -78Q-2 -30 1 42', 2) + l('M-30 -56Q0 -46 30 -58', 2) + s('M-17 -11H17V1H-17z', dark, 2.4) + ring(-11, -5, 2.8, '#8a6420', 1.6) + ring(11, -5, 2.8, '#8a6420', 1.6);
     return s('M-14 -104L-15 -84Q0 -66 17 -84L15 -104z', '#bd7c55') + cut + l('M3 -62L4 -10M4 8L5 44', 2.4) + ring(-5, -44, 2.8, '#8a6420', 1.6) + ring(-4, -24, 2.8, '#8a6420', 1.6) + ring(-3, 24, 2.8, '#8a6420', 1.6)
       + s('M-17 -90L-31 -78L-9 -52L3 -70z', coat, 2.8) + s('M18 -90L33 -79L14 -53L3 -70z', dark, 2.8) + belt(35, -6, '#6b4427') + s('M-4 -9H12V8H-4z', BRASS, 2.2) + f('M0 -5H8V4H0z', '#6b4427') + l('M-34 18L-22 20M22 20L34 16', 2) + lantern(-26, 14);
   },

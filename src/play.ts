@@ -78,6 +78,7 @@ export class Play {
   readonly hud: Hud;
   battle: Battle;
   busy = false;
+  private awaits = 0;
   /** A tap made while somebody was still walking. The last one counts, and is carried out when they stand. */
   private later: (() => void) | null = null;
   private selected: number | null = null;
@@ -623,8 +624,15 @@ export class Play {
     this.offer();
   }
 
+  /** For a moment taps on the board do nothing. */
+  get deaf(): boolean {
+    return this.hud.opening || performance.now() < this.awaits;
+  }
+
   /** A tap or click on the board. */
   tap(x: number, y: number): void {
+    // One tap too many: on the talk, or to hurry the creatures. Nobody has seen the board yet.
+    if (!this.busy && this.deaf) return;
     if (this.busy) {
       this.view.speed = 3;
       // A tap on the ground only hurries: remembered, it would send off whoever is chosen next.
@@ -825,6 +833,7 @@ export class Play {
       this.hud.toast(tricks);
       this.options.sound('trick');
     }
+    if (this.view.speed > 1 && command.do === 'end') this.awaits = performance.now() + 350;
     this.view.speed = 1;
     this.view.show(battle);
     this.busy = false;

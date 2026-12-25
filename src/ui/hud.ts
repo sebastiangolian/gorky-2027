@@ -373,14 +373,19 @@ export class Hud {
     this.banner.className = `banner show ${kind}`;
   }
 
-  /** The board comes out of the dark in a growing circle, as in old cartoons. Taps go through. */
+  /** The board is still coming out of the dark. */
+  get opening(): boolean {
+    return this.root.querySelector('.iris') !== null;
+  }
+
+  /** The board comes out of the dark in a growing circle, as in old cartoons. */
   iris({ x, y }: { x: number; y: number }): void {
     const dark = make('div', 'iris', this.root);
     dark.style.setProperty('--x', `${Math.round(x)}px`);
     dark.style.setProperty('--y', `${Math.round(y)}px`);
     dark.addEventListener('animationend', () => dark.remove());
     // Without motion there is no animation, and no end of one.
-    setTimeout(() => dark.remove(), 900);
+    setTimeout(() => dark.remove(), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
   }
 
   /** Something to be proud of. It comes and goes by itself. */

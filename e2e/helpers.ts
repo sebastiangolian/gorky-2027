@@ -52,7 +52,7 @@ export const go = async (page: Page, mission: string): Promise<void> => {
   await settled(page);
 };
 
-export const settled = (page: Page) => page.waitForFunction(() => window.app?.play && !window.app.play.busy, null, { timeout: 60_000 });
+export const settled = (page: Page) => page.waitForFunction(() => window.app?.play && !window.app.play.busy && !window.app.play.deaf, null, { timeout: 60_000 });
 
 /** Ends the turn, also when nobody has done anything and the game asks. */
 export const endTurn = async (page: Page): Promise<void> => {

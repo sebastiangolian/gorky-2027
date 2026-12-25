@@ -15,25 +15,31 @@ import { SHADE } from './sketch';
 interface Meeting {
   text: string;
   sound: string;
-  /** What it does when it shows itself. */
+  /** What it does when it shows itself, and how it is turned all the time. */
   show: Partial<Mood>;
+  turn?: number;
 }
 
 const MEETINGS: Partial<Record<FoeKind, Meeting>> = {
   toll: { text: 'The bell got up.', sound: 'use-peal', show: { action: 'strike', k: 0.5 } },
   choir: { text: 'They stopped singing. Then all three turned round.', sound: 'use-hymn', show: { action: 'shoot', k: 0.5 } },
   undertow: { text: 'It opened its eyes. It took a while, there were six.', sound: 'use-surge', show: { action: 'strike', k: 0.5 } },
-  auger: { text: 'Twenty years without a day off, and now somebody was in the way.', sound: 'rumble', show: { action: 'strike', k: 0.5 } },
+  auger: { text: 'Twenty years without a day off. And now this.', sound: 'rumble', show: { action: 'strike', k: 0.5 }, turn: 0 },
 };
 
 export const meetingOf = (kind: FoeKind): Meeting | undefined => MEETINGS[kind];
 
+/** Paper around a creature, for claws and arms that are stretched out. */
+const ROOM = 1.5;
+
 const image = (kind: FoeKind, mood: Partial<Mood>, x: number, y: number, size: number, name: string): string =>
-  `<image class="${name}" href="data:image/svg+xml,${encodeURIComponent(foePicture(kind, mood))}" x="${x - size / 2}" y="${y - size}" width="${size}" height="${size}"/>`;
+  `<image class="${name}" href="data:image/svg+xml,${encodeURIComponent(foePicture(kind, mood, ROOM))}" x="${x - (size * ROOM) / 2}" y="${y - (size * (ROOM + 1)) / 2}" width="${size * ROOM}" height="${size * ROOM}"/>`;
 
 /** Two drawings of the same creature take turns: at rest, and what it does. */
-const beast = (kind: FoeKind, x: number, y: number, size: number, after = 0): string =>
-  `<ellipse cx="${x}" cy="${y - size * 0.1}" rx="${size * 0.4}" ry="${size * 0.05}" fill="#050a14" opacity=".45" class="soft"/><g class="looms" style="animation-delay:${after}s">${image(kind, {}, x, y, size, 'rests')}${image(kind, MEETINGS[kind]!.show, x, y, size, 'shows')}</g>`;
+const beast = (kind: FoeKind, x: number, y: number, size: number, after = 0, show = MEETINGS[kind]!.show): string => {
+  const turned = MEETINGS[kind]!.turn === undefined ? {} : { turn: MEETINGS[kind]!.turn };
+  return   `<ellipse cx="${x}" cy="${y - size * 0.1}" rx="${size * 0.4}" ry="${size * 0.05}" fill="#050a14" opacity=".45" class="soft"/><g class="looms" style="animation-delay:${after}s">${image(kind, turned, x, y, size, 'rests')}${image(kind, { ...show, ...turned }, x, y, size, 'shows')}</g>`;
+};
 
 const rings = (x: number, y: number): string => [0, 1, 2].map((i) => `<circle class="peal" cx="${x}" cy="${y}" r="16" style="animation-delay:${0.9 + i * 0.28}s"/>`).join('');
 
@@ -45,8 +51,9 @@ const backs = (crew: readonly CrewKind[], wide: boolean): string => {
 
 export const meeting = (kind: FoeKind, where: Exclude<Place, 'cover'>, look: Look, crew: readonly CrewKind[], wide: boolean): string => {
   const [size, foot] = wide ? [50, 100] : [68, 104];
+  // The one in the middle keeps her arms low, or her hands would be in the faces of the others.
   const creature = kind === 'choir'
-    ? beast(kind, 50 - size * 0.36, foot - 9, size * 0.72, 0.2) + beast(kind, 50 + size * 0.36, foot - 9, size * 0.72, 0.35) + beast(kind, 50, foot, size * 0.9)
+    ? beast(kind, 50 - size * 0.36, foot - 9, size * 0.72, 0.2) + beast(kind, 50 + size * 0.36, foot - 9, size * 0.72, 0.35) + beast(kind, 50, foot, size * 0.9, 0, { action: 'shoot', k: 0.08 })
     : beast(kind, 50, foot, size);
   return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${FOES[kind].name}">${SHADE}
     <g transform="translate(50 92) scale(1.3) translate(-50 -92)">${setting(where, look)}</g>

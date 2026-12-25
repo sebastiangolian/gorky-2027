@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFoe, run } from '../src/game/battle';
 import { at, distances, lightOf, reachable, targets, unitById, wardOf } from '../src/game/board';
-import type { Battle } from '../src/game/state';
+import type { Battle, Goal } from '../src/game/state';
 import { hunted } from '../src/lessons';
 import { attack, declare, find, has, play, scene } from './helpers';
 
@@ -250,6 +250,26 @@ describe('the end', () => {
   it('waits for the waves that are still to come', () => {
     const b = scene(['~sM'], { goal: { kind: 'clear' }, waves: { 3: ['shuck'] } });
     expect(attack(b, 'mara', 'hook', { x: 1, y: 0 }).result).toBe('playing');
+  });
+});
+
+describe('chests that are still shut after the last blow', () => {
+  const after = (map: string[], goal: Goal) => {
+    const b = scene(map, { goal });
+    find(b, 'shuck').hp = 1;
+    return run(b, { do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: find(b, 'shuck').x, y: find(b, 'shuck').y } });
+  };
+
+  it('are opened by the crew, if somebody can walk there', () => {
+    const { battle, events } = after(['Ms.$', '..#.', '..#$'], { kind: 'clear' });
+    expect(battle).toMatchObject({ result: 'won', crates: 2, salvage: 2 });
+    expect(events.at(-1)).toEqual({ t: 'end', result: 'won' });
+    expect(after(['Ms#$', '..#.'], { kind: 'clear' }).battle).toMatchObject({ result: 'won', crates: 0 });
+  });
+
+  it('stay shut where the way out or the time is what counts', () => {
+    const b = scene(['ME.$'], { goal: { kind: 'exit' } });
+    expect(run(b, { do: 'move', id: find(b, 'mara').id, to: { x: 1, y: 0 } }).battle).toMatchObject({ result: 'won', crates: 0 });
   });
 });
 

@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf, type Hit } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf, type Hit } from './board';
 import { plan } from './foes';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
@@ -300,8 +300,25 @@ class Turn {
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
     if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
-    else if (won) b.result = 'won';
+    else if (won) {
+      b.result = 'won';
+      if (goal.kind === 'clear' || goal.kind === 'hunt' || goal.kind === 'lamps') this.collect(crew);
+    }
     if (b.result !== 'playing') this.say({ t: 'end', result: b.result });
+  }
+
+  /** Nothing is left that could stop anybody, so the last blow does not cost the chests that are still shut. They have to be within walking distance. */
+  private collect(crew: readonly Unit[]): void {
+    const { b } = this;
+    const empty = { ...b, units: [] };
+    for (const prop of b.props.filter(({ kind }) => kind === 'crate')) {
+      const [near] = crew.map((unit) => ({ unit, far: distances(empty, unit, [prop])[at(b, unit)]! })).filter(({ far }) => far < Infinity).sort((one, two) => one.far - two.far);
+      if (!near) continue;
+      b.props.splice(b.props.indexOf(prop), 1);
+      b.salvage += 1;
+      b.crates += 1;
+      this.say({ t: 'pickup', id: near.unit.id, prop: prop.id });
+    }
   }
 
   /** The creatures' half of the turn: declared attacks land, the board changes, new attacks are declared. */

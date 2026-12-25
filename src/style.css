@@ -300,6 +300,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .list { display: flex; flex-direction: column; gap: 8px; }
 .list svg { color: var(--amber); }
 .list .yes, .health .yes { min-width: 74px; padding: 0 12px; flex: none; }
+.list .giveback { background: none; border: 2px solid var(--amber); color: var(--amber); }
 .list .yes svg, .health .yes svg { width: 18px; height: 18px; color: inherit; }
 .list .has { opacity: 0.6; }
 
@@ -372,6 +373,7 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .camp .people { flex-wrap: wrap; }
   /* Five people in two rows, so that the card under them stays on the screen. */
   .camp .people button { flex: 1 1 28%; }
+  .camp .people:has(> :nth-child(4):last-child) button { flex-basis: 40%; }
   .camp .people img { max-width: 40px; }
   .camp .health { grid-column: 1; align-self: start; flex-direction: column; align-items: stretch; gap: 6px; padding-block: 8px; }
   .health img { display: none; }

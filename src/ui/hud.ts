@@ -28,6 +28,8 @@ export interface HudState {
   hint: { title: string; text: string; picture?: string } | null;
   confirm: string | null;
   busy: boolean;
+  /** Nothing can be ordered, not even for later. */
+  locked: boolean;
   canUndo: boolean;
   rewinds: number;
   /** Is there a turn to go back to? */
@@ -154,8 +156,8 @@ export class Hud {
   }
 
   draw(state: HudState): void {
-    const { battle, selected, attack, hint, confirm, busy } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done]);
+    const { battle, selected, attack, hint, confirm, busy, locked } = state;
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done]);
     if (key === this.old) return;
     this.old = key;
     this.root.classList.toggle('busy', busy);
@@ -173,7 +175,7 @@ export class Hud {
       ? selected.attacks.map((id) => {
         const info = attackOf(selected, id);
         const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
-        const off = busy || selected.acted || left === 0;
+        const off = locked || selected.acted || left === 0;
         const what = info.damage > 0 ? `${info.damage} damage` : info.heal ? `+${info.heal} health` : info.push ? `push ${info.push}` : info.pull ? 'drag' : info.keg ? 'barrel' : 'light';
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
           ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${left} left">${left}</em>`}</button>`;
@@ -187,7 +189,7 @@ export class Hud {
         <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span></button>`;
     }).join('');
-    this.end.disabled = busy;
+    this.end.disabled = locked;
     this.end.innerHTML = `${ICONS.end}<span>End turn</span>`;
     this.end.classList.toggle('ready', state.done && !busy);
     this.undo.disabled = busy || !state.canUndo;

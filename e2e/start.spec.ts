@@ -33,6 +33,31 @@ test('a turn is played with one finger', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a tap made while somebody walks is carried out when they stand', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  await tapCell(page, 1, 6);
+  await page.getByRole('button', { name: /^Rook/ }).tap();
+  await settled(page);
+  await expect(page.getByRole('button', { name: /Rivet gun/ })).toBeVisible();
+
+  // The ground is only for hurrying: nobody is sent anywhere by an impatient finger.
+  const before = await unit(page, 'rook');
+  await page.getByRole('button', { name: /Rivet gun/ }).tap();
+  await tapCell(page, 4, 6);
+  // Both taps at once: on a slow machine the blow would be over before the second one.
+  expect(await page.evaluate(() => {
+    const play = window.app.play!;
+    const tap = (x: number, y: number): void => { const place = play.screen({ x, y }); play.tap(place.x, place.y); };
+    tap(4, 6);
+    const { busy } = play;
+    tap(3, 7);
+    return busy;
+  })).toBe(true);
+  await settled(page);
+  expect(await unit(page, 'rook')).toEqual(before);
+});
+
 test('a won mission opens the next one and is saved', async ({ page }) => {
   const errors = watch(page);
   await open(page);
@@ -67,8 +92,14 @@ test('salvage is spent in the camp', async ({ page }) => {
   await page.getByRole('button', { name: /^Treat/ }).tap();
   await expect(page.locator('.health')).toContainText('7 of 7');
   await page.getByRole('button', { name: 'Get Long hook' }).tap();
-  await expect(page.getByRole('button', { name: 'Has Long hook' })).toBeDisabled();
   await expect(page.locator('.purse')).toContainText('5');
+  // A slip of the finger costs nothing.
+  await page.getByRole('button', { name: 'Give Long hook back' }).tap();
+  await expect(page.locator('.purse')).toContainText('8');
+  await page.getByRole('button', { name: 'Get Long hook' }).tap();
+  await page.getByRole('button', { name: /^Rook/ }).tap();
+  await page.getByRole('button', { name: /^Mara/ }).tap();
+  await expect(page.getByRole('button', { name: 'Has Long hook' })).toBeDisabled();
 });
 
 test('the board gives way when a long text makes the panel higher', async ({ page }) => {

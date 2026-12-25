@@ -269,7 +269,8 @@ export class Screens {
     if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 
-  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara', glad = false): void {
+  /** The last thing got can be given back until something else happens in the camp. */
+  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara', glad = false, last: { id: string; before: Campaign } | null = null): void {
     const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     const one = campaign.crew[who]!;
     const most = maxHp(campaign, who);
@@ -288,8 +289,8 @@ export class Screens {
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
-        return `<div class="card ${has ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
-          <button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`;
+        return `<div class="card ${has && last?.id !== upgrade.id ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
+          ${last?.id === upgrade.id ? `<button type="button" class="yes giveback" data-go="undo" aria-label="Give ${upgrade.name} back">Undo</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`}`;
       }).join('')}</div>`, {
       back: actions.back,
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind),
@@ -302,7 +303,12 @@ export class Screens {
         const after = buy(campaign, id);
         this.sound('buy');
         actions.change(after);
-        this.camp(after, actions, who, true);
+        this.camp(after, actions, who, true, { id, before: campaign });
+      },
+      undo: () => {
+        if (!last) return;
+        actions.change(last.before);
+        this.camp(last.before, actions, who);
       },
     });
   }

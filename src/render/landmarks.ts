@@ -15,15 +15,14 @@ const boat = (s: Shapes, x: number, y: number, turn: number, color: number): voi
   const c = Math.cos(turn);
   const n = Math.sin(turn);
   const at = (along: number, high: number, side = 0): [number, number, number] => [x + along * c + side * n, high, y - along * n + side * c];
-  s.taper(color, 1.0, 0.24, 0.4, 1.2, { at: at(0, -0.32), turn: [0, turn, 0], shade: 0.3 }).box(0x3b2a20, 1.04, 0.03, 0.36, { at: at(0, -0.21), turn: [0, turn, 0] });
-  for (const along of [-0.28, 0.12]) s.box(0xb98a57, 0.13, 0.04, 0.5, { at: at(along, -0.18), turn: [0, turn, 0] });
-  s.tube(0xb98a57, 0.018, 0.018, 1.0, 5, { at: at(0.05, -0.14, 0.1), turn: [0, turn + 0.3, Math.PI / 2] });
+  s.hull(color, 1.2, 0.26, 0.5, { at: at(0, -0.3), turn: [0, turn, 0], shade: 0.3 }).hull(0x3b2a20, 1.02, 0.05, 0.38, { at: at(-0.01, -0.15), turn: [0, turn, 0] });
+  for (const along of [-0.28, 0.12]) s.box(0xb98a57, 0.13, 0.04, 0.42, { at: at(along, -0.11), turn: [0, turn, 0] });
+  s.tube(0xb98a57, 0.018, 0.018, 1.0, 5, { at: at(0.05, -0.07, 0.1), turn: [0, turn + 0.3, Math.PI / 2] });
 };
 
 /** The Petrel, waiting at the pier. */
 const tug = (s: Shapes, x: number, y: number): void => {
-  s.taper(0x8f2f2a, 2.7, 0.42, 1.0, 1.08, { at: [x, -0.28, y], shade: 0.4 }).taper(0x8f2f2a, 0.7, 0.42, 0.62, 1.1, { at: [x + 1.5, -0.28, y], shade: 0.4 });
-  s.box(0xe9dfc8, 3.3, 0.07, 0.98, { at: [x + 0.16, -0.05, y] }).box(0x9b7448, 3.1, 0.04, 0.8, { at: [x + 0.12, 0, y], drawn: 'grain' });
+  s.hull(0x8f2f2a, 3.5, 0.44, 1.12, { at: [x + 0.16, -0.27, y], shade: 0.4 }).hull(0xe9dfc8, 3.62, 0.09, 1.2, { at: [x + 0.17, -0.03, y] }).hull(0x9b7448, 3.36, 0.06, 0.98, { at: [x + 0.15, 0.03, y], drawn: 'grain' });
   s.box(0xf0e8d6, 0.95, 0.42, 0.62, { at: [x + 0.35, 0.2, y], shade: 0.25 }).box(0x2f6b74, 1.08, 0.07, 0.74, { at: [x + 0.35, 0.44, y] });
   for (const at of [0.08, 0.36, 0.64]) s.box(LAMPLIGHT, 0.17, 0.15, 0.04, { at: [x + at, 0.25, y + 0.31], shade: 0, glow: 2.4 });
   s.tube(0xd9772e, 0.16, 0.18, 0.5, 9, { at: [x - 0.42, 0.26, y] }).tube(SOOT, 0.17, 0.17, 0.13, 9, { at: [x - 0.42, 0.53, y] });
@@ -67,7 +66,8 @@ const prop = (s: Shapes, x: number, y: number): void => {
 
 /** What is left of a ship, lying on its side. */
 const wreck = (s: Shapes, x: number, y: number): void => {
-  s.taper(0x5a3f2e, 4.4, 0.5, 1.2, 0.86, { at: [x, 0.1, y], turn: [0.35, 0.08, 0], shade: 0.4 }).box(0x8a3a2c, 4.1, 0.09, 0.1, { at: [x, 0.38, y + 0.42], turn: [0.35, 0.08, 0] });
+  // One looks into her: dark planks, the ribs, and the rail around them.
+  s.hull(0x7a5138, 4.9, 0.62, 1.5, { at: [x, 0.16, y], turn: [0.38, 0.08, 0], shade: 0.4, drawn: 'boards' }).hull(0x8a3a2c, 4.96, 0.1, 1.56, { at: [x, 0.44, y + 0.1], turn: [0.38, 0.08, 0] }).hull(0x2a1d16, 4.6, 0.1, 1.24, { at: [x, 0.5, y + 0.11], turn: [0.38, 0.08, 0], drawn: 'grain' });
   for (let i = 0; i < 8; i++) s.taper(0x6e4c33, 0.13, 1.15 - Math.abs(i - 3.5) * 0.1, 0.13, 0.55, { at: [x - 1.75 + i * 0.5, 0.62, y - 0.28], turn: [-0.35, 0, 0] });
   s.tube(0x7a5634, 0.05, 0.08, 2.4, 7, { at: [x + 0.7, 0.75, y + 0.1], turn: [0.3, 0, -0.9] }).box(0xc9b78f, 0.9, 0.02, 0.6, { at: [x + 1.35, 0.62, y + 0.35], turn: [0.5, 0.3, -0.4], shade: 0.3 });
   s.tube(0x2b3942, 0.13, 0.13, 0.05, 9, { at: [x - 1.1, 0.24, y + 0.64], turn: [Math.PI / 2 - 0.35, 0, 0] }).tube(0x2b3942, 0.13, 0.13, 0.05, 9, { at: [x + 0.1, 0.24, y + 0.7], turn: [Math.PI / 2 - 0.35, 0, 0] });
@@ -111,8 +111,7 @@ const ribs = (s: Shapes, x: number, y: number): void => {
 
 /** A ship that still has her colours, leaning on her side. */
 const hull = (s: Shapes, x: number, y: number): void => {
-  s.taper(0x3f7a5a, 4.6, 0.95, 1.3, 1.14, { at: [x, 0.36, y], turn: [0.22, 0.05, 0.05], shade: 0.45, drawn: 'boards' }).box(0xf0e9d8, 5.1, 0.12, 0.1, { at: [x, 0.8, y + 0.78], turn: [0.22, 0.05, 0.05] });
-  s.box(0x8f2f2a, 4.3, 0.26, 0.06, { at: [x - 0.05, 0.02, y + 0.58], turn: [0.35, 0.05, 0.05] });
+  s.hull(0x3f7a5a, 5.2, 0.95, 1.7, { at: [x, 0.36, y], turn: [0.3, 0.05, 0.05], shade: 0.45, drawn: 'boards' }).hull(0xf0e9d8, 5.3, 0.14, 1.78, { at: [x - 0.02, 0.84, y + 0.13], turn: [0.3, 0.05, 0.05] }).hull(0x8a6a48, 4.9, 0.12, 1.5, { at: [x - 0.03, 0.9, y + 0.14], turn: [0.3, 0.05, 0.05], drawn: 'grain' });
   for (let i = 0; i < 5; i++) s.tube(0x2b3942, 0.12, 0.12, 0.05, 9, { at: [x - 1.5 + i * 0.72, 0.4 + i * 0.035, y + 0.7], turn: [Math.PI / 2 - 0.2, 0, 0] });
   s.box(0xe3d8c0, 1.3, 0.55, 0.8, { at: [x + 0.9, 1.12, y - 0.1], turn: [0.2, 0.05, 0.05], shade: 0.35 }).tube(SOOT, 0.17, 0.2, 0.8, 9, { at: [x - 0.1, 1.3, y - 0.2], turn: [0.2, 0, 0.12] }).tube(WOOD, 0.045, 0.07, 1.9, 6, { at: [x - 1.5, 1.6, y - 0.1], turn: [0.2, 0, 0.18] });
 };

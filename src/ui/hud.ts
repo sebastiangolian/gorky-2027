@@ -1,3 +1,4 @@
+import type { Cell } from '../core/grid';
 import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow } from '../game/battle';
@@ -186,12 +187,13 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, stage: Stage, forecast: Map<number, Forecast>, marked: number | null): void {
+  label(views: Iterable<UnitView>, props: readonly Cell[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null): void {
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
     const all = [...views];
     const feet = all.map((view) => ({ view, ...stage.toScreen(view.at.clone()) }));
-    const below: { x: number; y: number; label: Label }[] = [];
+    const things = props.map(({ x, y }) => stage.toScreen(new Vector3(x, 0, y)));
+    const below: { x: number; y: number; high: number; label: Label }[] = [];
     const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
     for (const view of all) {
@@ -225,10 +227,16 @@ export class Hud {
       const foot = feet.find((one) => one.view === view)!;
       const column = feet.filter((one) => one.view !== view && Math.abs(one.x - foot.x) < cell * 0.45);
       // Somebody with a creature or a friend right behind them carries the label under the feet, or it would lie on the one behind.
-      const under = unit.side === 'crew' && column.some((one) => foot.y - one.y > 0 && foot.y - one.y < cell * 1.4) && !column.some((one) => one.y > foot.y && one.y - foot.y < cell * 2.2);
-      label.root.classList.toggle('under', under);
-      if (under) {
-        below.push({ x: foot.x, y: foot.y + cell * 0.3, label });
+      const close = (one: { y: number }): boolean => foot.y - one.y > 0 && foot.y - one.y < cell * 1.4;
+      // The same goes for a lamp, a barrel or a chest. A creature only gives way if there is room below.
+      const hides = unit.size === 1 && things.some((one) => close(one) && Math.abs(one.x - foot.x) < cell * 0.45);
+      const before = column.some((one) => one.y > foot.y && one.y - foot.y < cell * 2.2);
+      const behind = unit.side === 'crew' ? hides || column.some(close) : hides && !before;
+      label.root.classList.toggle('under', behind && !before);
+      // No room above or below: it lies across their own boots.
+      label.root.classList.toggle('across', behind && before);
+      if (behind) {
+        below.push({ x: foot.x, y: foot.y + cell * (before ? 0.08 : 0.3), high: before ? 100 : 0, label });
         continue;
       }
       const at = stage.over(view.at, figure.top + 0.06, figure.near);
@@ -236,7 +244,7 @@ export class Hud {
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
     const size = Math.min(1, Math.max(0.68, cell / 46));
-    for (const { x, y, label } of below) label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, 0)`;
+    for (const { x, y, high, label } of below) label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, ${-high}%)`;
     placed.sort((one, two) => two.y - one.y);
     placed.forEach((one, i) => {
       const lower = placed.slice(0, i).find((other) => Math.abs(one.x - other.x) < cell * 0.4 && one.y > other.y - other.high * size);

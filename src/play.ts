@@ -696,7 +696,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.stage, this.busy ? new Map() : this.forecast, this.looked);
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked);
   }
 
   /** For tests: the middle of a cell on the screen. */

@@ -352,9 +352,9 @@ export class BattleView {
         if (!view) return;
         this.units.delete(event.id);
         if (this.carriesDark(view)) this.shadow();
-        signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : 'shatter');
-        void this.fall(view, event.drowned);
-        await this.wait(FOES[view.unit.kind as FoeKind]?.boss ? 1.5 : view.unit.side === 'crew' ? 0.6 : 0.2);
+        signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : view.unit.kind === 'choir' ? 'use-hymn' : 'shatter');
+        void this.fall(view, event.drowned, () => signals.sound('shatter'));
+        await this.wait(view.unit.kind === 'choir' ? 1.7 : FOES[view.unit.kind as FoeKind]?.boss ? 1.5 : view.unit.side === 'crew' ? 0.6 : 0.2);
         break;
       }
       case 'boom':
@@ -566,18 +566,25 @@ export class BattleView {
     this.effects.strip('rope', from, to, rope!, 0.055, 0.3);
   }
 
-  private async fall(view: UnitView, drowned: boolean): Promise<void> {
+  private async fall(view: UnitView, drowned: boolean, shatter: () => void): Promise<void> {
     const { root, skin, height } = view.figure;
     const big = view.unit.size === 2;
     const crew = view.unit.side === 'crew';
-    const seconds = drowned ? 1 : big ? 1.5 : crew ? 1.1 : 0.7;
-    if (!drowned && !crew) {
+    const voice = view.unit.kind === 'choir' && !drowned;
+    const seconds = voice ? 1.9 : drowned ? 1 : big ? 1.5 : crew ? 1.1 : 0.7;
+    const burst = (): void => {
       const at = this.chest(view);
-      this.effects.salt(at, big ? 60 : 12);
-      this.effects.shards(at, big ? 16 : 6, big ? 0.55 : 0.28, big ? 2 : 0.8);
-      this.effects.puff(view.at.clone(), big ? 12 : 5, big ? 1 : 0.5);
+      this.effects.salt(at, big ? 60 : voice ? 30 : 12);
+      this.effects.shards(at, big ? 16 : voice ? 12 : 6, big ? 0.55 : voice ? 0.4 : 0.28, big ? 2 : voice ? 1.3 : 0.8);
+      this.effects.puff(view.at.clone(), big ? 12 : voice ? 8 : 5, big ? 1 : 0.5);
       view.hit = 1;
-    }
+    };
+    if (voice) {
+      // One last note, with its arms wide open.
+      view.action = 'shoot';
+      view.since = 0;
+      view.length = seconds;
+    } else if (!drowned && !crew) burst();
     if (big) this.effects.shake = 0.5;
     let [k, bang, dust] = [0, 0, false];
     while (k < 1 && !this.stopped) {
@@ -595,12 +602,22 @@ export class BattleView {
         }
       } else {
         // A big one cracks here and there before it goes to pieces.
-        const whole = big ? 0.45 : 0;
+        const whole = voice ? 0.62 : big ? 0.45 : 0;
         view.fall = Math.max(0, (k - whole) / (1 - whole));
         if (big && k < whole && k * 9 > bang) {
           bang += 1;
           view.hit = 0.7;
           this.effects.pow(new Vector3(view.at.x + Math.sin(bang * 2.4) * 0.6, height * (0.35 + 0.2 * (bang % 3)), view.at.z + 0.5), 0xffd45e, 1);
+        }
+        if (voice && k < whole && k * 7 > bang) {
+          bang += 1;
+          this.effects.ring(view.at.clone().setY(0.3), 0xb79bff, 0.2, 1 + bang * 0.35, 0.8);
+          this.effects.spark({ at: this.chest(view), color: 0xffd9a0, count: 9, speed: 0.4, up: 2.4, size: 0.2, gravity: -1, life: 1, spread: 0.3 });
+        }
+        if (voice && !dust && k >= whole) {
+          dust = true;
+          burst();
+          shatter();
         }
         if (crew && !dust && view.fall > 0.58) {
           dust = true;

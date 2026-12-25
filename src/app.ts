@@ -147,14 +147,14 @@ export class App {
     // A slow phone shows fewer pictures, not a slower game. Only a real pause is cut short.
     const dt = Math.min(0.15, (now - this.last) / 1000);
     // Lowered for this visit only. What the player chose stays in the settings.
-    const lower = this.paused || !moving || this.hidden > 0 ? null : this.pace.add((now - this.last) / 1000, this.quality);
+    const lower = this.paused || !moving || this.screens.covers ? null : this.pace.add((now - this.last) / 1000, this.quality);
     if (lower) this.show(lower);
     this.last = now;
     if (!this.paused) {
       shared.uTime.value += dt;
       if (this.play) this.play.view.still = this.still.matches;
-      this.hidden = this.screens.covers ? this.hidden + dt : 0;
-      // It is still drawn for a moment, so that everything is ready when the battle begins.
+      // A new board is still drawn for a moment, so that everything is ready when the battle begins.
+      this.hidden = this.play && this.screens.covers ? this.hidden + dt : 0;
       this.stage.update(dt, this.play !== null && this.hidden < 1);
       this.play?.update(dt);
     }

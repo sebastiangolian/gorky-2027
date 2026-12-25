@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { about, blasts, fates, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
+import { about, blasts, carried, fates, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -37,6 +37,11 @@ describe('attacks that hit nobody', () => {
 
   it('are known before the turn ends', () => {
     expect(spent(['s...M'], 'shuck', 'pinch', 1)).toBe(1);
+    // It falls itself, and that is all.
+    const burr = declare(scene(['b.....M']), 'burr', 'burst', { dir: 1 });
+    expect(idle(burr, run(burr, { do: 'end' }).events).size).toBe(1);
+    const near = declare(scene(['bM.....']), 'burr', 'burst', { dir: 1 });
+    expect(idle(near, run(near, { do: 'end' }).events).size).toBe(0);
     expect(spent(['sM...'], 'shuck', 'pinch', 1)).toBe(0);
     expect(spent(['w...M'], 'wheeze', 'spit', 1)).toBe(0);
     expect(spent(['w....', '....M'], 'wheeze', 'spit', 1)).toBe(1);
@@ -111,6 +116,19 @@ describe('how somebody fell', () => {
     find(thrown, 'mara').hp = 4;
     expect(fates(thrown, run(thrown, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: false }]);
   });
+});
+
+it('the sea carries off also whoever was hauled out of the water a moment before', () => {
+  const b = declare(scene(['.......', '...h...', '.......', '...M...', '~~~~~~~'], { flood: 1 }), 'hullback', 'ram', { dir: 2 });
+  const mara = find(b, 'mara');
+  mara.hp = mara.maxHp = 12;
+  const { swept, moves } = carried(run(b, { do: 'end' }).events);
+  expect(swept.has(mara.id)).toBe(true);
+  expect(moves.filter(({ id, t }) => id === mara.id && t === 'push').length).toBeGreaterThan(0);
+  // Without the tide she is back where she stood.
+  const dry = declare(scene(['.......', '...h...', '.......', '...M...', '~~~~~~~']), 'hullback', 'ram', { dir: 2 });
+  find(dry, 'mara').hp = 12;
+  expect(carried(run(dry, { do: 'end' }).events)).toEqual({ swept: new Set(), moves: [] });
 });
 
 it('a lamp whose light is swallowed still burns, and says so', () => {

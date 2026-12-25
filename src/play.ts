@@ -5,7 +5,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, blasts, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
+import { about, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -48,6 +48,9 @@ export interface PlayOptions {
 }
 
 /** "Rook, Hessel and Edda". */
+/** While the creatures move, their attacks are new ones, about which nothing is known yet. */
+const NOBODY: ReadonlySet<number> = new Set();
+
 const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** Lamps that go out among these events. */
@@ -265,13 +268,10 @@ export class Play {
     const coming = new Map<number, Forecast>();
     const { battle: after, events } = run(this.battle, { do: 'end' });
     this.ahead = events;
-    // Whoever is pushed into the water is hauled out again where they stood. The sea that rises throws people further.
-    const rises = events.findIndex((event) => event.t === 'terrain' && event.terrain === 'water');
-    const wet = (from: number, to?: number): Set<number> => new Set(events.slice(from, to).flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
-    const washed = wet(0, rises < 0 ? undefined : rises);
-    this.swept = rises < 0 ? new Set() : wet(rises);
+    const { swept, moves } = carried(events);
+    this.swept = swept;
     this.spent = idle(this.battle, events);
-    this.thrown = pushes(events.filter((event) => (event.t === 'push' || event.t === 'bump') && !washed.has(event.id) && unitById(this.battle, event.id)?.side === 'crew'), this.battle);
+    this.thrown = pushes(moves.filter(({ id }) => unitById(this.battle, id)?.side === 'crew'), this.battle);
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
@@ -916,7 +916,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.lesson ? this.meant : null), { lit: this.lit, spent: this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.lesson ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
   }
 
   /** For tests: the middle of a cell on the screen. */

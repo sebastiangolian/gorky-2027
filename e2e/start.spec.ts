@@ -119,6 +119,10 @@ test('salvage is spent in the camp', async ({ page }) => {
   await page.getByRole('button', { name: /^Camp/ }).tap();
   // Once they have left the camp it is one of the things that Mara has.
   await expect(page.locator('.owned')).toContainText('Long hook');
+  // What it does can still be read.
+  await expect(page.locator('.owned [open]')).toHaveCount(0);
+  await page.locator('.owned summary').first().tap();
+  await expect(page.locator('.owned [open]')).toContainText('New attack');
   await expect(page.getByRole('button', { name: /Long hook/ })).toHaveCount(0);
 });
 
@@ -843,6 +847,10 @@ test('a blow that will hit nobody is crossed out, and the sea says where it thro
   await expect(plan).not.toHaveClass(/spent/);
   await place(2);
   await expect(plan).toHaveClass(/spent/);
+  // As soon as the creatures move, their numbers are about new blows.
+  await page.evaluate(() => { window.app.play!.busy = true; });
+  await expect(plan).not.toHaveClass(/spent/);
+  await page.evaluate(() => { window.app.play!.busy = false; });
   // Now in the row that goes under water.
   await page.evaluate(() => {
     const play = window.app.play!;

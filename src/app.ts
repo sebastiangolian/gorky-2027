@@ -4,6 +4,7 @@ import { Sound } from './audio/sound';
 import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { floodRow } from './game/battle';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
+import { feats, newTally } from './game/feats';
 import { CREW_KINDS, FOES, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
@@ -19,7 +20,7 @@ import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
 import { Awake } from './awake';
 import { share } from './share';
-import { load, loadBattle, loadDaily, moveOldWatch, save, saveBattle, saveDaily, type BattleKind, type Settings } from './store';
+import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Settings } from './store';
 import { Screens, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
@@ -42,6 +43,7 @@ export class App {
   private readonly audio = new Sound();
   private campaign: Campaign | null;
   private settings: Settings;
+  private feats = loadFeats();
   private daily: DailyRecord | null = loadDaily();
   private readonly stage: Stage;
   private quality: Quality;
@@ -238,7 +240,7 @@ export class App {
   /** The way of a game from one device to another. */
   private luggage(): Moving {
     return {
-      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily }),
+      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats }),
       copy: (code) => navigator.clipboard?.writeText(code).then(() => true, () => false) ?? Promise.resolve(false),
       use: (text) => {
         const found = unpack(text);
@@ -247,6 +249,8 @@ export class App {
         for (const kind of ['mission', 'watch', 'daily'] as const) saveBattle(kind, null);
         this.daily = found.daily;
         if (found.daily) saveDaily(found.daily);
+        // Tricks done here are not lost.
+        saveFeats((this.feats = [...new Set([...this.feats, ...found.feats])]));
         this.keep(found.campaign);
         this.title();
         return true;
@@ -307,7 +311,7 @@ export class App {
 
   chart(): void {
     this.ashore();
-    this.screens.chart(this.campaign!, { play: (mission) => this.brief(mission), camp: () => this.camp(), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }), back: () => this.title() });
+    this.screens.chart(this.campaign!, { play: (mission) => this.brief(mission), camp: () => this.camp(), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title() });
   }
 
   private camp(): void {
@@ -433,9 +437,15 @@ export class App {
     this.screens.close();
     this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
+    const tally = newTally(battle);
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
+      onPlayed: (before, command, events, after) => {
+        const fresh = feats(tally, before, command, events, after).filter((id) => !this.feats.includes(id));
+        if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
+        return fresh;
+      },
       met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
       onChange: (now, left) => {
         keep(now, left);

@@ -11,6 +11,7 @@ import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
 import { seabed } from './seabed';
+import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
 import { forgetful } from '../travel';
 
 /** What the page for moving the game needs. */
@@ -275,7 +276,7 @@ export class Screens {
   }
 
   /** What is known about the creatures, and everything that has been said so far. */
-  notes(campaign: Campaign, actions: { back: () => void }): void {
+  notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
     const card = (kind: FoeKind): string => {
       const { name, text, hp, move, attacks } = FOES[kind];
@@ -289,15 +290,16 @@ export class Screens {
       <div class="paper"><h3>What comes up at night</h3>
       ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : '<p>Nothing yet. That will change.</p>'}
       ${known.length < FOE_KINDS.length ? `<p class="blank">${FOE_KINDS.length - known.length} more ${FOE_KINDS.length - known.length === 1 ? 'page is' : 'pages are'} still empty.</p>` : ''}
+      <h3>Tricks</h3><ul class="tricks" aria-label="${feats.length} of ${FEAT_IDS.length} done">${FEAT_IDS.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ' Done.' : ''}</small></div></li>`).join('')}</ul>
       ${told.length > 0 ? `<h3>What was said</h3><div class="told">${told.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
       ...actions,
       tell: (id: string) => {
         const { before, after } = missionById(id)!;
         const far = page.scrollTop;
         this.talk([...before, ...after], () => {
-          this.notes(campaign, actions);
+          this.notes(campaign, actions, feats);
           this.root.firstElementChild!.scrollTop = far;
-        }, () => this.notes(campaign, actions));
+        }, () => this.notes(campaign, actions, feats));
       },
     });
   }

@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow } from '../game/battle';
 import { attackOf } from '../game/board';
+import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind } from '../game/kinds';
 import type { Battle, Unit } from '../game/state';
 import { portrait } from '../render/portraits';
@@ -265,6 +266,14 @@ export class Hud {
     this.banner.className = 'banner';
     void this.banner.offsetWidth;
     this.banner.className = `banner show ${kind}`;
+  }
+
+  /** Something to be proud of. It comes and goes by itself. */
+  toast(feats: readonly FeatId[]): void {
+    const element = make('div', 'toast', this.root);
+    element.setAttribute('role', 'status');
+    element.innerHTML = feats.map((id) => `<p>${ICONS.star}<b>${FEATS[id].name}</b><small>${FEATS[id].text}</small></p>`).join('');
+    setTimeout(() => element.remove(), 4200);
   }
 
   /** The part of the screen that the panels leave for the board. */

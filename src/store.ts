@@ -1,6 +1,7 @@
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
+import { FEATS, type FeatId } from './game/feats';
 import type { Battle } from './game/state';
 
 export interface Settings {
@@ -136,5 +137,25 @@ export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'>
     storage.setItem(DAILY_KEY, JSON.stringify(record));
   } catch {
     // The watch still counts until the page is closed.
+  }
+};
+
+const FEATS_KEY = 'saltlight-feats';
+export const readFeats = (value: unknown): FeatId[] => (Array.isArray(value) ? [...new Set(value.filter((id): id is FeatId => typeof id === 'string' && Object.hasOwn(FEATS, id)))] : []);
+
+/** Like the nights in a row, tricks belong to the player and stay when a new game begins. */
+export const loadFeats = (storage: Pick<Storage, 'getItem'> = localStorage): FeatId[] => {
+  try {
+    return readFeats(JSON.parse(storage.getItem(FEATS_KEY) ?? 'null'));
+  } catch {
+    return [];
+  }
+};
+
+export const saveFeats = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = localStorage): void => {
+  try {
+    storage.setItem(FEATS_KEY, JSON.stringify(feats));
+  } catch {
+    // They are known until the page is closed.
   }
 };

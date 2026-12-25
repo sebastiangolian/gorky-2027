@@ -59,7 +59,19 @@ describe('what people say in a battle', () => {
     for (const unit of b.units) if (unit.kind === 'shuck' || unit.kind === 'juno') unit.hp = 1;
     const said = new Set<string>();
     const swing = { do: 'attack' as const, id: find(b, 'mara').id, attack: 'anchor' as const, at: { x: 3, y: 0 } };
-    for (let i = 0; i < 4; i++) expect(['We carry everybody home. Everybody.', 'No. No, no, no.']).toContain(after(b, swing, said)?.text);
+    const heard = Array.from({ length: 9 }, () => after(b, swing, said)?.text);
+    expect(heard).not.toContain(undefined);
+    expect(new Set(heard).size).toBe(6);
+    for (const text of heard) expect(['We carry everybody home. Everybody.', 'Nobody stays out here. Nobody.', 'I have you. Hold on.', 'No. No, no, no.', 'I can mend this. I mend things.', 'Hold on. I am coming.']).toContain(text);
+  });
+
+  it('is said about every other chest', () => {
+    const b = scene(['.M.....', '.......', '....s..']);
+    b.props = [{ id: 90, kind: 'crate', x: 2, y: 0, lit: false }];
+    const open = { do: 'move' as const, id: find(b, 'mara').id, to: { x: 2, y: 0 } };
+    const { battle, events } = run(b, open);
+    expect(events).toContainEqual(expect.objectContaining({ t: 'pickup' }));
+    expect([0, 0.7].map((luck) => remark(b, open, events, battle, new Set(), { chance: () => luck })?.text)).toEqual(['Salvage. That is the job.', undefined]);
   });
 
   it('thanks no creature for what the fire, the sea or it itself has done', () => {

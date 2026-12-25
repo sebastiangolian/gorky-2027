@@ -13,7 +13,7 @@ const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
     lamp: ['Now we can see them.', 'Better. Keep it burning.'],
     own: ['They do our work for us.', 'Let them. Nobody interrupt.'],
     hurt: ['I have had worse from a winch.', 'Still standing. Carry on.'],
-    fell: ['We carry everybody home. Everybody.'],
+    fell: ['We carry everybody home. Everybody.', 'Nobody stays out here. Nobody.', 'I have you. Hold on.'],
   },
   rook: {
     drown: ['Mind the edge.', 'It never learned to swim.'],
@@ -22,7 +22,7 @@ const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
     lamp: ['Good wiring, that.', 'There. Like new. Nearly.'],
     own: ['Go on, sort it out among yourselves.', 'I would pay to see that again.'],
     hurt: ['That was my good coat.', 'All right. Now I am awake.'],
-    fell: ['No. No, no, no.'],
+    fell: ['No. No, no, no.', 'I can mend this. I mend things.', 'Hold on. I am coming.'],
   },
   juno: {
     drown: ['Mind the step!', 'It is lovely once you are in.'],
@@ -31,7 +31,7 @@ const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
     lamp: ['Hello, light. I missed you.', 'Much better. Uglier, but better.'],
     own: ['Oh, that looked rude.', 'Was that on purpose?'],
     hurt: ['Ow! I need that arm!', 'That is going to be a story.'],
-    fell: ['Get up. Please get up.'],
+    fell: ['Get up. Please get up.', 'This is not funny. Get up.', 'No, no. We go home together.'],
   },
   hessel: {
     drown: ['The sea can have it back.', 'Down you go. Mind the crabs.'],
@@ -40,7 +40,7 @@ const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
     lamp: ['Eleven seconds. Steady, now.', 'One lit lamp is worth ten brave men.'],
     own: ['No manners at all.', 'In my day they took turns.'],
     hurt: ['I am too old for this.', 'My mother hit harder.'],
-    fell: ['Not one more. Not on my watch.'],
+    fell: ['Not one more. Not on my watch.', 'It should have been me.', 'Lie still. I am right here.'],
   },
   edda: {
     drown: ['One less on the books.', 'No refunds.'],
@@ -49,7 +49,7 @@ const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
     lamp: ['And who pays for the oil?', 'There. Now I can read the prices.'],
     own: ['That is what I call good service.', 'I shall not stand in their way.'],
     hurt: ['I shall want that in writing.', "That goes on somebody's bill."],
-    fell: ['That one I am not writing down.'],
+    fell: ['That one I am not writing down.', 'No. We did not agree to this.', 'I have carried heavier. Come.'],
   },
   tam: { hurt: ['I lost count!'], own: ['Do that again!'], lamp: ['Four hundred and nine!'] },
 };
@@ -107,6 +107,7 @@ export const remark = (before: Battle, command: Command, events: readonly Event[
   const own = crew.filter(({ id }) => id === command.id);
   if (foes.length > 1) return say('many', own);
   if (foes.some(({ drowned }) => drowned)) return say('drown', own);
-  if (events.some((event) => event.t === 'pickup')) return say('chest', own);
+  // There are many chests, so only about every other one.
+  if (events.some((event) => event.t === 'pickup')) return chance() < 0.5 ? say('chest', own) : null;
   return command.do === 'kindle' ? say('lamp', own) : null;
 };

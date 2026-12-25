@@ -83,5 +83,9 @@ button:not(:disabled):active { transform: translateY(2px); }
 }
 .bark::before, .bark::after { content: ''; position: absolute; left: calc(var(--tail) - 9px); top: 100%; border: solid transparent; border-width: 12px 3px 0 11px; border-top-color: var(--pen); }
 .bark::after { margin: -1px 0 0 3.2px; border-width: 7px 1.5px 0 7px; border-top-color: #f6efdc; }
+/* Under the feet, if somebody else stands above the head. */
+.bark.below { transform: translate(-50%, 10px); transform-origin: var(--tail) -10%; }
+.bark.below::before, .bark.below::after { top: auto; bottom: 100%; scale: 1 -1; }
+.bark.below::after { margin-bottom: -1px; }
 @keyframes bark { 0% { opacity: 0; scale: 0.5; } 7% { opacity: 1; scale: 1.06; } 11%, 92% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .bark { animation: none; } }

@@ -141,3 +141,18 @@ test('a trick is praised when it is done, and is written down', async ({ page })
   await page.getByRole('button', { name: 'Notes' }).tap();
   await expect(page.locator('.tricks .has')).toHaveText([/Not a scratch/]);
 });
+
+test('the faces on the buttons know what is coming', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'Landfall');
+  await settled(page);
+  const face = () => page.locator('.crew img').first().getAttribute('src');
+  const calm = await face();
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const [first] = play.battle.units.filter(({ side }) => side === 'crew');
+    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one === first ? { ...one, hp: 1 } : one)) };
+    play.refresh();
+  });
+  await expect.poll(face).not.toBe(calm);
+});

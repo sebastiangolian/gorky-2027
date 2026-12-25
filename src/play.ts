@@ -570,12 +570,12 @@ export class Play {
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
-  get chances(): { turns: number[]; best: number } | null {
+  get chances(): { turns: number[]; best: number; left: number } | null {
     if (this.rewinds === 0) return null;
     const most = Math.max(...this.turns.map((battle) => battle.units.filter(({ side }) => side === 'crew').length));
     // The last turn with everybody there.
     const best = [...this.turns].reverse().find((battle) => battle.units.filter(({ side }) => side === 'crew').length === most)!;
-    return { turns: this.turns.map(({ turn }) => turn), best: best.turn };
+    return { turns: this.turns.map(({ turn }) => turn), best: best.turn, left: this.rewinds };
   }
 
   /** Goes back to the start of one of those turns. It costs the same as taking back one. */

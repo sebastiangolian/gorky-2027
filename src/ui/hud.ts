@@ -320,6 +320,9 @@ export class Hud {
     element.textContent = text;
     element.style.left = `${place.x}px`;
     element.style.top = `${place.y}px`;
+    // All of it stays in the picture.
+    const half = element.offsetWidth / 2 + 4;
+    element.style.left = `${Math.max(half, Math.min(this.labels.clientWidth - half, place.x))}px`;
     element.addEventListener('animationend', () => element.remove());
     // Animations never end on a hidden page.
     setTimeout(() => element.remove(), 2000);

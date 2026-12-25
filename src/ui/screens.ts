@@ -55,13 +55,28 @@ export interface Chance {
   turns: readonly number[];
   /** The one to begin with. */
   best: number;
+  /** How often this can still be done. */
+  left: number;
   to: (turn: number) => void;
 }
 
-const wayBack = (chance: Chance | undefined): string =>
-  chance ? `<div class="turns${chance.turns.length > 3 ? ' many' : ''}" role="group" aria-label="Take back"><span>Take back to turn</span>${chance.turns.map((turn) => `<button type="button" data-go="rewind" data-value="${turn}" aria-label="Back to the start of turn ${turn}" ${turn === chance.best ? 'class="big" data-first' : ''}>${turn}</button>`).join('')}</div>` : '';
+const wayBack = (chance: Chance | 'spent' | undefined): string =>
+  chance === 'spent' ? '<p class="spent">No turn is left to take back.</p>'
+  : chance ? `<div class="turns${chance.turns.length > 3 ? ' many' : ''}" role="group" aria-label="Take back"><span>Take back to turn<small>${chance.left === 1 ? 'This can be done once' : `${chance.left} times left`}</small></span>${chance.turns.map((turn) => `<button type="button" data-go="rewind" data-value="${turn}" aria-label="Back to the start of turn ${turn}" ${turn === chance.best ? 'class="big" data-first' : ''}>${turn}</button>`).join('')}</div>` : '';
 
-const goBack = (chance: Chance | undefined) => (turn: string): void => chance?.to(Number(turn));
+const goBack = (chance: Chance | 'spent' | undefined) => (turn: string): void => {
+  if (typeof chance === 'object') chance.to(Number(turn));
+};
+
+export interface Folk {
+  kind: CrewKind;
+  hp: number;
+  most: number;
+}
+
+/** Faces with their health under them. */
+const folk = (crew: readonly Folk[]): string =>
+  `<div class="folk">${crew.map(({ kind, hp, most }) => `<span role="img" aria-label="${CREW[kind].name}: ${hp} of ${most} health"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${hp}</em></span>`).join('')}</div>`;
 
 /** Who fell when, and to what. It is what one can learn from a defeat. */
 const fellTo = (fates: readonly Fate[]): string =>
@@ -193,7 +208,7 @@ export class Screens {
     const unseen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] === undefined).length;
     const cold = campaign.grim?.length ?? 0;
     const line = (go: string, text: string, more: string): string => `<button type="button" data-go="${go}">${text}<small>${more}</small></button>`;
-    this.show('choice left', `
+    this.show('choice menu left', `
       <h2>The light is burning</h2>
       <p>The story is over. The island is still there.</p>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Good night</button>
@@ -423,26 +438,27 @@ export class Screens {
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 
-  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | undefined; again: () => void; back: () => void }): void {
+  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void }): void {
     this.show('result lost', `
       ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}
       <h2>The dark closes in</h2><p class="lead">${reason}</p>${fellTo(fates)}
-      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, { ...actions, rewind: goBack(actions.rewind) }, null);
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, { ...actions, rewind: goBack(actions.rewind) }, null);
   }
 
   /** A quiet hour of the night watch. One has to choose. */
-  gifts(gifts: readonly GiftId[], actions: { take: (gift: GiftId) => void }): void {
+  gifts(gifts: readonly GiftId[], crew: readonly Folk[], actions: { take: (gift: GiftId) => void }): void {
     this.show('choice levels gifts', `
       <h2>A quiet hour</h2>
       <p>Nothing came up this time. That leaves time for one thing.</p>
+      ${folk(crew)}
       <div class="stack">${gifts.map((id, i) => `<button type="button" class="card" data-go="take" data-value="${id}" ${i === 0 ? 'data-first' : ''}><b>${GIFTS[id].name}</b><small>${GIFTS[id].text}</small></button>`).join('')}</div>`, { take: (id: string) => actions.take(id as GiftId) }, null);
   }
 
-  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
+  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
     const page = this.show('result', `
       ${this.cast(crew, () => (best ? 'glad' : 'worried'))}
       <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}${beaten > 0 ? ` and beat <b>${beaten}</b> ${beaten === 1 ? 'creature' : 'creatures'}` : ''}.</p>${fellTo(fates)}
-      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
       ...actions, rewind: goBack(actions.rewind),
       share: () => void actions.share?.().then((how) => {
         if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = 'Tell somebody<small role="status">Copied</small>';
@@ -451,7 +467,7 @@ export class Screens {
   }
 
   pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {
-    this.show('choice', `
+    this.show('choice menu', `
       <h2>Paused</h2>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Continue</button>${this.switches(settings)}
       <button type="button" data-go="help">How to play</button><button type="button" data-go="again">Start this mission again</button><button type="button" data-go="leave">Leave</button></div>`, {
@@ -460,7 +476,7 @@ export class Screens {
   }
 
   settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
-    this.show('choice', `
+    this.show('choice menu', `
       <h2>Settings</h2>
       <div class="stack">${this.switches(settings)}${actions.level ? `<button type="button" data-go="level">How dark is the night?<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">How to play</button><button type="button" data-go="move">Move the game<small>To another device</small></button><button type="button" data-go="back">Back</button></div>`, {
       ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), level: actions.level?.open, move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),

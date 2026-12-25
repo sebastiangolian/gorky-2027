@@ -30,7 +30,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .top {
   position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
   padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
-  background: linear-gradient(rgb(5 14 19 / 82%) 45%, transparent);
+  background: linear-gradient(rgb(5 14 19 / 92%) 55%, transparent);
 }
 .round { width: 48px; height: 48px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); display: grid; place-items: center; position: relative; flex: none; }
 .round em { position: absolute; right: -2px; bottom: -2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--amber); color: #2a1a04; font: 700 12px/20px system-ui; }
@@ -208,7 +208,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .stack .card { flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 16px; }
 .card b, .card small { display: block; }
-.choice .page { justify-content: center; }
+.choice .page { justify-content: safe center; }
 .warn { margin: 0; color: #ffb3a1; }
 .move label { font-weight: 600; font-size: 15px; }
 .move textarea { width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #0a1a22; color: inherit; font: 16px/1.3 ui-monospace, monospace; resize: none; user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
@@ -350,7 +350,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .tonight li b { display: inline; }
 .tonight .marks { margin: 0; color: var(--amber); font-weight: 600; font-size: 15px; }
 
-.result .page { justify-content: center; }
+.result .page { justify-content: safe center; }
 .screens.open.result { background: rgb(5 15 21 / 78%); }
 /* Everybody who was there, shoulder to shoulder. */
 .cast { display: flex; justify-content: center; margin: 0 0 -4px; flex: none; }
@@ -398,8 +398,13 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .tonight ul { grid-template-columns: repeat(3, 1fr); }
   .levels .stack { display: grid; grid-template-columns: repeat(3, 1fr); }
   .levels .stack .card { justify-content: flex-start; }
-  .levels .stack button:last-child { grid-column: 1 / -1; }
-  .result .page { justify-content: center; align-content: center; max-width: 820px; display: grid; grid-template-columns: 5fr 6fr; gap: 8px 24px; }
+  .levels:not(.gifts) .stack button:last-child { grid-column: 1 / -1; }
+  /* Everything at once, in two columns. */
+  .menu .page { max-width: 760px; }
+  .menu .stack { display: grid; grid-template-columns: 1fr 1fr; }
+  .result .stack { display: grid; grid-template-columns: 1fr 1fr; }
+  .result .stack .turns, .result .stack .spent, .result .stack > .big:only-child { grid-column: 1 / -1; }
+  .result .page { justify-content: center; align-content: safe center; max-width: 820px; display: grid; grid-template-columns: 5fr 6fr; gap: 8px 24px; }
   .result .page > * { grid-column: 2; }
   .result .earned { gap: 5px; margin: 0; font-size: 16px; }
   .result .earned svg { width: 24px; height: 24px; }
@@ -444,3 +449,13 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .turns.many button { flex: 1; }
 .result .purse small { flex-basis: 100%; font-size: 14px; font-weight: 400; color: var(--dim); }
 .result .purse { flex-wrap: wrap; }
+.turns small { display: block; font-weight: 400; }
+.spent { margin: 0; color: var(--dim); font-size: 15px; }
+/* Faces with their health under them. */
+.folk { display: flex; gap: 10px; }
+.folk span { position: relative; display: grid; gap: 4px; width: 46px; }
+.folk img { width: 46px; height: 46px; object-fit: cover; border-radius: 10px; background: var(--panel); }
+.folk i { height: 6px; border-radius: 3px; background: #0b1a20; overflow: hidden; }
+.folk i b { display: block; height: 100%; background: var(--green); }
+.folk i.low b { background: #ff7a5c; }
+.folk em { position: absolute; right: 2px; bottom: 11px; font: 700 13px/1 system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }

@@ -1,5 +1,6 @@
 import { CREW, type CrewKind, type FoeKind, type Kind } from '../game/kinds';
 import { drawn } from '../ui/drawn';
+import { crewPicture } from './figures/crew';
 import { foePicture } from './figures/foes';
 
 const made = new Map<Kind, string>();
@@ -13,3 +14,6 @@ export const portrait = (kind: Kind): string => {
   made.set(kind, url);
   return url;
 };
+
+/** Somebody of the crew from head to foot, with both arms up if there is a reason. */
+export const standing = (kind: CrewKind, glad: boolean): string => `data:image/svg+xml,${encodeURIComponent(crewPicture(kind, glad ? { action: 'raise', k: 0.5 } : {}))}`;

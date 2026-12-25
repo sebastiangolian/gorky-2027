@@ -4,7 +4,7 @@ import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Mission, type Speaker } from '../game/missions';
 import { NOTES } from '../game/notes';
-import { portrait } from '../render/portraits';
+import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
 import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
@@ -238,7 +238,7 @@ export class Screens {
     if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 
-  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara'): void {
+  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara', glad = false): void {
     const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     const one = campaign.crew[who]!;
     const most = maxHp(campaign, who);
@@ -252,7 +252,7 @@ export class Screens {
         const own = campaign.crew[kind]!;
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(Math.min(own.hp, maxHp(campaign, kind)) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
-      <div class="card health"><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${hp} of ${most} health${ahead ? (ahead.crew.includes(who) ? ' · goes next' : ' · stays at home next') : ''}</small></div>
+      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${hp} of ${most} health${ahead ? (ahead.crew.includes(who) ? ' · goes next' : ' · stays at home next') : ''}</small></div>
         <button type="button" class="yes" data-go="treat" ${hp >= most || campaign.salvage < TREAT_COST ? 'disabled' : ''}>${hp >= most ? 'Healthy' : `Treat ${ICONS.salvage}${TREAT_COST}`}</button></div>
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
@@ -265,13 +265,13 @@ export class Screens {
       treat: () => {
         const after = treat(campaign, who);
         actions.change(after);
-        this.camp(after, actions, who);
+        this.camp(after, actions, who, true);
       },
       buy: (id: string) => {
         const after = buy(campaign, id);
         this.sound('buy');
         actions.change(after);
-        this.camp(after, actions, who);
+        this.camp(after, actions, who, true);
       },
     });
   }

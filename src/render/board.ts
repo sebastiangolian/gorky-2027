@@ -1,8 +1,10 @@
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
+import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
 import { Random } from '../core/random';
 import { at, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
-import { inked, LIGHT, shared, surface } from './materials';
+import { Puppet } from './figures/puppet';
+import { THINGS } from './figures/things';
+import { inked, LIGHT, penned, shared, surface } from './materials';
 import { floor, rubble, surroundings, wall } from './scenery';
 import { Shapes } from './shapes';
 import { PALETTES, type Theme } from './themes';
@@ -62,52 +64,8 @@ export interface PropView {
   set: (lit: boolean, swallowed?: boolean) => void;
 }
 
-const lampView = (): PropView => {
-  const root = new Group();
-  const post = new Shapes(3);
-  post.tube(0x3b3f42, 0.05, 0.07, 0.62, 6, { at: [0, 0.31, 0] }).tube(0x2c2f31, 0.16, 0.2, 0.08, 8, { at: [0, 0.04, 0] });
-  post.tube(0xb98d42, 0.13, 0.1, 0.05, 8, { at: [0, 0.64, 0] }).cone(0xb98d42, 0.17, 0.14, 8, { at: [0, 1.0, 0] }).ring(0xb98d42, 0.05, 0.012, { at: [0, 1.1, 0] });
-  for (let i = 0; i < 4; i++) post.box(0x6d5326, 0.018, 0.28, 0.018, { at: [Math.cos(i * 1.571 + 0.785) * 0.115, 0.8, Math.sin(i * 1.571 + 0.785) * 0.115] });
-  const mesh = new Mesh(post.build(), surface());
-  mesh.castShadow = true;
-  inked(mesh);
-  const glass = new Mesh(new Shapes().tube(0xffffff, 0.09, 0.09, 0.24, 8, { at: [0, 0.79, 0], shade: 0 }).build(), new MeshBasicMaterial({ color: 0xffd27a }));
-  const glow = glowSprite(0xffa040, 1.9, 0.6);
-  glow.position.y = 0.8;
-  root.add(mesh, glass, glow);
-  return {
-    root,
-    set: (lit, swallowed = false) => {
-      glow.visible = lit;
-      glow.scale.setScalar(swallowed ? 0.85 : 1.9);
-      glow.material.opacity = swallowed ? 1 : 0.6;
-      (glass.material as MeshBasicMaterial).color.set(lit ? 0xffd890 : 0x26363c);
-    },
-  };
-};
-
-const barrelView = (): PropView => {
-  const root = new Group();
-  const mesh = new Mesh(new Shapes(5)
-    .tube(0xb23b28, 0.24, 0.24, 0.6, 10, { at: [0, 0.3, 0] }).tube(0x4b2a22, 0.255, 0.255, 0.05, 10, { at: [0, 0.12, 0] }).tube(0x4b2a22, 0.255, 0.255, 0.05, 10, { at: [0, 0.48, 0] })
-    .tube(0xe9c24b, 0.247, 0.247, 0.13, 10, { at: [0, 0.3, 0], shade: 0 }).tube(0x2a1a17, 0.05, 0.05, 0.04, 6, { at: [0.1, 0.62, 0] }).build(), surface());
-  mesh.castShadow = true;
-  root.add(inked(mesh));
-  return { root, set: () => undefined };
-};
-
-const crateView = (): PropView => {
-  const root = new Group();
-  const mesh = new Mesh(new Shapes(6)
-    .box(0x9a7443, 0.46, 0.3, 0.36, { at: [0, 0.15, 0] }).box(0x5f7f86, 0.5, 0.05, 0.4, { at: [0, 0.31, 0] })
-    .box(0x4d3a22, 0.06, 0.32, 0.38, { at: [-0.14, 0.15, 0] }).box(0x4d3a22, 0.06, 0.32, 0.38, { at: [0.14, 0.15, 0] }).box(0xe3b75a, 0.09, 0.09, 0.03, { at: [0, 0.22, 0.19], shade: 0 }).build(), surface());
-  mesh.castShadow = true;
-  mesh.rotation.y = 0.35;
-  const glow = glowSprite(0xffd98a, 0.9, 0.22);
-  glow.position.y = 0.3;
-  root.add(inked(mesh), glow);
-  return { root, set: () => undefined };
-};
+/** From the ground to the top of a lamp, as tall as it has to be to look right from above. */
+export const LAMP_HEIGHT = 1.55;
 
 /** Frees what the graphics card holds for everything under an object. */
 export const release = (root: Object3D): void =>
@@ -118,8 +76,25 @@ export const release = (root: Object3D): void =>
   });
 
 export const propView = (prop: Prop): PropView => {
-  const view = prop.kind === 'lamp' ? lampView() : prop.kind === 'barrel' ? barrelView() : crateView();
-  view.root.position.set(prop.x, 0, prop.y);
+  const { kind } = prop;
+  const puppet = new Puppet(kind, THINGS[kind], 1, kind === 'lamp' ? 0.2 : 0.27, 0.16);
+  const glow = kind === 'barrel' ? null : glowSprite(kind === 'lamp' ? 0xffa040 : 0xffd98a, 1, 0.2);
+  if (glow) {
+    glow.position.set(0, kind === 'lamp' ? 1 : 0.4, 0.16);
+    puppet.root.add(glow);
+  }
+  puppet.root.position.set(prop.x, 0, prop.y);
+  const view: PropView = {
+    root: puppet.root,
+    set: (lit, swallowed = false) => {
+      puppet.put(kind === 'lamp' ? (lit ? 'lit' : 'out') : 'whole', 0, 3);
+      puppet.show();
+      if (kind !== 'lamp' || !glow) return;
+      glow.visible = lit;
+      glow.scale.setScalar(swallowed ? 0.85 : 1.9);
+      glow.material.opacity = swallowed ? 1 : 0.6;
+    },
+  };
   view.set(prop.lit);
   return view;
 };
@@ -181,7 +156,10 @@ export class BoardView {
       const mesh = new Mesh(shapes.build(), surface());
       mesh.castShadow = shapes === tall;
       mesh.receiveShadow = true;
-      return inked(mesh);
+      inked(mesh);
+      // The ground has gaps between its stones, which are lines enough.
+      if (shapes === tall) mesh.add(penned(shapes.edges));
+      return mesh;
     });
   }
 

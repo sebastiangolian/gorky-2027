@@ -3,12 +3,13 @@ import { CREW, FOES, type CrewKind, type FoeKind } from '../src/game/kinds';
 import { BEASTS } from '../src/render/figures/beasts';
 import type { Action } from '../src/render/figures/figure';
 import { foePicture } from '../src/render/figures/foes';
+import { THINGS } from '../src/render/figures/things';
 import { partsOf } from '../src/render/figures/people';
 import { COARSE, layOut, type Parts } from '../src/render/figures/puppet';
 
 const people = Object.keys(CREW) as CrewKind[];
 const creatures = Object.keys(FOES) as FoeKind[];
-const everybody: [string, Parts, number | undefined][] = [...people.map((kind): [string, Parts, undefined] => [kind, partsOf(kind), undefined]), ...creatures.map((kind): [string, Parts, number | undefined] => [kind, BEASTS[kind](), FOES[kind].size === 2 ? COARSE : undefined])];
+const everybody: [string, Parts, number | undefined][] = [...people.map((kind): [string, Parts, undefined] => [kind, partsOf(kind), undefined]), ...creatures.map((kind): [string, Parts, number | undefined] => [kind, BEASTS[kind](), FOES[kind].size === 2 ? COARSE : undefined]), ...Object.entries(THINGS).map(([kind, parts]): [string, Parts, undefined] => [kind, parts(), undefined])];
 
 describe('drawn figures', () => {
   it.each(everybody)('%s has a sheet where no two pictures overlap', (_, parts, fine) => {

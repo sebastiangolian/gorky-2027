@@ -4,7 +4,7 @@ import type { AttackId } from '../game/attacks';
 import { attackOf, cellsOf, isLit, lightOf, terrain } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
-import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView } from './board';
+import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
 import { Arrows } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
@@ -46,8 +46,6 @@ export interface Signals {
   float: (at: Vector3, text: string, kind: 'hurt' | 'weak' | 'heal' | 'good') => void;
 }
 
-/** From the ground to the top of a lamp. */
-const LAMP_HEIGHT = 1.1;
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
 const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3, edda: 4, tam: 5 };
 
@@ -603,6 +601,7 @@ export class BattleView {
     }
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
+    for (const { root } of this.props.values()) root.rotation.y = this.stage.sideways ? -Math.PI / 2 : 0;
     this.effects.burn(this.fires, dt);
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
     this.effects.update(dt);
@@ -631,7 +630,7 @@ export class BattleView {
   /** Is this point of the screen on a lamp, from its foot to its light? */
   onLamp(lamp: Cell, x: number, y: number): boolean {
     const foot = this.screen(lamp);
-    const top = this.stage.toScreen(new Vector3(lamp.x, LAMP_HEIGHT, lamp.y));
+    const top = this.stage.over(new Vector3(lamp.x, 0, lamp.y), LAMP_HEIGHT, 0.16);
     const tall = Math.hypot(top.x - foot.x, top.y - foot.y);
     const along = Math.min(1, Math.max(0, ((x - foot.x) * (top.x - foot.x) + (y - foot.y) * (top.y - foot.y)) / Math.max(1, tall * tall)));
     return Math.hypot(x - foot.x - (top.x - foot.x) * along, y - foot.y - (top.y - foot.y) * along) < tall * 0.3 + 4;

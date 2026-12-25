@@ -1,4 +1,4 @@
-import { BackSide, Color, DataTexture, LinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
+import { BackSide, BufferAttribute, Color, DataTexture, DoubleSide, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform } from 'three';
 
 /**
  * Lamps, flares and fire are one small picture of the board (see lightField.ts) that every surface
@@ -145,6 +145,49 @@ const ink = new ShaderMaterial({
       #include <colorspace_fragment>
     }`,
 });
+
+/** A line between two points, always equally wide on the screen. Half as wide as the line around things. */
+const pen = new ShaderMaterial({
+  side: DoubleSide,
+  uniforms: { uInk: shared.uInk, uColor: { value: new Color(INK) } },
+  vertexShader: /* glsl */ `
+    attribute vec3 from, to; uniform vec2 uInk;
+    void main() {
+      vec4 a = projectionMatrix * modelViewMatrix * vec4(from, 1.0);
+      vec4 b = projectionMatrix * modelViewMatrix * vec4(to, 1.0);
+      vec2 along = (b.xy / b.w - a.xy / a.w) / uInk;
+      float far = length(along);
+      along /= max(far, 0.0001);
+      // Small things get thin lines, or they would be nothing but ink.
+      float thick = 0.34 * smoothstep(0.5, 9.0, far);
+      gl_Position = position.x < 0.5 ? a : b;
+      // A little longer than it is, so that lines meet in the corners.
+      vec2 way = vec2(-along.y, along.x) * position.y + along * (position.x * 2.0 - 1.0) * 0.7;
+      gl_Position.xy += way * uInk * thick * gl_Position.w;
+      gl_Position.z -= 0.00005 * gl_Position.w;
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    void main() {
+      gl_FragColor = vec4(uColor, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
+/** Lines from a list of ends, three numbers for each. */
+export const penned = (edges: readonly number[]): Mesh => {
+  const geometry = new InstancedBufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0]), 3));
+  geometry.setIndex([0, 1, 2, 2, 1, 3]);
+  const ends = new InstancedInterleavedBuffer(new Float32Array(edges), 6);
+  geometry.setAttribute('from', new InterleavedBufferAttribute(ends, 3, 0));
+  geometry.setAttribute('to', new InterleavedBufferAttribute(ends, 3, 3));
+  geometry.instanceCount = edges.length / 6;
+  const mesh = new Mesh(geometry, pen);
+  mesh.name = 'ink';
+  mesh.frustumCulled = false;
+  return mesh;
+};
 
 /** Draws an ink line around a mesh. */
 export const inked = (mesh: Mesh): Mesh => {

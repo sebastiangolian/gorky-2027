@@ -34,6 +34,8 @@ export interface Figure {
   pose: (mood: Mood) => void;
   /** How far in front of the middle of its place it stands. */
   near: number;
+  /** Where the hand with the tool is when seen from behind: 1 on the right, -1 on the left. */
+  hand: () => number;
   /** Frees what is not shared with others of its kind. */
   free: () => void;
 }

@@ -1,6 +1,7 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, NormalBlending, Points, RingGeometry, ShaderMaterial, CylinderGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, DoubleSide, type Material } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, NormalBlending, Points, RingGeometry, ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, DoubleSide, type Material } from 'three';
 import { release } from './board';
 import { shared } from './materials';
+import { Strip, type Band } from './shots';
 
 const COUNT = 700;
 
@@ -201,19 +202,12 @@ export class Effects {
     });
   }
 
-  /** A straight beam or the track of a shot. */
-  beam(from: Vector3, to: Vector3, color: number, thick: number, life = 0.35): void {
-    const long = from.distanceTo(to);
-    if (long < 0.01) return;
-    const material = new MeshBasicMaterial({ color, transparent: true, blending: AdditiveBlending, depthWrite: false });
-    const mesh = new Mesh(new CylinderGeometry(1, 1, long, 8, 1, true).rotateX(Math.PI / 2), material);
-    mesh.renderOrder = 4;
-    mesh.position.copy(from).lerp(to, 0.5);
-    mesh.lookAt(to);
-    this.add(mesh, life, (k) => {
-      mesh.scale.set(thick * (1 - k * 0.7), thick * (1 - k * 0.7), 1);
-      material.opacity = 1 - k * k;
-    });
+  /** A band between two points that gets thinner until it is gone. */
+  strip(band: Band, from: Vector3, to: Vector3, color: number, wide: number, life = 0.35): void {
+    if (from.distanceTo(to) < 0.01) return;
+    const strip = new Strip(band, color, wide).place(from, to);
+    this.add(strip.mesh, life, (k) => strip.thin(k < 0.12 ? 0.5 + k * 4 : 1 - ((k - 0.12) / 0.88) ** 2));
+    strip.mesh.renderOrder = 4;
   }
 
   boom(at: Vector3): void {

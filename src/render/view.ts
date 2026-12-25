@@ -13,6 +13,7 @@ import type { Action, Figure } from './figures/figure';
 import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
 import { shared } from './materials';
+import { itemSprite, Strip, type Item } from './shots';
 import type { Stage } from './stage';
 import type { Theme } from './themes';
 import { WeatherView, type Weather } from './weather';
@@ -456,7 +457,8 @@ export class BattleView {
     const { figure, at, turnGoal } = view;
     const front = this.stage.sideways ? -Math.PI / 2 : 0;
     const [across, up] = [Math.sin(turnGoal - front), -Math.cos(turnGoal - front)];
-    return new Vector3(across * 0.36, figure.height * (0.6 + 0.34 * up), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
+    const hand = view.unit.side === 'crew' ? figure.hand() * 0.16 : 0;
+    return new Vector3(across * 0.36 + hand, figure.height * (0.6 + 0.34 * up), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
   }
 
   private async attack(event: Extract<Event, { t: 'attack' }>): Promise<void> {
@@ -467,7 +469,6 @@ export class BattleView {
     const last = event.cells.at(-1);
     if ('dir' in event.aim && attack.shape !== 'around' && attack.shape !== 'ring') view.turnGoal = FACING[event.aim.dir];
     else if ('dx' in event.aim && (event.aim.dx || event.aim.dy)) view.turnGoal = Math.atan2(event.aim.dx, event.aim.dy);
-    const start = this.muzzle(view);
     const action = MOTION[event.attack] ?? 'strike';
     const length = view.unit.size === 2 ? 0.75 : 0.5;
     this.stage.look(last ?? { x: view.at.x, y: view.at.z });
@@ -475,39 +476,44 @@ export class BattleView {
     view.using = event.attack;
     signals.sound(`use-${event.attack}`);
     await this.wait(length * 0.36);
+    const start = this.muzzle(view);
     const end = last ? new Vector3(last.x, 0.5, last.y) : start;
     if (event.attack === 'rivet') {
       effects.light(start, 0xffc27a, 1.4, 9);
-      effects.beam(start, end, 0xffd9a0, 0.03, 0.16);
+      effects.pow(start, 0xffd45e, 0.5);
+      effects.strip('streak', start, end, 0xffd45e, 0.09, 0.2);
       effects.spark({ at: end, color: 0xffd08a, count: 10, size: 0.12, speed: 2 });
     } else if (event.attack === 'harpoon' || event.attack === 'lure' || event.attack === 'rope') {
-      effects.beam(start, end, event.attack === 'lure' ? 0xa8ffe0 : 0xe8dcc0, 0.022, 0.42);
-      await this.wait(0.1);
+      await this.fly(event.attack === 'rope' ? 'hook' : event.attack, start, end, { size: event.attack === 'harpoon' ? 0.85 : 0.6, seconds: 0.13, rope: event.attack === 'lure' ? 0x64b49f : 0xe8d9b0 });
     } else if (event.attack === 'weight') {
-      await this.lob(start, end, 0x9aa7ad, 1.1, 0.3);
+      await this.fly('weight', start, end, { size: 0.75, high: 1.1, seconds: 0.3, spin: 5 });
       effects.spray({ at: end, color: 0xe8f1ef, count: 12, size: 0.1, up: 1.6 });
     } else if (event.attack === 'sling') {
-      await this.lob(start, end, 0xb8b2a0, 0.5, 0.22);
+      await this.fly('stone', start, end, { size: 0.42, high: 0.5, seconds: 0.22, spin: 9 });
       effects.spray({ at: end, color: 0xb8b2a0, count: 8, size: 0.08 });
     } else if (event.attack === 'spit') {
-      await this.lob(start, end, 0x8fe0c8, 0.1, 0.24);
+      await this.fly('brine', start, end, { size: 0.7, high: 0.1, seconds: 0.24 });
       effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });
     } else if (event.attack === 'flare' || event.attack === 'oil' || event.attack === 'wave' || event.attack === 'spoil') {
       const wet = event.attack === 'wave' || event.attack === 'spoil';
       const target = 'dx' in event.aim ? new Vector3(view.at.x + event.aim.dx - (view.unit.size - 1) / 2, 0.2, view.at.z + event.aim.dy - (view.unit.size - 1) / 2) : end;
-      await this.lob(start, target, event.attack === 'flare' ? 0xff6a5a : event.attack === 'oil' ? 0xffb04a : 0x9fe6ee, 1.4, 0.36);
+      const item = ({ flare: 'flare', oil: 'oil', wave: 'water', spoil: 'brine' } as const)[event.attack];
+      await this.fly(item, start, target, { size: wet ? 1.7 : 0.8, high: 1.4, seconds: 0.36, ...(event.attack === 'oil' ? { spin: 7 } : {}) });
       effects.light(target.clone().setY(0.6), wet ? 0x7fd0e0 : 0xff7050, 2.2, 3);
       if (wet) event.cells.forEach((cell) => effects.splash(new Vector3(cell.x, 0.2, cell.y)));
-      else effects.spark({ at: target, color: 0xffa060, count: 30, size: 0.2, speed: 2.2, up: 2.4 });
+      else {
+        effects.pow(target.clone().setY(0.3), 0xffb43c, 1.1);
+        effects.spark({ at: target, color: 0xffa060, count: 16, size: 0.16, speed: 2.2, up: 2.4 });
+      }
     } else if (event.attack === 'arc') {
       effects.light(end, 0x9fd8ff, 3, 5);
-      effects.spark({ at: end, color: 0xbfe8ff, count: 34, size: 0.15, speed: 2.8, up: 2.6 });
-      for (const cell of event.cells) effects.beam(start, new Vector3(cell.x, 0.3, cell.y), 0xa8dcff, 0.05, 0.25);
+      effects.spark({ at: end, color: 0xbfe8ff, count: 18, size: 0.12, speed: 2.8, up: 2.6 });
+      for (const cell of event.cells) effects.strip('bolt', start, new Vector3(cell.x, 0.3, cell.y), 0x9fdcff, 0.24, 0.32);
       const pool = this.battle.terrain.flatMap((kind, i) => (kind === 'brine' && event.cells.some((cell) => this.battle.terrain[cell.y * this.battle.w + cell.x] === 'brine') ? [i] : []));
       for (const i of pool.slice(0, 16)) effects.spark({ at: new Vector3(i % this.battle.w, 0.1, Math.floor(i / this.battle.w)), color: 0x9fe0ff, count: 5, size: 0.14, speed: 0.9, up: 1.6 });
     } else if (attack.shape === 'beam') {
-      const color = event.attack === 'mirror' ? 0xfff0c0 : event.attack === 'hymn' ? 0xc9b6ff : 0x8fe6f0;
-      effects.beam(start, end.clone().setY(start.y * 0.8), color, view.unit.size === 2 ? 0.5 : 0.09, 0.5);
+      const color = event.attack === 'mirror' ? 0xffd766 : event.attack === 'hymn' ? 0xb79bff : 0x5fcbe0;
+      effects.strip('beam', start, end.clone().setY(start.y * 0.8), color, view.unit.size === 2 ? 0.75 : 0.2, 0.5);
       effects.light(end, color, 1.6, 4);
     } else if (attack.shape === 'around' || attack.shape === 'ring') {
       const reach = attack.shape === 'ring' ? 3 : view.unit.size === 2 ? 2.2 : 1.6;
@@ -520,16 +526,37 @@ export class BattleView {
     void this.wait(0.45).then(() => this.stage.look(null));
   }
 
-  /** Something thrown in an arc. */
-  private async lob(from: Vector3, to: Vector3, color: number, high: number, seconds: number): Promise<void> {
+  /** Something thrown or shot. It points where it flies, or tumbles. A rope follows it and stays for a moment. */
+  private async fly(item: Item, from: Vector3, to: Vector3, { size, seconds, high = 0, spin = 0, rope }: { size: number; seconds: number; high?: number; spin?: number; rope?: number }): Promise<void> {
+    const sprite = itemSprite(item, size);
+    const line = rope === undefined ? null : new Strip('rope', rope, 0.055);
+    this.root.add(sprite);
+    if (line) this.root.add(line.mesh);
     let k = 0;
+    const place = (now: number): Vector3 => {
+      const at = from.clone().lerp(to, now);
+      at.y += Math.sin(now * Math.PI) * high;
+      return at;
+    };
+    const draw = (): void => {
+      const [a, b] = [this.stage.toScreen(place(Math.max(0, k - 0.05))), this.stage.toScreen(place(Math.min(1, k + 0.05)))];
+      sprite.position.copy(place(k));
+      sprite.material.rotation = spin ? -k * spin : Math.atan2(a.y - b.y, b.x - a.x);
+      line?.place(from, sprite.position);
+    };
+    draw();
     while (k < 1 && !this.stopped) {
       await this.wait(0);
       k = Math.min(1, k + this.lastStep / seconds);
-      const at = from.clone().lerp(to, k);
-      at.y += Math.sin(k * Math.PI) * high;
-      this.effects.spark({ at, color, count: 3, size: 0.26, speed: 0.1, up: 0.1, gravity: 0, life: 0.25, spread: 0.02 });
+      draw();
     }
+    this.root.remove(sprite);
+    sprite.material.dispose();
+    if (!line) return;
+    this.root.remove(line.mesh);
+    line.mesh.geometry.dispose();
+    line.mesh.material.dispose();
+    this.effects.strip('rope', from, to, rope!, 0.055, 0.3);
   }
 
   private async fall(view: UnitView, drowned: boolean): Promise<void> {

@@ -12,5 +12,8 @@ try {
   root.innerHTML = '<section class="page sorry"><h1>Saltlight</h1><p class="lead">This browser cannot draw the island. The game needs WebGL 2: try a newer browser, or turn on graphics acceleration in the settings of this one.</p></section>';
 }
 
+// The picture in index.html has done its work.
+document.querySelector('#boot')?.remove();
+
 // After the first visit the game works without a network.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));

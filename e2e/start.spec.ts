@@ -724,3 +724,23 @@ test('three skills fit beside the board of a lying phone', async ({ page }) => {
   await expect(page.locator('.attacks button')).toHaveCount(3);
   expect(spills).toEqual([]);
 });
+
+test('something is on the screen before the game has arrived', async ({ page }) => {
+  let go = (): void => undefined;
+  const wait = new Promise<void>((done) => { go = done; });
+  await page.route(/\.js$/, async (route) => { await wait; await route.continue(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.locator('#boot')).toContainText('Saltlight');
+  go();
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+  await expect(page.locator('#boot')).toHaveCount(0);
+});
+
+test('a game that did not arrive says so and can be fetched again', async ({ page }) => {
+  await page.route(/\.js$/, (route) => route.abort());
+  await page.goto('/');
+  await expect(page.locator('#boot')).toContainText('Check the connection');
+  await page.unroute(/\.js$/);
+  await page.getByRole('button', { name: 'Try again' }).tap();
+  await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+});

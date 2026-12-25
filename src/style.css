@@ -172,18 +172,37 @@ svg { width: 24px; height: 24px; flex: none; }
 .sheet { flex: 1; min-height: 250px; display: grid; place-items: center; }
 .isle { position: relative; height: 100%; width: 100%; max-height: 560px; }
 .isle svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.isle .depth { fill: #0d2b36; }
-.isle .land { fill: #274650; stroke: #8fb0b1; stroke-width: 0.6; vector-effect: non-scaling-stroke; }
-.isle .hill { fill: none; stroke: #4f7479; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.isle .way { fill: none; stroke: #ffdf9f; stroke-width: 2; stroke-dasharray: 3 7; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: 0.7; }
+.isle svg path, .isle svg rect, .isle svg circle, .isle svg ellipse { stroke: #0c1318; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.isle svg .deep { fill: #0d3240; stroke: none; }
+.isle svg .shoal { fill: #1a5563; stroke: none; }
+.isle svg .beach { fill: #a8996c; stroke-width: 2.4; }
+.isle svg .grass { fill: #47705a; stroke: none; }
+.isle svg .field { fill: #3d6450; stroke: none; }
+.isle svg .soft { stroke: none; }
+.isle svg .wave { fill: none; stroke: #5fa3ad; stroke-width: 1.8; }
+.isle svg .thin { fill: none; stroke: #3a2a1c; }
+.isle svg .beam { fill: none; stroke: #8a6238; stroke-width: 3; }
+.isle svg .plank { fill: none; stroke: #a67a4a; stroke-width: 5; }
+.isle svg .lit { fill: #ffd27a; stroke-width: 0.8; }
+.isle svg .dim, .isle svg .lens { fill: #25404a; stroke-width: 0.8; }
+.isle svg.over .lens { fill: #fff3c4; }
+.isle svg .ray { fill: url('#ray'); stroke: none; }
+.isle svg.over .grass { fill: #6d9468; }
+.isle svg.over .field { fill: #608659; }
+.isle svg.over .beach { fill: #d9c48c; }
+.isle svg.over .shoal { fill: #2f7f88; }
+.isle .place.far { opacity: 0.32; }
+.isle svg .way { fill: none; stroke: #ffe6ad; stroke-width: 3; stroke-dasharray: 1 7; }
+.isle svg .way.far { stroke: #0c1318; opacity: 0.35; }
 .spot { position: absolute; width: 46px; height: 46px; margin: -23px; display: grid; place-items: center; }
-.spot span { width: 32px; height: 32px; border-radius: 50%; background: #17323b; border: 2px solid #5e7f85; display: grid; place-items: center; font: 700 15px system-ui; }
+.spot span { width: 32px; height: 32px; border-radius: 50%; background: #17323b; border: 2px solid #5e7f85; box-shadow: 0 0 0 2px #0c1318; display: grid; place-items: center; font: 700 15px system-ui; }
+.spot i { position: absolute; top: 36px; font: 10px/1 system-ui; letter-spacing: -1px; color: #ffe08a; -webkit-text-stroke: 2.5px #0c1318; paint-order: stroke fill; }
 .spot.done span { background: #d8b36a; border-color: #ffe2a6; color: #2a1a04; }
 .spot.next span { background: var(--amber); border-color: #fff; color: #2a1a04; animation: beat 1.4s infinite; }
-.spot:disabled { opacity: 0.55; }
+.spot:disabled { opacity: 0.8; }
 .spot.aside span { width: 22px; height: 22px; border-radius: 4px; transform: rotate(45deg); background: #2f6f78; border-color: #a9dcff; }
 .spot.aside.done span { background: #d8b36a; border-color: #ffe2a6; }
-.isle .way.aside { stroke: #a9dcff; stroke-width: 1.5; opacity: 0.5; }
+.isle svg .way.aside { stroke: #a9dcff; stroke-width: 1.5; opacity: 0.5; }
 .spot.chosen span { outline: 3px solid #fff; outline-offset: 2px; }
 .about, .health, .list .card { display: flex; align-items: center; gap: 12px; }
 .about > div, .health > div, .list .card > div { flex: 1; min-width: 0; }

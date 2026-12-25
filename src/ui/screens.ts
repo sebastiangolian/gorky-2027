@@ -2,7 +2,7 @@ import { buy, canSpend, isOffered, isOpen, lampBurns, maxHp, nextMission, treat,
 import { ATTACKS } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
-import { ALL_MISSIONS, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Mission, type Speaker } from '../game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Mission, type Speaker } from '../game/missions';
 import { NOTES } from '../game/notes';
 import { portrait, speaker } from '../render/portraits';
 import type { Theme } from '../render/themes';
@@ -116,7 +116,8 @@ export class Screens {
     const picked = this.picked === null ? undefined : missionById(this.picked);
     const start = picked && isOpen(campaign, picked) ? picked : next ?? STORY.at(-1)!;
     // Two charts: the island, and what the sea left behind.
-    const ebb = far ?? EBB_MISSIONS.includes(start);
+    const out = [...EBB_MISSIONS, ...EBB_ASIDE].includes(start);
+    const ebb = far ?? out;
     const missions = ebb ? EBB_MISSIONS : MISSIONS;
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
@@ -130,7 +131,7 @@ export class Screens {
           const number = STORY.indexOf(mission) + 1;
           return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${number}</span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
-        ${ebb ? '' : SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map((mission) => {
+        ${(ebb ? EBB_ASIDE : SIDE_MISSIONS).filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
           return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : ''}"><span></span></button>`;
         }).join('')}
@@ -157,7 +158,7 @@ export class Screens {
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
     // On the other chart: the next mission there, or the last one that can be played.
-    describe(EBB_MISSIONS.includes(start) === ebb ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
+    describe(out === ebb ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
     page.querySelector<HTMLElement>('.about .yes')?.focus({ preventScroll: true });
   }
 

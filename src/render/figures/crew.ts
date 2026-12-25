@@ -143,6 +143,24 @@ const LOOKS: Record<CrewKind, Look> = {
     tool: (s) => s.tube(0x4a5359, 0.02, 0.02, 0.14, 5, { at: [0, -0.02, 0.02] }).tube(BRASS, 0.055, 0.085, 0.13, 8, { at: [0, -0.15, 0.02] }).ring(BRASS, 0.035, 0.013, { at: [0, -0.06, 0.02] }),
     off: (s) => s.ring(0xc9a86a, 0.09, 0.022, { at: [0, -0.06, 0.03], turn: [0, 0.4, 0] }).ring(0xb3925a, 0.075, 0.02, { at: [0.02, -0.07, 0.05], turn: [0, 0.6, 0] }),
   },
+  // A boy in a striped jersey and his father's cap, with a watch he is very careful with.
+  tam: {
+    coat: 0xe8e0cc, coatDark: 0x34598a, trousers: 0x6a5138, boots: 0x3a2a20, skin: 0xf0c3a0, wide: 0.84, tall: 0.78, skirt: 0.02,
+    head: (s, look) => {
+      s.ball(0xf0c3a0, 0.17, 3, { at: [0, 0.17, 0], size: [1.02, 1.04, 0.98], shade: 0.2 });
+      s.ball(0xd9a441, 0.176, 1, { at: [0, 0.215, -0.035], size: [1.04, 0.9, 1], rough: 0.02 });
+      for (const side of [-1, 1]) s.ball(0xd9a441, 0.05, 1, { at: [side * 0.13, 0.255, 0.09], size: [1, 0.8, 0.7], turn: [0, 0, side * 0.5] });
+      s.tube(0x22384a, 0.215, 0.195, 0.09, 10, { at: [0.015, 0.33, -0.02], turn: [0.04, 0, -0.14] }).box(0x182833, 0.24, 0.025, 0.13, { at: [0.01, 0.3, 0.17], turn: [0.24, 0, -0.14] });
+      face(s, { skin: 0xf0c3a0, lip: 0xb5533f, brow: 0x9c6f22, iris: 0x4a7a4a, y: 0.18, z: 0.15, frown: -0.2, thick: 0.017, nose: [0.024, 0.026, 0.034], mouth: 0.06 }, look);
+      for (const side of [-1, 1]) for (const dx of [0, 0.022]) s.ball(0xc9835c, 0.007, 1, { at: [side * (0.07 + dx), 0.128 + dx * 0.3, 0.152 - dx * 0.4], shade: 0 });
+    },
+    back: (s) => {
+      for (const y of [0.09, 0.19, 0.29]) s.box(0x34598a, 0.268, 0.045, 0.224, { at: [0, y, 0], shade: 0 });
+      s.box(0x8a5f38, 0.2, 0.17, 0.08, { at: [0, 0.18, -0.14] }).box(0x6a4528, 0.21, 0.05, 0.09, { at: [0, 0.25, -0.14] });
+    },
+    tool: (s) => s.tube(WOOD, 0.016, 0.02, 0.16, 6, { at: [0, 0.03, 0.02] }).tube(WOOD, 0.012, 0.012, 0.12, 5, { at: [-0.04, 0.15, 0.02], turn: [0, 0, 0.5] }).tube(WOOD, 0.012, 0.012, 0.12, 5, { at: [0.04, 0.15, 0.02], turn: [0, 0, -0.5] }),
+    off: (s) => s.tube(BRASS, 0.05, 0.05, 0.02, 12, { at: [0, -0.02, 0.06], turn: [Math.PI / 2, 0, 0] }).tube(0xf4ead8, 0.04, 0.04, 0.024, 12, { at: [0, -0.02, 0.06], turn: [Math.PI / 2, 0, 0], shade: 0 }),
+  },
   // An old man in a long navy coat with a white beard and a mirror on a pole.
   hessel: {
     coat: 0x3d5590, coatDark: 0x283a68, trousers: 0x2e3850, boots: 0x1a1b20, skin: 0xdcae8c, wide: 1.04, tall: 1, skirt: 0.27,

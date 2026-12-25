@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { isLit, lightOf, targets } from '../src/game/board';
 import type { Battle, Unit } from '../src/game/state';
+import { crewFor, finish } from '../src/game/campaign';
+import { CREW, CREW_KINDS } from '../src/game/kinds';
+import { missionById } from '../src/game/missions';
+import { createBattle } from '../src/game/setup';
 import { redCells } from '../src/lessons';
+import { typical } from './typical';
 import { declare, scene as battleOf, veterans } from './helpers';
 
 const one = (b: Battle, kind: string): Unit => b.units.find((unit) => unit.kind === kind)!;
@@ -137,5 +142,25 @@ describe('Number Nine', () => {
     };
     expect(tired(34)).toHaveLength(1);
     expect(tired(12)).toEqual(['spoil', 'bore']);
+  });
+});
+
+describe('Tam', () => {
+  it('has to come through it: when he falls, it is over', () => {
+    const b = declare(battleOf(['B.E', 's..', 'M.E']), 'shuck', 'pinch', { dir: 0 });
+    const weak = { ...b, units: b.units.map((unit) => (unit.kind === 'tam' ? { ...unit, hp: 1 } : unit)) };
+    const { battle } = run(weak, { do: 'end' });
+    expect(battle.fallen).toEqual(['tam']);
+    expect(battle.result).toBe('lost');
+  });
+
+  it('goes home afterwards and does not join the crew', () => {
+    const mission = missionById('boy')!;
+    const campaign = typical(mission, 'steady');
+    delete campaign.crew.tam;
+    const battle = { ...createBattle(mission, crewFor(campaign, mission), 1), result: 'won' as const };
+    expect(one(battle, 'tam').hp).toBe(CREW.tam.hp);
+    expect(finish(campaign, mission, battle).campaign.crew.tam).toBeUndefined();
+    expect(CREW_KINDS).not.toContain('tam');
   });
 });

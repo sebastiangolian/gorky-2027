@@ -1,12 +1,12 @@
 import { Random } from '../src/core/random';
 import { buy, newCampaign, UPGRADES, type Campaign, type Difficulty } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
-import { MISSIONS, STORY, type Mission } from '../src/game/missions';
+import { STORY, type Mission } from '../src/game/missions';
 
 /** A crew as it usually looks when it gets to a mission: about four salvage spent for each one before. */
 export const typical = (mission: Mission, level: Difficulty): Campaign => {
   // Side missions are usually played as soon as they open.
-  const index = mission.opens ? MISSIONS.findIndex(({ id }) => id === mission.opens) + 1 : STORY.indexOf(mission);
+  const index = mission.opens ? STORY.findIndex(({ id }) => id === mission.opens) + 1 : STORY.indexOf(mission);
   let campaign = newCampaign(level);
   for (const kind of mission.crew) campaign.crew[kind] ??= { hp: CREW[kind].hp, upgrades: [] };
   campaign.salvage = index * 4;

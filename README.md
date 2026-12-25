@@ -27,7 +27,7 @@ they showed: red cells will be hit, and the number above a person is the health 
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
 - Moves can be undone. One whole turn in a mission can be taken back.
 
-Two chapters with eighteen missions and four side missions, five people, four bosses, 25 upgrades and three difficulties. After
+Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
 the first boss there is an endless night watch, and every day a watch that is the same for everybody. A notebook keeps what is
 known about the creatures and what was said. The game saves itself after every move, can be put on the home screen and then works offline.
 

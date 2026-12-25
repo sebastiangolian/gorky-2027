@@ -65,3 +65,26 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
   expect(errors).toEqual([]);
 });
+
+test('Tam waits off the way, and when he falls it is over', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, ashore(2));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'On the way: The Boy Who Counted' }).tap();
+  await page.getByRole('button', { name: /^Go$/ }).tap();
+  await skip(page);
+  await settled(page);
+  await expect(page.locator('.crew button')).toHaveCount(4);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const tam = play.battle.units.find(({ kind }) => kind === 'tam')!;
+    const shuck = { ...tam, id: 999, side: 'foe' as const, kind: 'shuck' as const, x: tam.x + 1, hp: 3, maxHp: 3, facing: 3 as const, attacks: ['pinch' as const], intents: [{ attack: 'pinch' as const, aim: { dir: 3 as const } }] };
+    play.battle = { ...play.battle, units: [...play.battle.units.map((unit) => (unit === tam ? { ...tam, hp: 1 } : unit)), shuck] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await page.getByRole('button', { name: 'End', exact: true }).tap();
+  await expect(page.locator('.screens')).toContainText('Tam has to be carried home.');
+  expect(errors).toEqual([]);
+});

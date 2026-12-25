@@ -109,6 +109,14 @@ const ribs = (s: Shapes, x: number, y: number): void => {
   s.tube(0x6e4c33, 0.07, 0.1, 1.5, 7, { at: [x + 2.75, 0.55, y], turn: [0, 0, -0.7] });
 };
 
+/** A ship that still has her colours, leaning on her side. */
+const hull = (s: Shapes, x: number, y: number): void => {
+  s.taper(0x3f7a5a, 4.6, 0.95, 1.3, 1.14, { at: [x, 0.36, y], turn: [0.22, 0.05, 0.05], shade: 0.45 }).box(0xf0e9d8, 5.1, 0.12, 0.1, { at: [x, 0.8, y + 0.78], turn: [0.22, 0.05, 0.05] });
+  s.box(0x8f2f2a, 4.3, 0.26, 0.06, { at: [x - 0.05, 0.02, y + 0.58], turn: [0.35, 0.05, 0.05] });
+  for (let i = 0; i < 5; i++) s.tube(0x2b3942, 0.12, 0.12, 0.05, 9, { at: [x - 1.5 + i * 0.72, 0.4 + i * 0.035, y + 0.7], turn: [Math.PI / 2 - 0.2, 0, 0] });
+  s.box(0xe3d8c0, 1.3, 0.55, 0.8, { at: [x + 0.9, 1.12, y - 0.1], turn: [0.2, 0.05, 0.05], shade: 0.35 }).tube(SOOT, 0.17, 0.2, 0.8, 9, { at: [x - 0.1, 1.3, y - 0.2], turn: [0.2, 0, 0.12] }).tube(WOOD, 0.045, 0.07, 1.9, 6, { at: [x - 1.5, 1.6, y - 0.1], turn: [0.2, 0, 0.18] });
+};
+
 /** A buoy that lies where the sea has left it, with its chain. */
 const stranded = (s: Shapes, x: number, y: number): void => {
   s.tube(0xc4402e, 0.16, 0.42, 0.62, 9, { at: [x, 0.24, y], turn: [0.2, 0, 1.05], shade: 0.4 }).tube(0xf0e6d0, 0.27, 0.33, 0.16, 9, { at: [x, 0.25, y], turn: [0.2, 0, 1.05] }).ball(SOOT, 0.1, 1, { at: [x - 0.36, 0.42, y + 0.04] });
@@ -388,6 +396,17 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       anchor(s, place.mid - 0.8, place.h + 1.1);
       return seabed(s, place, random);
     },
+    (s, place, random) => {
+      beacon(s, 5.4, -2.6);
+      ribs(s, 1.2, -3.1);
+      for (const x of [0.2, 1.6, 3]) kelp(s, x, -1.9, random, 0.8);
+      return seabed(s, place, random);
+    },
+    (s, place, random) => {
+      hull(s, place.mid, -2.6);
+      stranded(s, place.mid + 1.2, place.h + 1.1);
+      return seabed(s, place, random);
+    },
   ],
   rig: [
     (s, { h, mid }) => {
@@ -412,6 +431,13 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       buoy(s, mid - 1.8, h + 1.0);
       return [...BACK, ...cells(ALONG, [-1]), { x: Math.round(mid - 1.8), y: h + 1 }];
     },
+    (s, { h, mid }) => {
+      cabins(s, 3.6, -2.3);
+      flare(s, 0.6, -2.5);
+      pipes(s, 1.7, -1.9);
+      boat(s, mid + 1.4, h + 1, -0.25, 0x3f7a80);
+      return [...BACK, ...cells(ALONG, [-1]), ...cells([3, 4, 5, 6], [h + 1])];
+    },
   ],
 };
 
@@ -422,7 +448,7 @@ export const viewFor = (theme: Theme, { w, terrain, gates }: Pick<Battle, 'w' | 
 };
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 18, mine: 8, tower: 0, ebb: 44, rig: 9 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 18, mine: 8, tower: 0, ebb: 209, rig: 4 };
 
 export const landmarks = (s: Shapes, theme: Theme, battle: Battle): { x: number; y: number }[] =>
   SIGHTS[theme][viewFor(theme, battle)]!(s, { w: battle.w, h: battle.h, mid: (battle.w - 1) / 2 }, Random.for(battle.w, battle.h, 6));

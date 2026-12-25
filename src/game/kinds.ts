@@ -1,6 +1,6 @@
 import type { AttackId } from './attacks';
 
-export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda';
+export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda' | 'tam';
 export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender' | 'auger';
 export type Kind = CrewKind | FoeKind;
 
@@ -10,6 +10,8 @@ export interface CrewInfo {
   hp: number;
   move: number;
   attacks: readonly [AttackId, AttackId, AttackId];
+  /** Comes along for one mission and has to come through it. Not one of the crew. */
+  guest?: boolean;
 }
 
 export const CREW: Record<CrewKind, CrewInfo> = {
@@ -18,8 +20,10 @@ export const CREW: Record<CrewKind, CrewInfo> = {
   juno: { name: 'Juno', role: 'Diver', hp: 6, move: 4, attacks: ['knife', 'flare', 'patch'] },
   hessel: { name: 'Hessel', role: 'Keeper', hp: 6, move: 3, attacks: ['mirror', 'oil', 'foghorn'] },
   edda: { name: 'Edda', role: 'Storekeeper', hp: 6, move: 3, attacks: ['weight', 'rope', 'keg'] },
+  tam: { name: 'Tam', role: 'Harbour boy', hp: 5, move: 4, attacks: ['sling', 'shout', 'patch'], guest: true },
 };
-export const CREW_KINDS = Object.keys(CREW) as CrewKind[];
+export const PEOPLE = Object.keys(CREW) as CrewKind[];
+export const CREW_KINDS = PEOPLE.filter((kind) => !CREW[kind].guest);
 
 export interface FoeInfo {
   name: string;

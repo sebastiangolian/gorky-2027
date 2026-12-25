@@ -1,5 +1,5 @@
 import { isOpen, nextMission, type Campaign } from '../game/campaign';
-import { EBB_MISSIONS, type Mission } from '../game/missions';
+import { EBB_ASIDE, EBB_MISSIONS, missionById, type Mission } from '../game/missions';
 import { at, box, shape, trail, wave } from './island';
 
 /** The chart of the second chapter: the bay without its water, from the lighthouse out to the rig. */
@@ -13,6 +13,9 @@ const pool = (x: number, y: number, w: number, h: number): string => `<ellipse c
 const ripples = (x: number, y: number): string => `<path class="ripple" d="M${x} ${y}q3-1.500 6 0t6 0M${x + 3} ${y + 2.6}q3-1.500 6 0"/>`;
 
 const PLACES: Record<string, string> = {
+  boy: shape('M82 121q1-7 5-9t6 1 5 8z', '#4d5560') + shape('M88.600 111.500v-4.600h3.200v4.600z', '#e8e0cc') + '<path class="thin" d="M88.600 108.600h3.200M88.600 110.200h3.200"/><circle cx="90.200" cy="105.600" r="1.500" fill="#f0c3a0"/>' + shape('M88.300 104.900q1.900-2.200 3.800 0z', '#22384a'),
+  constance: shape('M-1 92q9 4 17-1l3-7-22 1z', '#3f7a5a') + shape('M-3 85.300l22-1.300-.7 2-21 1.300z', '#f0e9d8', 'class="soft"') + '<path class="rib" d="M7 85l3-15M9 74l7 4"/>',
+  shift: box(83.500, 71.500, 14, 7.5, '#b8622f') + box(82.500, 70, 16, 2, '#4a5359') + [85.500, 89, 92.500].map((x) => `<rect x="${x}" y="74" width="2.200" height="2.400" class="window on"/>`).join(''),
   ebb: shape('M12 150l1.200-15h4.600l1.200 15z', '#f0e9d8') + shape('M12.700 141.500h5.600l.35 4h-6.300z', '#c0412f', 'class="soft"') + box(12.700, 131, 5.6, 4, '#2b3942') + '<rect x="13.900" y="131.800" width="3.200" height="2.400" class="lit"/>' + shape('M11.700 131h7.600l-3.800-4.200z', '#c0412f'),
   wrecks: ribs(74, 111, 1) + ribs(80, 97, 0.8) + ribs(48, 113, 0.75),
   channel: lamp(17, 80) + lamp(42, 78) + lamp(16, 96) + lamp(45, 94),
@@ -24,6 +27,7 @@ const PLACES: Record<string, string> = {
 export const seabed = (campaign: Campaign): string => {
   const over = !nextMission(campaign);
   const open = EBB_MISSIONS.filter((mission) => isOpen(campaign, mission));
+  const aside = EBB_ASIDE.filter((mission) => isOpen(campaign, mission));
   const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${PLACES[mission.id] ?? ''}</g>`;
   return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">
     <path class="sand" d="M-3 12q12 5 26 1t28 2 26-2 26 1V146q-14 5-30 3t-30 1-26-1-20 0z"/>
@@ -32,7 +36,8 @@ export const seabed = (campaign: Campaign): string => {
     ${pool(58, 124, 8, 3)}${pool(10, 108, 7, 3)}${pool(56, 79, 7, 2.6)}${pool(52, 40, 8, 3)}${pool(88, 122, 6, 2.4)}${pool(8, 72, 5, 2)}
     ${[[62, 119, '#d9705a'], [26, 104, '#e09a4e'], [92, 86, '#b65a86'], [47, 61, '#d9705a'], [10, 52, '#b65a86'], [90, 136, '#e09a4e']].map(([x, y, color]) => coral(x as number, y as number, color as string)).join('')}
     ${wave(12, 5)}${wave(46, 4)}${wave(30, 8)}
-    ${[...EBB_MISSIONS].sort((one, two) => one.spot[1] - two.spot[1]).map(place).join('')}
+    ${[...EBB_MISSIONS, ...EBB_ASIDE].sort((one, two) => one.spot[1] - two.spot[1]).map(place).join('')}
     <path class="way far" d="${trail(EBB_MISSIONS.map(at))}"/><path class="way" d="${trail(open.map(at))}"/>
+    <path class="way aside" d="${aside.map((mission) => trail([at(missionById(mission.opens!)!), at(mission)])).join('')}"/>
   </svg>`;
 };

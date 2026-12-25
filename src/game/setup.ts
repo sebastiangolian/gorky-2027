@@ -9,7 +9,7 @@ const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'wate
 export const FOE_LETTERS: Record<string, FoeKind> = {
   s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger',
 };
-const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda' };
+const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda', B: 'tam' };
 
 export interface MissionMap {
   map: readonly string[];

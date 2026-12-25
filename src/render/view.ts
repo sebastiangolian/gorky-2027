@@ -2,7 +2,7 @@ import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
 import { attackOf, cellsOf, isLit, lightOf, terrain } from '../game/board';
-import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from '../game/kinds';
+import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, Overlay, propView, release, type Marks, type PropView } from './board';
 import { Arrows } from './arrows';
@@ -47,11 +47,11 @@ export interface Signals {
 /** From the ground to the top of a lamp. */
 const LAMP_HEIGHT = 1.1;
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
-const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3, edda: 4 };
+const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3, edda: 4, tam: 5 };
 
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
-  harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', peal: 'raise',
+  harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
   flare: 'throw', oil: 'throw', weight: 'throw', rope: 'shoot', patch: 'raise', worklamp: 'raise', keg: 'raise', burst: 'burst',
 };
 
@@ -464,6 +464,9 @@ export class BattleView {
     } else if (event.attack === 'weight') {
       await this.lob(start, end, 0x9aa7ad, 1.1, 0.3);
       effects.spray({ at: end, color: 0xe8f1ef, count: 12, size: 0.1, up: 1.6 });
+    } else if (event.attack === 'sling') {
+      await this.lob(start, end, 0xb8b2a0, 0.5, 0.22);
+      effects.spray({ at: end, color: 0xb8b2a0, count: 8, size: 0.08 });
     } else if (event.attack === 'spit') {
       await this.lob(start, end, 0x8fe0c8, 0.1, 0.24);
       effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });
@@ -589,7 +592,7 @@ export class BattleView {
       this.timers.splice(this.timers.indexOf(timer), 1);
       timer.done();
     }
-    for (const kind of CREW_KINDS) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
+    for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
     this.effects.burn(this.fires, dt);
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);

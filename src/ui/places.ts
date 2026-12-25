@@ -1,6 +1,7 @@
 import { Random } from '../core/random';
 import type { Weather } from '../render/weather';
 import type { Theme } from '../render/themes';
+import { undertow } from '../render/figures/beasts';
 import { foePicture } from '../render/figures/foes';
 import type { Spot } from '../game/missions';
 import { salted } from './drawn';
@@ -80,7 +81,7 @@ const holding = (): string => {
   const limb = (d: string): string => rods('steel', d, 'stroke:#2f6d80;stroke-width:5.600').replace('inked"', 'inked" style="stroke-width:7.200"');
   const cups = (places: readonly (readonly [number, number])[]): string => places.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#dfe8e6"/>`).join('');
   return `<g class="nod">${limb('M22 70Q14 50 26 44T46 50M78 70Q88 46 72 38T54 44M30 72Q24 62 36 58T56 57')}${cups([[20, 60], [21, 52], [27, 46.500], [34, 46.500], [80.500, 60], [81, 51], [76, 42.500], [68, 39], [30, 62], [37, 59], [45, 58.500]])}</g>`
-    + `<image class="nod" href="data:image/svg+xml,${encodeURIComponent(foePicture('undertow'))}" x="25" y="-17" width="50" height="50"/>`;
+    + `<image class="nod" href="data:image/svg+xml,${encodeURIComponent(foePicture('undertow', {}, 1, undertow(true)))}" x="25" y="-17" width="50" height="50"/>`;
 };
 
 /** One of the eleven at the long table, in salt until the night is over. */
@@ -123,7 +124,7 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + big('M66 96V56q0-9 13-9t13 9v40z', '#4d8586', 'M85.500 48Q92 50 92 56V96H84Q88 70 85.500 48z') + strokes([68, 58, 13, 36], 12, [2.4, 0.2], 'stroke:#c9f5e4;stroke-opacity:.35;stroke-width:.5', 9) + `<path class="thin" d="M66 62q13 5 26 0M66 87q13 5 26 0"/>` + box(73, 74, 12, 10, '#23282e') + shape('M74 64a5 5 0 1 0 10 0a5 5 0 1 0-10 0z', '#f0e8d6') + '<path class="thin" d="M79 64l-2.600-3"/>' + `<g class="puffs">${[0, 1, 2].map((i) => smoke(92, 50, 1, -i * 1.5)).join('')}</g>`
     + shape('M-60 96H160V170H-60z', '#3d4147') + strokes([-60, 98, 220, 60], 90, [5, 0.1], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', 4) + pile(46, 99, 11, 9, '#23262c') + `<path class="thin" d="M52 92l8-14M59 76l3 1.500" style="stroke-width:1.200"/>` + barrel(-10, 100) + barrel(104, 100, '#5b86ab') + salt(62, 98, 1),
   // Under the roof that is no longer there.
-  chapel: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun : sky('#171638', '#4a4270')) + stars + '<circle cx="64" cy="8" r="7" class="moon"/>' + '<path d="M-60 24L-10 24L6 34L20 22L34 28L48 16L60 26L80 20L100 32L160 24V98H-60z" fill="#57527a" class="soft"/>' + shape('M-60 20L-10 20L6 30L20 18L34 24L48 12L60 22L80 16L100 28L160 20V26L100 34L80 22L60 28L48 18L34 30L20 24L6 36L-10 26H-60z', '#8a8fb0')
+  chapel: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun : sky('#171638', '#4a4270')) + stars + '<circle cx="36" cy="8" r="7" class="moon"/>' + '<path d="M-60 24L-10 24L6 34L20 22L34 28L48 16L60 26L80 20L100 32L160 24V98H-60z" fill="#57527a" class="soft"/>' + shape('M-60 20L-10 20L6 30L20 18L34 24L48 12L60 22L80 16L100 28L160 20V26L100 34L80 22L60 28L48 18L34 30L20 24L6 36L-10 26H-60z', '#8a8fb0')
     + `<path class="thin" style="opacity:.35" d="${Array.from({ length: 11 }, (_, row) => `M-60 ${38 + row * 5.4}H160${Array.from({ length: 16 }, (__, i) => `M${-56 + i * 14 + (row % 2) * 7} ${38 + row * 5.4}v5.400`).join('')}`).join('')}"/>`
     + [-34, 8, 50, 92].map((x, i) => `${big(`M${x - 2} 78V50Q${x - 2} 36 ${x + 8} 32Q${x + 18} 36 ${x + 18} 50V78z`, '#3b3860')}<g>${[['#e06a4a', 0, 0], ['#5fc4a6', 1, 0], ['#ffd45e', 0, 1], ['#5b86ab', 1, 1], ['#b06ac0', 0, 2], ['#e0b04a', 1, 2]].map(([fill, col, row]) => (i === 2 && row === 0 ? '' : `<rect x="${x + 1 + Number(col) * 7.4}" y="${46 + Number(row) * 10}" width="6.600" height="9.200" fill="${fill}" fill-opacity=".85"/>`)).join('')}</g><path d="M${x + 1} 44Q${x + 1} 38 ${x + 8} 35Q${x + 15} 38 ${x + 15} 44z" fill="#ffd45e" fill-opacity=".85"/>`).join('')
     + '<path d="M58 78L70 78L52 110H22z" class="ray"/>' + [-14, 28, 70, 114].map((x) => box(x - 3.4, 26, 6.8, 70, '#7d7aa0') + box(x - 5, 92, 10, 5, '#8f8cb4') + box(x - 5, 24, 10, 4, '#8f8cb4')).join('')

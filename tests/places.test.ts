@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_MISSIONS } from '../src/game/missions';
+import { foePicture } from '../src/render/figures/foes';
 import { place } from '../src/ui/places';
 
 const THEMES = [...new Set(ALL_MISSIONS.flatMap(({ theme, scene }) => (scene ? [theme, scene] : [theme]))), 'camp' as const];
@@ -27,6 +28,14 @@ describe('places behind the pages', () => {
     expect(place('belfry', false)).not.toContain('class="nod"');
     // Above the words there is less room on a lying phone: the ceiling and the bell come down.
     for (const theme of ['gallery', 'belfry'] as const) expect(place(theme, true)).not.toBe(place(theme, false));
+  });
+
+  it('lets the creature around the lens sleep until the story says that it opens its eyes', () => {
+    // The black of an open eye is a filled ellipse.
+    const eyes = (picture: string) => decodeURIComponent(picture.match(/<image class="nod" href="[^"]*/)![0]).match(/<ellipse/g)?.length ?? 0;
+    const awake = foePicture('undertow').match(/<ellipse/g)?.length ?? 0;
+    expect(awake).toBeGreaterThanOrEqual(6);
+    expect(eyes(place('top', false))).toBeLessThanOrEqual(awake - 6);
   });
 
   it('puts on the cover whoever is there, and the light only when it burns', () => {

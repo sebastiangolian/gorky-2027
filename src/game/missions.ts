@@ -419,7 +419,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
       ['hessel', 'Yes. I did not say it was a clever idea. I said it was a kind one.'],
     ],
     after: [['hessel', 'Eleven came. I counted them down the stairs. Eleven!', 'glad'], ['mara', 'Then it was a clever idea after all.', 'glad']],
-    tips: { 1: 'Most creatures come for the bell. It cannot step aside: push, drag or strike whoever aims at it.' },
+    tips: { 1: 'Most creatures come for the bell, and it cannot step aside. Stand in their way.' },
   },
 ];
 

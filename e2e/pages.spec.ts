@@ -72,6 +72,25 @@ for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
   });
 }
 
+test('the chart fits on a small phone with every mission, and says when the sea has come back over one', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine'.split(' ');
+  await open(page, veteran({ difficulty: 'grim', stars: Object.fromEntries(story.map((id) => [id, 3])) }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  for (const chart of ['Sea bed', 'Island']) {
+    for (const spot of await page.locator('.spot:not([disabled])').all()) {
+      await spot.dispatchEvent('click');
+      const name = await page.locator('.about b').first().textContent();
+      expect(await page.evaluate(() => { const open_ = document.querySelector('.page')!; return open_.scrollHeight - open_.clientHeight; }), name!).toBeLessThanOrEqual(1);
+    }
+    await page.getByRole('button', { name: chart, exact: true }).tap();
+  }
+  await page.getByRole('button', { name: 'Sea bed', exact: true }).tap();
+  await page.getByRole('button', { name: /The Constance/ }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.locator('.talk')).toContainText('This was before the sea came home.');
+});
+
 test('the way out of a long page is always in sight', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page);

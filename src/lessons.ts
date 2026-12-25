@@ -23,6 +23,7 @@ const foesBy = (b: Battle, kind: Terrain): boolean => b.units.some((unit) => uni
 
 export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Tap a blue cell to walk. Tap a creature in reach to see what an attack would do, and tap again to do it.', when: () => true },
+  { id: 'grim', text: 'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.', when: (b) => b.grim && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'red', text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and opening every chest earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') },
   { id: 'dark', text: 'Grey creatures stand in the dark and take half damage. You see ½ on them when you aim. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },

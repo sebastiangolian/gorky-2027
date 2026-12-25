@@ -135,7 +135,7 @@ export class Screens {
     const levels: [Difficulty, string, string][] = [
       ['calm', 'Calm', 'More health, everyone rests between missions, three turns can be taken back.'],
       ['steady', 'Steady', 'The way the game was made. One turn can be taken back.'],
-      ['grim', 'Grim', 'Creatures are tougher and hit harder, more of them come, and no turn can be taken back.'],
+      ['grim', 'Grim', 'Tougher creatures, and more of them. Whoever has acted can only walk 1 more cell. No turn can be taken back.'],
     ];
     this.show('choice levels', `
       <h2>How dark is the night?</h2>

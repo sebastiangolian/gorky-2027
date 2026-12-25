@@ -13,6 +13,8 @@ import type { Battle, Command, Unit } from '../src/game/state';
 export interface Player {
   care: number;
   random: Random;
+  /** Also strikes first and walks out of danger afterwards, which people soon learn. */
+  leaves?: boolean;
 }
 
 const value = (b: Battle, player: Player, caution: number): number => {
@@ -97,11 +99,24 @@ export const playTurn = (start: Battle, player: Player): Battle => {
       const unit = unitById(b, id);
       if (!unit) continue;
       const all = options(b, unit);
+      const blows: { score: number; after: Battle }[] = [];
       for (const commands of all) {
         if (commands.length > 0 && player.random.next() > player.care) continue;
         const after = commands.reduce((battle, command) => run(battle, command).battle, b);
         const score = value(after, player, player.care);
         if (!best || score > best.score) best = { score, id, after };
+        if (player.leaves && commands.length === 1 && commands[0]!.do !== 'move' && after.result === 'playing') blows.push({ score, after });
+      }
+      // Walking away is thought about only after the most promising blows.
+      for (const blow of blows.sort((one, other) => other.score - one.score).slice(0, 5)) {
+        const there = unitById(blow.after, id);
+        if (!there || there.moved) continue;
+        for (const cell of reachable(blow.after, there)) {
+          if (cell.path.length === 0 || player.random.next() > player.care) continue;
+          const after = run(blow.after, { do: 'move', id, to: { x: cell.x, y: cell.y } }).battle;
+          const score = value(after, player, player.care);
+          if (score > best!.score) best = { score, id, after };
+        }
       }
     }
     if (!best) break;

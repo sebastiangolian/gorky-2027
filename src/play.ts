@@ -323,7 +323,7 @@ export class Play {
     if (!unit.acted && lampsBy(this.battle, unit).length > 0) return 'Tap the lamp to light it.';
     if (!unit.moved && !unit.acted) return this.walkers().some(({ id }) => id === unit.id) ? 'Tap a blue cell to move, or choose an attack.' : 'No way out from here. Choose an attack.';
     if (!unit.acted) return 'Choose an attack, or tap a creature in reach.';
-    if (!unit.moved) return 'Can still walk.';
+    if (!unit.moved) return this.battle.grim ? 'Can still walk 1 cell.' : 'Can still walk.';
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
     if (waiting.length > 0) return `Done. ${listed(waiting)} can still act.`;
     const walkers = this.walkers();

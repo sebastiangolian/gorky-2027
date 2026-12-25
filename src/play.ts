@@ -90,6 +90,8 @@ export class Play {
   private cursor: Cell | null = null;
   /** The explanation on the panel until the next command. */
   private lesson: string | null = null;
+  /** The creature the explanation is about. */
+  private meant: number | null = null;
   /** Something on the board that was tapped to read about it. */
   private read: { title: string; text: string } | null = null;
   /** The clock was tapped and waits for a yes. */
@@ -151,6 +153,7 @@ export class Play {
     const scene = { threatened: this.crew().some(({ id }) => coming.has(id)), canRewind: this.rewinds > 0 && this.battle !== this.turns[0] };
     const next = LESSONS.find((lesson) => !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
     this.lesson = next?.text ?? null;
+    this.meant = next?.who?.(this.battle)?.id ?? null;
     if (next) this.options.learned.push(next.id);
   }
 
@@ -388,7 +391,7 @@ export class Play {
       if (ward && this.forecast.get(ward.id)?.dies) return { title: `${WARDS[ward.kind].name} will break.`, text: 'End the turn anyway? The mission would be lost.' };
       return { title: falling.length > 0 ? `${listed(falling)} will fall.` : 'Nobody has done anything yet.', text: 'End the turn anyway?' };
     }
-    if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust.' };
+    if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust. It takes the action of this turn.' };
     if (command.do !== 'attack') return { title: '', text: '' };
     const unit = unitById(this.battle, command.id)!;
     const name = attackOf(unit, command.attack).name;
@@ -741,6 +744,11 @@ export class Play {
     this.battle = battle;
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds);
+    // Whoever has beaten one of them does not need to be introduced to the next.
+    for (const event of events) {
+      const gone = event.t === 'die' ? unitById(before, event.id) : undefined;
+      if (gone?.side === 'foe' && !this.options.met.includes(gone.kind as FoeKind)) this.options.met.push(gone.kind as FoeKind);
+    }
     const tricks = this.options.onPlayed(before, command, events, battle);
     if (battle.result !== 'playing') {
       this.over = true;
@@ -834,7 +842,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked, { lit: this.lit, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.lesson ? this.meant : null), { lit: this.lit, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
   }
 
   /** For tests: the middle of a cell on the screen. */

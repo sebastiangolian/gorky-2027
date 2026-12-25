@@ -252,7 +252,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .spot.done span { background: #d8b36a; border-color: #ffe2a6; color: #2a1a04; }
 .spot.next span { background: var(--amber); border-color: #fff; color: #2a1a04; animation: beat 1.4s infinite; }
 .spot:disabled { opacity: 0.8; }
-.spot.aside span { width: 22px; height: 22px; border-radius: 4px; transform: rotate(45deg); background: #2f6f78; border-color: #a9dcff; }
+.spot.aside span { width: 22px; height: 22px; border-radius: 4px; transform: rotate(45deg); background: var(--amber); border-color: #a9dcff; }
+.spot.aside i { top: 34px; }
 .spot.aside.done span { background: #d8b36a; border-color: #ffe2a6; }
 .isle svg .way.aside { stroke: #a9dcff; stroke-width: 1.5; opacity: 0.5; }
 .spot.chosen span { outline: 3px solid #fff; outline-offset: 2px; }
@@ -275,6 +276,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .stars i.on { color: var(--amber); }
 .stars svg { width: 18px; height: 18px; display: block; }
 .about .yes { min-width: 84px; padding: 0 16px; }
+.about .aside { display: block; font-style: normal; color: var(--amber); }
 .about .line { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
 .about .stars { margin: 0; }
 .about .goes { display: flex; gap: 2px; }

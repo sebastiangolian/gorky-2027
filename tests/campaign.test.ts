@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, crewFor, fighter, finish, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { buy, crewFor, fighter, finish, giveBack, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -121,6 +121,16 @@ describe('the campaign', () => {
     expect(reward.joined).toBe('juno');
     expect(campaign.crew.juno).toBeDefined();
     expect(campaign.crew.mara!.hp).toBe(4);
+  });
+
+  it('takes things back for what they cost, with everything built on them', () => {
+    const start = { ...newCampaign('steady'), salvage: 40 };
+    for (const { id, needs } of UPGRADES.filter(({ who }) => who === 'mara' || who === 'rook')) {
+      const ready = needs ? buy(start, needs) : start;
+      expect(giveBack(buy(ready, id), id), id).toEqual(ready);
+      if (needs) expect(giveBack(buy(ready, id), needs), id).toEqual(start);
+    }
+    expect(giveBack(start, 'mara-anchor')).toBe(start);
   });
 
   it('sells every upgrade once, and each one changes something', () => {

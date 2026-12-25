@@ -85,6 +85,20 @@ test('a won mission opens the next one and is saved', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a new game asks before it replaces one with stars', async ({ page }) => {
+  await open(page, veteran());
+  const stars = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('saltlight')!).campaign.stars).length);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Calm/ }).tap();
+  await expect(page.locator('.lead')).toContainText('11 missions, 22 stars');
+  await page.getByRole('button', { name: 'Keep my game' }).tap();
+  expect(await stars()).toBe(11);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Calm/ }).tap();
+  await page.getByRole('button', { name: 'Start again' }).tap();
+  expect(await stars()).toBe(0);
+});
+
 test('salvage is spent in the camp', async ({ page }) => {
   await open(page, veteran());
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -99,6 +113,10 @@ test('salvage is spent in the camp', async ({ page }) => {
   await page.getByRole('button', { name: 'Get Long hook' }).tap();
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await page.getByRole('button', { name: /^Mara/ }).tap();
+  // Also after a look at what the others could have had.
+  await expect(page.getByRole('button', { name: 'Give Long hook back' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the chart' }).tap();
+  await page.getByRole('button', { name: /^Camp/ }).tap();
   await expect(page.getByRole('button', { name: 'Has Long hook' })).toBeDisabled();
 });
 

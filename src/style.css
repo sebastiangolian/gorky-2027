@@ -152,7 +152,7 @@ svg { width: 24px; height: 24px; flex: none; }
   .attacks svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .end.ready, .signs b { animation: none !important; }
+  .end.ready, .signs b, .cast img { animation: none !important; }
 }
 
 /* Pages between battles */
@@ -315,6 +315,14 @@ svg { width: 24px; height: 24px; flex: none; }
 
 .result .page { justify-content: center; }
 .screens.open.result { background: rgb(5 15 21 / 78%); }
+/* Everybody who was there, shoulder to shoulder. */
+.cast { display: flex; justify-content: center; margin: 0 0 -4px; flex: none; }
+.cast img { width: clamp(84px, 34%, 150px); height: auto; aspect-ratio: 1; margin: 0 -14px; animation: cast 0.5s ease-out both; }
+.cast img:nth-child(2) { animation-delay: 0.08s; }
+.cast img:nth-child(3) { animation-delay: 0.16s; }
+.cast img:nth-child(4) { animation-delay: 0.24s; }
+.lost .cast img { filter: brightness(0.7) saturate(0.6); }
+@keyframes cast { 0% { transform: translateY(40%) scaleY(0.8); opacity: 0; } 70% { transform: translateY(-4%) scaleY(1.04); opacity: 1; } 100% { transform: none; } }
 .earned { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 12px; font-size: 18px; }
 .earned li { display: flex; align-items: center; gap: 12px; color: var(--dim); }
 .earned svg { width: 34px; height: 34px; color: #35525a; }
@@ -353,7 +361,10 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .levels .stack { display: grid; grid-template-columns: repeat(3, 1fr); }
   .levels .stack .card { justify-content: flex-start; }
   .levels .stack button:last-child { grid-column: 1 / -1; }
-  .result .page { justify-content: flex-start; }
+  .result .page { justify-content: center; align-content: center; max-width: 820px; display: grid; grid-template-columns: 5fr 6fr; gap: 8px 24px; }
+  .result .page > * { grid-column: 2; }
+  .result .cast { grid-column: 1; grid-row: 1 / span 6; flex-wrap: wrap; align-content: center; }
+  .cast img { width: 48%; max-width: 160px; margin: 0 -8px -8px; }
   .say { min-height: 0; }
   .say img { width: 150px; height: 150px; margin-top: -92px; }
   .say .other { width: 104px; height: 104px; margin: 0; }

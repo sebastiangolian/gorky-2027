@@ -32,6 +32,9 @@ const FAR = 0.8;
 /** From the ground to the neck, in units of the drawings. */
 const neckOf = (kind: CrewKind): number => hipHeight(BUILDS[kind]) + 88 * BUILDS[kind].torso;
 
+/** How far somebody lies who has been falling for a while. */
+const lying = (fall: number): number => Math.min(1, Math.max(0, (fall - 0.25) / 0.35)) ** 2;
+
 const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
   const build = BUILDS[kind];
   const hold = HOLDS[kind];
@@ -113,6 +116,22 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
     legs[0] = [hurt * 26, hurt * 10];
   }
 
+  if (fall > 0) {
+    // First the knees give way, then the arms fly up and the whole body goes over.
+    const knees = Math.min(1, fall / 0.3);
+    const over = lying(fall);
+    legs[0] = [mix(knees * 62, 8, over), mix(-knees * 58, -14, over)];
+    legs[1] = [mix(knees * 44, -10, over), mix(-knees * 70, 10, over)];
+    hop -= knees * (1 - over) * 0.42 * thigh * 2;
+    near[0] = mix(mix(near[0]!, 26, knees), 128, over);
+    near[1] = mix(mix(near[1]!, 40, knees), 150, over);
+    far[0] = mix(mix(far[0]!, 34, knees), -70, over);
+    far[1] = mix(mix(far[1]!, 60, knees), -40, over);
+    if (!hold.steady) tool = mix(tool, 30, knees);
+    lean = mix(lean + knees * 12, 0, over);
+    nod = mix(nod - knees * 22, 8, over);
+  }
+
   const [ls, lc] = [Math.sin(lean * RAD), Math.cos(lean * RAD)];
   // Leaning into it moves up or down the screen as well.
   lean *= 1 - Math.abs(up) * (action === 'idle' ? 0 : 0.7);
@@ -158,7 +177,7 @@ export const crewFigure = (kind: CrewKind): Figure => {
   return puppet.done(neckOf(kind) + 60, neckOf(kind) + 100 * head + 8, (mood) => {
     puppet.face(mood);
     pose(puppet, kind, puppet.back, mood);
-    puppet.show(mood.fall);
+    puppet.show(lying(mood.fall ?? 0));
   });
 };
 

@@ -328,24 +328,32 @@ export class Screens {
     });
   }
 
-  won(mission: Mission, reward: Reward, rest: string | null, actions: { go: () => void }): void {
+  /** Everybody who was there, with the face that fits. */
+  private cast(crew: readonly CrewKind[], face: (kind: CrewKind) => Feeling): string {
+    return `<div class="cast" aria-hidden="true">${crew.map((kind) => `<img src="${drawn(kind, 'still', false, face(kind))}" alt="" class="${face(kind)}">`).join('')}</div>`;
+  }
+
+  won(mission: Mission, reward: Reward, rest: string | null, fallen: readonly CrewKind[], actions: { go: () => void }): void {
     this.picked = null;
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
+      ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every chest opened')}</ul>
       ${rest === null ? '' : `<p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p><p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 
-  lost(reason: string, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
+  lost(reason: string, crew: readonly CrewKind[], actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
     this.show('result lost', `
+      ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}
       <h2>The dark closes in</h2><p class="lead">${reason}</p>
       <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, actions, null);
   }
 
-  watched(turns: number, best: boolean, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
+  watched(turns: number, best: boolean, crew: readonly CrewKind[], actions: { rewind: (() => void) | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
     const page = this.show('result', `
+      ${this.cast(crew, () => (best ? 'glad' : 'worried'))}
       <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
       <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
       ...actions,

@@ -19,5 +19,11 @@ test('the chart of the sea bed has its places too', () => {
   const lit = { ...newCampaign('steady'), stars: Object.fromEntries(MISSIONS.map(({ id }) => [id, 1])) };
   expect(seabed(lit)).not.toMatch(/<g class="place[^>]*><\/g>/);
   expect(seabed(lit).match(/class="place far"/g)).toHaveLength(EBB_MISSIONS.length + EBB_ASIDE.length - 1);
-  expect(seabed({ ...lit, stars: Object.fromEntries(STORY.map(({ id }) => [id, 1])) })).not.toContain('class="place far"');
+  const home = seabed({ ...lit, stars: Object.fromEntries(STORY.map(({ id }) => [id, 1])) });
+  expect(home).not.toContain('class="place far"');
+  // The sea has come home, and every place is still there.
+  expect(seabed(lit)).toContain('class="wall"');
+  expect(home).not.toContain('class="wall"');
+  expect(home).toContain('class="shallow"');
+  expect(home.match(/class="place /g)).toHaveLength(EBB_MISSIONS.length + EBB_ASIDE.length);
 });

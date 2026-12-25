@@ -158,6 +158,8 @@ export class Play {
   begin(met = false): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
+    // A tap too many on the talk is not meant for the board.
+    this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
     const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
     if (boss && this.battle.turn === 1 && !met) void this.meet(boss);
@@ -200,6 +202,8 @@ export class Play {
     if (this.gone) return;
     this.view.speed = 1;
     this.busy = false;
+    // Whatever was tapped meanwhile was meant for a board nobody had seen. Kept, it would be done after the next order.
+    this.later = null;
     this.explain();
     this.refresh();
   }
@@ -807,6 +811,7 @@ export class Play {
     // The turn begins with what was given, so that the clock goes to the turn before.
     if (command.do === 'gift') this.turns[this.turns.length - 1] = battle;
     this.fates.push(...fates(before, events));
+    const words = this.words(before, command, events, battle);
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds, this.turns);
     // Whoever has beaten one of them does not need to be introduced to the next.
@@ -828,7 +833,6 @@ export class Play {
       this.hud.announce('They move', 'foes');
       await this.view.wait(0.35);
     }
-    const words = this.words(before, command, events, battle);
     // In the creatures' turn it is said when it happens. Afterwards everybody is busy with the new numbers.
     let since = 0;
     await this.view.play(events, words && command.do === 'end' ? (i) => {

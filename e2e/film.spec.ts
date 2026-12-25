@@ -235,3 +235,41 @@ test('films and the first sight of a great creature can be seen again from the n
   await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('what is tapped while a great creature shows itself is not done later', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1 }, met: ['toll', 'shuck', 'wheeze'] }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  // By a call: a finger of the test may come too late.
+  const later = await page.evaluate(() => {
+    const play = window.app.play!;
+    const busy = play.busy;
+    document.querySelector<HTMLElement>('.end')!.click();
+    return { busy, turn: play.battle.turn };
+  });
+  expect(later).toEqual({ busy: true, turn: 1 });
+  await settled(page);
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    await play.send({ do: 'move', id: mara.id, to: { x: mara.x, y: mara.y - 1 } });
+  });
+  await settled(page);
+  expect(await page.evaluate(() => window.app.play!.battle.turn)).toBe(1);
+});
+
+test('without motion a tap too many on the talk moves nobody either, and the crab is in the picture', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, veteran({ stars: { landfall: 1 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  expect(await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.skip')!.click();
+    return window.app.play!.deaf;
+  })).toBe(true);
+  await settled(page);
+  await page.evaluate(() => (window.app as unknown as { screens: { film: (id: string, done: () => void) => void } }).screens.film('bell', () => undefined));
+  await page.locator('.tell').tap();
+  await expect(page.locator('.scuttle')).toBeInViewport({ ratio: 1 });
+});

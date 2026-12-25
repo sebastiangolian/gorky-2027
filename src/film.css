@@ -8,7 +8,7 @@
 .film .tell i { display: block; color: var(--amber); font-style: normal; margin-top: 6px; }
 .film .tell:focus-visible { outline: none; }
 .film .tell:focus-visible i { width: 34px; margin-inline: auto; border-radius: 8px; box-shadow: 0 0 0 2px var(--amber); }
-@media (orientation: landscape) and (max-height: 500px) { .film .tell { padding-bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 17px; } .meet .tell strong { font-size: 25px; margin-bottom: 0; } .film .tell i { margin-top: 0; } .film .tell span { max-width: 640px; } }
+@media (orientation: landscape) and (max-height: 500px) { .film .tell { padding-bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 17px; } .film .tell i { margin-top: 0; } .film .tell span { max-width: 640px; } }
 
 :is(.film, .scene) svg path, :is(.film, .scene) svg rect, :is(.film, .scene) svg circle, :is(.film, .scene) svg ellipse { stroke: #0b1016; stroke-width: 0.5; stroke-linejoin: round; stroke-linecap: round; }
 :is(.film, .scene) svg .soft, :is(.film, .scene) svg .soft * { stroke: none; }
@@ -90,6 +90,7 @@
 
 /* The first sight of a great creature. */
 .meet .tell strong { display: block; font: 700 34px/1.1 var(--serif); margin-bottom: 6px; }
+@media (orientation: landscape) and (max-height: 500px) { .meet .tell strong { font-size: 25px; margin-bottom: 0; } }
 @media (orientation: portrait) and (max-height: 620px) { .meet svg { top: -46px; height: calc(100% + 46px); } .meet .tell { padding-bottom: calc(14px + env(safe-area-inset-bottom)); } .meet .tell strong { font-size: 28px; margin-bottom: 2px; } }
 .film svg .looms { animation: meet-loom 0.9s cubic-bezier(0.2, 1.3, 0.5, 1) both; transform-box: fill-box; transform-origin: 50% 100%; }
 .film svg .shows { animation: meet-show 5s 0.9s step-end infinite both; }
@@ -108,6 +109,7 @@
   :is(.film, .scene) svg .eyes { opacity: 1; }
   .film svg :is(.shows, .peal) { display: none; }
   .film svg .rests { opacity: 1; animation: none; }
+  .film svg .scuttle { animation: none; }
   .scene svg .lurking { animation: none !important; visibility: hidden; }
 }
 

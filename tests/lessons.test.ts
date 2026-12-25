@@ -40,6 +40,13 @@ describe('attacks that hit nobody', () => {
     // It falls itself, and that is all.
     const burr = declare(scene(['b.....M']), 'burr', 'burst', { dir: 1 });
     expect(idle(burr, run(burr, { do: 'end' }).events).size).toBe(1);
+    // Somebody else in a fire is not its work.
+    const fire = declare(scene(['b.....M']), 'burr', 'burst', { dir: 1 });
+    fire.fire[6] = 2;
+    expect(idle(fire, run(fire, { do: 'end' }).events).size).toBe(1);
+    // A charge past everybody.
+    const ram = declare(scene(['h......', '......M']), 'hullback', 'ram', { dir: 1 });
+    expect(idle(ram, run(ram, { do: 'end' }).events).size).toBe(1);
     const near = declare(scene(['bM.....']), 'burr', 'burst', { dir: 1 });
     expect(idle(near, run(near, { do: 'end' }).events).size).toBe(0);
     expect(spent(['sM...'], 'shuck', 'pinch', 1)).toBe(0);
@@ -129,6 +136,12 @@ it('the sea carries off also whoever was hauled out of the water a moment before
   const dry = declare(scene(['.......', '...h...', '.......', '...M...', '~~~~~~~']), 'hullback', 'ram', { dir: 2 });
   find(dry, 'mara').hp = 12;
   expect(carried(run(dry, { do: 'end' }).events)).toEqual({ swept: new Set(), moves: [] });
+  // One dry cell before the water: that is where she ends.
+  const far = declare(scene(['.......', '...h...', '.......', '...M...', '.......', '~~~~~~~']), 'hullback', 'ram', { dir: 2 });
+  find(far, 'mara').hp = 12;
+  const { battle, events } = run(far, { do: 'end' });
+  expect(find(battle, 'mara')).toMatchObject({ x: 3, y: 4 });
+  expect(carried(events).moves).toMatchObject([{ t: 'push', to: { x: 3, y: 4 } }]);
 });
 
 it('a lamp whose light is swallowed still burns, and says so', () => {

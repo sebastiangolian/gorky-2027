@@ -83,18 +83,25 @@ export const remark = (before: Battle, command: Command, events: readonly Event[
     const lines = who.flatMap(({ id, kind }) => (LINES[kind as CrewKind][moment] ?? []).map((text) => ({ id, text, at })));
     const fresh = lines.filter(({ text }) => !said.has(text));
     const words = fresh[Math.floor(chance() * fresh.length)];
+    // For a friend there are always words, also the same ones.
+    if (!words && moment === 'fell') return lines[Math.floor(chance() * lines.length)] ?? null;
     if (words) said.add(words.text);
     else for (const { text } of lines) said.delete(text);
     return words ?? null;
   };
+  const friend = dead.find(({ unit }) => unit?.side === 'crew' && unit.kind in CREW);
+  if (friend) return say('fell', crew, friend.i);
   if (command.do === 'end') {
-    const friend = dead.find(({ unit }) => unit?.side === 'crew' && unit.kind in CREW);
-    if (friend) return say('fell', crew, friend.i);
     if (grave) return null;
     // Whoever was hit hardest, if it was hard.
     const [hit] = crew.map((unit) => ({ unit, loss: (was(unit.id)?.hp ?? unit.hp) - unit.hp })).filter(({ loss }) => loss >= 3).sort((one, two) => two.loss - one.loss);
     if (hit) return say('hurt', [hit.unit], events.reduce((last, event, i) => (event.t === 'hurt' && event.id === hit.unit.id ? i : last), 0));
-    return foes.length > 0 ? say('own', crew, foes[0]!.i) : null;
+    // Only if another creature did it: not the fire of the crew, not the sea, and not one that blew itself up.
+    const own = foes.find(({ i, id }) => {
+      const cause = events.slice(0, i).reverse().find(({ t }) => ['attack', 'intents', 'marks', 'fire', 'terrain'].includes(t));
+      return cause?.t === 'attack' && cause.id !== id;
+    });
+    return own ? say('own', crew, own.i) : null;
   }
   if (command.do === 'gift') return null;
   const own = crew.filter(({ id }) => id === command.id);

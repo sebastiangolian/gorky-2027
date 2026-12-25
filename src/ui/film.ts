@@ -1,7 +1,7 @@
 import '../film.css';
 import type { CrewKind } from '../game/kinds';
 import { crewPicture } from '../render/figures/crew';
-import { INK } from './drawn';
+import { salted } from './drawn';
 import { box, rods, SHADE, shape, strokes } from './sketch';
 import { townsperson } from './townsfolk';
 
@@ -47,15 +47,6 @@ const sheet = (svg: string, x: number, y: number, size: number): string => {
 };
 /** Somebody of the crew, the same drawing as on the board. */
 const person = (who: CrewKind, x: number, y: number, size = 1, mood: Parameters<typeof crewPicture>[1] = {}): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(crewPicture(who, { time: 1 + x, ...mood }), x, y, size)}</g>`;
-/** The same person made of salt. */
-const salted = (svg: string): string =>
-  svg.replace(/fill="#([0-9a-f]{6})"/g, (whole, color: string) => {
-    if (whole.includes(INK)) return whole;
-    const [r, g, b] = [0, 2, 4].map((at) => parseInt(color.slice(at, at + 2), 16) / 255) as [number, number, number];
-    const light = 0.62 + 0.36 * (r * 0.3 + g * 0.55 + b * 0.15);
-    return `fill="rgb(${[light * 240, light * 250, light * 248].map(Math.round).join(' ')})"`;
-  });
-
 const tug = (x: number, y: number, size: number, crew: string): string => `
   <g transform="translate(${x} ${y}) scale(${size})"><g class="rock">
     ${[0, 1, 2, 3].map((i) => `<circle class="smoke" cx="-7" cy="-21" r="2.400" style="animation-delay:${-i * 1.1}s"/>`).join('')}

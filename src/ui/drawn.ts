@@ -215,3 +215,12 @@ export const drawn = (kind: CrewKind, look: Expression = 'still', close = false,
   }
   return url;
 };
+
+/** The same drawing made of salt. */
+export const salted = (svg: string): string =>
+  svg.replace(/fill="#([0-9a-f]{6})"/g, (whole, color: string) => {
+    if (whole.includes(INK)) return whole;
+    const [r, g, b] = [0, 2, 4].map((at) => parseInt(color.slice(at, at + 2), 16) / 255) as [number, number, number];
+    const light = 0.62 + 0.36 * (r * 0.3 + g * 0.55 + b * 0.15);
+    return `fill="rgb(${[light * 240, light * 250, light * 248].map(Math.round).join(' ')})"`;
+  });

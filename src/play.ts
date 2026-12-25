@@ -315,7 +315,8 @@ export class Play {
       const to = this.battle === this.turns.at(-1) ? this.battle.turn - 1 : this.battle.turn;
       hint = { title: `Back to the start of turn ${to}?`, text: this.rewinds === 1 ? 'This can be done once.' : `${this.rewinds} left.` };
       confirm = 'Go back';
-    } else if (this.busy) hint = { title: '', text: this.theirs ? 'Tap the board to go faster.' : '' };
+    } else if (this.over) hint = { title: '', text: '' };
+    else if (this.busy) hint = { title: '', text: this.theirs ? 'Tap the board to go faster.' : '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
       confirm = { kindle: 'Light', end: 'End', attack: 'Go', move: 'Go' }[this.pending.do];

@@ -4,6 +4,7 @@ import { MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from
 import { portrait, speaker } from '../render/portraits';
 import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
+import { island } from './island';
 
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {
@@ -86,24 +87,16 @@ export class Screens {
 
   chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; back: () => void }): void {
     const next = nextMission(campaign);
-    const points = MISSIONS.map(({ spot }) => spot);
-    const line = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x} ${y * 1.5}`).join(' ');
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
       <header><button type="button" class="round" data-go="back" aria-label="Title">${ICONS.undo}</button><h2>Varn Skerry</h2>
       <span class="purse">${ICONS.star}${total}<span class="gap"></span>${ICONS.salvage}${campaign.salvage}</span></header>
       <div class="sheet"><div class="isle">
-        <svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
-          <g class="depth"><path d="M50 146C20 142 6 118 5 92 3 66 2 40 18 24 34 8 60 2 82 6c16 4 15 30 12 50-3 24 1 40-8 58-8 18-20 34-36 32z" transform="translate(50 75) scale(1.13 1.07) translate(-50 -75)"/></g>
-          <path class="land" d="M50 146C20 142 6 118 5 92 3 66 2 40 18 24 34 8 60 2 82 6c16 4 15 30 12 50-3 24 1 40-8 58-8 18-20 34-36 32z"/>
-          <path class="hill" d="M16 60c8-9 14-9 22 0M60 74c8-9 16-9 24 0M22 128c6-6 11-6 16 0M58 34c6-6 12-6 17 0"/>
-          <path class="way" d="${line}"/>
-          <path class="way aside" d="${SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map(({ spot, opens }) => { const from = missionById(opens!)!.spot; return `M${from[0]} ${from[1] * 1.5}L${spot[0]} ${spot[1] * 1.5}`; }).join('')}"/>
-        </svg>
+        ${island(campaign)}
         ${MISSIONS.map((mission, i) => {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
-          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${i + 1}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span></button>`;
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${i + 1}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];

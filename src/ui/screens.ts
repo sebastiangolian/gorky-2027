@@ -7,12 +7,11 @@ import { NOTES } from '../game/notes';
 import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
 import type { Theme } from '../render/themes';
-import type { Weather } from '../render/weather';
 import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
-import { place, type Place } from './places';
+import { place, type Look, type Place } from './places';
 import { seabed } from './seabed';
 import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
@@ -53,11 +52,8 @@ export const staged = (lines: readonly Line[]): Staged[] => {
 
 /** Full-screen pages between battles. One is open at a time. */
 /** The place of a conversation. */
-export interface Where {
+export interface Where extends Look {
   theme: Place;
-  weather?: Weather | undefined;
-  /** After a night that was held until morning. */
-  dawn?: boolean;
   /** Things went wrong there. */
   dark?: boolean;
 }
@@ -117,6 +113,9 @@ export class Screens {
   private chatter = 0;
   /** Where "back" leads from the open page. */
   private retreat: (() => void) | null = null;
+  /** The place behind the page, and the way the phone was held when it was drawn. */
+  private where: Where | undefined;
+  private wide = false;
   /** The mission that was chosen on the chart, until something is won. */
   private picked: string | null = null;
 
@@ -152,17 +151,26 @@ export class Screens {
     return this.root.childElementCount > 0;
   }
 
+  /** The cover lies behind all the pages before a game. */
+  private cover(campaign: Campaign | null): void {
+    const dawn = lampBurns(campaign);
+    const order: CrewKind[] = ['rook', 'mara', 'edda', 'juno', 'hessel'];
+    this.set({ theme: 'cover', dawn, dry: dawn && nextMission(campaign!) !== undefined, crew: order.filter((kind) => (campaign ? campaign.crew[kind] : kind === 'mara' || kind === 'rook')) });
+  }
+
   /** Puts a drawn place behind the pages that follow. */
   private set(where?: Where): void {
     const before = this.root.querySelector<HTMLElement>('.scene');
-    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : ''].join(' ') : '';
+    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', ...(where.crew ?? [])].join(' ') : '';
+    this.where = where;
     if (before?.dataset.place === key) return;
     before?.remove();
     if (!where) return;
     const scene = document.createElement('div');
     scene.className = `scene${where.dawn ? ' dawn' : ''}${where.dark ? ' dark' : ''}`;
     scene.dataset.place = key;
-    scene.innerHTML = place(where.theme, window.innerWidth > window.innerHeight, where);
+    this.wide = window.innerWidth > window.innerHeight;
+    scene.innerHTML = place(where.theme, this.wide, where);
     this.root.prepend(scene);
   }
 
@@ -171,7 +179,7 @@ export class Screens {
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     this.root.className = `screens open ${name}`;
     // The place behind a page stays from one page to the next, for as long as people are there.
-    if (!/^(talk|result|camp)/.test(name)) this.root.querySelector('.scene')?.remove();
+    if (name === 'film') this.root.querySelector('.scene')?.remove();
     this.root.querySelector('.page')?.remove();
     const page = document.createElement('section');
     page.className = 'page';
@@ -191,6 +199,7 @@ export class Screens {
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, turn ${kept.mission.battle.turn}` : next ? next.name : `${Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0)} of ${ALL_MISSIONS.length * 3} stars`;
     const lit = lampBurns(campaign);
     const lead = !lit ? 'The light on Varn Skerry has gone out.' : next ? 'The light is burning. The sea has gone out.' : 'The light on Varn Skerry is burning.';
+    this.cover(campaign);
     this.show(lit ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
       <p class="lead">${lead}</p>
@@ -209,6 +218,8 @@ export class Screens {
     const turns = (count: number): string => `${count} ${count === 1 ? 'turn' : 'turns'}`;
     const date = new Date(`${tonight.day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     const marks = [today !== null ? `Tonight: ${turns(today)}` : '', record > 0 ? `Longest: ${turns(record)}` : '', streak > 1 ? `${streak} nights in a row` : ''].filter(Boolean);
+    // Tonight's place, as it will be there.
+    this.set({ theme: tonight.place.theme });
     this.show('choice watches', `
       <h2>Night watch</h2>
       <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date}. The same place and the same tools for everybody.</small>
@@ -255,6 +266,7 @@ export class Screens {
     const unseen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] === undefined).length;
     const cold = campaign.grim.length;
     const line = (go: string, text: string, more: string): string => `<button type="button" data-go="${go}">${text}<small>${more}</small></button>`;
+    this.cover(campaign);
     this.show('choice menu left', `
       <h2>The light is burning</h2>
       <p>The story is over. The island is still there.</p>
@@ -267,6 +279,7 @@ export class Screens {
   }
 
   chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, far?: boolean): void {
+    this.cover(campaign);
     const next = nextMission(campaign);
     const picked = this.picked === null ? undefined : missionById(this.picked);
     // When the story is over: a place nobody has been to, if there is one.
@@ -399,7 +412,11 @@ export class Screens {
 
   /** The phone was turned: a film shows another part of its picture and goes on. */
   resize(w: number, h: number): void {
-    if (this.root.classList.contains('film') || this.root.querySelector('.scene')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
+    const scene = this.root.querySelector('.scene');
+    if (scene && this.where && w > h !== this.wide) {
+      this.wide = w > h;
+      scene.innerHTML = place(this.where.theme, this.wide, this.where);
+    } else if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 
   /** Whatever was got during this visit can be given back until somebody leaves the camp. */

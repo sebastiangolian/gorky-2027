@@ -37,16 +37,16 @@ const lighthouse = (x: number, y: number, lit: 'on' | 'off' | 'dies' | 'wakes'):
 
 const house = (x: number, y: number, wall: string, roof: string, lit: string): string =>
   box(x, y - 5, 8, 5, wall) + shape(`M${x - 1} ${y - 5}l2-4h6l2 4z`, roof) + `<rect x="${x + 1.4}" y="${y - 3.8}" width="1.800" height="2" class="window ${lit}"/><rect x="${x + 4.8}" y="${y - 3.8}" width="1.800" height="2" class="window ${lit}"/>`;
-const island = (y: number, light: Parameters<typeof lighthouse>[2], windows: string): string =>
+export const island = (y: number, light: Parameters<typeof lighthouse>[2], windows: string): string =>
   shape(`M8 ${y}q6-9 16-8q6-7 16-7l8-3h12l6 5q12 0 16 6q8 1 12 7z`, '#2f4f49') + shape(`M20 ${y - 5}q8-5 16-4M62 ${y - 8}q10 0 14 5`, 'none', 'class="thin"') + strokes([22, y - 7, 60, 6], 34, [1.6, -1.5], 'stroke:#0f2723;stroke-opacity:.6;stroke-width:.35', 3) + strokes([24, y - 8, 52, 5], 18, [2, -0.8], 'stroke:#a9d0a4;stroke-opacity:.35;stroke-width:.45', 4) + lighthouse(54, y - 16, light) + house(27, y - 8, '#b06a4c', '#3f6f78', windows) + house(38, y - 13, '#c7a678', '#9c4a3a', windows) + house(68, y - 6, '#7f9a98', '#7a5a78', windows);
-const eyes = (x: number, y: number, size: number, after: number): string => `<g class="eyes" style="animation-delay:${after}s"><ellipse cx="${x}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><ellipse cx="${x + 3.6 * size}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><circle cx="${x + 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/><circle cx="${x + 3.6 * size - 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/></g>`;
+export const eyes = (x: number, y: number, size: number, after: number): string => `<g class="eyes" style="animation-delay:${after}s"><ellipse cx="${x}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><ellipse cx="${x + 3.6 * size}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><circle cx="${x + 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/><circle cx="${x + 3.6 * size - 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/></g>`;
 
 const sheet = (svg: string, x: number, y: number, size: number): string => {
   const [w, h] = [11 * size, 17.6 * size];
   return `<image href="data:image/svg+xml,${encodeURIComponent(svg)}" x="${(x - w / 2).toFixed(2)}" y="${(y - h + 0.55 * size).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"/>`;
 };
 /** Somebody of the crew, the same drawing as on the board. */
-const person = (who: CrewKind, x: number, y: number, size = 1, mood: Parameters<typeof crewPicture>[1] = {}): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(crewPicture(who, { time: 1 + x, ...mood }), x, y, size)}</g>`;
+export const person = (who: CrewKind, x: number, y: number, size = 1, mood: Parameters<typeof crewPicture>[1] = {}): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(crewPicture(who, { time: 1 + x, ...mood }), x, y, size)}</g>`;
 const tug = (x: number, y: number, size: number, crew: string): string => `
   <g transform="translate(${x} ${y}) scale(${size})"><g class="rock">
     ${[0, 1, 2, 3].map((i) => `<circle class="smoke" cx="-7" cy="-21" r="2.400" style="animation-delay:${-i * 1.1}s"/>`).join('')}

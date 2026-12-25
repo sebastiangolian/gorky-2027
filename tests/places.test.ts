@@ -13,6 +13,17 @@ describe('places behind the pages', () => {
     }
   });
 
+  it('puts on the cover whoever is there, and the light only when it burns', () => {
+    const people = (picture: string) => picture.match(/<image/g)?.length ?? 0;
+    expect(people(place('cover', false))).toBe(2);
+    const lit = place('cover', false, { dawn: true, crew: ['rook', 'mara', 'edda', 'juno', 'hessel'] });
+    expect(people(lit)).toBe(5);
+    for (const wide of [false, true]) for (const look of [{}, { dawn: true }, { dawn: true, dry: true }]) expect(place('cover', wide, look)).not.toMatch(/NaN|undefined|Infinity/);
+    expect(lit).toContain('class="beam on"');
+    expect(place('cover', false)).not.toContain('class="beam');
+    expect(place('cover', false, { dawn: true, dry: true })).not.toBe(place('cover', false, { dawn: true }));
+  });
+
   it('gives every kind of place its own picture', () => {
     expect(new Set(THEMES.map((theme) => place(theme, false))).size).toBe(THEMES.length);
   });

@@ -1,7 +1,8 @@
 import { Random } from '../core/random';
 import type { Weather } from '../render/weather';
 import type { Theme } from '../render/themes';
-import { cloud, COBBLES, grit, NIGHT, sky, stars, viewOf, waves } from './film';
+import { cloud, COBBLES, eyes, grit, island, NIGHT, person, sky, stars, viewOf, waves } from './film';
+import type { CrewKind } from '../game/kinds';
 import { bend, box, rods, SHADE, shape, strokes } from './sketch';
 
 /**
@@ -34,9 +35,34 @@ const house = (x: number, y: number, w: number, h: number, wall: string, roof: s
 const rain = (weather: Weather): string => (weather === 'calm' ? '' : `<g class="rain">${strokes([-70, -40, 240, 200], weather === 'storm' ? 190 : 110, [-2.6, 9], 'stroke:#cfe6ee;stroke-opacity:.3;stroke-width:.35', 9)}</g>${weather === 'storm' ? '<rect x="-60" y="-20" width="220" height="190" class="flash"/>' : ''}`);
 
 /** Where missions are, and where the crew lives between them. */
-export type Place = Theme | 'camp';
+export type Place = Theme | 'camp' | 'cover';
 
-const SCENES: Record<Place, () => string> = {
+/** What a picture may have to show besides the place. */
+export interface Look {
+  weather?: Weather | undefined;
+  /** After a night that was held until morning. */
+  dawn?: boolean;
+  /** On the cover: who stands there, and whether the sea has gone. */
+  crew?: readonly CrewKind[];
+  dry?: boolean;
+}
+
+/** The cover of the game: the skerry with its light, dark or burning, and the crew in front of it. The menu lies over the left side of a lying phone. */
+const cover = (wide: boolean, { dawn = false, crew = ['mara', 'rook'], dry = false }: Look): string => {
+  const [middle, feet, step, size] = wide ? [92, 108, crew.length > 3 ? 12.5 : 17, crew.length > 3 ? 1.35 : 1.7] : [50, crew.length > 3 ? 96 : 100, crew.length > 3 ? 13.6 : 19, crew.length > 3 ? 1.3 : 1.75];
+  const light = dawn ? 'on' : 'off';
+  const sea = dawn ? ['#2f7f8d', '#23707f', '#1a5f70'] : ['#17495a', '#125062', '#0e4152'];
+  const far = (wide ? 77 : 70);
+  return (dawn ? sky('#1f3d66', '#e8a673') : sky(...NIGHT)) + stars + cloud(24, 40, 1.1, dawn ? '#5c6688' : '#20384c') + cloud(74, 52, 0.9, dawn ? '#a87f7c' : '#1c3346', 80) + cloud(120, 58, 1.2, dawn ? '#8a7580' : '#1c3346', 70)
+    + waves(far - 4, 1.2, sea[0]!, 15) + `<g transform="translate(${wide ? 34 : 6} ${far - 92 * (wide ? 0.62 : 0.8)}) scale(${wide ? 0.62 : 0.8})">${island(92, light, light)}</g>`
+    + (dry ? shape(`M-60 ${far - 1}q50-3 110-1t110 1v100H-60z`, '#b39b6c') + grit(far + 3) + `<ellipse cx="30" cy="${far + 9}" rx="9" ry="1.600" fill="#1d7384"/><ellipse cx="72" cy="${far + 14}" rx="7" ry="1.400" fill="#1d7384"/>` : waves(far, 1.6, sea[1]!, 10, 2) + waves(far + 9, 2.2, sea[2]!, 7))
+    + (dawn ? '' : eyes(22, far + 6, 0.9, 1.4) + eyes(70, far + 12, 1.2, 2.6) + eyes(38, far + 15, 1.4, 4))
+    + big(`M-60 ${feet - 9}H160V170H-60z`, dawn ? '#a5794c' : '#7a5634') + `<path class="thin" d="${Array.from({ length: 23 }, (_, i) => { const x = -60 + i * 10; return `M${x} ${feet - 9}L${(x - middle) * 2.2 + middle} 170`; }).join('')}"/>` + strokes([-60, feet - 7, 220, 60], 150, [0.4, 5], 'stroke:#3a2412;stroke-opacity:.45;stroke-width:.4', 4)
+    + `<path d="M-60 ${feet - 9}H160V${feet - 7.4}H-60z" fill="#4a3220"/>` + [-34, 6, 94, 134].map((x) => box(x - 1.6, feet - 17, 3.2, 10, '#4a3626') + shape(`M${x - 2.4} ${feet - 17}q2.400-2.400 4.800 0z`, '#dfe8e6')).join('')
+    + crew.map((kind, i) => { const x = middle + (i - (crew.length - 1) / 2) * step; return `<ellipse cx="${x - size}" cy="${feet}" rx="${4 * size}" ry="${1.1 * size}" fill="#0b1024" fill-opacity=".35" class="soft"/>${person(kind, x, feet, size)}`; }).join('');
+};
+
+const SCENES: Record<Exclude<Place, 'cover'>, () => string> = {
   // The boat house: a stove, a bench with tools, and somewhere to sleep.
   camp: () => box(-60, -20, 220, 118, '#5c4434', 'class="soft"') + `<path class="thin" style="opacity:.55" d="${Array.from({ length: 28 }, (_, i) => `M${-58 + i * 8} -20V98`).join('')}"/>` + strokes([-60, -10, 220, 104], 150, [0.3, 7], 'stroke:#2a1a12;stroke-opacity:.4;stroke-width:.4', 3)
     + box(-60, 12, 220, 5, '#7a5a3c') + [-30, 24, 78, 130].map((x) => big(`M${x} 12L${x + 14} -8H${x + 20}L${x + 5} 17z`, '#6b4c32')).join('')
@@ -97,5 +123,8 @@ const SCENES: Record<Place, () => string> = {
 };
 
 /** The place of a mission. After a night that was held until morning it is already light. */
-export const place = (theme: Place, wide: boolean, { weather = 'calm', dawn = false }: { weather?: Weather | undefined; dawn?: boolean } = {}): string =>
-  `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${SCENES[theme]()}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}</svg>`;
+export const place = (theme: Place, wide: boolean, look: Look = {}): string => {
+  const { weather = 'calm', dawn = false } = look;
+  const picture = theme === 'cover' ? cover(wide, look) : `${SCENES[theme]()}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}`;
+  return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${picture}</svg>`;
+};

@@ -7,16 +7,14 @@ import { feats, newTally } from './game/feats';
 import { wardOf } from './game/board';
 import { CREW_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Mission } from './game/missions';
-import { createBattle, recruit } from './game/setup';
+import { createBattle } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { due, Pace } from './pace';
 import { Play } from './play';
-import { Beacon } from './render/beacon';
 import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
-import { BattleView } from './render/view';
 import { Awake } from './awake';
 import { share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
@@ -53,10 +51,6 @@ export class App {
   private readonly stage: Stage;
   private quality: Quality;
   private readonly screens: Screens;
-  /** The pier behind the menus. */
-  private scenery: BattleView | null = null;
-  /** The great lamp, once it burns again. */
-  private beacon: Beacon | null = null;
   private paused = false;
   /** For how many seconds the board has been out of sight, behind a film or a talk. */
   private hidden = 0;
@@ -141,7 +135,6 @@ export class App {
     const { innerWidth: w, innerHeight: h } = window;
     this.screens.resize(w, h);
     if (this.play) this.play.resize(w, h);
-    else if (this.scenery) this.stage.fit(w, h, this.scenery.battle, w > h ? { left: w * 0.42, top: 20, right: w - 10, bottom: h - 10 } : { left: -w * 0.12, top: h * (this.beacon ? 0.24 : 0.36), right: w * 1.12, bottom: h * (this.beacon ? 0.72 : 1) });
   };
 
   private readonly frame = (now: number): void => {
@@ -156,13 +149,10 @@ export class App {
     this.last = now;
     if (!this.paused) {
       shared.uTime.value += dt;
-      const view = this.play?.view ?? this.scenery;
-      if (view) view.still = this.still.matches;
-      this.scenery?.update(dt);
-      this.beacon?.update(this.still.matches ? 1 : shared.uTime.value);
+      if (this.play) this.play.view.still = this.still.matches;
       this.hidden = this.screens.covers ? this.hidden + dt : 0;
       // It is still drawn for a moment, so that everything is ready when the battle begins.
-      this.stage.update(dt, this.hidden < 1);
+      this.stage.update(dt, this.play !== null && this.hidden < 1);
       this.play?.update(dt);
     }
   };
@@ -190,39 +180,14 @@ export class App {
     this.keep();
   }
 
-  private clear(): void {
-    this.scenery?.dispose();
-    this.scenery = null;
-    if (this.beacon) this.stage.scene.remove(this.beacon.root);
-    this.beacon?.dispose();
-    this.beacon = null;
-    this.stage.dawn = false;
-  }
-
-  /** Leaves the battle and puts the quiet pier behind the menus. */
+  /** Leaves the battle. What lies behind the menus is drawn. */
   private ashore(): void {
     this.play?.dispose();
     this.play = null;
     this.awake.rest();
     this.paused = false;
-    const over = lampBurns(this.campaign);
-    this.audio.place(over ? 'dawn' : 'shore');
-    if (this.scenery && over !== (this.beacon !== null)) this.clear();
-    if (!this.scenery) {
-      const map = over ? ['~~~~~~~', '~.....~', '..#.#..', '...#...', '~RM.JH~', '~.....~', '~~...~~'] : ['~~...~~', '~.#..L~', '~..MR.~', '~L.....', '~...#.~', '~~...~~'];
-      // Edda stands there too, once she has joined.
-      const drawn = over ? map.map((row) => row.replaceAll('#', '.').replace('RM.JH', this.campaign?.crew.edda ? 'RMDJH' : 'RM.JH')) : map;
-      const battle = createBattle({ map: drawn, goal: { kind: 'clear' } }, CREW_KINDS.map(recruit), 3);
-      battle.units.forEach((unit, i) => (unit.facing = i === 0 ? 1 : 2));
-      this.scenery = new BattleView(this.stage, battle, over ? 'tower' : 'pier', { sound: () => undefined, float: () => undefined });
-      this.scenery.mark({});
-      if (over) {
-        this.beacon = new Beacon(3, 2);
-        this.stage.scene.add(this.beacon.root);
-      }
-      this.stage.dawn = over;
-    }
-    this.resize();
+    this.audio.place(lampBurns(this.campaign) ? 'dawn' : 'shore');
+    this.stage.dawn = false;
   }
 
   title(): void {
@@ -473,7 +438,7 @@ export class App {
 
   private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
-    this.clear();
+    this.stage.dawn = false;
     this.paused = false;
     this.screens.close();
     this.audio.place(mood(battle, place.theme));

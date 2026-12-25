@@ -291,7 +291,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .chart h2 small { display: block; font: 400 14px/1.2 system-ui; color: var(--dim); }
 .chart h2 .grim { color: #a9e8ff; }
 .about .goes img { width: 28px; height: 28px; border-radius: 8px; background: #12303a; }
-@media (max-width: 350px) { .say img { width: 160px; height: 160px; margin-top: -96px; } .say .other { width: 100px; height: 100px; margin: 0; } .about .line { gap: 6px; } .about .goes img { width: 21px; height: 21px; } }
+@media (max-width: 350px) { .title .lead { font-size: 16px; } .say img { width: 160px; height: 160px; margin-top: -96px; } .say .other { width: 100px; height: 100px; margin: 0; } .about .line { gap: 6px; } .about .goes img { width: 21px; height: 21px; } }
 .yes:disabled { background: #29424a; color: var(--dim); }
 
 .talk .page { justify-content: flex-end; }

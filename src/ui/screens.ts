@@ -2,7 +2,7 @@ import { buy, canSpend, isOffered, isOpen, lampBurns, maxHp, nextMission, treat,
 import { ATTACKS } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
-import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Mission, type Speaker } from '../game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Feeling, type Line, type Mission } from '../game/missions';
 import { NOTES } from '../game/notes';
 import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
@@ -177,14 +177,14 @@ export class Screens {
   }
 
   /** A conversation, one line at a time. */
-  talk(lines: readonly (readonly [Speaker, string])[], done: () => void, back?: () => void): void {
+  talk(lines: readonly Line[], done: () => void, back?: () => void): void {
     let i = 0;
     const draw = (): void => {
-      const [who, text] = lines[i]!;
+      const [who, text, feeling = 'calm'] = lines[i]!;
       this.show(`talk ${who ?? 'nobody'}`, `
         <button type="button" class="skip" data-go="skip">Skip</button>
         <button type="button" class="say" data-go="next" data-first>
-          ${who ? `<img src="${drawn(who, 'still')}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
+          ${who ? `<img src="${drawn(who, 'still', false, feeling)}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
           <span class="text">${text}</span><span class="more" aria-hidden="true">${i + 1 < lines.length ? '▾' : '●'}</span>
         </button>`, {
         next: () => {
@@ -194,7 +194,7 @@ export class Screens {
         },
         skip: done, back,
       });
-      if (who) this.speak(who, text);
+      if (who) this.speak(who, text, feeling);
       // A tap beside the words goes on too, as in the films.
       this.root.firstElementChild!.addEventListener('click', (event) => {
         if (!(event.target as HTMLElement).closest('button')) this.root.querySelector<HTMLElement>('.say')?.click();
@@ -205,7 +205,7 @@ export class Screens {
   }
 
   /** The mouth moves for as long as it takes to say the line, and the eyes blink now and then. */
-  private speak(who: CrewKind, text: string): void {
+  private speak(who: CrewKind, text: string, feeling: Feeling): void {
     const image = this.root.querySelector<HTMLImageElement>('.say img');
     if (!image || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const STEP = 95;
@@ -215,7 +215,7 @@ export class Screens {
       const letter = text[Math.floor((i * STEP) / 45)];
       // Shut between words and at the end of a sentence.
       const open = letter !== undefined && /[a-z]/i.test(letter) && i % 3 !== 0;
-      const shown = drawn(who, i % 31 === 12 ? 'blink' : open ? 'talk' : 'still');
+      const shown = drawn(who, i % 31 === 12 ? 'blink' : open ? 'talk' : 'still', false, feeling);
       if (image.src !== shown) image.src = shown;
     }, STEP);
   }

@@ -12,6 +12,7 @@ Bring light, and it breaks.
 | --- | --- | --- |
 | ![The cover, with the crew on the pier](docs/pictures/cover.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
 | ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Creatures around the bell that has to be guarded](docs/pictures/guard.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
+| ![The first sight of The Undertow, over the shoulders of the crew](docs/pictures/meeting.jpg) | ![A film: the salt comes off the choir](docs/pictures/film.jpg) | ![The chart of the sea bed](docs/pictures/seabed.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
 
@@ -33,7 +34,7 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 
 Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
 the first boss there is an endless night watch, with something to choose after every fifth turn, and every day a watch that is the same for everybody. A notebook keeps what is
-known about the creatures and what was said, with twelve tricks to try. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
+known about the creatures, every talk and film to see again, and twelve tricks to try. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
 code that carries it to another device, without any server.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,

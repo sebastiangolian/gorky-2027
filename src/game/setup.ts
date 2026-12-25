@@ -15,6 +15,8 @@ export interface MissionMap {
   map: readonly string[];
   goal: Goal;
   waves?: Record<number, FoeKind[]>;
+  /** Who comes as well on the hardest setting. */
+  grimmer?: Record<number, FoeKind[]>;
   flood?: number;
   /** What stands on the letter W and has to be kept whole. */
   ward?: WardKind;
@@ -35,11 +37,14 @@ export const recruit = (kind: CrewKind): Fighter => {
   return { kind, hp, maxHp: hp, move, attacks: [attacks[0], attacks[1]], mods: {} };
 };
 
+const together = (one: Record<number, FoeKind[]> = {}, two: Record<number, FoeKind[]> = {}): Record<number, FoeKind[]> =>
+  Object.fromEntries([...new Set([...Object.keys(one), ...Object.keys(two)])].map((turn) => [turn, [...(one[Number(turn)] ?? []), ...(two[Number(turn)] ?? [])]]));
+
 export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number, grim = false): Battle => {
   const h = mission.map.length;
   const w = mission.map[0]!.length;
   const battle: Battle = {
-    w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: structuredClone(mission.waves ?? {}), gates: [],
+    w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: together(mission.waves, grim ? mission.grimmer : undefined), gates: [],
     goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim,
   };
   mission.map.forEach((row, y) => {

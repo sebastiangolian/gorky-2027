@@ -31,6 +31,10 @@ describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('
     }
   });
 
+  it('hides nothing useful behind the back of somebody at the start', () => {
+    for (const unit of battle.units.filter(({ side }) => side === 'crew')) expect(battle.props.filter((prop) => prop.x === unit.x && prop.y === unit.y - 1).map(({ kind }) => kind), unit.kind).toEqual([]);
+  });
+
   it('has gates for its waves on open ground', () => {
     if (mission.waves) expect(battle.gates.length).toBeGreaterThan(0);
     for (const gate of battle.gates) expect(terrain(battle, gate)).toBe('floor');

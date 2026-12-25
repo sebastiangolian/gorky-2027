@@ -55,3 +55,5 @@ button:not(:disabled):active { transform: translateY(2px); }
   .attacks small { white-space: nowrap; }
   .attacks em { top: -10px; }
 }
+/* A blow at nothing: possible, but it does not shine. */
+.yes.vain { background: var(--shade) #8b979b; box-shadow: none; }

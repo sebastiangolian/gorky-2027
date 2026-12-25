@@ -86,7 +86,14 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   }
   foe.x = home.x;
   foe.y = home.y;
-  if (best.intents.length > 0) return best;
+  if (best.intents.length > 0) {
+    // In its second half a great creature strikes all around, whether or not anybody stands there: the empty ring is part of the threat.
+    if (info.fury && foe.hp * 2 <= foe.maxHp) {
+      const more = foe.attacks.filter((id) => ['ring', 'around'].includes(attackOf(foe, id).shape) && !best.intents.some(({ attack }) => attack === id));
+      best.intents = [...best.intents, ...more.flatMap((attack) => aims(b, foe, attack).slice(0, 1).map((aim) => ({ attack, aim })))];
+    }
+    return best;
+  }
 
   // Nothing to attack yet: come closer.
   const others = info.mends ? b.units.filter((unit) => unit.side === 'foe' && unit !== foe && !FOES[unit.kind as FoeKind].mends) : [];

@@ -467,3 +467,4 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .folk i.low b { background: #ff7a5c; }
 .folk em { position: absolute; right: 2px; bottom: 11px; font: 700 13px/1 system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 @media (max-width: 350px), (orientation: landscape) and (max-height: 620px) { .chart header { gap: 8px; } .chart header h2 { font-size: 20px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-bottom: 2px; } }
+.signs i { font: 800 14px/18px system-ui; color: #fff; text-shadow: 0 0 3px #000; }

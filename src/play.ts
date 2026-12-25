@@ -3,7 +3,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, blasts, fates, hunted, LESSONS, reasons, redCells, type Fate } from './lessons';
+import { about, blasts, fates, hunted, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -21,6 +21,7 @@ export interface PlayOptions {
   theme: Theme;
   weather?: Weather | undefined;
   goalText: string;
+  par?: number | undefined;
   rewinds: number;
   sound: (name: string) => void;
   /** What is special about this mission, by turn. */
@@ -258,7 +259,9 @@ export class Play {
       if (unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
       const later = unitById(after, unit.id);
       const loss = unit.hp - (later?.hp ?? 0);
-      if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true });
+      const strikes = events.findIndex((event) => event.t === 'attack' && event.id === unit.id);
+      const late = !later && strikes >= 0 && strikes < events.findIndex((event) => event.t === 'die' && event.id === unit.id);
+      if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true, late });
     }
     this.watch(coming, after, true);
     return coming;
@@ -344,7 +347,8 @@ export class Play {
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
     const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
-    return { battle, harm, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
+    const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
+    return { battle, harm, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
   }
 
   private advice(unit: Unit): string {
@@ -448,7 +452,7 @@ export class Play {
     // Where the lamps are the goal, that comes before everything else.
     if (out > 0 && this.battle.goal.kind === 'lamps') parts.unshift(goes);
     else if (out > 0) parts.push(goes);
-    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
+    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? 'nobody is hit, and the action is gone' : 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
     const most = Math.max(3, [...this.forecast.keys()].filter(mine).length);
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
     return { title: `${instead}${name}:`, text: `${parts.slice(0, most).join(', ')}${parts.length > most ? ` and ${parts.length - most} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };

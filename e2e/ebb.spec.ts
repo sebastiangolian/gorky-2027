@@ -33,7 +33,7 @@ test('Edda drags a friend and rolls out a barrel', async ({ page }) => {
   const hessel = await unit(page, 'hessel');
   await tapCell(page, hessel.x, hessel.y);
   // Hessel stands next to her already.
-  await expect(page.locator('.hint')).toContainText('Life line: nobody is hit.');
+  await expect(page.locator('.hint')).toContainText('Life line: nobody is hit, and the action is gone.');
   await page.getByRole('button', { name: /Powder keg/ }).tap();
   const edda = await unit(page, 'edda');
   await tapCell(page, edda.x, edda.y - 1);

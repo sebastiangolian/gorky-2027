@@ -149,13 +149,13 @@ export class Play {
     this.refresh();
   }
 
-  /** The conversation is over: from now on the player may act. */
-  begin(): void {
+  /** The conversation is over: from now on the player may act. A great creature shows itself, unless it was met just now. */
+  begin(met = false): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
     const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
-    if (boss && this.battle.turn === 1) void this.meet(boss);
+    if (boss && this.battle.turn === 1 && !met) void this.meet(boss);
     else {
       this.explain();
       this.refresh();

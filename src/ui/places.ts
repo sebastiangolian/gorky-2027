@@ -173,9 +173,13 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + box(-60, -4, 220, 9, '#4c5861') + '<path class="thin" d="M-60 1H160" style="stroke-width:1"/>' + rods('steel', 'M44 100V5M54 100V5' + Array.from({ length: 12 }, (_, i) => `M44 ${96 - i * 8}h10`).join(''), 'stroke:#aab6bb;stroke-width:1.300') + `<g class="kelp">${rods('steel', 'M34 5q3 14-1 26M37 5q-2 10 1 18M66 5q-3 12 1 22', 'stroke:#4f8a4c;stroke-width:1.500')}</g>` + box(56, 92, 16, 8, '#7a5634') + '<path class="thin" d="M56 96h16"/>' + lantern(64, 88) + crate(28, 101, 9),
 };
 
-/** The place of a mission. After a night that was held until morning it is already light. */
-export const place = (theme: Place, wide: boolean, look: Look = {}): string => {
+/** What is drawn of a place, for other pictures to stand in front of. After a night that was held until morning it is already light. */
+export const setting = (theme: Exclude<Place, 'cover'>, look: Look = {}): string => {
   const { weather = 'calm', dawn = false } = look;
-  const picture = theme === 'cover' ? cover(wide, look) : `${SCENES[theme](look)}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}`;
+  return `${SCENES[theme](look)}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}`;
+};
+
+export const place = (theme: Place, wide: boolean, look: Look = {}): string => {
+  const picture = theme === 'cover' ? cover(wide, look) : setting(theme, look);
   return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${picture}</svg>`;
 };

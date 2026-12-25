@@ -11,6 +11,7 @@ import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
+import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
 import { seabed } from './seabed';
 import { GIFTS, type GiftId } from '../game/gifts';
@@ -119,6 +120,8 @@ export class Screens {
   /** The place behind the page, and the way the phone was held when it was drawn. */
   private where: Where | undefined;
   private wide = false;
+  /** Draws the picture of a meeting again when the phone is turned. */
+  private redraw: ((wide: boolean) => string) | null = null;
   /** The mission that was chosen on the chart, until something is won. */
   private picked: string | null = null;
 
@@ -182,7 +185,7 @@ export class Screens {
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     this.root.className = `screens open ${name}`;
     // The place behind a page stays from one page to the next, for as long as people are there.
-    if (name === 'film') this.root.querySelector('.scene')?.remove();
+    if (name.startsWith('film')) this.root.querySelector('.scene')?.remove();
     this.root.querySelector('.page')?.remove();
     const page = document.createElement('section');
     page.className = 'page';
@@ -352,8 +355,8 @@ export class Screens {
     page.querySelector<HTMLElement>('.about .yes')?.focus({ preventScroll: true });
   }
 
-  /** A conversation, one line at a time. */
-  talk(lines: readonly Line[], done: () => void, back?: () => void, where?: Where): void {
+  /** A conversation, one line at a time. Skipping it can lead further than hearing it out. */
+  talk(lines: readonly Line[], done: () => void, back?: () => void, where?: Where, skip = done): void {
     let i = 0;
     if (lines.length > 0) this.set(where);
     const scene = staged(lines);
@@ -372,7 +375,7 @@ export class Screens {
           if (i < lines.length) draw();
           else done();
         },
-        skip: done, back,
+        skip, back,
       });
       if (who) this.speak(who, text, feeling);
       // A tap beside the words goes on too, as in the films.
@@ -413,12 +416,23 @@ export class Screens {
     draw(0);
   }
 
+  /** The first sight of a great creature, between the talk and the battle. */
+  meet(kind: FoeKind, crew: readonly CrewKind[], { theme, ...look }: Where, done: () => void, back?: () => void): void {
+    const { text, sound } = meetingOf(kind)!;
+    const draw = (wide: boolean): string => (theme === 'cover' ? '' : meeting(kind, theme, look, crew, wide));
+    this.show('film meet', `${draw((this.wide = window.innerWidth > window.innerHeight))}<button type="button" class="tell" data-go="next" data-first><span><strong>${FOES[kind].name}</strong>${text}<i aria-hidden="true">●</i></span></button>`, { next: done, back });
+    this.redraw = draw;
+    this.sound(sound);
+  }
+
   /** The phone was turned: a film shows another part of its picture and goes on. */
   resize(w: number, h: number): void {
     const scene = this.root.querySelector('.scene');
     if (scene && this.where && w > h !== this.wide) {
       this.wide = w > h;
       scene.innerHTML = place(this.where.theme, this.wide, this.where);
+    } else if (this.root.classList.contains('meet')) {
+      if (w > h !== this.wide) this.root.querySelector('svg')!.outerHTML = this.redraw!((this.wide = w > h));
     } else if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 

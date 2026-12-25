@@ -1,4 +1,4 @@
-import { buy, canSpend, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
+import { buy, giveBack, canSpend, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { ATTACKS } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
@@ -131,7 +131,7 @@ export class Screens {
       <button type="button" data-go="back">Back</button></div>`, actions);
   }
 
-  difficulty(warn: boolean, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
+  difficulty(old: Campaign | null, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
     const levels: [Difficulty, string, string][] = [
       ['calm', 'Calm', 'More health, everyone rests between missions, three turns can be taken back.'],
       ['steady', 'Steady', 'The way the game was made. One turn can be taken back.'],
@@ -139,9 +139,22 @@ export class Screens {
     ];
     this.show('choice levels', `
       <h2>How dark is the night?</h2>
-      ${warn ? '<p class="warn">A new game replaces the one you have.</p>' : ''}
+      ${old ? '<p class="warn">A new game replaces the one you have.</p>' : ''}
       <div class="stack">${levels.map(([id, name, text]) => `<button type="button" class="card" data-go="pick" data-value="${id}" ${id === 'steady' ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
-      <button type="button" data-go="back">Back</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
+      <button type="button" data-go="back">Back</button></div>`, {
+      // Hours of play are not lost to one tap.
+      pick: (value: string) => (old && Object.keys(old.stars).length > 0 ? this.replace(old, () => actions.pick(value as Difficulty), actions.back) : actions.pick(value as Difficulty)),
+      back: actions.back,
+    });
+  }
+
+  private replace(old: Campaign, go: () => void, back: () => void): void {
+    const stars = Object.values(old.stars).reduce((sum, one) => sum + one, 0);
+    const done = STORY.filter(({ id }) => old.stars[id] !== undefined).length;
+    this.show('choice', `
+      <h2>Start again?</h2>
+      <p class="lead">The game you have will be gone: ${done === STORY.length ? 'the whole story' : done === 1 ? 'one mission' : `${done} missions`}, ${stars} ${stars === 1 ? 'star' : 'stars'} and everything from the camp.</p>
+      <div class="stack"><button type="button" class="big" data-go="back" data-first>Keep my game</button><button type="button" data-go="go">Start again</button></div>`, { go, back });
   }
 
   chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, far?: boolean): void {
@@ -166,7 +179,7 @@ export class Screens {
         }).join('')}
         ${(ebb ? EBB_ASIDE : SIDE_MISSIONS).filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
-          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : ''}"><span></span></button>`;
+          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : ''}"><span></span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${lampBurns(campaign) ? `<button type="button" class="leaf" data-go="leaf">${ebb ? 'Island' : 'Sea bed'}</button>` : ''}
       </div></div>
@@ -195,7 +208,7 @@ export class Screens {
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">If you like, for up to ${mission.map.join('').split('$').length + 3} salvage</i>` : ''}${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every chest'}</small><span class="line"><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
         <span class="goes" role="img" aria-label="Goes: ${mission.crew.map((kind) => CREW[kind].name).join(', ')}">${mission.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span></span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
@@ -269,8 +282,8 @@ export class Screens {
     if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 
-  /** The last thing got can be given back until something else happens in the camp. */
-  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara', glad = false, last: { id: string; before: Campaign } | null = null): void {
+  /** Whatever was got during this visit can be given back until somebody leaves the camp. */
+  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara', glad = false, got: readonly string[] = []): void {
     const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     const one = campaign.crew[who]!;
     const most = maxHp(campaign, who);
@@ -289,26 +302,26 @@ export class Screens {
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
-        return `<div class="card ${has && last?.id !== upgrade.id ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
-          ${last?.id === upgrade.id ? `<button type="button" class="yes giveback" data-go="undo" aria-label="Give ${upgrade.name} back">Undo</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`}`;
+        return `<div class="card ${has && !got.includes(upgrade.id) ? 'has' : ''}">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
+          ${has && got.includes(upgrade.id) ? `<button type="button" class="yes giveback" data-go="undo" data-value="${upgrade.id}" aria-label="Give ${upgrade.name} back">Undo</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${has ? `Has ${upgrade.name}` : `Get ${upgrade.name} for ${upgrade.cost}`}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${has ? ICONS.check : `${ICONS.salvage}${upgrade.cost}`}</button></div>`}`;
       }).join('')}</div>`, {
       back: actions.back,
-      who: (kind: string) => this.camp(campaign, actions, kind as CrewKind),
+      who: (kind: string) => this.camp(campaign, actions, kind as CrewKind, false, got),
       treat: () => {
         const after = treat(campaign, who);
         actions.change(after);
-        this.camp(after, actions, who, true);
+        this.camp(after, actions, who, true, got);
       },
       buy: (id: string) => {
         const after = buy(campaign, id);
         this.sound('buy');
         actions.change(after);
-        this.camp(after, actions, who, true, { id, before: campaign });
+        this.camp(after, actions, who, true, [...got, id]);
       },
-      undo: () => {
-        if (!last) return;
-        actions.change(last.before);
-        this.camp(last.before, actions, who);
+      undo: (id: string) => {
+        const after = giveBack(campaign, id);
+        actions.change(after);
+        this.camp(after, actions, who, false, got.filter((one) => Object.values(after.crew).some(({ upgrades }) => upgrades.includes(one))));
       },
     });
   }

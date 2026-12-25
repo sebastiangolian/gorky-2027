@@ -172,7 +172,7 @@ export const MISSIONS: readonly Mission[] = [
       ['juno', 'Long enough to wish we had gone another way.'],
     ],
     after: [['rook', 'Sun is up. They went down through the salt like water through a sieve.'], ['mara', 'Then we follow them. That is where the lift goes, is it not?', 'stern']],
-    tips: { 1: 'Most creatures come for the engine. It cannot step aside: push, drag or strike whoever aims at it.', 2: 'Burrs blow up when they die. Shoot them while they stand among their own.' },
+    tips: { 1: 'Most creatures come for the engine. It cannot step aside: push, drag or strike whoever aims at it.', 3: 'Burrs blow up when they die. Shoot them while they stand among their own.' },
   },
   {
     id: 'engine', name: 'The Winding Engine', theme: 'mine', goalText: 'Destroy the three Blooms', crew: ['mara', 'rook', 'juno'], spot: [60, 38],

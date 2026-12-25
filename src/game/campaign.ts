@@ -157,6 +157,19 @@ export const buy = (campaign: Campaign, id: string): Campaign => {
   return after;
 };
 
+/** Takes something back into the store for its full price, and with it whatever was built on it. */
+export const giveBack = (campaign: Campaign, id: string): Campaign => {
+  const upgrade = UPGRADES.find((one) => one.id === id);
+  if (!upgrade || !campaign.crew[upgrade.who]?.upgrades.includes(id)) return campaign;
+  let after = UPGRADES.filter(({ needs }) => needs === id).reduce((now, one) => giveBack(now, one.id), structuredClone(campaign));
+  after = structuredClone(after);
+  after.salvage += upgrade.cost;
+  const one = after.crew[upgrade.who]!;
+  one.upgrades = one.upgrades.filter((own) => own !== id);
+  one.hp = Math.max(1, Math.min(one.hp - (upgrade.hp ?? 0), maxHp(after, upgrade.who)));
+  return after;
+};
+
 export const TREAT_COST = 1;
 export const treat = (campaign: Campaign, kind: CrewKind): Campaign => {
   const one = campaign.crew[kind];

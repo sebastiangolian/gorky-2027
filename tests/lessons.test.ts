@@ -32,9 +32,9 @@ describe('red cells', () => {
 describe('what somebody is about to lose', () => {
   const why = (b: ReturnType<typeof scene>): string => reasons(b, run(b, { do: 'end' }).events, find(b, 'mara').id);
 
-  it('names the attack and the crash that follows', () => {
+  it('names the attack and the knock that follows', () => {
     const b = declare(scene(['h..M#']), 'hullback', 'ram', { dir: 1 });
-    expect(why(b)).toBe('Ram 3, crash 1');
+    expect(why(b)).toBe('Ram 3, knocked into something 1');
   });
 
   it('names the water, the spikes, the fire and the ring', () => {

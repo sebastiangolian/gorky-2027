@@ -225,7 +225,7 @@ export class App {
       go: () => {
         if (!this.resume('mission')) this.chart();
       },
-      fresh: () => this.screens.difficulty(this.campaign !== null, {
+      fresh: () => this.screens.difficulty(this.campaign, {
         pick: (difficulty) => {
           saveBattle('mission', null);
           saveBattle('watch', null);

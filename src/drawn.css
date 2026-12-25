@@ -39,8 +39,9 @@ button:not(:disabled):active { transform: translateY(2px); }
 /* The smallest phones: one line for each button leaves the crew on the title page more room. */
 @media (max-width: 350px) {
   .stack button { padding-inline: 14px; font-size: 16px; }
-  .title .stack button, .choice .stack button:not(.card) { min-height: 46px; white-space: nowrap; }
-  .title .stack small { font-size: 13px; }
+  .title .stack button { min-height: 46px; white-space: nowrap; }
+  /* Letters are wider on some phones. The remark gives way, not the edge of the page. */
+  .title .stack small { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .say { padding-inline: 16px; }
   .say img { width: 146px; height: 146px; margin-top: -88px; }
 }

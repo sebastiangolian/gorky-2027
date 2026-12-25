@@ -2,7 +2,7 @@ import '../film.css';
 import type { CrewKind } from '../game/kinds';
 import { crewPicture } from '../render/figures/crew';
 import { INK } from './drawn';
-import { box, SHADE, shape, strokes } from './sketch';
+import { box, rods, SHADE, shape, strokes } from './sketch';
 import { townsperson } from './townsfolk';
 
 /**
@@ -68,9 +68,9 @@ const tug = (x: number, y: number, size: number, crew: string): string => `
 
 const arm = (x: number, y: number, side: 1 | -1, after: number): string => `<g class="arm" style="animation-delay:${after}s">${shape(`M${x} ${y}q${6 * side}-14 ${2 * side}-26q${-1 * side}-6 ${5 * side}-7q${-9 * side}-1 ${-10 * side} 8q${1 * side} 12 ${-6 * side} 25z`, '#274653')}${[8, 14, 20].map((up) => `<circle cx="${x + 0.6 * side}" cy="${y - up}" r=".9" fill="#dfe8e6"/>`).join('')}</g>`;
 
-const rig = (x: number, y: number, state: string): string => `<g transform="translate(${x} ${y})" class="rig ${state}">
-  ${[-14, -5, 5, 14].map((dx) => `<path class="steel" d="M${dx} 0v26M${dx} 2l${dx < 0 ? 8 : -8} 16"/>`).join('')}
-  <path class="steel" d="M-10 -2l5-27 5 27M-8.500 -9h7M-7.200 -16h4.400M-9-6l6-7M-1-6l-6-7"/><g class="drill">${box(-5.600, -26, 1.2, 40, '#aab6bb')}</g>
+const rig = (x: number, y: number, state: string): string => `<g transform="translate(${x} ${y}) scale(.82)" class="rig ${state}">
+  ${rods('steel', [-14, -5, 5, 14].map((dx) => `M${dx} 0v26M${dx} 2l${dx < 0 ? 8 : -8} 16`).join(''))}
+  ${rods('steel', 'M-10 -2l5-27 5 27M-8.500 -9h7M-7.200 -16h4.400M-9-6l6-7M-1-6l-6-7')}<g class="drill">${box(-5.600, -26, 1.2, 40, '#aab6bb')}</g>
   ${box(3, -10, 10, 8, '#b8622f')}${box(3, -7.500, 10, 3, '#e8dcc0')}${box(-17, -2, 34, 3, '#66777f')}<circle cx="-5" cy="-30" r="1.500" class="signal"/></g>`;
 
 const gull = (x: number, y: number, after: number): string => `<path class="gull" style="animation-delay:${-after}s" d="M${x} ${y}q2-2.400 4 0q2-2.400 4 0"/>`;
@@ -96,10 +96,10 @@ const FILMS: Record<FilmId, readonly Shot[]> = {
   ],
   ebb: [
     { text: 'Three nights after the lamp was lit, the sea went out.', sound: 'flood', picture: () => sky('#24405c', '#8a7f86') + cloud(30, 40, 1.2, '#5d6680') + cloud(74, 50, 0.9, '#6b6f84', 70) + waves(82, 1.6, '#1f6a7a', 12) + waves(88, 2.2, '#1a5c6c', 8, 1) + waves(100, 2.6, '#175464', 6, 2) + `<g class="leaving">${shape('M-60 96q50-7 110-3t110 0v110H-60z', '#a38c63')}${shape('M-60 104q60-4 220 2v110H-60z', '#b39b6c')}${grit(107)}</g>` + '<path class="ripple left" d="M20 112q4-2 8 0t8 0M52 108q4-2 8 0t8 0M66 118q4-2 8 0t8 0M30 122q4-2 8 0t8 0"/>' + `<g transform="translate(64 106) rotate(-14)">${shape('M-12-4h24l-4 7H-8z', '#3f7a80')}<path class="thin" d="M-9-1.500h18"/></g>` + lighthouse(28, 98, 'on') + '<g class="flap"><path d="M38 112q3-2.500 6 0q-3 2.500-6 0zM44 112l2.400-1.600v3.200z" fill="#d98a6a"/></g>' },
-    { text: 'In the morning it had still not come back. And out there, on iron legs, something was running.', sound: 'rumble', picture: () => sky('#4b5f7a', '#d8b48c') + cloud(26, 42, 1, '#98899a') + waves(70, 1, '#3d7f8c', 16) + shape('M-60 74q50-4 110-2t110 0v100H-60z', '#b39b6c') + grit(77) + '<path class="ripple" d="M20 92q4-2 8 0t8 0M62 98q4-2 8 0t8 0M36 104q4-2 8 0t8 0"/><ellipse cx="30" cy="84" rx="8" ry="1.800" fill="#1d7384"/><ellipse cx="74" cy="90" rx="6" ry="1.500" fill="#1d7384"/>' + rig(53, 66, 'runs') },
+    { text: 'In the morning it had still not come back. And out there, on iron legs, something was running.', sound: 'rumble', picture: () => sky('#4b5f7a', '#d8b48c') + cloud(26, 42, 1, '#98899a') + waves(70, 1, '#3d7f8c', 16) + shape('M-60 74q50-4 110-2t110 0v100H-60z', '#b39b6c') + grit(77) + '<path class="ripple" d="M20 92q4-2 8 0t8 0M62 98q4-2 8 0t8 0M36 104q4-2 8 0t8 0"/><ellipse cx="30" cy="84" rx="8" ry="1.800" fill="#1d7384"/><ellipse cx="74" cy="90" rx="6" ry="1.500" fill="#1d7384"/>' + rig(53, 74, 'runs') },
   ],
   home: [
-    { text: 'The drill stopped. For the first time in twenty years nobody on Varn Skerry could hear it, and everybody noticed.', sound: 'undo', picture: () => sky('#2b4766', '#9aa3a8') + cloud(28, 44, 1.1, '#6d7c90') + rig(53, 66, 'stops') + `<g class="rising">${waves(88, 1.8, '#2f8a96', 10)}${waves(95, 2.4, '#26798a', 7, 1)}${waves(104, 3, '#1d6678', 5)}</g>` },
+    { text: 'The drill stopped. For the first time in twenty years nobody on Varn Skerry could hear it, and everybody noticed.', sound: 'undo', picture: () => sky('#2b4766', '#9aa3a8') + cloud(28, 44, 1.1, '#6d7c90') + shape('M-60 86q50-4 110-2t110 0v100H-60z', '#a08a5e') + grit(89) + '<ellipse cx="24" cy="92" rx="7" ry="1.500" fill="#1d7384"/><ellipse cx="82" cy="96" rx="9" ry="1.700" fill="#1d7384"/>' + rig(53, 74, 'stops') + `<g class="rising">${waves(88, 1.8, '#2f8a96', 10)}${waves(95, 2.4, '#26798a', 7, 1)}${waves(104, 3, '#1d6678', 5)}</g>` },
     { text: 'The sea came home, and it was only water.', sound: 'splash', picture: () => sky(...MORNING) + sun + cloud(70, 48, 1, '#d99a7c') + gull(26, 60, 0) + gull(70, 66, 2) + gull(58, 54, 4) + waves(80, 1.4, '#4b9aa4', 14) + `<g transform="translate(48 38) scale(.42)">${island(100, 'on', 'on')}</g>` + waves(85, 1.8, '#3b8b98', 10, 2) + tug(47, 95, 1.05, person('mara', 15, -8, 0.95) + person('juno', 10, -8, 0.9) + person('rook', -13, -8, 1) + person('edda', -17.5, -7.6, 0.92) + person('hessel', 3, -16, 0.9)) + waves(97, 2.4, '#2c7a89', 6) + '<g class="leap"><path d="M72 104q4-3.500 8 0q-4 3.500-8 0zM80 104l3-2v4z" fill="#d98a6a"/></g>' + waves(108, 3, '#1f6677', 4.5, 1) },
   ],
 };

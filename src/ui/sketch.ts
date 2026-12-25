@@ -65,3 +65,6 @@ export const strokes = ([x, y, w, h]: readonly [number, number, number, number],
   }).join('');
   return `<path class="grain" d="${d}" style="${look}"/>`;
 };
+
+/** Poles, ribs and branches: a coloured stroke in a line of ink, which is all drawn first, so that crossings stay clean. */
+export const rods = (kind: string, d: string, look = ''): string => `<path class="${kind} inked" d="${d}"/><path class="${kind}" d="${d}" ${look ? `style="${look}"` : ''}/>`;

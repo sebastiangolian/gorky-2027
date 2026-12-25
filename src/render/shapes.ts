@@ -181,6 +181,20 @@ export class Shapes {
     return this.add(geometry, color, place);
   }
 
+  /** The hull of a ship: a square stern, a bow that comes to a point and rises, a narrow keel. The bow is where x grows. */
+  hull(color: number, long: number, high: number, wide: number, place?: Place): this {
+    const geometry = new BoxGeometry(long, high, wide, 12, 1, 1);
+    const position = geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const t = x / (long / 2);
+      const girth = t < 0 ? 1 - 0.22 * t * t : Math.sqrt(Math.max(0.0004, 1 - t ** 2.6));
+      const low = y < 0;
+      position.setXYZ(i, low && t > 0 ? x - long * 0.09 * t * t : x, low ? y : y + high * (t > 0 ? 0.42 : 0.16) * t * t, z * girth * (low ? 0.58 : 1));
+    }
+    return this.add(geometry, color, place);
+  }
+
   tube(color: number, top: number, bottom: number, height: number, sides = 8, place?: Place): this {
     return this.add(new CylinderGeometry(top, bottom, height, sides), color, place);
   }

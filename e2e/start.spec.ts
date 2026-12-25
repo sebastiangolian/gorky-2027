@@ -668,3 +668,41 @@ test('what is guarded shows its health and what it would lose, and the game asks
   await expect(page.locator('.screens')).toContainText('The bell is broken.');
   expect(errors).toEqual([]);
 });
+
+test('hurting a friend is said in red, and a finger on a friend chooses them instead', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Choir');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const place: Record<string, [number, number]> = { hessel: [1, 6], juno: [1, 4], mara: [4, 6], rook: [5, 6] };
+    const crew = play.battle.units.filter(({ side }) => side === 'crew').map((unit) => ({ ...unit, x: place[unit.kind]![0], y: place[unit.kind]![1] }));
+    const [voice] = play.battle.units.filter(({ kind }) => kind === 'choir');
+    play.battle = { ...play.battle, marks: [], units: [...crew, { ...voice!, x: 1, y: 3, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await page.getByRole('button', { name: /^Hessel/ }).tap();
+  await page.getByRole('button', { name: /Mirror/ }).tap();
+  await tapCell(page, 1, 3);
+  await expect(page.locator('.hint .harm').first()).toContainText('Juno');
+  await expect(page.locator('.yes.harm')).toBeVisible();
+  await expect(page.locator('.signs .friend')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Cancel' }).tap();
+  // Oil on Mara alone would only burn her.
+  await page.getByRole('button', { name: /^Hessel/ }).tap();
+  await page.getByRole('button', { name: /Lamp oil/ }).tap();
+  await tapCell(page, 4, 6);
+  await expect(page.getByRole('button', { name: /^Mara/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('three skills fit beside the board of a lying phone', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await open(page, veteran());
+  await go(page, 'The Choir');
+  const spills = await page.evaluate(() => [...document.querySelectorAll('.attacks button')].flatMap((button) => {
+    const room = button.getBoundingClientRect();
+    return [...button.querySelectorAll('b, small')].filter((text) => { const box = text.getBoundingClientRect(); return box.top < room.top || box.bottom > room.bottom || box.right > room.right; }).map((text) => text.textContent);
+  }));
+  await expect(page.locator('.attacks button')).toHaveCount(3);
+  expect(spills).toEqual([]);
+});

@@ -48,6 +48,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .hint { min-height: 48px; display: flex; align-items: center; gap: 8px; }
 .hint p { margin: 0; flex: 1; font-size: 14px; color: #cfdedd; text-wrap: pretty; }
 .hint b { color: var(--ink); }
+.hint i.harm { font-style: normal; font-weight: 700; color: #ff9c86; }
 .hint img { width: 48px; height: 48px; border-radius: 10px; background: #14303a; }
 .yes, .no { height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
 .yes { background: var(--amber); color: #2a1a04; padding: 0 16px 0 12px; }
@@ -115,6 +116,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs .dark { background: #1c3a4a; color: var(--cold); }
 .signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
 .signs .threat { background: #fff; color: #a51f0c; }
+.signs .friend { background: #fff; color: #a51f0c; box-shadow: 0 0 0 2.5px var(--red); animation: pulse 0.45s infinite alternate; }
 .signs .own { background: #8df0a4; color: #0b3316; }
 .signs .heal { background: var(--green); }
 @keyframes pulse { to { transform: scale(1.18); } }

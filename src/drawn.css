@@ -21,6 +21,7 @@
 
 /* What to press next. */
 .yes, .stack .big, .end.ready { background: var(--shade) var(--amber); border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 246 214 / 60%); }
+.yes.harm { background: var(--shade) #ff7d63; }
 .yes:disabled { background: #29424a; }
 .list .giveback { background: transparent; border-color: var(--amber); box-shadow: none; }
 .wide.glow, .leaf, .tonight { border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
@@ -44,4 +45,13 @@ button:not(:disabled):active { transform: translateY(2px); }
   .title .stack small { font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .say { padding-inline: 16px; }
   .say img { width: 146px; height: 146px; margin-top: -88px; }
+}
+
+/* Three skills beside the board of a lying phone: names and numbers need the room more than the signs do. */
+@media (orientation: landscape) and (max-height: 620px) {
+  .attacks:has(> :nth-child(3)) button { padding: 0 6px 0 9px; }
+  .attacks:has(> :nth-child(3)) svg { display: none; }
+  .attacks:has(> :nth-child(3)) b { font-size: 12.5px; letter-spacing: -0.01em; }
+  .attacks small { white-space: nowrap; }
+  .attacks em { top: -10px; }
 }

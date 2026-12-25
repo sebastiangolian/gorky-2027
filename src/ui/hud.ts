@@ -27,6 +27,8 @@ export interface HudState {
   hint: { title: string; text: string; picture?: string } | null;
   confirm: string | null;
   busy: boolean;
+  /** What is about to be done hurts friends, or what they guard. */
+  harm: boolean;
   /** Nothing can be ordered, not even for later. */
   locked: boolean;
   canUndo: boolean;
@@ -171,7 +173,7 @@ export class Hud {
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.innerHTML = hint
-      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : ''}" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
@@ -236,7 +238,7 @@ export class Hud {
         ? life
         : `<span class="pips${unit.maxHp > 9 ? ' many' : ''}">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
-      const kind = !coming?.threat ? 'loss' : unit.side === 'foe' ? 'own' : 'threat';
+      const kind = !coming?.threat ? (unit.side === 'crew' ? 'friend' : 'loss') : unit.side === 'foe' ? 'own' : 'threat';
       if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
@@ -282,15 +284,15 @@ export class Hud {
       }
       const coming = forecast.get(prop.id);
       const left = coming && !coming.threat ? Math.max(0, prop.hp - coming.loss) : prop.hp;
-      const kind = coming?.threat ? 'threat' : 'loss';
-      const news = !coming ? '' : coming.dies ? `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`;
+      const kind = coming?.threat ? 'threat' : 'friend';
+      const news = !coming ? '' : coming.dies ? `<b class="${kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`;
       const html = `<span class="signs">${news}</span><span class="pips">${pips(left, prop.maxHp)}</span>`;
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;
       }
       const foot = stage.toScreen(new Vector3(prop.x, 0, prop.y));
-      const front = feet.some((one) => Math.abs(one.x - foot.x) < cell * 0.6 && one.y > foot.y && one.y - foot.y < deep * 1.6);
+      const front = feet.some((one) => Math.abs(one.x - foot.x) < cell * 0.6 && one.y > foot.y && one.y - foot.y < deep * 2.4);
       label.root.classList.toggle('under', !front);
       label.root.classList.toggle('across', front);
       below.push({ ...within(foot, front), label });

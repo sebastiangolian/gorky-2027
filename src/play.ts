@@ -325,7 +325,8 @@ export class Play {
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
+    const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
+    return { battle, harm, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
   }
 
   private advice(unit: Unit): string {
@@ -393,13 +394,14 @@ export class Play {
     const name = attackOf(unit, command.attack).name;
     const { battle: after, events } = run(this.battle, command);
     const parts: string[] = [];
+    const red = (text: string): string => `<i class="harm">${text}</i>`;
     // Friends and what is guarded come first: that must never be among the "more".
     const mine = (id: number): boolean => unitById(this.battle, id)?.side !== 'foe';
     for (const [id, { loss, dies, heal }] of [...this.forecast].sort(([one], [two]) => Number(mine(two)) - Number(mine(one)))) {
       const other = unitById(this.battle, id);
       if (!other) {
         const ward = wardOf(this.battle)!;
-        parts.push(dies ? `${WARDS[ward.kind].name} breaks` : `${WARDS[ward.kind].name} −${loss}`);
+        parts.push(red(dies ? `${WARDS[ward.kind].name} breaks` : `${WARDS[ward.kind].name} −${loss}`));
         continue;
       }
       const who = other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
@@ -408,7 +410,8 @@ export class Play {
       const spikes = events.some((event) => event.t === 'push' && event.id === id && terrain(this.battle, event.to) === 'spikes' && !flies(other));
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? ' on the spikes' : crash ? ' with the crash' : moved ? (moved.drag ? ' and dragged' : ' and pushed') : '';
-      parts.push(drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`);
+      const text = drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`;
+      parts.push(other.side === 'crew' && heal === 0 ? red(text) : text);
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
     // Nobody is hurt, but somebody ends up elsewhere.
@@ -592,6 +595,17 @@ export class Play {
     this.point(lamp ? { x: lamp.x, y: lamp.y } : picked, body?.unit ?? null, Boolean(onBody));
   }
 
+  /** A friend was tapped, and the attack in hand would do nothing but harm them: that finger wanted to choose them. */
+  private meansFriend(command: Command | null, cell: Cell | null): Unit | null {
+    const friend = cell ? unitAt(this.battle, cell) : undefined;
+    if (command?.do !== 'attack' || friend?.side !== 'crew') return null;
+    const attack = attackOf(unitById(this.battle, command.id)!, command.attack);
+    if (attack.damage === 0) return null;
+    const { events } = run(this.battle, command);
+    const touched = events.some((event) => (event.t === 'hurt' || event.t === 'push') && unitById(this.battle, event.id)?.side === 'foe');
+    return touched ? null : friend;
+  }
+
   /** Somebody points at a cell, with a finger or with the keyboard. */
   private point(cell: Cell | null, under: Unit | null, onBody = false): void {
     const { unit, battle } = this;
@@ -603,6 +617,11 @@ export class Play {
     if (this.asking) {
       this.asking = false;
       this.refresh();
+      return;
+    }
+    const friend = this.pending?.do === 'attack' || (this.attack && !this.pending) ? this.meansFriend(cell && unit ? this.command(unit, this.pending?.do === 'attack' ? this.pending.attack : this.attack!, cell, under) : null, cell) : null;
+    if (friend) {
+      this.select(friend.id);
       return;
     }
     if (this.pending && cell && unit) {

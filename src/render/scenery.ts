@@ -36,9 +36,8 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
   }
   if (theme === 'ebb') {
     // Wet sand, with the ripples the water left.
-    s.box(color, 1, 0.4, 1, { at: [x, top - 0.2 + random.range(-0.008, 0), y], shade: 0.5 });
+    s.box(color, 1, 0.4, 1, { at: [x, top - 0.2 + random.range(-0.008, 0), y], shade: 0.5, drawn: 'sand' });
     if (sunk) return;
-    if (random.chance(0.6)) for (let i = 0; i < 2; i++) s.box(PALETTES.ebb.ground, random.range(0.3, 0.7), 0.012, 0.03, { at: [x + random.range(-0.12, 0.12), 0, y - 0.2 + i * 0.36 + random.range(-0.08, 0.08)], turn: [0, random.range(-0.12, 0.12), 0], shade: 0 });
     if (random.chance(0.14)) shell(s, x + random.range(-0.3, 0.3), y + random.range(-0.3, 0.3), random);
     return;
   }
@@ -178,7 +177,9 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
       const gap = Math.max(-x, x - battle.w + 1, -y, y - battle.h + 1);
       const free = !taken.some((one) => Math.abs(one.x - x) < 1 && Math.abs(one.y - y) < 1);
       if (palette.around === 'land') {
-        ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5, drawn: 'ground' });
+        // The bed of the sea is all one, paved ground is not.
+        if (theme === 'ebb' || theme === 'stage') ground.box(palette.ground, 1, 0.5, 1, { at: [x, -0.28 - gap * 0.02, y], shade: 0.5, drawn: 'sand' });
+        else ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5, drawn: 'ground' });
         if (random.chance(0.13)) {
           if (free && (theme === 'ebb' || theme === 'stage')) kelp(tall, x, y, random, 0.5);
           else if (free) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);

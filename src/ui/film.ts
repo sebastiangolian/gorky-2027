@@ -100,4 +100,6 @@ const FILMS: Record<FilmId, readonly Shot[]> = {
 export const film = (id: FilmId): readonly Shot[] => FILMS[id];
 
 /** A lying phone sees less of the height and more of the sides. */
-export const frame = ({ picture }: Shot, wide: boolean): string => `<svg viewBox="${wide ? '-30 43 160 72' : '0 0 100 150'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${picture()}</svg>`;
+export const viewOf = (wide: boolean): string => (wide ? '-30 43 160 72' : '0 0 100 150');
+
+export const frame = ({ picture }: Shot, wide: boolean): string => `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${picture()}</svg>`;

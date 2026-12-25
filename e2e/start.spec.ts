@@ -563,3 +563,14 @@ test('the watch of the day is the same after a break, is remembered and can be s
   await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Tonight: 7 turns');
   expect(errors).toEqual([]);
 });
+
+test('a watch page left open over midnight offers the new night, and does not begin the old one', async ({ page }) => {
+  await page.clock.install({ time: new Date(2027, 0, 31, 23, 58) });
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await expect(page.locator('.tonight')).toContainText('31 January');
+  await page.clock.setSystemTime(new Date(2027, 1, 1, 0, 3));
+  await page.getByRole('button', { name: /^Take the watch/ }).tap();
+  await expect(page.locator('.tonight')).toContainText('1 February');
+  expect(await page.evaluate(() => window.app.play)).toBeNull();
+});

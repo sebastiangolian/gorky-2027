@@ -85,7 +85,7 @@ export interface Battle {
 
 export type Event =
   | { t: 'move'; id: number; path: Cell[] }
-  | { t: 'attack'; id: number; attack: AttackId; cells: Cell[]; aim: Aim }
+  | { t: 'attack'; id: number; attack: AttackId; cells: Cell[]; /** Those of the cells where it lands. */ hits: Cell[]; aim: Aim }
   | { t: 'hurt'; id: number; amount: number; hp: number; dark: boolean }
   | { t: 'heal'; id: number; amount: number; hp: number }
   | { t: 'push'; id: number; to: Cell; drag: boolean }

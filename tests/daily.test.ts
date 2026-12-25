@@ -30,6 +30,13 @@ describe('the watch of the day', () => {
     expect(keepDaily(kept, '2027-01-03', 3)).toEqual({ day: '2027-01-03', best: 3, streak: 1, record: 9 });
   });
 
+  it('keeps the nights in a row when the clock goes back a day', () => {
+    const kept = { day: '2027-01-03', best: 6, streak: 3, record: 8 };
+    expect(streakOn(kept, '2027-01-02')).toBe(3);
+    expect(keepDaily(kept, '2027-01-02', 9)).toEqual({ ...kept, record: 9 });
+    expect(keepDaily(keepDaily(kept, '2027-01-02', 9), '2027-01-04', 2)).toMatchObject({ day: '2027-01-04', streak: 4 });
+  });
+
   it('does not trust what was saved', () => {
     const good = { day: '2027-01-01', best: 9, streak: 2, record: 9 };
     expect(readDaily(good)).toEqual(good);

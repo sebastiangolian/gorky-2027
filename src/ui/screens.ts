@@ -4,7 +4,8 @@ import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Mission, type Speaker } from '../game/missions';
 import { NOTES } from '../game/notes';
-import { portrait, speaker } from '../render/portraits';
+import { portrait } from '../render/portraits';
+import { drawn } from './drawn';
 import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
@@ -183,7 +184,7 @@ export class Screens {
       this.show(`talk ${who ?? 'nobody'}`, `
         <button type="button" class="skip" data-go="skip">Skip</button>
         <button type="button" class="say" data-go="next" data-first>
-          ${who ? `<img src="${speaker(who, 'still')}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
+          ${who ? `<img src="${drawn(who, 'still')}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
           <span class="text">${text}</span><span class="more" aria-hidden="true">${i + 1 < lines.length ? '▾' : '●'}</span>
         </button>`, {
         next: () => {
@@ -214,7 +215,7 @@ export class Screens {
       const letter = text[Math.floor((i * STEP) / 45)];
       // Shut between words and at the end of a sentence.
       const open = letter !== undefined && /[a-z]/i.test(letter) && i % 3 !== 0;
-      const shown = speaker(who, i % 31 === 12 ? 'blink' : open ? 'talk' : 'still');
+      const shown = drawn(who, i % 31 === 12 ? 'blink' : open ? 'talk' : 'still');
       if (image.src !== shown) image.src = shown;
     }, STEP);
   }

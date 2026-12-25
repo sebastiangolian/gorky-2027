@@ -1,6 +1,7 @@
 import type { Group } from 'three';
 import type { CrewKind } from '../../game/kinds';
 import type { Shapes } from '../shapes';
+import type { Expression } from '../../ui/drawn';
 import { blow, bump, Rig, type Figure } from './figure';
 
 interface Look {
@@ -24,9 +25,6 @@ const STEEL = 0x8d9ca3;
 const WOOD = 0x7a5232;
 
 const LINE = 0x15131a;
-
-/** The eyes shut for a moment, or the mouth open in the middle of a word or a blow. */
-export type Expression = 'still' | 'blink' | 'talk';
 
 interface Face {
   skin: number;
@@ -180,8 +178,7 @@ const LOOKS: Record<CrewKind, Look> = {
   },
 };
 
-/** With an expression the face keeps it, for pictures. Without one it follows what the person does. */
-export const crewFigure = (kind: CrewKind, expression?: Expression): Figure => {
+export const crewFigure = (kind: CrewKind): Figure => {
   const look = LOOKS[kind];
   const rig = new Rig(kind);
   const { wide } = look;
@@ -228,7 +225,7 @@ export const crewFigure = (kind: CrewKind, expression?: Expression): Figure => {
 
   return rig.done(1.2 * look.tall, ({ time, walk, stride, action, k, look: up = 0 }) => {
     const effort = action !== 'idle' && action !== 'hurt' && k > 0.12 && k < 0.8;
-    wear(expression ?? (action === 'hurt' && k < 0.8 ? 'blink' : effort ? 'talk' : time % 3.9 < 0.13 ? 'blink' : 'still'));
+    wear(action === 'hurt' && k < 0.8 ? 'blink' : effort ? 'talk' : time % 3.9 < 0.13 ? 'blink' : 'still');
     const breath = Math.sin(time * 2.1) * (1 - walk);
     const swing = Math.sin(stride * 7.5) * walk;
     hips.position.y = 0.36 + Math.abs(Math.cos(stride * 7.5)) * 0.045 * walk + breath * 0.006;

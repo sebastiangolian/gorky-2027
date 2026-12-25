@@ -87,7 +87,8 @@ svg { width: 24px; height: 24px; flex: none; }
 
 .label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; will-change: transform; transform-origin: 0 0; }
 .label.under { flex-direction: column-reverse; }
-.label.under .signs { min-height: 0; }
+.label.under .signs, .label.across .signs { min-height: 0; }
+.label.across { flex-direction: row-reverse; }
 .pips { display: flex; gap: 1px; padding: 1.5px; border-radius: 3px; background: rgb(3 10 14 / 82%); }
 .pips i { width: 4.5px; height: 6px; border-radius: 1px; background: #34454b; }
 .label.crew .pips .on, .label.crew .long i { background: var(--green); }

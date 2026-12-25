@@ -84,6 +84,18 @@ const VERTEX_BODY = /* glsl */ `#include <project_vertex>
 const DRAWING = /* glsl */ `
 varying vec3 vSheet;
 float stroke(float far, float wide) { float soft = max(fwidth(far), 0.0005); return 1.0 - smoothstep(wide, wide + soft * 1.2, abs(far)); }
+/** A crack with one branch, in some of the squares of a grid. */
+float cracked(vec2 p, float often) {
+  vec2 id = floor(p);
+  vec2 q = fract(p) - 0.5;
+  float turn = hash21(id + 3.0) * 6.283;
+  q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q;
+  float bend = (vnoise(vec2(q.x * 11.0, id.x * 3.1 + id.y)) - 0.5) * 0.13;
+  float reach = 0.16 + 0.2 * hash21(id + 9.0);
+  float main = stroke(q.y - bend, 0.006 * smoothstep(-reach, reach * 0.4, q.x)) * step(abs(q.x), reach);
+  float side = stroke(q.y - bend - (q.x - 0.03) * 0.9, 0.003) * step(0.03, q.x) * step(q.x, 0.03 + reach * 0.45);
+  return max(main, side) * step(hash21(id), often);
+}
 /** Lines and patches: x is how much ink there is, y how much lighter or darker the paint is. */
 vec2 drawing() {
   int kind = int(vSheet.z + 0.5);
@@ -122,11 +134,10 @@ vec2 drawing() {
     float wave = p.y + 0.018 * sin(p.x * 5.0 + floor(p.x * 0.8) * 3.0);
     return vec2(stroke(fract(wave / 0.075) * 0.075 - 0.037, 0.0022) * smoothstep(0.6, 0.66, vnoise(vec2(p.x * 2.3, floor(wave / 0.075) * 5.1))) * 0.8, 0.0);
   }
-  if (kind == 6) return vec2(stroke(vnoise(p * vec2(2.1, 2.9)) - 0.5, 0.004) * smoothstep(0.62, 0.7, there) * 0.8, smoothstep(0.5, 0.52, vnoise(p * 1.3 + 9.0)) * 0.36 - 0.18);
+  if (kind == 6) return vec2(cracked(p * 1.3, 0.4) * 0.85, smoothstep(0.5, 0.52, vnoise(p * 1.3 + 9.0)) * 0.36 - 0.18);
   // Rock: a few cracks and short strokes along them.
-  float crack = vnoise(p * vec2(2.4, 3.6)) - 0.5;
   float hatch = stroke(fract((p.x + p.y * 0.6) * 9.0) - 0.5, 0.03) * smoothstep(0.62, 0.68, vnoise(p * 3.3 + 17.0));
-  return vec2(max(stroke(crack, 0.006) * step(0.45, there), hatch * 0.55), smoothstep(0.5, 0.52, vnoise(p * 1.9 + 9.0)) * 0.7 - 0.35);
+  return vec2(max(cracked(p * 2.1, 0.7), hatch * 0.55), smoothstep(0.5, 0.52, vnoise(p * 1.9 + 9.0)) * 0.7 - 0.35);
 }`;
 
 export interface SurfaceUniforms {

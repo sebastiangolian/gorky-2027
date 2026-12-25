@@ -128,4 +128,14 @@ test('a creature right behind somebody is not covered by a label', async ({ page
     play.refresh();
   });
   await expect.poll(under).toBe(true);
+  // With a friend right in front there is no room below either: it lies across the boots of Rook.
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const { x, y } = play.battle.units.find(({ kind }) => kind === 'rook')!;
+    const friend = play.battle.units.find(({ kind, side }) => side === 'crew' && kind !== 'rook')!;
+    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one === friend ? { ...friend, x, y: y + 1 } : one)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect(page.locator('.label.across')).toHaveCount(1);
 });

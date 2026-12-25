@@ -232,14 +232,14 @@ export class Effects {
     this.dust.add({ at: at.clone().setY(-0.2), color: 0xbfe9ee, count: 30, speed: 1.3, up: 3.6, size: 0.1, life: 0.9, spread: 0.3 });
   }
 
-  /** Flames on burning cells. Called every frame. */
+  /** Sparks over burning cells. The flames are drawn, see fire.ts. */
   burn(cells: readonly { x: number; y: number }[], dt: number): void {
-    this.smoke += dt * cells.length * 16;
+    this.smoke += dt * cells.length * 3;
     while (this.smoke > 1 && cells.length > 0) {
       this.smoke -= 1;
       const cell = cells[Math.floor(Math.random() * cells.length)]!;
       const at = new Vector3(cell.x, 0.06, cell.y);
-      this.sparks.add({ at, color: Math.random() < 0.4 ? 0xffc04a : 0xff6a22, count: 1, speed: 0.12, up: 1.5, size: 0.42, life: 0.65, gravity: -0.3, spread: 0.38 });
+      this.sparks.add({ at, color: Math.random() < 0.4 ? 0xffc04a : 0xff6a22, count: 1, speed: 0.2, up: 1.6, size: 0.11, life: 0.9, gravity: -0.2, spread: 0.34 });
     }
   }
 

@@ -1,10 +1,10 @@
 import { Random } from './core/random';
 import { Sound } from './audio/sound';
-import { crewFor, fighter, finish, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
+import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { floodRow } from './game/battle';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { CREW_KINDS, FOES, type FoeKind } from './game/kinds';
-import { ALL_MISSIONS, MISSIONS, missionById, type Mission } from './game/missions';
+import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
@@ -189,8 +189,8 @@ export class App {
     this.play = null;
     this.awake.rest();
     this.paused = false;
-    this.audio.place(this.campaign && !nextMission(this.campaign) ? 'dawn' : 'shore');
-    const over = this.campaign !== null && !nextMission(this.campaign);
+    const over = lampBurns(this.campaign);
+    this.audio.place(over ? 'dawn' : 'shore');
     if (this.scenery && over !== (this.beacon !== null)) this.clear();
     if (!this.scenery) {
       const map = over ? ['~~~~~~~', '~.....~', '..#.#..', '...#...', '~RM.JH~', '~.....~', '~~...~~'] : ['~~...~~', '~.#..L~', '~..MR.~', '~L.....', '~...#.~', '~~...~~'];
@@ -324,10 +324,10 @@ export class App {
 
   private won(mission: Mission, reward: Reward, first: boolean): void {
     // Nobody counts salvage at the end of the story.
-    const rest = mission === MISSIONS.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
+    const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
     this.screens.won(mission, reward, rest, { go: () => {
       // Side missions can be left for after the end. They lead back to the chart.
-      const ending = first && MISSIONS.includes(mission) && !nextMission(this.campaign!);
+      const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
       if (ending) this.ashore();
       this.screens.talk(first ? mission.after : [], () => (ending ? this.title() : this.chart()));
     } });

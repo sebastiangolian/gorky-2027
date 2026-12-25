@@ -201,7 +201,7 @@ test('the story ends with the lamp burning', async ({ page }) => {
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.say')).toContainText('The lens turned once');
   await page.getByRole('button', { name: 'Skip' }).tap();
-  await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
+  await expect(page.locator('.lead')).toHaveText('The light is burning. The sea has gone out.');
   expect(errors).toEqual([]);
 });
 

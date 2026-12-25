@@ -1,14 +1,15 @@
-import { buy, canSpend, isOffered, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
+import { buy, canSpend, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { ATTACKS } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
-import { ALL_MISSIONS, MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
+import { ALL_MISSIONS, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Mission, type Speaker } from '../game/missions';
 import { NOTES } from '../game/notes';
 import { portrait, speaker } from '../render/portraits';
 import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
+import { seabed } from './seabed';
 
 const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower', ebb: 'The sea bed', rig: 'The iron deck' };
 
@@ -67,9 +68,11 @@ export class Screens {
   title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, turn ${kept.mission.battle.turn}` : next ? next.name : 'The light is burning';
-    this.show(campaign && !next ? 'title dawn' : 'title', `
+    const lit = lampBurns(campaign);
+    const lead = !lit ? 'The light on Varn Skerry has gone out.' : next ? 'The light is burning. The sea has gone out.' : 'The light on Varn Skerry is burning.';
+    this.show(lit ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
-      <p class="lead">${campaign && !next ? 'The light on Varn Skerry is burning.' : 'The light on Varn Skerry has gone out.'}</p>
+      <p class="lead">${lead}</p>
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
@@ -107,27 +110,38 @@ export class Screens {
       <button type="button" data-go="back">Back</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, far?: boolean): void {
     const next = nextMission(campaign);
+    const picked = this.picked === null ? undefined : missionById(this.picked);
+    const start = picked && isOpen(campaign, picked) ? picked : next ?? STORY.at(-1)!;
+    // Two charts: the island, and what the sea left behind.
+    const ebb = far ?? EBB_MISSIONS.includes(start);
+    const missions = ebb ? EBB_MISSIONS : MISSIONS;
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
-      <header><button type="button" class="round" data-go="back" aria-label="Title">${ICONS.undo}</button><h2>Varn Skerry</h2>
+      <header><button type="button" class="round" data-go="back" aria-label="Title">${ICONS.undo}</button><h2>${ebb ? 'Sea bed' : 'Varn Skerry'}</h2>
       <span class="purse">${ICONS.star}${total}<span class="gap"></span>${ICONS.salvage}${campaign.salvage}</span></header>
       <div class="sheet"><div class="isle">
-        ${island(campaign)}
-        ${MISSIONS.map((mission, i) => {
+        ${ebb ? seabed(campaign) : island(campaign)}
+        ${missions.map((mission) => {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
-          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${i + 1}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${i + 1}</span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
+          const number = STORY.indexOf(mission) + 1;
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : open ? '' : ', closed'}"><span>${number}</span>${stars === undefined ? '' : `<i>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
-        ${SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map((mission) => {
+        ${ebb ? '' : SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
           return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="On the way: ${mission.name}${stars !== undefined ? `, ${stars} of 3 stars` : ''}"><span></span></button>`;
         }).join('')}
+        ${lampBurns(campaign) ? `<button type="button" class="leaf" data-go="leaf">${ebb ? 'Island' : 'Sea bed'}</button>` : ''}
       </div></div>
       <section class="card about" aria-live="polite"></section>
       <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">Camp${canSpend(campaign) ? '<small>Salvage to spend</small>' : ''}</button><button type="button" class="wide" data-go="notes">Notes</button></div>`, {
       ...actions,
+      leaf: () => {
+        this.picked = null;
+        this.chart(campaign, actions, !ebb);
+      },
       pick: (id: string) => {
         this.picked = id;
         describe(missionById(id)!);
@@ -141,8 +155,8 @@ export class Screens {
       about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every crate'}</small><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
-    const picked = this.picked === null ? undefined : missionById(this.picked);
-    describe(picked && isOpen(campaign, picked) ? picked : next ?? MISSIONS.at(-1)!);
+    // On the other chart: the next mission there, or the last one that can be played.
+    describe(EBB_MISSIONS.includes(start) === ebb ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
     page.querySelector<HTMLElement>('.about .yes')?.focus({ preventScroll: true });
   }
 

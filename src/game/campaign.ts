@@ -1,6 +1,6 @@
 import type { Attack, AttackId } from './attacks';
 import { CREW, CREW_KINDS, type CrewKind, type FoeKind } from './kinds';
-import { MISSIONS, type Mission } from './missions';
+import { STORY, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
 import type { Battle } from './state';
 
@@ -96,10 +96,12 @@ export const crewFor = (campaign: Campaign, mission: Mission): Fighter[] => miss
 
 export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
   if (mission.opens) return campaign.stars[mission.opens] !== undefined;
-  const i = MISSIONS.indexOf(mission);
-  return i <= 0 || campaign.stars[MISSIONS[i - 1]!.id] !== undefined;
+  const i = STORY.indexOf(mission);
+  return i <= 0 || campaign.stars[STORY[i - 1]!.id] !== undefined;
 };
-export const nextMission = (campaign: Campaign): Mission | undefined => MISSIONS.find((mission) => campaign.stars[mission.id] === undefined);
+export const nextMission = (campaign: Campaign): Mission | undefined => STORY.find((mission) => campaign.stars[mission.id] === undefined);
+/** The first chapter is over. From here on it is light on the island. */
+export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;
 
 export interface Reward {
   stars: number;

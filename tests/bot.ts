@@ -25,7 +25,9 @@ const value = (b: Battle, player: Player, caution: number): number => {
     else {
       const info = FOES[unit.kind as FoeKind];
       const wanted = b.goal.kind === 'hunt' && b.goal.foe === unit.kind ? 2.5 : b.goal.kind === 'exit' ? 0.35 : b.goal.kind === 'hunt' ? 0.6 : 1;
-      score -= (unit.hp * 4 + 7 + (info.boss ? 10 : 0)) * wanted;
+      // What is still inside counts too, or nobody would ever finish off a brood.
+      const inside = info.splits ? info.splits.count * (FOES[info.splits.kind].hp * 4 + 7) : 0;
+      score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted;
       if (b.goal.kind !== 'exit') score -= Math.min(...people.map((one) => walk(one, unit))) * 0.35 * wanted;
     }
   }

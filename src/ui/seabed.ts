@@ -1,0 +1,38 @@
+import { isOpen, nextMission, type Campaign } from '../game/campaign';
+import { EBB_MISSIONS, type Mission } from '../game/missions';
+import { at, box, shape, trail, wave } from './island';
+
+/** The chart of the second chapter: the bay without its water, from the lighthouse out to the rig. */
+
+const ribs = (x: number, y: number, size: number): string =>
+  shape(`M${x} ${y}q${9 * size} ${5 * size} ${20 * size} 0l${-2.5 * size} ${4.5 * size}q${-7 * size} ${2.4 * size} ${-15 * size} 0z`, '#7a5138') +
+  [3, 6.5, 10, 13.5, 17].map((dx) => `<path class="rib" d="M${x + dx * size} ${y + 1.6 * size}q${-1.4 * size} ${-3.4 * size} 0 ${-7 * size}"/>`).join('');
+const lamp = (x: number, y: number): string => shape(`M${x - 0.5} ${y}v-6h1v6z`, '#4a5359') + `<circle cx="${x}" cy="${y - 7.200}" r="1.500" class="lit"/>`;
+const coral = (x: number, y: number, color: string): string => `<path d="M${x} ${y}v-4M${x} ${y - 1.5}l-2.2-2.600M${x} ${y - 2}l2.200-2.200" fill="none" style="stroke:${color};stroke-width:4"/>`;
+const pool = (x: number, y: number, w: number, h: number): string => `<ellipse class="pool" cx="${x}" cy="${y}" rx="${w}" ry="${h}"/>`;
+const ripples = (x: number, y: number): string => `<path class="ripple" d="M${x} ${y}q3-1.500 6 0t6 0M${x + 3} ${y + 2.6}q3-1.500 6 0"/>`;
+
+const PLACES: Record<string, string> = {
+  ebb: shape('M12 150l1.200-15h4.600l1.200 15z', '#f0e9d8') + shape('M12.700 141.500h5.600l.35 4h-6.300z', '#c0412f', 'class="soft"') + box(12.700, 131, 5.6, 4, '#2b3942') + '<rect x="13.900" y="131.800" width="3.200" height="2.400" class="lit"/>' + shape('M11.700 131h7.600l-3.800-4.200z', '#c0412f'),
+  wrecks: ribs(74, 111, 1) + ribs(80, 97, 0.8) + ribs(48, 113, 0.75),
+  channel: lamp(17, 80) + lamp(42, 78) + lamp(16, 96) + lamp(45, 94),
+  legs: [73, 79, 85, 91].map((x) => `<path class="steel" d="M${x} 66v-13M${x} 64l6-9"/>`).join('') + shape('M70 53h25v-3H70z', '#66777f') + shape('M76 50v-5h8v5z', '#b8622f') + '<rect x="78.600" y="46.400" width="2.800" height="2" class="lit"/>',
+  tide: '<path class="steel" d="M20 47V27M26 47V27M20 43h6M20 39h6M20 35h6M20 31h6"/>' + shape('M14 27h18v-3H14z', '#66777f'),
+  nine: '<path class="steel" d="M72 24l5-24 5 24M74 16h6M75.500 9h3M73 20l7-8M81 20l-6-8"/>' + shape('M84 24v-9h10v9z', '#b8622f') + shape('M84 20.500v-3h10v3z', '#e8dcc0', 'class="soft"') + '<circle cx="88.800" cy="18.300" r=".9" fill="none"/><path d="M89.700 18.300v1.600" fill="none"/>' + shape('M66 27h32v-3H66z', '#66777f') + '<path class="steel" d="M69 27v7M80 27v7M95 27v7"/><circle cx="77" cy="-1" r="1.400" class="lit"/>',
+};
+
+export const seabed = (campaign: Campaign): string => {
+  const over = !nextMission(campaign);
+  const open = EBB_MISSIONS.filter((mission) => isOpen(campaign, mission));
+  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${PLACES[mission.id] ?? ''}</g>`;
+  return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">
+    <path class="sand" d="M-3 12q12 5 26 1t28 2 26-2 26 1V146q-14 5-30 3t-30 1-26-1-20 0z"/>
+    <path class="wall" d="M-3 14V-4q8 5 16 0t16 0 16 0 16 0 16 0 16 0 13 0V13q-12 4-26 1t-26 2-28-2-26 0z"/><path class="foam" d="M-3 9q12 5 26 1t28 2 26-2 26 1"/>
+    ${[[4, 118], [40, 128], [66, 134], [50, 70], [6, 60], [48, 52], [80, 76], [38, 20], [6, 36], [54, 90]].map(([x, y]) => ripples(x!, y!)).join('')}
+    ${pool(58, 124, 8, 3)}${pool(10, 108, 7, 3)}${pool(56, 79, 7, 2.6)}${pool(52, 40, 8, 3)}${pool(88, 122, 6, 2.4)}${pool(8, 72, 5, 2)}
+    ${[[62, 119, '#d9705a'], [26, 104, '#e09a4e'], [92, 86, '#b65a86'], [47, 61, '#d9705a'], [10, 52, '#b65a86'], [90, 136, '#e09a4e']].map(([x, y, color]) => coral(x as number, y as number, color as string)).join('')}
+    ${wave(12, 5)}${wave(46, 4)}${wave(30, 8)}
+    ${[...EBB_MISSIONS].sort((one, two) => one.spot[1] - two.spot[1]).map(place).join('')}
+    <path class="way far" d="${trail(EBB_MISSIONS.map(at))}"/><path class="way" d="${trail(open.map(at))}"/>
+  </svg>`;
+};

@@ -204,6 +204,15 @@ svg { width: 24px; height: 24px; flex: none; }
 .spot.aside.done span { background: #d8b36a; border-color: #ffe2a6; }
 .isle svg .way.aside { stroke: #a9dcff; stroke-width: 1.5; opacity: 0.5; }
 .spot.chosen span { outline: 3px solid #fff; outline-offset: 2px; }
+.leaf { position: absolute; right: -4px; bottom: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); border: 1.5px solid var(--amber); color: var(--ink); font: 600 15px system-ui; }
+.isle svg .sand { fill: #b39b6c; stroke-width: 2.4; }
+.isle svg .ripple { fill: none; stroke: #8f7a52; stroke-width: 1.8; }
+.isle svg .pool { fill: #1d7384; }
+.isle svg .wall { fill: #1a5f73; stroke-width: 2.4; }
+.isle svg .foam { fill: none; stroke: #d9f0ee; stroke-width: 2.4; }
+.isle svg .rib { fill: none; stroke: #6a4630; stroke-width: 4; }
+.isle svg .steel { fill: none; stroke: #8f4a2c; stroke-width: 3; }
+
 .about, .health, .list .card { display: flex; align-items: center; gap: 12px; }
 .about > div, .health > div, .list .card > div { flex: 1; min-width: 0; }
 .about b { font: 600 19px/1.2 var(--serif); }

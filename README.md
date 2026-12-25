@@ -18,7 +18,7 @@ An original game: its world, story, characters, creatures, pictures, sounds and 
 ## How to play
 
 Each turn everybody can move once and act once, in any order. Then the creatures do exactly what
-they showed: red cells will be hit, and the number above a person is the health they would lose.
+they showed: red, hatched cells will be hit, and the number above a person is the health they would lose.
 
 - **Tap** a person, then a blue cell to walk or a creature to attack. The first tap shows what will happen, the second one does it.
 - **Light** decides damage. A creature marked ½ stands in the dark and takes half. Lamps, flares, fire and the lanterns of the crew light the cells around them.
@@ -28,10 +28,11 @@ they showed: red cells will be hit, and the number above a person is the health 
 - **Brine** carries the arc welder to everyone in the pool. Barrels explode in chains.
 - **Purple rings** show where something comes up. Stand there to keep it down, for 1 health.
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
-- Moves can be undone. One whole turn in a mission can be taken back.
+- Moves can be undone. One whole turn in a mission can be taken back. After a defeat one can choose which of the last five.
+- **How dark the night is** (Calm, Steady, Grim) can be changed in the settings at any time. Stars won on Grim shine cold.
 
 Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
-the first boss there is an endless night watch, and every day a watch that is the same for everybody. A notebook keeps what is
+the first boss there is an endless night watch, with something to choose after every fifth turn, and every day a watch that is the same for everybody. A notebook keeps what is
 known about the creatures and what was said, with twelve tricks to try. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
 code that carries it to another device, without any server.
 

@@ -421,3 +421,14 @@ it('The Undertow puts out every lamp at half health, once, and then strikes thre
   const later = attack(now, 'mara', 'hook', { x: 2, y: 1 });
   expect(lamps(later)).toEqual([true, true]);
 });
+
+it('The Toll strikes both rings from half health down, also when one of them is empty', () => {
+  const b = scene(['.T...', '.....', '..M..', '.....', '.....']);
+  const now = (hp: number): string[] => {
+    const start = structuredClone(b);
+    find(start, 'toll').hp = hp;
+    return find(play(start, END), 'toll').intents.map(({ attack: id }) => id).sort();
+  };
+  expect(now(32)).toHaveLength(1);
+  expect(now(16)).toEqual(['crush', 'peal']);
+});

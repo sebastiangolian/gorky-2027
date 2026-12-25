@@ -463,7 +463,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather'>, { kind, mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.clear();
     this.paused = false;
@@ -473,7 +473,7 @@ export class App {
     const tally = newTally(battle);
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
-      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
+      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, sound: this.noise, tips: place.tips,
       onPlayed: (before, command, events, after) => {
         const fresh = feats(tally, before, command, events, after).filter((id) => !this.feats.includes(id));
         if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));

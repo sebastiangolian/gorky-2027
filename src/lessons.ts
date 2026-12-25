@@ -1,8 +1,8 @@
 import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
-import { floodIn } from './game/battle';
-import type { Battle, Event, Terrain, Unit } from './game/state';
+import { floodIn, run } from './game/battle';
+import type { Battle, Command, Event, Terrain, Unit } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
 
@@ -92,6 +92,14 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
     } else if (event.t !== 'light') once = { name: '', left: 0 };
   }
   return parts.join(', ');
+};
+
+/** Does an attack do nothing at all? One that lights or burns the ground is never in vain. */
+export const inVain = (b: Battle, command: Command): boolean => {
+  if (command.do !== 'attack') return false;
+  const unit = b.units.find(({ id }) => id === command.id);
+  if (!unit || attackOf(unit, command.attack).light) return false;
+  return run(b, command).events.every(({ t }) => t === 'attack' || t === 'light' || t === 'end');
 };
 
 /** How somebody fell, for the page after a lost battle. */

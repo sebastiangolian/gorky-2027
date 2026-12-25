@@ -18,6 +18,8 @@ export interface Forecast {
   heal: number;
   /** A lasting forecast of the creatures' turn, as opposed to the attack being aimed. */
   threat: boolean;
+  /** A creature that falls in its own turn, but only after it has struck. */
+  late?: boolean;
 }
 
 export interface HudState {
@@ -29,6 +31,10 @@ export interface HudState {
   busy: boolean;
   /** What is about to be done hurts friends, or what they guard. */
   harm: boolean;
+  /** Nothing at all would come of the attack. */
+  vain: boolean;
+  /** The last turn in which the star for being quick can be won. */
+  par: number | undefined;
   /** Nothing can be ordered, not even for later. */
   locked: boolean;
   canUndo: boolean;
@@ -169,11 +175,13 @@ export class Hud {
     this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}${tideText(battle)}${goalText(battle)}`;
     if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
 
+    if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ★ until ${state.par}`;
+
     // On a phone that lies there is room for whoever it is about.
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.innerHTML = hint
-      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : ''}" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
@@ -234,7 +242,8 @@ export class Hud {
       const life = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`;
       // The health of a big one stands at the top of the screen, where it covers nobody.
       if (big) boss = life;
-      const bar = big ? '' : unit.maxHp > 14
+      // The crew in full health needs no bar: the faces below have the number, and somebody else may stand behind it.
+      const bar = big || (unit.side === 'crew' && shown === unit.maxHp) ? '' : unit.maxHp > 14
         ? life
         : `<span class="pips${unit.maxHp > 9 ? ' many' : ''}">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
@@ -245,7 +254,7 @@ export class Hud {
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan">${damage}</b>`).join('') : '';
       // It matters when somebody aims. At other times the creature is grey, and that says enough.
       const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
-      const html = `<span class="signs">${news}${plans}${dark}</span>${bar}`;
+      const html = `<span class="signs">${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;

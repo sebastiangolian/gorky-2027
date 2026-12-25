@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { about, blasts, fates, LESSONS, reasons, redCells } from '../src/lessons';
+import { about, blasts, fates, inVain, LESSONS, reasons, redCells } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -71,4 +71,22 @@ it('a lamp whose light is swallowed still burns, and says so', () => {
   const near = scene(['Lm...L', 'M.....']);
   expect(about(near, { x: 0, y: 0 })!.text).toContain('Murk swallows its light');
   expect(about(near, { x: 5, y: 0 })!.text).toContain('take full damage');
+});
+
+describe('an attack in vain', () => {
+  const at = (map: string[], kind: 'mara' | 'juno', attack: 'hook' | 'flare', x: number, y: number): boolean => {
+    const b = scene(map);
+    return inVain(b, { do: 'attack', id: find(b, kind).id, attack, at: { x, y } });
+  };
+
+  it('is one at an empty cell, or at a lamp of our own', () => {
+    expect(at(['M..'], 'mara', 'hook', 1, 0)).toBe(true);
+    expect(at(['ML.'], 'mara', 'hook', 1, 0)).toBe(true);
+    expect(at(['Ms.'], 'mara', 'hook', 1, 0)).toBe(false);
+    expect(at(['Mo.'], 'mara', 'hook', 1, 0)).toBe(false);
+  });
+
+  it('is never one that brings light', () => {
+    expect(at(['J...'], 'juno', 'flare', 3, 0)).toBe(false);
+  });
 });

@@ -99,6 +99,9 @@ const goalText = (b: Battle): string => {
   return ` · ${left} left${more ? ', more to come' : ''}`;
 };
 
+/** How long the note of a trick is there, in milliseconds. */
+const TOAST = 3400;
+
 export class Hud {
   readonly root: HTMLElement;
   private readonly goal: HTMLElement;
@@ -356,10 +359,13 @@ export class Hud {
 
   /** Something to be proud of. It comes and goes by itself. */
   toast(feats: readonly FeatId[]): void {
-    const element = make('div', 'toast', this.root);
-    element.setAttribute('role', 'status');
-    element.innerHTML = feats.map((id) => `<p>${ICONS.star}<b>${FEATS[id].name}</b><small>${FEATS[id].text}</small></p>`).join('');
-    setTimeout(() => element.remove(), 4200);
+    // One after the other: together they would hide the upper rows of the board.
+    feats.forEach((id, i) => setTimeout(() => {
+      const element = make('div', 'toast', this.root);
+      element.setAttribute('role', 'status');
+      element.innerHTML = `<p>${ICONS.star}<b>${FEATS[id].name}</b><small>${FEATS[id].text}</small></p>`;
+      setTimeout(() => element.remove(), TOAST);
+    }, i * TOAST));
   }
 
   /** The part of the screen that the panels leave for the board. */

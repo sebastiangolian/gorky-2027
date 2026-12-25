@@ -103,6 +103,14 @@ const star = (pen: CanvasRenderingContext2D): void => {
     pen.lineTo(Math.cos((i / 18) * Math.PI * 2) * far, Math.sin((i / 18) * Math.PI * 2) * far);
   }
 };
+/** The kind that is drawn next to somebody who is glad. */
+const wish = (pen: CanvasRenderingContext2D): void => {
+  for (let i = 0; i < 10; i++) {
+    const far = i % 2 ? 24 : 54;
+    const way = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    pen.lineTo(Math.cos(way) * far, Math.sin(way) * far);
+  }
+};
 /** Pieces of a crust of salt, each a little different. */
 const shard = (which: number) => (pen: CanvasRenderingContext2D): void => {
   const points = [[-40, 10, -14, -38, 30, -22, 38, 20, -4, 40], [-30, -30, 34, -36, 16, 38], [-42, -8, 4, -30, 44, 2, 10, 30, -24, 26]][which]!;
@@ -174,6 +182,22 @@ export class Effects {
       material.opacity = k < 0.6 ? 1 : (1 - k) / 0.4;
     });
     sprite.renderOrder = 6;
+  }
+
+  /** Small stars that jump up on both sides of a head, and leave the face alone. */
+  stars(at: Vector3, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('wish', wish), color: [0xffd45e, 0xfff3da, 0xffb347][i % 3]!, transparent: true, depthWrite: false });
+      const sprite = new Sprite(material);
+      const side = i % 2 ? 1 : -1;
+      const [far, up, own] = [0.36 + Math.random() * 0.28, 0.5 + Math.random() * 0.5, 0.17 + Math.random() * 0.1];
+      this.add(sprite, 0.8 + Math.random() * 0.3, (k) => {
+        const out = 1 - (1 - k) ** 2;
+        sprite.position.set(at.x + side * (0.34 + far * out), at.y + up * Math.sin(k * 2.4), at.z);
+        material.rotation = side * k * 2.2;
+        sprite.scale.setScalar(own * Math.min(1, k * 6, (1 - k) * 5));
+      });
+    }
   }
 
   /** Little clouds of dust that roll away. */

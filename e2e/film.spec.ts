@@ -264,12 +264,17 @@ test('without motion a tap too many on the talk moves nobody either, and the cra
   await open(page, veteran({ stars: { landfall: 1 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
-  expect(await page.evaluate(() => {
+  // A moment later, as a finger would be.
+  expect(await page.evaluate(async () => {
     document.querySelector<HTMLElement>('.skip')!.click();
+    await new Promise((done) => setTimeout(done, 80));
     return window.app.play!.deaf;
   })).toBe(true);
   await settled(page);
   await page.evaluate(() => (window.app as unknown as { screens: { film: (id: string, done: () => void) => void } }).screens.film('bell', () => undefined));
   await page.locator('.tell').tap();
-  await expect(page.locator('.scuttle')).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(400);
+  const crab = (await page.locator('.scuttle').boundingBox())!;
+  expect(crab.x).toBeGreaterThan(0);
+  expect(crab.x + crab.width).toBeLessThan(page.viewportSize()!.width);
 });

@@ -144,6 +144,8 @@ export class Stage {
     const z = this.sideways ? 0 : flat;
     this.camera.position.set(this.aim.x + x + dx, Math.sin(PITCH) * distance + dy, this.aim.z + z);
     this.camera.lookAt(this.aim.x + dx, dy, this.aim.z);
+    // Places on the screen are asked for also while nothing is drawn.
+    this.camera.updateMatrixWorld();
   }
 
   /** 0 to 1: how much a distant flash adds to the moonlight. */

@@ -104,3 +104,18 @@ test('the board is not drawn while a talk covers it, and is there when the battl
   await settled(page);
   await expect.poll(drawn).toBeGreaterThan(before);
 });
+
+test('a battle opens in a circle around whoever is chosen, and taps go through it', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  // Both at once, as the circle is gone in a moment.
+  const seen = await page.evaluate(() => {
+    document.querySelector<HTMLElement>('.skip')!.click();
+    const iris = document.querySelector<HTMLElement>('.iris')!;
+    const [x, y] = ['--x', '--y'].map((name) => parseFloat(iris.style.getPropertyValue(name)));
+    return { inside: x! > 0 && x! < innerWidth && y! > 0 && y! < innerHeight, under: document.elementFromPoint(x!, y!)?.className !== 'iris' };
+  });
+  expect(seen).toEqual({ inside: true, under: true });
+  await expect(page.locator('.iris')).toHaveCount(0);
+});

@@ -13,7 +13,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       '#..L..#',
       '.s...d.',
       '..%.~..',
-      '$..l..%',
+      '$....l%',
       '#MRJD.#',
     ],
     before: [
@@ -143,7 +143,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       '..%L%..',
       '.......',
       '%.....%',
-      'o..$..o',
+      'o....$o',
       '#MRJD.#',
     ],
     before: [
@@ -208,7 +208,7 @@ export const EBB_ASIDE: readonly Mission[] = [
       '.%...%.',
       '*..a..*',
       '..s.s..',
-      '...L...',
+      '.....L.',
       '#MRHD.#',
     ],
     before: [

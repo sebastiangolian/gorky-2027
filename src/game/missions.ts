@@ -119,7 +119,7 @@ export const MISSIONS: readonly Mission[] = [
       '*..,..*',
       'ls,,,dl',
       '.......',
-      '...$...',
+      '....$..',
       '#MRJ..#',
     ],
     before: [
@@ -141,7 +141,7 @@ export const MISSIONS: readonly Mission[] = [
       'L%...%L',
       '.s.....',
       '.......',
-      '$..o...',
+      '$....o.',
       '#.MRJ.#',
     ],
     before: [
@@ -162,7 +162,7 @@ export const MISSIONS: readonly Mission[] = [
       '...L...',
       '*.....*',
       '.o...o.',
-      '%..$..%',
+      '%....$%',
       '..MRJ..',
       '~~~~~~~',
     ],
@@ -282,8 +282,8 @@ export const MISSIONS: readonly Mission[] = [
       '~.....~',
       '~..k..~',
       '~%...%~',
-      '~*.l..~',
-      '~$...o~',
+      '~*.l.o~',
+      '~..$..~',
       '~MR.JH~',
     ],
     before: [
@@ -359,7 +359,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
       '*.~~~.*',
       '..~$~..',
       '.%...%.',
-      '...L...',
+      '.....L.',
       '..MRJ..',
     ],
     before: [
@@ -382,7 +382,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
       '..w.w..',
       '.l...l.',
       '^.....^',
-      '..$.o..',
+      '$...o..',
       '.MRJ...',
     ],
     before: [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createFoe, run } from '../src/game/battle';
-import { at, distances, lightOf, reachable, targets, unitById, wardOf } from '../src/game/board';
+import { at, distances, goalLamps, lightOf, reachable, targets, unitById, wardOf } from '../src/game/board';
 import type { Battle, Goal } from '../src/game/state';
 import { UPGRADES } from '../src/game/campaign';
 import { hunted } from '../src/lessons';
@@ -483,4 +483,17 @@ it('The Toll strikes both rings from half health down, also when one of them is 
   };
   expect(now(32)).toHaveLength(1);
   expect(now(16)).toEqual(['crush', 'peal']);
+});
+
+it('a lamp that Rook puts up is one more light, not one more to look after', () => {
+  const b = scene(['l....', '.R...', '.M..l', 's....'], { goal: { kind: 'lamps' } });
+  const rook = find(b, 'rook');
+  let after = run(b, { do: 'attack', id: rook.id, attack: 'worklamp', at: { x: 2, y: 1 } }).battle;
+  expect(goalLamps(after)).toHaveLength(2);
+  expect(after.props.filter(({ kind }) => kind === 'lamp')).toHaveLength(3);
+  // It goes out, the two of the mission burn: that is enough.
+  after = { ...after, props: after.props.map((prop) => ({ ...prop, lit: !prop.own && prop.x === 4 })) };
+  after = { ...after, units: after.units.map((unit) => (unit.kind === 'mara' ? { ...unit, x: 1, y: 0 } : unit)) };
+  const won = run(after, { do: 'kindle', id: find(after, 'mara').id, lamp: goalLamps(after)[0]!.id }).battle;
+  expect(won.result).toBe('won');
 });

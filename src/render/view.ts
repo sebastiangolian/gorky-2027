@@ -1,7 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
-import { attackOf, cellsOf, isLit, lightOf, terrain, wardOf } from '../game/board';
+import { attackOf, cellsOf, goalLamps, isLit, lightOf, terrain, wardOf } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
@@ -191,9 +191,12 @@ export class BattleView {
 
   mark(marks: Marks): void {
     this.arrows.set(marks.pushed ?? []);
+    const { goal, terrain, props } = this.battle;
+    // Where one has to get to: a gate, the chests, or the lamps that are still dark.
+    const wanted = goal.kind === 'gather' ? props.filter(({ kind }) => kind === 'crate') : goal.kind === 'lamps' ? goalLamps(this.battle).filter(({ lit }) => !lit) : [];
     this.overlay.set({
       rise: indexes(this.battle, this.battle.marks),
-      exit: this.battle.goal.kind === 'exit' ? this.battle.terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : this.battle.goal.kind === 'gather' ? indexes(this.battle, this.battle.props.filter(({ kind }) => kind === 'crate')) : [],
+      exit: goal.kind === 'exit' ? terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : indexes(this.battle, wanted),
       ...marks,
     });
   }

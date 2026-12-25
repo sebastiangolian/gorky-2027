@@ -81,6 +81,11 @@ export class Play {
   battle: Battle;
   busy = false;
   private awaits = 0;
+  /** What is special about this mission, until it has been read: a new creature is introduced first. */
+  private tip: string | null = null;
+  private tipping = false;
+  /** How many things have been explained in this turn. */
+  private taught = 0;
   /** A tap made while somebody was still walking. The last one counts, and is carried out when they stand. */
   private later: (() => void) | null = null;
   private selected: number | null = null;
@@ -158,6 +163,7 @@ export class Play {
   begin(met = false): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
+    if (this.battle === this.turns.at(-1)) this.tip = this.options.tips?.[this.battle.turn] ?? null;
     // A tap too many on the talk is not meant for the board.
     this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
@@ -187,10 +193,15 @@ export class Play {
   private teach(): void {
     const coming = this.foresee();
     const scene = { threatened: this.crew().some(({ id }) => coming.has(id)), canRewind: this.rewinds > 0 && this.battle !== this.turns[0] };
-    const next = LESSONS.find((lesson) => !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
+    // The mission itself comes first, and more than two new things in one turn nobody remembers.
+    const next = this.tip !== null && this.options.learned.includes('walk') ? undefined
+      : LESSONS.find((lesson) => (lesson.urgent || this.taught < 2) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
     this.lesson = next?.text ?? null;
     this.meant = next?.who?.(this.battle)?.id ?? null;
-    if (next) this.options.learned.push(next.id);
+    if (next) {
+      this.options.learned.push(next.id);
+      this.taught += 1;
+    }
   }
 
   private async meet(boss: Unit): Promise<void> {
@@ -368,8 +379,9 @@ export class Play {
     } else if (this.read) hint = this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${attackOf(unit, this.attack).text}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` Reaches ${attackOf(unit, this.attack).range} cells.` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
-    else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
+    else if (this.tip !== null) hint = { title: '', text: this.tip };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
+    this.tipping = this.tip !== null && hint?.text === this.tip;
     const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
     const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
     return { battle, harm, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
@@ -384,9 +396,12 @@ export class Play {
   }
 
   private next(unit: Unit): string {
-    if (!unit.acted && lampsBy(this.battle, unit).length > 0) return 'Tap the lamp to light it.';
-    if (!unit.moved && !unit.acted) return this.walkers().some(({ id }) => id === unit.id) ? 'Tap a blue cell to move, or choose an attack.' : 'No way out from here. Choose an attack.';
-    if (!unit.acted) return 'Choose an attack, or tap a creature in reach.';
+    const lamp = !unit.acted && lampsBy(this.battle, unit).length > 0;
+    if (!unit.moved && !unit.acted) {
+      if (!this.walkers().some(({ id }) => id === unit.id)) return `No way out from here. Choose an attack${lamp ? ', or tap the lamp' : ''}.`;
+      return lamp ? 'Tap a blue cell to move, choose an attack, or tap the lamp to light it.' : 'Tap a blue cell to move, or choose an attack.';
+    }
+    if (!unit.acted) return lamp ? 'Choose an attack, or tap the lamp to light it.' : 'Choose an attack, or tap a creature in reach.';
     if (!unit.moved) return this.battle.grim ? 'Can still walk 1 cell.' : 'Can still walk.';
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
     if (waiting.length > 0) return `Done. ${listed(waiting)} can still act.`;
@@ -799,6 +814,7 @@ export class Play {
 
   async send(command: Command): Promise<void> {
     if (this.busy || this.over || !allowed(this.battle, command)) return;
+    if (this.tipping) this.tip = null;
     const before = this.battle;
     const { battle, events } = run(before, command);
     if (command.do === 'move') this.undos.push(before);
@@ -865,6 +881,8 @@ export class Play {
     if (command.do === 'end') {
       this.hud.announce(`Turn ${battle.turn}`, 'ours');
       this.selected = this.crew()[0]?.id ?? null;
+      this.taught = 0;
+      this.tip = this.options.tips?.[battle.turn] ?? this.tip;
       this.introduce();
       if (this.anybodyFalls()) this.options.sound('heart');
     } else if (this.unit?.acted ?? true) {

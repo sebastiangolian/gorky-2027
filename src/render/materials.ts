@@ -159,6 +159,8 @@ export interface SurfaceUniforms {
   uCrust: IUniform<number>;
   /** 0 to 1: fades out. */
   uGone: IUniform<number>;
+  /** 1 in the water: nothing shows below its line. */
+  uSunk: IUniform<number>;
 }
 
 /** The one material of the game: vertex colours, moonlight, lamps and mist. */

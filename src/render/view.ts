@@ -39,6 +39,8 @@ export interface UnitView {
   look: number;
   /** 0 to 1: how far it has fallen. */
   fall: number;
+  /** 0 to 1: how far it has gone under. */
+  sunk: number;
   lit: boolean;
 }
 
@@ -119,6 +121,7 @@ export class BattleView {
       view.at.copy(this.place(unit));
       view.turnGoal = FACING[unit.facing];
       view.fall = 0;
+      view.sunk = 0;
     }
     for (const id of [...this.props.keys()]) if (!battle.props.some((prop) => prop.id === id)) this.removeProp(id);
     for (const prop of battle.props) {
@@ -170,7 +173,7 @@ export class BattleView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
-      crust: 0, calm: 1, look: 0, fall: 0, lit: true,
+      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, lit: true,
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -562,7 +565,7 @@ export class BattleView {
     const { root, skin, height } = view.figure;
     const big = view.unit.size === 2;
     const crew = view.unit.side === 'crew';
-    const seconds = drowned ? 0.55 : big ? 1.5 : crew ? 1.1 : 0.7;
+    const seconds = drowned ? 1 : big ? 1.5 : crew ? 1.1 : 0.7;
     if (!drowned && !crew) {
       const at = this.chest(view);
       this.effects.salt(at, big ? 60 : 12);
@@ -576,8 +579,16 @@ export class BattleView {
       await this.wait(0);
       k = Math.min(1, k + this.lastStep / seconds);
       this.animate(view, this.lastStep);
-      if (drowned) root.position.y = -k * 1.6;
-      else {
+      if (drowned) {
+        // It drops in, comes up once more, and is gone.
+        root.position.y = -0.36 * Math.min(1, k * 6);
+        view.sunk = Math.min(1, 0.35 + 0.65 * k * k + 0.12 * Math.sin(k * 11) * (1 - k));
+        skin.own.uSunk.value = 1;
+        if (k * 7 > bang) {
+          bang += 1;
+          this.effects.bubble(new Vector3(view.at.x + Math.sin(bang * 2.7) * 0.22, -0.3, view.at.z + 0.24));
+        }
+      } else {
         // A big one cracks here and there before it goes to pieces.
         const whole = big ? 0.45 : 0;
         view.fall = Math.max(0, (k - whole) / (1 - whole));
@@ -637,7 +648,7 @@ export class BattleView {
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall });
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall, sunk: view.sunk });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);

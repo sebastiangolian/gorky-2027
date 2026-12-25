@@ -102,7 +102,7 @@ const sheetOf = (name: string, parts: Parts, fine?: number): Sheet => {
 };
 
 const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
-  const own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 } };
+  const own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 }, uSunk: { value: 0 } };
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -125,11 +125,12 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
         gl_Position.z = (stands.z / stands.w - 0.0012) * gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone; varying vec2 vSpot; varying float vTint, vHigh; varying vec3 vAt, vFoot;
+      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone, uSunk; varying vec2 vSpot; varying float vTint, vHigh; varying vec3 vAt, vFoot;
       ${LIGHT}
       void main() {
         vec4 paint = texture2D(uSheet, vSpot);
-        if (paint.a < 0.02) discard;
+        // The line of the water is not quite straight.
+        if (paint.a < 0.02 || (uSunk > 0.5 && vHigh < 0.05 + 0.03 * sin(vAt.x * 14.0 + uTime * 5.0))) discard;
         // One light for the whole drawing, or its lines would drown in shadows.
         vec3 lamps = lampLight(vFoot + vec3(0.0, 0.45, 0.0), vec3(0.0, 0.8, 0.6));
         float bright = max(lamps.r, max(lamps.g, lamps.b));
@@ -226,11 +227,12 @@ export class Puppet extends Hand {
   private view = 1;
   /** 1 right after a turn, then down to 0. */
   private squeeze = 0;
+  private below = 0;
   /** Seen from behind. */
   back = false;
 
   /** Width is half of its shadow, near how far in front of the middle it stands, both in cells. */
-  constructor(name: string, parts: () => Parts, private readonly size: number, width: number, private readonly near = 0.2, fine?: number) {
+  constructor(name: string, parts: () => Parts, private readonly size: number, width: number, private readonly near = 0.2, fine?: number, order = 2) {
     super();
     this.parts = parts();
     this.sheet = sheetOf(name, this.parts, fine);
@@ -240,7 +242,7 @@ export class Puppet extends Hand {
     const mesh = new Mesh(this.geometry, this.skin);
     mesh.frustumCulled = false;
     // Above the marks on the ground, below arrows, blasts and sparks.
-    mesh.renderOrder = 2;
+    mesh.renderOrder = order;
     // The feet are a little nearer than the middle of the cell, so that the head does not cover the cell behind.
     mesh.position.set(0, 0.02, near);
     this.shade.position.set(0, 0.03, near - width * 0.12);
@@ -265,13 +267,19 @@ export class Puppet extends Hand {
     this.view = view;
   }
 
+  /** Sinks below its own feet. The part under water is cut off, see uSunk. */
+  sink(units: number): void {
+    this.below = units;
+    this.shade.visible = units <= 0;
+  }
+
   /** Writes what was put into the picture. Lie is 0 to 1: how far the figure lies on its back. Apart is 0 to 1: how far it has gone to pieces. */
   show(lie = 0, apart = 0): void {
     const count = this.list.length;
     const unit = this.size / UNITS;
     const [fc, fs] = [Math.cos(lie * 1.5), Math.sin(lie * 1.5)];
     // Lying in the middle of its place, not across the next one.
-    const [mx, my] = [lie * 120, lie * 26];
+    const [mx, my] = [lie * 120, lie * 26 - this.below];
     const { side, squeeze } = this;
     const wide = unit * side * (1 - 0.24 * squeeze + 0.3 * squeeze * (1 - squeeze));
     const high = unit * (1 + 0.1 * squeeze - 0.24 * squeeze * (1 - squeeze));

@@ -177,6 +177,7 @@ export const crewFigure = (kind: CrewKind): Figure => {
   return puppet.done(neckOf(kind) + 60, neckOf(kind) + 100 * head + 8, (mood) => {
     puppet.face(mood);
     pose(puppet, kind, puppet.back, mood);
+    puppet.sink((mood.sunk ?? 0) * (neckOf(kind) + 140));
     puppet.show(lying(mood.fall ?? 0));
   });
 };

@@ -503,7 +503,7 @@ export class BattleView {
   /** Where shots leave: the end of whatever points at the target. */
   private muzzle(view: UnitView): Vector3 {
     const { figure, at, turnGoal } = view;
-    const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    const { front } = this.stage;
     const [across, up] = [Math.sin(turnGoal - front), -Math.cos(turnGoal - front)];
     const hand = view.unit.side === 'crew' ? figure.hand() * 0.16 : 0;
     return new Vector3(across * 0.36 + hand, figure.height * (0.6 + 0.34 * up), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
@@ -697,7 +697,7 @@ export class BattleView {
     view.calm = view.walk > 0 || view.action !== 'idle' ? 0 : view.calm + dt;
     // Between orders people turn to the player, or one would see nothing but backs: they always walk away from the camera.
     const rests = unit.side === 'crew' && view.calm > 0.3;
-    const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    const { front } = this.stage;
     const goal = rests ? front + Math.sin(view.turnGoal - front) * 0.5 : view.turnGoal;
     view.look += ((rests ? 1 : 0) - view.look) * Math.min(1, dt * 8);
     let turn = (goal - view.turn) % (Math.PI * 2);
@@ -736,7 +736,7 @@ export class BattleView {
     }
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
-    const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    const { front } = this.stage;
     this.shift?.update(this.still ? 1 : time, front);
     for (const { root, update } of this.props.values()) {
       root.rotation.y = front;

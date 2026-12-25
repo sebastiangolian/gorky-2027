@@ -13,6 +13,26 @@ export interface Free {
   bottom: number;
 }
 
+/** The part of the world that has to be seen: some rows of a board, counted from the far end. */
+export interface Frame {
+  w: number;
+  h: number;
+  rows: number;
+}
+
+/** Where the camera is: over which point, how far away, turned how far (1 = the board lies on its side), and how the picture is shifted. */
+interface Shot {
+  x: number;
+  z: number;
+  distance: number;
+  angle: number;
+  left: number;
+  top: number;
+}
+
+/** How long the camera takes to a new place, in seconds. */
+const TRAVEL = 1.1;
+
 /** How steeply the camera looks down. */
 export const PITCH = 1.02;
 
@@ -24,13 +44,15 @@ export class Stage {
   private readonly sky = new HemisphereLight();
   private readonly aim = new Vector3();
   private moonlight = 1.25;
-  private distance = 20;
+  private shot: Shot = { x: 3, z: 4, distance: 20, angle: 0, left: 0, top: 0 };
+  /** The camera is on its way from one place to another. */
+  private way: { from: Shot; to: Shot; since: number } | null = null;
   private readonly focus = new Vector3();
   private zoom = 0;
   private zoomGoal = 0;
-  private board = { w: 7, h: 9 };
+  private board: Frame = { w: 7, h: 9, rows: 9 };
   size = { w: 1, h: 1 };
-  /** On a wide screen the board lies on its side. */
+  /** Where there is more room across, the board lies on its side. */
   sideways = false;
   shake = 0;
 
@@ -69,7 +91,11 @@ export class Stage {
     if (this.size.w > 1) this.renderer.setSize(this.size.w, this.size.h, false);
   }
 
-  fit(w: number, h: number, board: { w: number; h: number }, free: Free): void {
+  /**
+   * Shows as much of the board as is needed, as large as possible. With `travel` the camera goes there, instead of being there at once.
+   * With `known` this battle has already been seen on this screen.
+   */
+  fit(w: number, h: number, board: Frame, free: Free, { travel = false, known = false } = {}): void {
     this.size = { w, h };
     this.board = board;
     this.renderer.setSize(w, h, false);
@@ -84,43 +110,44 @@ export class Stage {
     this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
 
-    this.sideways = true;
-    const lying = this.closest(free);
-    this.sideways = false;
-    const upright = this.closest(free);
+    const lying = this.closest(free, 1);
+    const upright = this.closest(free, 0);
     // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells.
-    this.sideways = lying < upright * 0.87;
-    this.distance = this.sideways ? lying : upright;
+    // In the middle of a battle it turns only if that helps a lot.
+    this.sideways = known && board.rows < board.h ? (this.sideways ? lying * 0.75 <= upright : lying < upright * 0.75) : lying < upright * 0.87;
+    const { distance, angle } = this.sideways ? { distance: lying, angle: 1 } : { distance: upright, angle: 0 };
     // About a thirtieth of a cell, so that small boards are not drowned in ink.
-    const cell = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.distance);
+    const cell = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * distance);
     const line = Math.min(2.6, Math.max(1.1, cell * 0.036));
     shared.uInk.value.set((line * 2) / w, (line * 2) / h);
-    const box = this.extent();
+    const box = this.extent(distance, angle);
     // Shift the picture so that the board is in the middle of the free part.
-    this.camera.setViewOffset(w, h, (box.left + box.right) / 2 - (free.left + free.right) / 2, (box.top + box.bottom) / 2 - (free.top + free.bottom) / 2, w, h);
-    this.camera.updateProjectionMatrix();
+    const to = { x: cx, z: (board.rows - 1) / 2, distance, angle, left: (box.left + box.right) / 2 - (free.left + free.right) / 2, top: (box.top + box.bottom) / 2 - (free.top + free.bottom) / 2 };
+    const goes = travel || (known && this.way !== null);
+    this.way = goes ? { from: this.shot, to, since: 0 } : null;
+    if (!goes) this.shot = to;
+    this.place(this.shot, 0, 0);
   }
 
-  /** How near the camera can come with the whole board, heads in the last row included, in the free part. */
-  private closest(free: Free): number {
+  /** How near the camera can come with all of the rows, heads in the last one included, in the free part. */
+  private closest(free: Free, angle: number): number {
     let near = 6;
     let far = 70;
     for (let i = 0; i < 20; i++) {
-      this.distance = (near + far) / 2;
-      const { width, height } = this.extent();
-      if (width > free.right - free.left || height > free.bottom - free.top) near = this.distance;
-      else far = this.distance;
+      const distance = (near + far) / 2;
+      const { width, height } = this.extent(distance, angle);
+      if (width > free.right - free.left || height > free.bottom - free.top) near = distance;
+      else far = distance;
     }
     return far;
   }
 
-  private extent(): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
-    this.place(this.distance, 0, 0);
-    this.camera.updateMatrixWorld();
-    const { w, h } = this.board;
+  private extent(distance: number, angle: number): { left: number; right: number; top: number; bottom: number; width: number; height: number } {
+    const { w, rows } = this.board;
+    this.stand({ x: (w - 1) / 2, z: (rows - 1) / 2, distance, angle }, 0, 0);
     const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
     for (const x of [-0.5, w - 0.5]) {
-      for (const z of [-0.5, h - 0.5]) {
+      for (const z of [-0.5, rows - 0.5]) {
         // Room for whoever stands in the last row, and for the numbers over them.
         for (const y of [0, 1.2]) {
           const p = new Vector3(x, y, z).project(this.camera);
@@ -136,16 +163,28 @@ export class Stage {
     return { ...box, width: box.right - box.left, height: box.bottom - box.top };
   }
 
-  private place(distance: number, dx: number, dy: number): void {
-    this.aim.set((this.board.w - 1) / 2, 0, (this.board.h - 1) / 2);
+  /** The camera stands somewhere and looks at the board. */
+  private stand({ x, z, distance, angle }: Omit<Shot, 'left' | 'top'>, dx: number, dy: number): void {
+    this.aim.set(x, 0, z);
     this.aim.lerp(this.focus, this.zoom * 0.1);
     const flat = Math.cos(PITCH) * distance;
-    const x = this.sideways ? -flat : 0;
-    const z = this.sideways ? 0 : flat;
-    this.camera.position.set(this.aim.x + x + dx, Math.sin(PITCH) * distance + dy, this.aim.z + z);
+    const turn = (angle * Math.PI) / 2;
+    this.camera.position.set(this.aim.x - Math.sin(turn) * flat + dx, Math.sin(PITCH) * distance + dy, this.aim.z + Math.cos(turn) * flat);
     this.camera.lookAt(this.aim.x + dx, dy, this.aim.z);
     // Places on the screen are asked for also while nothing is drawn.
     this.camera.updateMatrixWorld();
+  }
+
+  private place(shot: Shot, dx: number, dy: number): void {
+    const { w, h } = this.size;
+    this.camera.setViewOffset(w, h, shot.left, shot.top, w, h);
+    this.camera.updateProjectionMatrix();
+    this.stand({ ...shot, distance: shot.distance * (1 - this.zoom * 0.07) }, dx, dy);
+  }
+
+  /** How far figures turn around their feet to face the camera. */
+  get front(): number {
+    return (-this.shot.angle * Math.PI) / 2;
   }
 
   /** 0 to 1: how much a distant flash adds to the moonlight. */
@@ -165,7 +204,16 @@ export class Stage {
     this.zoom += (this.zoomGoal - this.zoom) * Math.min(1, dt * (this.zoomGoal ? 5 : 11));
     const time = shared.uTime.value;
     const shake = this.shake;
-    this.place(this.distance * (1 - this.zoom * 0.07), Math.sin(time * 71) * shake * 0.5, Math.cos(time * 59) * shake * 0.5);
+    if (this.way) {
+      const { from, to } = this.way;
+      this.way.since += dt / TRAVEL;
+      const k = Math.min(1, this.way.since);
+      const share = k * k * (3 - 2 * k);
+      const between = (key: keyof Shot): number => from[key] + (to[key] - from[key]) * share;
+      this.shot = { x: between('x'), z: between('z'), distance: between('distance'), angle: between('angle'), left: between('left'), top: between('top') };
+      if (k >= 1) this.way = null;
+    }
+    this.place(this.shot, Math.sin(time * 71) * shake * 0.5, Math.cos(time * 59) * shake * 0.5);
     if (seen) this.renderer.render(this.scene, this.camera);
   }
 
@@ -176,7 +224,7 @@ export class Stage {
 
   /** The place on the screen above the feet of a figure. Figures are drawings that face the camera, so it is straight above. */
   over(at: Vector3, high: number, near: number): { x: number; y: number } {
-    const p = new Vector3(at.x - (this.sideways ? near : 0), at.y, at.z + (this.sideways ? 0 : near)).applyMatrix4(this.camera.matrixWorldInverse);
+    const p = new Vector3(at.x + Math.sin(this.front) * near, at.y, at.z + Math.cos(this.front) * near).applyMatrix4(this.camera.matrixWorldInverse);
     p.y += high * Math.cos(PITCH);
     p.applyMatrix4(this.camera.projectionMatrix);
     return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (-p.y * 0.5 + 0.5) * this.size.h };

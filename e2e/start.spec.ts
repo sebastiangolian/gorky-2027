@@ -911,6 +911,44 @@ test('a balloon after one\'s own order waits for the salvage, and hides nobody w
   expect(box!.left > foe.x || box!.right < foe.x || box!.top > foe.y || box!.bottom < foe.y - 40).toBe(true);
 });
 
+test('when the sea has taken most of a watch, the camera comes nearer, and goes back with the turn', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck'] }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const seen = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const cell = () => { const [a, b] = [play.screen({ x: 2, y: 2 }), play.screen({ x: 3, y: 2 })]; return Math.hypot(b.x - a.x, b.y - a.y); };
+    // Every cell that is still dry can be seen, and a tap on it finds it.
+    const found = (rows: number) => battle.terrain.every((_, i) => {
+      const [x, y] = [i % battle.w, Math.floor(i / battle.w)];
+      const at = play.screen({ x, y });
+      const back = play.stage.pick(at.x, at.y);
+      return y >= rows || (at.x > 0 && at.x < innerWidth && at.y > 60 && at.y < innerHeight && back?.x === x && back.y === y);
+    });
+    const standing = battle.units.map((unit, i) => ({ ...unit, x: i % battle.w, y: Math.floor(i / battle.w), intents: [] }));
+    const before = cell();
+    play.battle = { ...battle, units: standing, terrain: battle.terrain.map((_, i) => (i >= 4 * battle.w ? 'water' as const : 'floor' as const)) };
+    play.view.show(play.battle);
+    play.refresh();
+    const first = cell();
+    await new Promise((done) => setTimeout(done, 2500));
+    const near = { cell: cell(), found: found(4) };
+    play.battle = battle;
+    play.view.show(battle);
+    play.refresh();
+    await new Promise((done) => setTimeout(done, 2500));
+    return { before, first, near, after: cell(), found: found(battle.h) };
+  });
+  // It travels, and does not jump.
+  expect(Math.abs(seen.first - seen.before)).toBeLessThan(seen.before * 0.1);
+  expect(seen.near.cell).toBeGreaterThan(seen.before * 1.35);
+  expect(seen.near.found).toBe(true);
+  expect(seen.after).toBeCloseTo(seen.before, 0);
+  expect(seen.found).toBe(true);
+});
+
 test('what is said in the creatures\' turn is gone when the new numbers have to be read', async ({ page }) => {
   await open(page, veteran({ met: ['shuck', 'hullback'] }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDaily, dayOf, keepDaily, streakOn } from '../src/game/daily';
 import { createBattle } from '../src/game/setup';
+import { boast } from '../src/share';
 import { readDaily } from '../src/store';
 
 describe('the watch of the day', () => {
@@ -41,5 +42,13 @@ describe('the watch of the day', () => {
     const good = { day: '2027-01-01', best: 9, streak: 2, record: 9 };
     expect(readDaily(good)).toEqual(good);
     for (const bad of [null, [], 'x', { ...good, day: 'today' }, { ...good, best: -1 }, { ...good, streak: null }]) expect(readDaily(bad)).toBeNull();
+  });
+});
+
+describe('what is told to a friend', () => {
+  it('says how long it was, of the watch of the day and of any other', () => {
+    expect(boast('2026-12-26', 11, 3)).toBe('Saltlight, the watch of 26 December: I held for 11 turns, 3 nights in a row. Can you hold longer?');
+    expect(boast('2026-12-26', 1, 1)).toContain('I held for 1 turn. Can');
+    expect(boast(null, 23)).toBe('Saltlight: I held a night watch for 23 turns before the sea had the place. Can you hold longer?');
   });
 });

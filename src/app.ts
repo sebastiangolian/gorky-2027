@@ -4,7 +4,7 @@ import { Sound } from './audio/sound';
 import { changeLevel, crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
-import { wardOf } from './game/board';
+import { attackOf, wardOf } from './game/board';
 import { CREW_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
 import { createBattle } from './game/setup';
@@ -308,7 +308,7 @@ export class App {
         this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
-        }, { theme });
+        }, { theme, tonight: true });
       },
     });
   }
@@ -439,7 +439,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() }, { theme });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches(), share: () => share(null, after.turn - 1) }, { theme, tonight: false });
       },
     });
   }
@@ -478,7 +478,7 @@ export class App {
         return fresh;
       },
       said: this.said, met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
-      onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map(({ kind, hp, maxHp: most }) => ({ kind: kind as CrewKind, hp, most })), { take: (gift) => {
+      onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map((unit) => ({ kind: unit.kind as CrewKind, hp: unit.hp, most: unit.maxHp, uses: unit.attacks.flatMap((attack) => { const most = attackOf(unit, attack).charges; return most === undefined ? [] : [{ attack, left: unit.charges[attack] ?? 0, most }]; }) })), { take: (gift) => {
         this.screens.close();
         this.audio.play('buy');
         take(gift);

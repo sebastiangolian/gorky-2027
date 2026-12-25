@@ -93,6 +93,26 @@ const CREATURES: Record<FoeKind, Creature> = {
       legs(pen, [-52, -22], 32, mood);
     },
   },
+  gaff: {
+    height: 262, wide: 0.28, dives: true, pose: (pen, { time, walk, stride, action, k, tense, hurt }) => {
+      // It draws its head back like a bow, and lets go.
+      const draw = action === 'shoot' ? (k < 0.34 ? k / 0.34 : Math.exp(-(k - 0.34) * 9)) : tense * 0.35;
+      const loose = action === 'shoot' && k > 0.34 ? Math.exp(-(k - 0.34) * 6) : 0;
+      const swing = sin(stride * 6) * walk;
+      const up = sin(time * 1.6) * 2 + abs(cos(stride * 6)) * 6 * walk;
+      pen.base(-20 - hurt * 22 + loose * 14, 0, hurt * 0.24, 0.8);
+      pen.put('leg', 16, 116, -swing * 0.5, FAR);
+      pen.put('leg', -8, 114, swing * 0.5);
+      const tilt = 0.06 + draw * 0.12 - loose * 0.24 + sin(time * 1.1) * 0.02;
+      pen.put('body', 0, 140 + up, tilt);
+      const bow = draw * 0.42 - loose * 0.75 - walk * 0.1 + sin(time * 1.3) * 0.04;
+      const [x, y] = [42, 160 + up];
+      pen.put('neck', x, y, bow);
+      const [nx, ny] = [28, 100];
+      // The look goes from one side to the other, until there is somebody to look at.
+      pen.put('head', x + nx * cos(bow) - ny * sin(bow), y + nx * sin(bow) + ny * cos(bow), bow * 0.3 - draw * 0.12 + (tense > 0 ? 0 : sin(time * 0.8) * 0.1));
+    },
+  },
   burr: {
     height: 158, wide: 0.28, pose: (pen, { time, walk, stride, action, k, tense, hurt }) => {
       const swell = action === 'burst' ? k * 0.8 : tense * (0.07 + 0.05 * sin(time * 9)) + sin(time * 2.6) * 0.02;

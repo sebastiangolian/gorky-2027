@@ -2,7 +2,7 @@ import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
-import { about, blasts, LESSONS, reasons, redCells } from './lessons';
+import { about, blasts, LESSONS, hunted, reasons, redCells } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -204,7 +204,11 @@ export class Play {
       if (row !== null && floodIn(battle) <= 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
-      else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
+      else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) {
+        const cells = reachable(battle, unit).filter(({ path: way }) => way.length > 0);
+        marks.walk = cells.map((cell) => at(battle, cell));
+        marks.hunted = hunted(battle, unit, cells).map((cell) => at(battle, cell));
+      }
       if (!this.pending || this.pending.do === 'end') {
         this.forecast = coming;
         // Where people would be thrown or dragged.

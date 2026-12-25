@@ -55,7 +55,7 @@ const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel
 
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
-  harpoon: 'shoot', rivet: 'shoot', arc: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
+  harpoon: 'shoot', rivet: 'shoot', arc: 'shoot', spit: 'shoot', quill: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
   flare: 'throw', oil: 'throw', weight: 'throw', rope: 'shoot', patch: 'raise', worklamp: 'raise', keg: 'raise', burst: 'burst',
 };
 
@@ -442,6 +442,9 @@ export class BattleView {
         // Of two attacks the one that goes in a direction says where it looks.
         const aim = event.intents.map((intent) => intent.aim).find((one) => 'dir' in one);
         if (view && aim && 'dir' in aim) view.turnGoal = FACING[aim.dir];
+        const prey = event.intents.map((intent) => intent.aim).find((one) => 'who' in one);
+        const seen = prey && 'who' in prey ? this.units.get(prey.who) : undefined;
+        if (view && seen) view.turnGoal = Math.atan2(seen.at.x - view.at.x, seen.at.z - view.at.z);
         break;
       }
       case 'light':
@@ -476,6 +479,7 @@ export class BattleView {
     const last = event.cells.at(-1);
     if ('dir' in event.aim && attack.shape !== 'around' && attack.shape !== 'ring') view.turnGoal = FACING[event.aim.dir];
     else if ('dx' in event.aim && (event.aim.dx || event.aim.dy)) view.turnGoal = Math.atan2(event.aim.dx, event.aim.dy);
+    else if ('who' in event.aim && last) view.turnGoal = Math.atan2(last.x - view.at.x, last.y - view.at.z);
     const action = MOTION[event.attack] ?? 'strike';
     const length = view.unit.size === 2 ? 0.75 : 0.5;
     this.stage.look(last ?? { x: view.at.x, y: view.at.z });
@@ -498,6 +502,9 @@ export class BattleView {
     } else if (event.attack === 'sling') {
       await this.fly('stone', start, end, { size: 0.42, high: 0.5, seconds: 0.22, spin: 9 });
       effects.spray({ at: end, color: 0xb8b2a0, count: 8, size: 0.08 });
+    } else if (event.attack === 'quill') {
+      await this.fly('quill', start, end, { size: 0.8, high: 0.25, seconds: 0.18 });
+      effects.spray({ at: end, color: 0xe8f1ef, count: 9, size: 0.09 });
     } else if (event.attack === 'spit') {
       await this.fly('brine', start, end, { size: 0.7, high: 0.1, seconds: 0.24 });
       effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });

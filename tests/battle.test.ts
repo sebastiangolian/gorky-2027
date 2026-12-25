@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFoe, run } from '../src/game/battle';
 import { at, distances, lightOf, reachable, targets, unitById, wardOf } from '../src/game/board';
 import type { Battle } from '../src/game/state';
+import { hunted } from '../src/lessons';
 import { attack, declare, find, has, play, scene } from './helpers';
 
 const END = { do: 'end' } as const;
@@ -306,5 +307,45 @@ describe('something to guard', () => {
     });
     expect(aimed.filter((x) => x < 3)).toHaveLength(4);
     expect(aimed.filter((x) => x > 3)).toHaveLength(2);
+  });
+});
+
+describe('a Gaff', () => {
+  /** What is hit when it goes after Mara. */
+  const hit = (map: string[]): Battle => {
+    const b = scene(map);
+    declare(b, 'gaff', 'quill', { who: find(b, 'mara').id });
+    return play(b, END);
+  };
+  const lost = (b: Battle): number => find(b, 'mara').maxHp - find(b, 'mara').hp;
+
+  it('hits the person it picked in any direction, up to five cells away', () => {
+    expect(lost(hit(['g....', '.....', '..M..', '#####']))).toBe(2);
+    expect(lost(hit(['g......', '......M', '#######']))).toBe(0);
+  });
+
+  it('follows them when they walk', () => {
+    const b = scene(['g......', '.......', 'M......', '#######']);
+    const { id } = find(b, 'mara');
+    declare(b, 'gaff', 'quill', { who: id });
+    expect(lost(play(play(b, { do: 'move', id, to: { x: 2, y: 2 } }), END))).toBe(2);
+    const cells = reachable(b, find(b, 'mara')).filter(({ path }) => path.length > 0);
+    const still = hunted(b, find(b, 'mara'), cells);
+    expect(still).toContainEqual(expect.objectContaining({ x: 2, y: 2 }));
+    expect(cells.every((cell) => still.includes(cell) === (cell.x + cell.y <= 5))).toBe(true);
+  });
+
+  it('is stopped by whatever stands in between, and hurts it if it can be hurt', () => {
+    expect(lost(hit(['g.#.M', '.....']))).toBe(0);
+    expect(lost(hit(['g.L.M', '.....']))).toBe(0);
+    const b = hit(['g.d.M', '.....']);
+    expect(lost(b)).toBe(0);
+    expect(find(b, 'drudge').hp).toBeLessThan(find(b, 'drudge').maxHp);
+  });
+
+  it('gives up when the person is gone', () => {
+    const b = scene(['g...M', '.....']);
+    declare(b, 'gaff', 'quill', { who: 999 });
+    expect(lost(play(b, END))).toBe(0);
   });
 });

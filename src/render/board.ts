@@ -198,6 +198,8 @@ export interface Marks {
   reach?: Iterable<number>;
   /** Gets light from what is being aimed. */
   lit?: Iterable<number>;
+  /** Whoever walks there is still hit by a creature that goes after them. */
+  hunted?: Iterable<number>;
   /** The cell chosen with the keyboard. */
   cursor?: Iterable<number>;
   /** Drawn as arrows, not on cells. */
@@ -211,7 +213,7 @@ export interface Pushed {
   crash: boolean;
 }
 
-const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit'] as const;
+const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted'] as const;
 
 export class Overlay {
   readonly mesh: Mesh;
@@ -243,6 +245,8 @@ export class Overlay {
           if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.36 + (0.3 + 0.2 * beat) * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
           if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, 0.24)); }
           if (has(bits, 1.0)) c = mix(c, vec4(0.22, 0.68, 1.0, 1.0), max(inside * 0.26, frame * 0.85));
+          // The blue frame of a place to walk to, with a red cross: no shelter there.
+          if (has(bits, 2048.0)) c = mix(c, vec4(1.0, 0.36, 0.26, 1.0), inside * step(edge, 0.2) * step(abs(q.x - q.y), 0.055) * 0.95);
           if (has(bits, 256.0)) c = mix(c, vec4(0.95, 0.92, 0.78, 1.0), inside * step(edge, 0.3) * step(0.25, edge) * step(0.12, min(q.x, q.y)) * 0.9);
           if (has(bits, 128.0)) c = mix(c, vec4(1.0, 0.5, 0.36, 1.0), inside * 0.3 * step(edge, 0.12 + 0.05 * beat));
           if (has(bits, 8.0)) {

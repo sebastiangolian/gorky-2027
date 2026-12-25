@@ -32,7 +32,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'wrecks', name: "The Ships' Graveyard", theme: 'ebb', goalText: 'Clear the wrecks', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [70, 69],
-    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['brood'], 3: ['angler'], 4: ['shuck', 'burr'] },
+    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['brood'], 3: ['gaff'], 4: ['shuck', 'burr'] },
     map: [
       '#..*..#',
       '.r.%.r.',
@@ -83,7 +83,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'legs', name: 'The Landing Stage', theme: 'stage', goalText: 'Stop the three Tenders', crew: ['mara', 'rook', 'juno', 'edda'], spot: [66, 42],
-    goal: { kind: 'hunt', foe: 'tender' }, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['wheeze'], 4: ['drudge'], 6: ['shuck', 'shuck'] },
+    goal: { kind: 'hunt', foe: 'tender' }, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['gaff'], 4: ['drudge'], 6: ['shuck', 'shuck'] },
     map: [
       '#..t..#',
       '.t%.%t.',
@@ -133,7 +133,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },
-    goal: { kind: 'hunt', foe: 'auger' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'wheeze'], 5: ['drudge', 'shuck'], 7: ['shuck', 'burr'] },
+    goal: { kind: 'hunt', foe: 'auger' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'wheeze'], 5: ['drudge', 'gaff'], 7: ['shuck', 'burr'] },
     map: [
       '#.....#',
       '*.A...*',

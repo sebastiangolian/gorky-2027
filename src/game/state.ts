@@ -5,7 +5,7 @@ import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'exit';
 
 /** Where an attack goes, seen from the attacker, so a pushed creature takes its attack along. */
-export type Aim = { dir: Dir } | { dx: number; dy: number };
+export type Aim = { dir: Dir } | { dx: number; dy: number } | { who: number };
 
 export interface Intent {
   attack: AttackId;

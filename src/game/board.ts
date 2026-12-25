@@ -1,4 +1,4 @@
-import { between, DIRS, same, spread, step, type Cell, type Dir } from '../core/grid';
+import { between, DIRS, same, spread, step, walk, type Cell, type Dir } from '../core/grid';
 import { ATTACKS, type Attack, type AttackId } from './attacks';
 import { FOES, type FoeKind, type WardKind } from './kinds';
 import type { Aim, Battle, Prop, Terrain, Unit } from './state';
@@ -176,6 +176,17 @@ export const covered = (b: Battle, unit: Unit, attack: Attack, aim: Aim): Hit[] 
     }
     return hits;
   }
+  if ('who' in aim) {
+    const prey = unitById(b, aim.who);
+    if (attack.shape !== 'hunt' || !prey || walk(unit, prey) > attack.range) return hits;
+    const dir = away(unit, prey);
+    for (const cell of [...between(unit, prey), prey]) {
+      if (terrain(b, cell) === 'wall') break;
+      add({ x: cell.x, y: cell.y }, dir);
+      if (stops(b, cell)) break;
+    }
+    return hits;
+  }
   const { dir } = aim;
   const row = front(unit, dir).map((cell) => step(cell, dir));
   if (attack.shape === 'touch' || attack.shape === 'sweep') row.forEach((cell) => add(cell, dir));
@@ -212,9 +223,9 @@ export const covered = (b: Battle, unit: Unit, attack: Attack, aim: Aim): Hit[] 
 
 /** The cells where the attack really lands: a shot flies over empty cells and hits only the last one, a big creature that runs hits the last row. */
 export const struck = (attack: Attack, hits: Hit[]): Hit[] => {
-  if (attack.shape !== 'line' && attack.shape !== 'charge') return hits;
+  if (attack.shape !== 'line' && attack.shape !== 'charge' && attack.shape !== 'hunt') return hits;
   const last = hits.at(-1);
-  if (attack.shape === 'line' || !last) return hits.slice(-1);
+  if (attack.shape !== 'charge' || !last) return hits.slice(-1);
   return hits.filter((hit) => (last.dir % 2 === 0 ? hit.y === last.y : hit.x === last.x));
 };
 

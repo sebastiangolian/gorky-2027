@@ -1,7 +1,7 @@
 import type { AttackId } from './attacks';
 
 export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda' | 'tam';
-export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender' | 'auger';
+export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender' | 'auger' | 'gaff';
 export type Kind = CrewKind | FoeKind;
 
 export interface CrewInfo {
@@ -62,6 +62,7 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   drudge: { name: 'Drudge', text: 'Slow. Its slam covers three cells, so step out of the way.', hp: 5, move: 2, attacks: ['slam'] },
   wickeater: { name: 'Wick-eater', text: 'Flies over water and puts out lamps.', hp: 2, move: 4, attacks: ['snuff'], flies: true, hatesLight: true },
   angler: { name: 'Angler', text: 'Drags people towards it, and into whatever is on the way.', hp: 4, move: 2, attacks: ['lure'] },
+  gaff: { name: 'Gaff', text: 'Picks one person and hits them wherever they go, up to 5 cells away. Get behind a wall, a lamp, a barrel or another creature.', hp: 3, move: 2, attacks: ['quill'] },
   burr: { name: 'Burr', text: 'Blows up when it dies. Kill it from afar, among its own.', hp: 2, move: 3, attacks: ['burst'], bursts: true },
   hullback: { name: 'Hullback', text: 'Rams in a straight line. Too heavy to push.', hp: 7, move: 2, attacks: ['ram', 'pinch'], heavy: true },
   bloom: { name: 'Bloom', text: 'Does not move. Calls a Shuck every third turn.', hp: 5, move: 0, attacks: [], heavy: true, calls: { every: 3, kind: 'shuck', most: 4 } },

@@ -201,7 +201,7 @@ export const MISSIONS: readonly Mission[] = [
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['drudge'], 4: ['wheeze', 'burr'] },
     map: [
       '#..a..#',
-      '.*...s.',
+      '.*...g.',
       '..#.#..',
       's.LH..*',
       '..#.#..',
@@ -226,7 +226,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'choir', name: 'The Choir', theme: 'chapel', goalText: 'Silence the three voices', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [18, 34],
-    goal: { kind: 'hunt', foe: 'choir' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 3: ['angler'], 4: ['wickeater', 'burr'], 5: ['drudge'], 6: ['shuck', 'wheeze'] },
+    goal: { kind: 'hunt', foe: 'choir' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 3: ['angler'], 4: ['wickeater', 'burr'], 5: ['drudge'], 6: ['shuck', 'gaff'] },
     map: [
       '#..C..#',
       '.*...*.',
@@ -273,7 +273,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
-    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr'], 3: ['drudge', 'shuck'], 4: ['hullback', 'wheeze'] },
+    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
     map: [
       '~~.*.~~',
       '~h...h~',
@@ -296,7 +296,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'lamp', name: 'The Great Lamp', theme: 'tower', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
-    goal: { kind: 'hunt', foe: 'undertow' }, waves: { 3: ['wheeze'], 5: ['shuck'], 7: ['wickeater'], 9: ['drudge'], 11: ['angler'] },
+    goal: { kind: 'hunt', foe: 'undertow' }, waves: { 3: ['wheeze'], 5: ['shuck'], 7: ['wickeater'], 9: ['drudge'], 11: ['gaff'] },
     map: [
       '~~~~~~~',
       '~~U..~~',

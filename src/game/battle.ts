@@ -1,4 +1,4 @@
-import { DIRS, opposite, same, spread, step, type Cell, type Dir } from '../core/grid';
+import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf, type Hit } from './board';
@@ -202,6 +202,7 @@ class Turn {
     const hits: Hit[] = struck(attack, cells);
     if ('dir' in aim && attack.shape !== 'around' && attack.shape !== 'ring') unit.facing = aim.dir;
     else if ('dx' in aim && (aim.dx || aim.dy)) unit.facing = Math.abs(aim.dx) > Math.abs(aim.dy) ? (aim.dx > 0 ? 1 : 3) : aim.dy > 0 ? 2 : 0;
+    else if ('who' in aim && hits[0]) unit.facing = hits[0].dir;
     this.say({ t: 'attack', id: unit.id, attack: id, cells: cells.map(({ x, y }) => ({ x, y })), hits: hits.map(({ x, y }) => ({ x, y })), aim });
 
     if (attack.shape === 'charge' && 'dir' in aim) {
@@ -335,6 +336,9 @@ class Turn {
       foe.intents = intents;
       const way = intents.map(({ aim }) => aim).find((aim) => 'dir' in aim);
       if (way && 'dir' in way) foe.facing = way.dir;
+      const prey = intents.map(({ aim }) => aim).find((aim) => 'who' in aim);
+      const seen = prey && 'who' in prey ? unitById(b, prey.who) : undefined;
+      if (seen) foe.facing = towards(foe, seen);
       this.say({ t: 'intents', id: foe.id, intents });
     }
     this.call();

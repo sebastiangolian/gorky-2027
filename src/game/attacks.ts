@@ -14,6 +14,8 @@ export type Shape =
   | 'around'
   /** Everything at one exact distance. */
   | 'ring'
+  /** Goes after one person wherever they are, in any direction, until something is in the way. */
+  | 'hunt'
   /** Runs in a straight line until something is in the way, and hits it. */
   | 'charge';
 
@@ -84,6 +86,7 @@ const attacks = {
   snuff: { name: 'Snuff', text: 'Puts out a lamp, or stings.', shape: 'touch', range: 1, damage: 1, snuff: true },
   blot: { name: 'Blot', text: 'Hits the next cell. Puts out a lamp.', shape: 'touch', range: 1, damage: 2, snuff: true },
   lure: { name: 'Lure', text: 'Drags the first target in a line.', shape: 'line', range: 4, damage: 1, pull: true },
+  quill: { name: 'Quill', text: 'Goes after one person, in any direction, until something is in the way.', shape: 'hunt', range: 5, damage: 2 },
   burst: { name: 'Burst', text: 'Blows itself up over every cell around it.', shape: 'around', range: 1, damage: 2, last: true },
   ram: { name: 'Ram', text: 'Runs in a straight line and pushes what it hits.', shape: 'charge', range: 6, damage: 3, push: 2 },
   // The Toll

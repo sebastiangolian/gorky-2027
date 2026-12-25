@@ -9,7 +9,7 @@ import type { CrewKind, FoeKind } from './kinds';
 
 const COST: readonly (readonly [FoeKind, number, number])[] = [
   // Creature, what it costs, and the first turn it may come.
-  ['shuck', 1, 1], ['wheeze', 1.5, 2], ['burr', 1.5, 3], ['wickeater', 1.5, 3], ['drudge', 2.5, 4], ['brood', 3, 6], ['angler', 2.5, 6], ['tender', 2, 7], ['murk', 2.5, 7], ['hullback', 4, 8],
+  ['shuck', 1, 1], ['wheeze', 1.5, 2], ['burr', 1.5, 3], ['wickeater', 1.5, 3], ['drudge', 2.5, 4], ['brood', 3, 6], ['gaff', 2.5, 5], ['angler', 2.5, 6], ['tender', 2, 7], ['murk', 2.5, 7], ['hullback', 4, 8],
 ];
 
 /** After this turn the sea starts to take the board, a row every few turns, so that no watch goes on for ever. */

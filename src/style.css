@@ -132,6 +132,8 @@ svg { width: 24px; height: 24px; flex: none; }
   .panel { left: auto; top: 0; width: 330px; justify-content: flex-end; background: linear-gradient(to left, rgb(5 14 19 / 94%) 85%, transparent); padding-left: 18px; }
   .hint { flex: 1; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; }
   .hint p { flex: 1 0 60%; }
+  /* Beside the board, not on it. */
+  .toast { left: auto; width: 316px; right: calc(6px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }
 }
 @media (min-width: 700px) and (min-height: 621px) {
   .panel { left: 50%; right: auto; width: 620px; transform: translateX(-50%); }

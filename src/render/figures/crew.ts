@@ -25,7 +25,7 @@ const WOOD = 0x7a5232;
 
 const LINE = 0x15131a;
 
-/** Pictures for a conversation: the eyes shut for a moment, the mouth open in the middle of a word. */
+/** The eyes shut for a moment, or the mouth open in the middle of a word or a blow. */
 export type Expression = 'still' | 'blink' | 'talk';
 
 interface Face {
@@ -162,9 +162,10 @@ const LOOKS: Record<CrewKind, Look> = {
   },
 };
 
-export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Figure => {
+/** With an expression the face keeps it, for pictures. Without one it follows what the person does. */
+export const crewFigure = (kind: CrewKind, expression?: Expression): Figure => {
   const look = LOOKS[kind];
-  const rig = new Rig(expression === 'still' ? kind : `${kind}-${expression}`);
+  const rig = new Rig(kind);
   const { wide } = look;
   const hips = rig.part((s) => s.box(look.coatDark, 0.25 * wide, 0.1, 0.18), [0, 0.36, 0]);
   const leg = (side: number): Group =>
@@ -185,7 +186,12 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
     // The lantern on the belt.
     s.tube(BRASS, 0.035, 0.045, 0.03, 6, { at: [-0.19 * wide, 0.06, 0.08] }).tube(0xffd98a, 0.036, 0.036, 0.07, 6, { at: [-0.19 * wide, 0.01, 0.08], shade: 0 }).tube(BRASS, 0.045, 0.045, 0.02, 6, { at: [-0.19 * wide, -0.03, 0.08] });
   }, [0, 0.05, 0], hips);
-  const head = rig.part((s) => look.head(s, expression), [0, 0.41, 0.01], chest);
+  // One head for every expression. Only one of them is seen.
+  const head = rig.part(() => undefined, [0, 0.41, 0.01], chest);
+  const faces = { still: rig.part((s) => look.head(s, 'still'), [0, 0, 0], head), blink: rig.part((s) => look.head(s, 'blink'), [0, 0, 0], head), talk: rig.part((s) => look.head(s, 'talk'), [0, 0, 0], head) };
+  const wear = (which: Expression): void => {
+    for (const name of ['still', 'blink', 'talk'] as const) faces[name].visible = name === which;
+  };
   // Drawn people have large heads. On a phone it is the face that tells them apart.
   head.scale.setScalar(1.3);
   const arm = (side: number, holds?: (s: Shapes) => void): { arm: Group; hand: Group } => {
@@ -203,6 +209,8 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
   rig.body.scale.setScalar(look.tall);
 
   return rig.done(1.2 * look.tall, ({ time, walk, stride, action, k, look: up = 0 }) => {
+    const effort = action !== 'idle' && action !== 'hurt' && k > 0.12 && k < 0.8;
+    wear(expression ?? (action === 'hurt' && k < 0.8 ? 'blink' : effort ? 'talk' : time % 3.9 < 0.13 ? 'blink' : 'still'));
     const breath = Math.sin(time * 2.1) * (1 - walk);
     const swing = Math.sin(stride * 7.5) * walk;
     hips.position.y = 0.36 + Math.abs(Math.cos(stride * 7.5)) * 0.045 * walk + breath * 0.006;

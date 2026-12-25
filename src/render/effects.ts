@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, NormalBlending, Points, RingGeometry, ShaderMaterial, CylinderGeometry, Vector3, DoubleSide } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, NormalBlending, Points, RingGeometry, ShaderMaterial, CylinderGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, DoubleSide, type Material } from 'three';
 import { release } from './board';
 import { shared } from './materials';
 
@@ -72,8 +72,45 @@ class Grains {
   }
 }
 
+/** Drawn once, with an ink line, and used for every blow and every puff of dust. */
+const drawn = new Map<string, CanvasTexture>();
+const drawing = (name: string, outline: (pen: CanvasRenderingContext2D) => void): CanvasTexture => {
+  let texture = drawn.get(name);
+  if (!texture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const pen = canvas.getContext('2d')!;
+    pen.translate(64, 64);
+    pen.lineJoin = 'round';
+    pen.beginPath();
+    outline(pen);
+    pen.closePath();
+    pen.fillStyle = '#fff';
+    pen.strokeStyle = '#0b0d14';
+    pen.lineWidth = 8;
+    pen.stroke();
+    pen.fill();
+    texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    drawn.set(name, texture);
+  }
+  return texture;
+};
+const star = (pen: CanvasRenderingContext2D): void => {
+  for (let i = 0; i < 18; i++) {
+    const far = i % 2 ? 25 : [56, 44, 52][(i / 2) % 3]!;
+    pen.lineTo(Math.cos((i / 18) * Math.PI * 2) * far, Math.sin((i / 18) * Math.PI * 2) * far);
+  }
+};
+const cloud = (pen: CanvasRenderingContext2D): void => {
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    pen.arc(Math.cos(a) * 29, Math.sin(a) * 25, 22, a - 1.05, a + 1.05);
+  }
+};
+
 interface Timed {
-  mesh: Mesh;
+  mesh: Mesh | Sprite;
   age: number;
   life: number;
   step: (k: number) => void;
@@ -118,7 +155,36 @@ export class Effects {
     this.dust.add({ at, color: 0x6fa39d, count: Math.ceil(count / 3), size: 0.12, speed: 1 });
   }
 
-  private add(mesh: Mesh, life: number, step: (k: number) => void): void {
+  /** The star of a cartoon where something is hit. */
+  pow(at: Vector3, color: number, size: number): void {
+    const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('star', star), color, transparent: true, depthTest: false, depthWrite: false, rotation: Math.random() * 6 });
+    const sprite = new Sprite(material);
+    sprite.position.copy(at);
+    this.add(sprite, 0.3, (k) => {
+      sprite.scale.setScalar(size * (k < 0.25 ? 0.4 + k * 3 : 1.15 - (k - 0.25) * 0.45));
+      material.opacity = k < 0.6 ? 1 : (1 - k) / 0.4;
+    });
+    sprite.renderOrder = 6;
+  }
+
+  /** Little clouds of dust that roll away. */
+  puff(at: Vector3, count: number, size = 0.42, color = 0xcfd6d2): void {
+    const turn = Math.random() * 6;
+    for (let i = 0; i < count; i++) {
+      const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('cloud', cloud), color, transparent: true, depthWrite: false, rotation: Math.random() * 6 });
+      const sprite = new Sprite(material);
+      const way = turn + (i / count) * Math.PI * 2;
+      const own = size * (0.75 + Math.random() * 0.5);
+      this.add(sprite, 0.42 + Math.random() * 0.14, (k) => {
+        const far = 0.14 + 0.42 * (1 - (1 - k) ** 2);
+        sprite.position.set(at.x + Math.cos(way) * far, at.y + 0.12 + k * 0.22, at.z + Math.sin(way) * far);
+        sprite.scale.setScalar(own * (k < 0.3 ? 0.4 + k * 2 : 1 - (k - 0.3) * 0.9));
+        material.opacity = k < 0.5 ? 0.95 : (1 - k) * 1.9;
+      });
+    }
+  }
+
+  private add(mesh: Mesh | Sprite, life: number, step: (k: number) => void): void {
     mesh.renderOrder = 4;
     this.root.add(mesh);
     this.timed.push({ mesh, age: 0, life, step });
@@ -151,6 +217,8 @@ export class Effects {
 
   boom(at: Vector3): void {
     this.light(at.clone().setY(0.8), 0xffa050, 3.2, 3.5);
+    this.pow(at.clone().setY(0.5), 0xffb03a, 2.4);
+    this.puff(at, 7, 0.8, 0x8f8a86);
     this.shake = Math.max(this.shake, 0.32);
     this.ring(at.clone().setY(0.15), 0xffb060, 0.2, 2, 0.5);
     this.sparks.add({ at: at.clone().setY(0.4), color: 0xffb347, count: 40, speed: 3.6, up: 4, size: 0.24, life: 0.8, gravity: 5, spread: 0.3 });
@@ -191,8 +259,9 @@ export class Effects {
       one.age += dt;
       if (one.age >= one.life) {
         this.root.remove(one.mesh);
-        one.mesh.geometry.dispose();
-        (one.mesh.material as MeshBasicMaterial).dispose();
+        // All sprites share one shape that belongs to Three.js.
+        if (one.mesh instanceof Mesh) one.mesh.geometry.dispose();
+        (one.mesh.material as Material).dispose();
         this.timed.splice(this.timed.indexOf(one), 1);
       } else one.step(one.age / one.life);
     }

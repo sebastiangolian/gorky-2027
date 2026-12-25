@@ -143,6 +143,11 @@ export class Screens {
     return true;
   }
 
+  /** A film or a drawn place lies over the whole board. */
+  get covers(): boolean {
+    return this.root.classList.contains('film') || this.root.querySelector('.scene') !== null;
+  }
+
   get open(): boolean {
     return this.root.childElementCount > 0;
   }

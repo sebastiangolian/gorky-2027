@@ -34,6 +34,8 @@ await Promise.all([
   picture('film', async (page) => {
     await page.getByRole('button', { name: 'New game' }).tap();
     await page.getByRole('button', { name: /^Steady/ }).tap();
+    // There is a game already, so it asks.
+    await page.getByRole('button', { name: 'Start again' }).tap();
     await page.locator('.tell').tap();
     await page.locator('.tell').tap();
   }),

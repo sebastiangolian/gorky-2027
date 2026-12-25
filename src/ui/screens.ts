@@ -517,7 +517,7 @@ export class Screens {
         <dt>Red crosses</dt><dd>A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.</dd>
         <dt>Something to guard</dt><dd>A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.</dd>
         <dt>Portraits</dt><dd>The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.</dd>
-        <dt>Taking back</dt><dd>The arrow undoes steps. The clock takes back a whole turn, as often as its number says.</dd>
+        <dt>Taking back</dt><dd>The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.</dd>
         <dt>Light</dt><dd>In the dark creatures have a hard crust <span class="mark" style="background:#1c3a4a;color:#a9dcff">½</span> and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.</dd>
         <dt>Push and pull</dt><dd>Water drowns creatures and salt spikes deal 2, except to those that fly. A collision costs both sides 1.</dd>
         <dt>Brine</dt><dd>The arc welder runs through green pools to everyone inside, friends too.</dd>
@@ -525,7 +525,9 @@ export class Screens {
         <dt>Creatures</dt><dd>Tap one that is out of reach to read about it and to see how far it can walk.</dd>
         <dt class="keys">Keyboard</dt><dd class="keys">1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.</dd>
         <dt>Chests</dt><dd>Walk onto one to open it: salvage for the camp, and one spent use back for every skill.</dd>
-        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to.</dd>
+        <dt>Stars</dt><dd>One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.</dd>
+        <dt>Level</dt><dd>Too easy or too hard? Settings, How dark is the night. It counts from the next mission on, and nothing is lost.</dd>
+        <dt>Night watch</dt><dd>It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.</dd>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>Got it</button></div>`, { back });
   }

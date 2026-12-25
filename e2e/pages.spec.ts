@@ -90,7 +90,7 @@ test('the notebook knows the creatures that were met, and what was said', async 
   await page.getByRole('button', { name: 'Landfall' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: /^Back/ })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Landfall' }).tap();
-  await expect(page.locator('.say')).toContainText('For ninety years');
+  await expect(page.locator('.tell')).toContainText('For ninety years');
   await page.getByRole('button', { name: 'Skip' }).tap();
   await expect(page.locator('.paper')).toBeVisible();
   await page.getByRole('button', { name: /^Back/ }).tap();

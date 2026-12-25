@@ -211,3 +211,27 @@ test('the notes stand before the cover again after an old talk was read', async 
   await page.getByRole('button', { name: 'Skip' }).tap();
   await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
 });
+
+test('films and the first sight of a great creature can be seen again from the notes', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await page.getByRole('button', { name: 'The Drowned Chapel' }).tap();
+  for (let i = 0; i < 3; i++) await page.locator('.say').tap();
+  await expect(page.locator('.tell strong')).toHaveText('The Toll');
+  await page.locator('.tell').tap();
+  await expect(page.locator('.tell')).toContainText('It went over slowly');
+  await page.locator('.tell').tap();
+  await expect(page.locator('.tell')).toContainText('something very small');
+  await page.locator('.tell').tap();
+  await expect(page.locator('.say')).toContainText('First quiet since we landed');
+  for (let i = 0; i < 2; i++) await page.locator('.say').tap();
+  await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  // Skip leads back at once, also in a film.
+  await page.getByRole('button', { name: 'Landfall' }).tap();
+  await expect(page.locator('.tell')).toContainText('For ninety years');
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

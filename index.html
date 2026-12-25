@@ -21,9 +21,48 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>
+      /* What there is to see before the game itself has arrived: on a slow network that takes seconds. */
+      html { background: #07131a }
+      #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; color: #f3ead4; font: 1rem/1.4 system-ui, sans-serif; text-align: center; padding: 1.5rem }
+      #boot svg { width: min(60vw, 15rem); height: auto; overflow: visible }
+      #boot b { font: 600 2.6rem/1 Georgia, serif }
+      #boot p { margin: 0; max-width: 20rem; opacity: .8 }
+      #boot button { font: inherit; font-weight: 600; min-height: 3rem; padding: 0 1.5rem; border: 2px solid #17121a; border-radius: .7rem; background: #ffbe5c; color: #1c1206 }
+      #boot .beam { transform-origin: 100px 62px; animation: turn 3.6s ease-in-out infinite alternate }
+      @keyframes turn { from { transform: rotate(-16deg); opacity: .5 } to { transform: rotate(16deg); opacity: .95 } }
+      @media (prefers-reduced-motion: reduce) { #boot .beam { animation: none } }
+    </style>
   </head>
   <body>
     <main id="app"></main>
+    <div id="boot" role="status">
+      <svg viewBox="0 0 200 210" stroke="#17121a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <g class="beam" stroke="none" fill="#ffe08a"><path d="M100 62L-70 22V102z" opacity=".5" /><path d="M100 62L270 22V102z" opacity=".5" /></g>
+        <path d="M18 206Q34 172 72 178Q100 162 134 178Q170 172 184 206z" fill="#3c5a55" />
+        <path d="M76 86H124L134 184H66z" fill="#f3ead4" /><path d="M74 108H126L129 134H71zM68 160H132L134 184H66z" fill="#c4553f" />
+        <path d="M108 86H124L134 184H114z" fill="#17121a" opacity=".22" stroke="none" />
+        <path d="M68 78H132V88H68z" fill="#4c5861" /><path d="M80 44H120V78H80z" fill="#ffd45e" /><path d="M93 44V78M107 44V78" fill="none" stroke-width="3" />
+        <path d="M72 44Q100 6 128 44z" fill="#c4553f" /><circle cx="100" cy="17" r="5" fill="#e0b04a" />
+      </svg>
+      <b>Saltlight</b>
+      <p>The light is on its way.</p>
+    </div>
+    <script>
+      // A network that breaks off must not leave a picture that waits for ever.
+      addEventListener('error', function (event) {
+        var from = event.target;
+        if (!from || from.tagName !== 'SCRIPT') return;
+        var boot = document.getElementById('boot');
+        if (!boot) return;
+        boot.querySelector('p').textContent = 'The game did not arrive. Check the connection and try again.';
+        var again = document.createElement('button');
+        again.textContent = 'Try again';
+        again.onclick = function () { location.reload(); };
+        boot.append(again);
+      }, true);
+    </script>
+    <noscript>Saltlight is a game and needs JavaScript.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

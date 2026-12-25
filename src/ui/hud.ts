@@ -230,16 +230,18 @@ export class Hud {
       const foot = feet.find((one) => one.view === view)!;
       const column = feet.filter((one) => one.view !== view && Math.abs(one.x - foot.x) < cell * 0.45);
       // Somebody with a creature or a friend right behind them carries the label under the feet, or it would lie on the one behind.
-      const close = (one: { y: number }): boolean => foot.y - one.y > 0 && foot.y - one.y < cell * 1.4;
-      // The same goes for a lamp, a barrel or a chest. A creature only gives way if there is room below.
-      const hides = unit.size === 1 && things.some((one) => close(one) && Math.abs(one.x - foot.x) < cell * 0.45);
-      const before = column.some((one) => one.y > foot.y && one.y - foot.y < cell * 2.2);
-      const behind = unit.side === 'crew' ? hides || column.some(close) : hides && !before;
+      const big = unit.size === 2;
+      const close = (one: { x: number; y: number }): boolean => foot.y - one.y > 0 && foot.y - one.y < cell * (big ? 2.3 : 1.4) && Math.abs(one.x - foot.x) < cell * (big ? 1.1 : 0.45);
+      // The same goes for a lamp, a barrel or a chest.
+      const hides = [...things, ...feet].some(close);
+      const before = column.some((one) => one.y > foot.y && one.y - foot.y < cell * (big ? 2.7 : 2.2));
+      // A small creature only gives way if there is room below.
+      const behind = hides && (unit.side === 'crew' || big || !before);
       label.root.classList.toggle('under', behind && !before);
       // No room above or below: it lies across their own boots.
       label.root.classList.toggle('across', behind && before);
       if (behind) {
-        below.push({ x: foot.x, y: foot.y + cell * (before ? 0.08 : 0.3), high: before ? 100 : 0, label });
+        below.push({ x: foot.x, y: foot.y + cell * ((before ? 0.08 : 0.3) + (big ? 0.62 : 0)), high: before ? 100 : 0, label });
         continue;
       }
       const at = stage.over(view.at, figure.top + 0.06, figure.near);

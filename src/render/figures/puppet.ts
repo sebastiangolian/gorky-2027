@@ -279,6 +279,11 @@ export class Puppet extends Hand {
     this.base(0, 0);
   }
 
+  dispose(): void {
+    this.geometry.dispose();
+    this.skin.dispose();
+  }
+
   /** Height and top in units of the drawing. */
   done(height: number, top: number, pose: (mood: Mood) => void): Figure {
     const up = (this.size / UNITS) * STRETCH;

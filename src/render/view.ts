@@ -8,6 +8,7 @@ import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks
 import { Arrows } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
+import { Flames } from './fire';
 import type { Action, Figure } from './figures/figure';
 import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
@@ -66,6 +67,7 @@ export class BattleView {
   private readonly weather: WeatherView;
   private readonly arrows = new Arrows();
   private fires: Cell[] = [];
+  private readonly flames = new Flames();
   private readonly timers: { left: number; done: () => void }[] = [];
   private stopped = false;
   /** 1 is normal. The player can make the creatures' turn faster. */
@@ -78,7 +80,7 @@ export class BattleView {
     this.board = new BoardView(battle, theme);
     this.overlay = new Overlay(battle.w, battle.h);
     this.field = new LightField(battle);
-    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root);
+    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.flames.root);
     stage.scene.add(this.root);
     this.show(battle);
   }
@@ -90,6 +92,7 @@ export class BattleView {
     for (const view of this.units.values()) this.removeUnit(view);
     for (const id of [...this.props.keys()]) this.removeProp(id);
     this.board.dispose();
+    this.flames.dispose();
     release(this.overlay.mesh);
     this.effects.dispose();
     this.weather.dispose();
@@ -133,6 +136,7 @@ export class BattleView {
     this.battle = { ...this.battle, props: battle.props, glows: battle.glows, fire: battle.fire };
     this.shadow();
     this.fires = battle.fire.flatMap((turns, i) => (turns > 0 ? [{ x: i % battle.w, y: Math.floor(i / battle.w) }] : []));
+    this.flames.set(this.fires);
     const light = lightOf(this.battle);
     for (const view of this.units.values()) view.lit = view.unit.side === 'crew' || isLit(this.battle, view.unit, light);
   }
@@ -601,7 +605,9 @@ export class BattleView {
     }
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
-    for (const { root } of this.props.values()) root.rotation.y = this.stage.sideways ? -Math.PI / 2 : 0;
+    const front = this.stage.sideways ? -Math.PI / 2 : 0;
+    for (const { root } of this.props.values()) root.rotation.y = front;
+    this.flames.update(this.still ? 1 : time, front);
     this.effects.burn(this.fires, dt);
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
     this.effects.update(dt);

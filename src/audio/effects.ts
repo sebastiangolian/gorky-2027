@@ -125,5 +125,7 @@ export const EFFECTS: Record<string, Effect> = {
   'use-peal': bell(110, 3.2, 0.3, 0.2),
   'use-hymn': all(...[220, 277, 330].map((from) => tone({ from, long: 1.1, loud: 0.09, kind: 'triangle', attack: 0.25 }))),
   'use-wave': hiss({ from: 260, to: 1100, long: 1, loud: 0.4, sharp: 0.6, attack: 0.4 }),
+  'use-bore': all(tone({ from: 55, to: 160, long: 0.9, loud: 0.34, kind: 'sawtooth', attack: 0.12 }), ...[0, 0.12, 0.24, 0.36, 0.48].map((after) => hiss({ from: 1700, to: 700, long: 0.1, loud: 0.26, after, sharp: 1.4 }))),
+  'use-spoil': all(hiss({ from: 200, to: 900, long: 0.4, loud: 0.3, attack: 0.15 }), hiss({ from: 1000, to: 400, long: 0.5, loud: 0.3, after: 0.45, sharp: 0.6 })),
   'use-surge': all(hiss({ from: 900, to: 300, long: 0.8, loud: 0.42, sharp: 0.5, attack: 0.1 }), tone({ from: 60, to: 38, long: 0.8, loud: 0.4 })),
 };

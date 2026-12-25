@@ -35,6 +35,8 @@ export interface Attack {
   fire?: number;
   /** Runs through brine to everything that stands in the same pool. */
   shock?: boolean;
+  /** Goes through rubble and leaves none of it. */
+  breaks?: boolean;
   /** Leaves brine behind. */
   brine?: boolean;
   /** Puts lamps out. */
@@ -88,6 +90,9 @@ const attacks = {
   hymn: { name: 'Hymn', text: 'A beam through everything in a line.', shape: 'beam', range: 9, damage: 2, snuff: true },
   // The Undertow
   wave: { name: 'Breaker', text: 'Falls on nine cells and leaves brine.', shape: 'lob', range: 12, damage: 2, splash: true, brine: true },
+  // Number Nine
+  bore: { name: 'Bore', text: 'Runs in a straight line and pushes what it hits.', shape: 'charge', range: 9, damage: 3, push: 1, breaks: true },
+  spoil: { name: 'Spoil', text: 'Throws brine over nine cells.', shape: 'lob', range: 6, damage: 1, splash: true, brine: true },
   surge: { name: 'Surge', text: 'A wide beam that pushes 1.', shape: 'beam', range: 10, damage: 2, push: 1 },
 } as const satisfies Record<string, Attack>;
 

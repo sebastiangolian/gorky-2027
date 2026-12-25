@@ -13,6 +13,7 @@ export const NOTES: Record<FoeKind, readonly [CrewKind, string]> = {
   murk: ['edda', 'Lamps are money down the drain near this one. Throw something heavy, or set fire to it.'],
   brood: ['rook', 'Two more inside, like those wooden dolls. Shove it into the water and you get none.'],
   tender: ['edda', 'Somebody has to do the looking after, even among them. I am sorry, dear. You first.'],
+  auger: ['rook', 'I know that pump. It only runs straight, and it never looks what is in front of it. So put something in front of it.'],
   toll: ['mara', 'Two cells away it rings you. Next to it, it crushes you. Three cells away it has to come and ask nicely.'],
   choir: ['hessel', 'In the dark they mend each other. Keep a light on them. They were always better in the evenings.'],
   undertow: ['hessel', 'It strikes twice, and it always leaves a gap between the two. I watched it for four nights. There is always a gap.'],

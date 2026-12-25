@@ -64,7 +64,9 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
       .map((intent) => ({ intent, score: worth(b, foe, intent, expected) }))
       .filter(({ score }) => score > 0)
       .sort((one, two) => two.score - one.score);
-    const chosen = ranked.filter(({ intent }, i) => ranked.findIndex((other) => other.intent.attack === intent.attack) === i).slice(0, info.strikes ?? 1);
+    const chosen = ranked.filter(({ intent }, i) => ranked.findIndex((other) => other.intent.attack === intent.attack) === i).slice(0, (info.strikes ?? 1) + (info.fury && foe.hp * 2 <= foe.maxHp ? 1 : 0))
+      // Whatever moves it comes last, or the other attack would land somewhere else than it showed.
+      .sort((one, two) => Number(attackOf(foe, one.intent.attack).shape === 'charge') - Number(attackOf(foe, two.intent.attack).shape === 'charge'));
     if (chosen.length === 0) continue;
     // They like the dark, keep out of fire and do not walk farther than they need to.
     const dark = cellsOf(foe).every((own) => light[at(b, own)] === 0) ? 3 : 0;

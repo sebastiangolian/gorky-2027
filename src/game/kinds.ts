@@ -1,7 +1,7 @@
 import type { AttackId } from './attacks';
 
 export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda';
-export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender';
+export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender' | 'auger';
 export type Kind = CrewKind | FoeKind;
 
 export interface CrewInfo {
@@ -29,6 +29,8 @@ export interface FoeInfo {
   attacks: readonly AttackId[];
   /** Attacks declared in one turn. */
   strikes?: number;
+  /** One more attack each turn from half of its health down. */
+  fury?: boolean;
   size?: 2;
   /** Cannot be pushed or dragged. */
   heavy?: boolean;
@@ -70,6 +72,10 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   undertow: {
     name: 'The Undertow', text: 'It put the light out. Two attacks each turn.', hp: 40, move: 0,
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, calls: { every: 2, kind: 'shuck', most: 5 },
+  },
+  auger: {
+    name: 'Number Nine', text: 'Bores in a straight line, through rubble, until something stops it. A barrel in its way hurts it. From half health down it attacks twice.', hp: 34, move: 2,
+    attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
   },
 };
 export const FOE_KINDS = Object.keys(FOES) as FoeKind[];

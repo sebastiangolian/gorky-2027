@@ -176,7 +176,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'engine', name: 'The Winding Engine', theme: 'mine', goalText: 'Destroy the three Blooms', crew: ['mara', 'rook', 'juno'], spot: [60, 38],
-    goal: { kind: 'hunt', foe: 'bloom' }, waves: { 2: ['burr'], 4: ['drudge'], 6: ['angler'] },
+    goal: { kind: 'hunt', foe: 'bloom' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['wheeze'], 4: ['drudge', 'burr'], 6: ['angler', 'shuck'] },
     map: [
       '#f.*.f#',
       '...%...',
@@ -198,7 +198,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'cottage', name: "The Keeper's Cottage", theme: 'town', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
-    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['drudge'], 4: ['wheeze', 'burr'] },
+    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['wheeze', 'burr'] },
     map: [
       '#..a..#',
       '.*...g.',
@@ -249,7 +249,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'cisterns', name: 'The Cisterns', theme: 'mine', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
-    goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['drudge'], 4: ['shuck', 'shuck'], 5: ['burr'] },
+    goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['drudge', 'shuck'], 4: ['shuck', 'shuck', 'wheeze'], 5: ['burr', 'shuck'] },
     map: [
       '#EEEEE#',
       '#.EEE.#',
@@ -273,7 +273,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
-    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
+    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
     map: [
       '~~.*.~~',
       '~h...h~',
@@ -320,7 +320,7 @@ export const MISSIONS: readonly Mission[] = [
       ['rook', 'All along the shore the salt is just falling off them. Captain, there are people under there. They are sitting up.', 'glad'],
       ['mara', 'Then put the kettle on. All the kettles. It is going to be a long morning.', 'glad'],
     ],
-    tips: { 1: 'It attacks twice each turn and cannot move. Read both, then find the cells it forgot.' },
+    tips: { 1: 'It attacks twice each turn and cannot move. Read both, then find the cells it forgot. Keep a flare for its second half.' },
   },
 ];
 

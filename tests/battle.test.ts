@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFoe, run } from '../src/game/battle';
 import { at, distances, lightOf, reachable, targets, unitById, wardOf } from '../src/game/board';
 import type { Battle, Goal } from '../src/game/state';
+import { UPGRADES } from '../src/game/campaign';
 import { hunted } from '../src/lessons';
 import { attack, declare, find, has, play, scene } from './helpers';
 
@@ -378,4 +379,45 @@ describe('a Gaff', () => {
     declare(b, 'gaff', 'quill', { who: 999 });
     expect(lost(play(b, END))).toBe(0);
   });
+});
+
+describe('what is bought in the camp changes where people stand, not only how hard they hit', () => {
+  const owns = (b: Battle, kind: 'rook' | 'hessel', id: string): Battle => {
+    const [attack, mod] = UPGRADES.find((one) => one.id === id)!.mod!;
+    find(b, kind).mods = { [attack]: mod };
+    return b;
+  };
+
+  it('hot rivets leave a fire, which lights the creature and burns it if it stays', () => {
+    const b = owns(scene(['R..h.']), 'rook', 'rook-rivet');
+    const before = find(b, 'hullback').hp;
+    const hit = attack(b, 'rook', 'rivet', { x: 3, y: 0 });
+    // In the dark its crust would have halved the blow.
+    expect(before - find(hit, 'hullback').hp).toBe(2);
+    expect(hit.fire[3]).toBeGreaterThan(0);
+    expect(find(play(hit, END), 'hullback').hp).toBe(before - 3);
+  });
+
+  it('the silvered mirror pushes everything in its beam', () => {
+    const b = owns(scene(['H.s.~']), 'hessel', 'hessel-mirror');
+    find(b, 'shuck').hp = find(b, 'shuck').maxHp = 9;
+    expect(find(attack(b, 'hessel', 'mirror', { x: 1, y: 0 }), 'shuck').x).toBe(3);
+  });
+});
+
+it('The Undertow puts out every lamp at half health, once, and then strikes three times', () => {
+  const b = scene(['L.U..', '.....', 'R.M.L', '...J.']);
+  const lamps = (now: Battle): boolean[] => now.props.map(({ lit }) => lit === true);
+  const boss = find(b, 'undertow');
+  boss.hp = boss.maxHp / 2 + 1;
+  expect(lamps(b)).toEqual([true, true]);
+  const now = attack(b, 'mara', 'hook', { x: 2, y: 1 });
+  expect(find(now, 'undertow').hp).toBeLessThanOrEqual(boss.maxHp / 2);
+  expect(lamps(now)).toEqual([false, false]);
+  expect(find(play(now, END), 'undertow').intents).toHaveLength(3);
+  // Lamps that are lit again stay lit.
+  now.props.forEach((prop) => (prop.lit = true));
+  find(now, 'mara').acted = false;
+  const later = attack(now, 'mara', 'hook', { x: 2, y: 1 });
+  expect(lamps(later)).toEqual([true, true]);
 });

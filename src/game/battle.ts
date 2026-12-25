@@ -4,7 +4,7 @@ import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, type Hit } from './board';
 import { plan } from './foes';
 import { FOES, type CrewKind, type FoeKind } from './kinds';
-import { waveFor } from './watch';
+import { TIDE, waveFor } from './watch';
 import type { Aim, Battle, Command, Event, Prop, Unit } from './state';
 
 const SPIKE_DAMAGE = 2;
@@ -351,7 +351,7 @@ class Turn {
   private rise(): void {
     const { b } = this;
     const y = floodRow(b);
-    if (y === null || b.turn < b.flood!) return;
+    if (y === null || floodIn(b) > 0) return;
     const cells = Array.from({ length: b.w }, (_, x) => ({ x, y })).filter((cell) => terrain(b, cell) !== 'wall' && terrain(b, cell) !== 'water');
     for (const cell of cells) {
       b.terrain[at(b, cell)] = 'water';
@@ -441,7 +441,7 @@ class Turn {
       const cell = gates.length > 0 ? random.pick(gates) : anywhere.length > 0 ? random.pick(anywhere) : undefined;
       if (cell && foes() < FOE_LIMIT) b.marks.push({ x: cell.x, y: cell.y, foe });
     }
-    if (b.goal.kind === 'watch' && b.turn % 4 === 0 && b.props.filter((prop) => prop.kind === 'crate').length < 2) {
+    if (b.goal.kind === 'watch' && b.turn % 4 === 0 && b.terrain.some((_, i) => free(cellOf(b, i))) && b.props.filter((prop) => prop.kind === 'crate').length < 2) {
       const cell = random.pick(b.terrain.map((_, i) => cellOf(b, i)).filter(free));
       const crate: Prop = { id: b.nextId++, kind: 'crate', x: cell.x, y: cell.y, lit: false };
       b.props.push(crate);
@@ -466,6 +466,13 @@ class Turn {
     this.call();
   }
 }
+
+/** Turns left until the sea takes the next row: 0 means at the end of this one. */
+export const floodIn = (b: Battle): number => {
+  if (b.flood === null) return Infinity;
+  if (b.turn <= b.flood || b.goal.kind !== 'watch') return Math.max(0, b.flood - b.turn);
+  return (TIDE.every - ((b.turn - b.flood) % TIDE.every)) % TIDE.every;
+};
 
 /** The row that goes under water at the end of this turn or later, or null when the sea is calm. */
 export const floodRow = (b: Battle): number | null => {

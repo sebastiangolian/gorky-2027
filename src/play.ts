@@ -1,6 +1,6 @@
 import { same, step, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
-import { allowed, floodRow, run } from './game/battle';
+import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
 import { about, LESSONS, reasons, redCells } from './lessons';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
@@ -182,7 +182,7 @@ export class Play {
       const coming = this.foresee();
       Object.assign(marks, redCells(battle, this.ahead, this.looked));
       const row = floodRow(battle);
-      if (row !== null && battle.turn >= battle.flood! - 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
+      if (row !== null && floodIn(battle) <= 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
       else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));

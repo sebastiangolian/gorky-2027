@@ -1,6 +1,6 @@
 import { walk, type Cell } from '../src/core/grid';
 import { Random } from '../src/core/random';
-import { allowed, floodRow, run } from '../src/game/battle';
+import { allowed, floodIn, floodRow, run } from '../src/game/battle';
 import { attackOf, cellOf, distances, lampsBy, reachable, targets, terrain, unitById } from '../src/game/board';
 import { FOES, type FoeKind } from '../src/game/kinds';
 import type { Battle, Command, Unit } from '../src/game/state';
@@ -53,7 +53,7 @@ const value = (b: Battle, player: Player, caution: number): number => {
   for (const one of people) {
     const later = unitById(after, one.id);
     score -= (one.hp - (later?.hp ?? -8)) * 6 * caution;
-    if (floodRow(b) === one.y && terrain(b, one) !== 'exit') score -= 4;
+    if (floodIn(b) <= 1 && floodRow(b) === one.y && terrain(b, one) !== 'exit') score -= 4;
   }
   score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp, 0) * 0.5 * caution;
   return score + player.random.range(0, 0.01);

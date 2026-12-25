@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
+import { floodIn, floodRow } from '../game/battle';
 import { attackOf } from '../game/board';
 import { CREW, type CrewKind } from '../game/kinds';
 import type { Battle, Unit } from '../game/state';
@@ -56,6 +57,12 @@ interface Label {
   root: HTMLElement;
   html: string;
 }
+
+/** In the watch the sea comes a row at a time, so people need to know when. */
+const tideText = (b: Battle): string => {
+  const left = floodIn(b);
+  return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : left === 0 ? ' · tide after this turn' : ` · tide in ${left}`;
+};
 
 export class Hud {
   readonly root: HTMLElement;
@@ -125,7 +132,7 @@ export class Hud {
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}`;
+    this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}${tideText(battle)}`;
     const crates = battle.props.filter(({ kind }) => kind === 'crate').length;
     if (goal.kind === 'gather') this.turn.textContent += ` · ${crates} left`;
     else if (battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;

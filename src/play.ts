@@ -165,6 +165,10 @@ export class Play {
     this.looked = this.fresh = foe.id;
   }
 
+  get theme(): Theme {
+    return this.options.theme;
+  }
+
   private crew(): Unit[] {
     return this.battle.units.filter((unit) => unit.side === 'crew');
   }

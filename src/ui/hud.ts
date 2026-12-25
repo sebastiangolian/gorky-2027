@@ -91,6 +91,7 @@ export class Hud {
   readonly root: HTMLElement;
   private readonly goal: HTMLElement;
   private readonly turn: HTMLElement;
+  private readonly who: HTMLElement;
   private readonly hint: HTMLElement;
   private readonly crew: HTMLElement;
   private readonly attacks: HTMLElement;
@@ -118,6 +119,7 @@ export class Hud {
     this.rewind = make('button', 'round rewind', this.top, 'Take back a turn');
     this.rewind.onclick = actions.rewind;
     this.panel = make('section', 'panel', this.root, 'Orders');
+    this.who = make('div', 'who', this.panel);
     this.hint = make('div', 'hint', this.panel);
     this.hint.setAttribute('role', 'status');
     this.attacks = make('div', 'attacks', this.panel);
@@ -158,6 +160,9 @@ export class Hud {
     this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}${tideText(battle)}${goalText(battle)}`;
     if (goal.kind !== 'gather' && goal.kind !== 'clear' && battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
 
+    // On a phone that lies there is room for whoever it is about.
+    const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
+    this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.innerHTML = hint
       ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';

@@ -524,6 +524,22 @@ for (const [name, viewport] of [['an upright', { width: 390, height: 844 }], ['a
   });
 }
 
+test('a lying phone shows whoever is chosen, an upright one has no room for it', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open(page);
+  await newGame(page);
+  const picture = page.locator('.who img');
+  await expect(picture).toBeVisible();
+  const first = await picture.getAttribute('src');
+  await page.locator('.crew button').nth(1).tap();
+  await expect(picture).not.toHaveAttribute('src', first!);
+  // The buttons keep their place under it, even on the smallest one.
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator('.end')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(picture).toBeHidden();
+});
+
 test('the watch of the day is the same after a break, is remembered and can be shared', async ({ page }) => {
   const errors = watch(page);
   await page.addInitScript(() => {

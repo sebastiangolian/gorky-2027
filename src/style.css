@@ -44,6 +44,7 @@ svg { width: 24px; height: 24px; flex: none; }
   padding: 8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
   background: linear-gradient(to top, rgb(5 14 19 / 96%) 75%, transparent);
 }
+.who { display: none; }
 .hint { min-height: 48px; display: flex; align-items: center; gap: 8px; }
 .hint p { margin: 0; flex: 1; font-size: 14px; color: #cfdedd; text-wrap: pretty; }
 .hint b { color: var(--ink); }
@@ -130,7 +131,11 @@ svg { width: 24px; height: 24px; flex: none; }
 @media (orientation: landscape) and (max-height: 620px) {
   .top { padding-right: 340px; }
   .panel { left: auto; top: 0; width: 330px; justify-content: flex-end; background: linear-gradient(to left, rgb(5 14 19 / 94%) 85%, transparent); padding-left: 18px; }
-  .hint { flex: 1; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; }
+  .who { display: flex; align-items: flex-end; flex: 1 1 0; min-height: 0; pointer-events: none; }
+  .who img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; max-height: 190px; transform: scaleX(-1); }
+  .who .foe { transform: none; max-height: 150px; }
+  .hint { align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; }
+  .hint img { display: none; }
   .hint p { flex: 1 0 60%; }
   /* Beside the board, not on it. */
   .toast { left: auto; width: 316px; right: calc(6px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }

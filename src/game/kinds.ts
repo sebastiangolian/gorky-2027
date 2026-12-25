@@ -78,7 +78,7 @@ export const FOES: Record<FoeKind, FoeInfo> = {
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {
-    name: 'Number Nine', text: 'Bores in a straight line, through rubble, until something stops it. A barrel in its way hurts it. From half health down it attacks twice.', hp: 34, move: 2,
+    name: 'Number Nine', text: 'Bores in a straight line, through rubble, until something stops it. A barrel in its way hurts it. From half health down it attacks twice.', hp: 44, move: 2,
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
   },
 };

@@ -30,7 +30,7 @@ export interface Mission extends MissionMap {
   /** A mission off the main way: it opens after the named one, and the story goes on without it. */
   opens?: string;
   /** Short films before and after the first visit. They tell what the first line of the conversation says otherwise. */
-  films?: { before?: 'opening' | 'ebb'; after?: 'dawn' | 'home' };
+  films?: { before?: 'opening' | 'ebb'; after?: 'bell' | 'voices' | 'dawn' | 'home' };
   /** Turns for the third star, where the crates are the goal themselves. */
   par?: number;
   /** Place on the chart, in percent. */
@@ -136,7 +136,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'All four lamps have to burn at the same time. Keep the flying ones away from them.' },
   },
   {
-    id: 'toll', name: 'The Drowned Chapel', theme: 'chapel', weather: 'rain', goalText: 'Break The Toll', crew: ['mara', 'rook', 'juno'], spot: [66, 55],
+    id: 'toll', name: 'The Drowned Chapel', theme: 'chapel', weather: 'rain', goalText: 'Break The Toll', crew: ['mara', 'rook', 'juno'], spot: [66, 55], films: { after: 'bell' },
     goal: { kind: 'hunt', foe: 'toll' }, waves: { 1: ['shuck'], 2: ['wheeze'], 3: ['shuck'], 4: ['wickeater', 'wheeze'] },
     map: [
       '#~~~~~#',
@@ -230,7 +230,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: "Hessel's mirror goes through everything in a line and lights its path.", 2: 'Anglers drag people. Stand behind something solid.' },
   },
   {
-    id: 'choir', name: 'The Choir', theme: 'chapel', goalText: 'Silence the three voices', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [18, 34],
+    id: 'choir', name: 'The Choir', theme: 'chapel', goalText: 'Silence the three voices', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [18, 34], films: { after: 'voices' },
     goal: { kind: 'hunt', foe: 'choir' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 3: ['angler'], 4: ['wickeater', 'burr'], 5: ['drudge'], 6: ['shuck', 'gaff'] },
     map: [
       '#..C..#',

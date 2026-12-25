@@ -4,7 +4,7 @@ import type { Theme } from '../render/themes';
 import { foePicture } from '../render/figures/foes';
 import type { Spot } from '../game/missions';
 import { salted } from './drawn';
-import { cloud, COBBLES, eyes, grit, island, MORNING, NIGHT, person, rig, sheet, sky, stars, sun, viewOf, waves } from './film';
+import { cloud, COBBLES, eyes, grit, island, MORNING, NIGHT, person, rig, salt, sheet, sky, stars, sun, viewOf, waves } from './film';
 import { townsperson } from './townsfolk';
 import type { CrewKind } from '../game/kinds';
 import { bend, box, rods, SHADE, shape, strokes } from './sketch';
@@ -24,8 +24,6 @@ const lantern = (x: number, y: number, size = 1, lit = true): string => (lit ? g
 const post = (x: number, y: number, high: number): string => box(x - 0.7, y - high, 1.4, high, '#4c5861') + lantern(x, y - high - 3);
 const barrel = (x: number, y: number, fill = '#a8483a'): string => shape(`M${x - 3.4} ${y}q-1.600-4.600 0-9.200h6.800q1.600 4.600 0 9.200z`, fill) + `<path class="thin" d="M${x - 4.1} ${y - 2.6}q4.100 1 8.200 0M${x - 4.1} ${y - 6.6}q4.100 1 8.200 0"/>`;
 const crate = (x: number, y: number, size: number, fill = '#9b7448'): string => box(x, y - size, size, size, fill) + `<path class="thin" d="M${x} ${y - size * 0.8}h${size}M${x} ${y - size * 0.2}h${size}M${x + size * 0.15} ${y - size * 0.2}L${x + size * 0.85} ${y - size * 0.8}"/>`;
-/** Salt that has grown where nobody wiped it off. */
-const salt = (x: number, y: number, size: number, fill = '#dfe8e6'): string => shape(`M${x - 4 * size} ${y}l${1.4 * size}-${4 * size} ${1.6 * size} ${1.8 * size} ${1.4 * size}-${6.4 * size} ${1.8 * size} ${5 * size} ${1.6 * size}-${2.4 * size} ${1.2 * size} ${6 * size}z`, fill);
 const pile = (x: number, y: number, w: number, h: number, fill: string): string => shape(`M${x - w} ${y}Q${x - w * 0.4} ${y - h * 1.1} ${x} ${y - h}Q${x + w * 0.5} ${y - h * 0.9} ${x + w} ${y}z`, fill);
 
 const house = (x: number, y: number, w: number, h: number, wall: string, roof: string, seed: number): string => {

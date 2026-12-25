@@ -1,6 +1,7 @@
 import '../film.css';
 import type { CrewKind } from '../game/kinds';
 import { crewPicture } from '../render/figures/crew';
+import { BEASTS } from '../render/figures/beasts';
 import { salted } from './drawn';
 import { box, rods, SHADE, shape, strokes } from './sketch';
 import { townsperson } from './townsfolk';
@@ -11,7 +12,7 @@ import { townsperson } from './townsfolk';
  * scenery goes on from -60 to 160 for a phone on its side.
  */
 
-export type FilmId = 'opening' | 'dawn' | 'ebb' | 'home';
+export type FilmId = 'opening' | 'bell' | 'voices' | 'dawn' | 'ebb' | 'home';
 
 interface Shot {
   picture: () => string;
@@ -66,7 +67,7 @@ export const rig = (x: number, y: number, state: string): string => `<g transfor
 
 const gull = (x: number, y: number, after: number): string => `<path class="gull" style="animation-delay:${-after}s" d="M${x} ${y}q2-2.400 4 0q2-2.400 4 0"/>`;
 export const sun = '<circle cx="50" cy="72" r="13" class="sun"/>';
-const statue = (who: number, x: number, y: number, size: number, after: number): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(townsperson(who), x, y, size)}</g><g class="crust" style="animation-delay:${after}s">${sheet(salted(townsperson(who)), x, y, size)}</g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
+const statue = (who: number, x: number, y: number, size: number, after: number): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(townsperson(who), x, y, size)}<g class="crust" style="animation-delay:${after}s">${sheet(salted(townsperson(who)), x, y, size)}</g></g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
 
 export const NIGHT = ['#0a1424', '#1f4152'] as const;
 export const MORNING = ['#3b5a7a', '#f0b27a'] as const;
@@ -75,7 +76,29 @@ export const MORNING = ['#3b5a7a', '#f0b27a'] as const;
 export const grit = (y: number): string => strokes([-58, y, 212, 40], 120, [3.4, 0.5], 'stroke:#6e5a34;stroke-opacity:.5;stroke-width:.4', 5) + strokes([-58, y, 212, 40], 60, [2.6, -0.3], 'stroke:#fff3cf;stroke-opacity:.35;stroke-width:.5', 6);
 export const COBBLES = `<path class="thin" style="opacity:.45" d="${[101, 104.5, 108.5, 113].flatMap((y, row) => Array.from({ length: 26 }, (_, i) => `M${(-56 + i * 8 + (row % 2) * 4).toFixed(1)} ${y}q3-1.900 6 0`)).join('')}"/>`;
 
+/** Salt that has grown where nobody wiped it off. */
+export const salt = (x: number, y: number, size: number, fill = '#dfe8e6'): string => shape(`M${x - 4 * size} ${y}l${1.4 * size}-${4 * size} ${1.6 * size} ${1.8 * size} ${1.4 * size}-${6.4 * size} ${1.8 * size} ${5 * size} ${1.6 * size}-${2.4 * size} ${1.2 * size} ${6 * size}z`, fill);
+
+/** Inside what the sea has left of the chapel: arches, the moon through one of them, and a floor under a hand of water. */
+const chapel = (): string => sky('#171638', '#5a5488') + stars + '<circle cx="50" cy="40" r="9" class="moon"/>' + waves(80, 1, '#2a3f6a', 15)
+  + `<path d="M-60-20H160V84H-60z${[-34, 1, 36, 71, 106].map((x) => `M${x} 84V44Q${x} 22 ${x + 14} 17Q${x + 28} 22 ${x + 28} 44V84z`).join('')}" fill="#4b4874" fill-rule="evenodd"/>` + strokes([-60, -10, 220, 26], 60, [6, 0.3], 'stroke:#0b1024;stroke-opacity:.35;stroke-width:.5', 4)
+  + [-34, 1, 36, 71, 106].map((x) => shape(`M${x - 7} 86V40h7v46z`, '#7d7aa0') + box(x - 8.500, 37, 10, 3.4, '#8f8cb4') + box(x - 8.500, 84, 10, 3.6, '#8f8cb4')).join('') + shape('M-60 87H160V170H-60z', '#34345c') + '<path class="foam" d="M-40 92q8-2 16 0m20 4q10-2 20 0m22-3q8-2 16 0m18 5q10-2 22 0m20-5q8-2 16 0M20 104q9-2 18 0m24 3q9-2 18 0"/>';
+/** The bell without whoever lived in it, as it is drawn on the board. */
+const BELL = ((): string => { const { box: [x, y, w, h], draw } = BEASTS.toll().bell!; return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${draw}</svg>`)}`; });
+const bell = (x: number, y: number, name: string): string => `<g class="${name}"><image href="${BELL()}" x="${x - 22}" y="${y - 36}" width="44" height="39"/></g>`;
+const crab = '<g class="scuttle"><g class="bob">' + rods('claws', 'M44 101l-3 2.400M45 102.500l-2 3M52 101l3 2.400M51 102.500l2 3M43.500 99l-3.400-2.600M52.500 99l3.400-2.600', 'stroke:#a0527a;stroke-width:.900') + shape('M43 100q0-4 5-4t5 4q-1 3.400-5 3.400t-5-3.400z', '#c47aa6') + shape('M38.400 96.500q-.8-3 1.400-3.400l.4 1.400 1.200-1q1 2-1 3.200zM57.600 96.500q.8-3-1.400-3.400l-.4 1.400-1.200-1q-1 2 1 3.200z', '#c47aa6') + '<path class="thin" d="M46.500 96v-2M49.500 96v-2"/><circle cx="46.500" cy="93.600" r=".9" fill="#ffd45e"/><circle cx="49.500" cy="93.600" r=".9" fill="#ffd45e"/></g></g>';
+/** A small light that goes up and does not hurry. */
+const soul = (x: number, y: number, after: number): string => `<g class="soul" style="animation-delay:${after}s"><circle cx="${x}" cy="${y}" r="6" class="halo"/><circle cx="${x}" cy="${y}" r="1.500" fill="#fff6d0" class="soft"/></g>`;
+
 const FILMS: Record<FilmId, readonly Shot[]> = {
+  bell: [
+    { text: 'It went over slowly, and rang once, quite softly, like any other bell.', sound: 'use-peal', picture: () => chapel() + '<ellipse cx="50" cy="97" rx="28" ry="3.600" fill="#0b1024" fill-opacity=".4" class="soft"/>' + bell(42, 97, 'topples') + salt(20, 97, 0.9) + salt(84, 101, 1.2) },
+    { text: 'Then something very small climbed out, looked at them, and went home.', sound: 'scuttle', picture: () => chapel() + '<ellipse cx="54" cy="97" rx="26" ry="3.600" fill="#0b1024" fill-opacity=".4" class="soft"/>' + bell(46, 97, 'lies') + `<g transform="translate(-18 -2)">${crab}</g>` + salt(84, 101, 1.2) },
+  ],
+  voices: [
+    { text: 'The salt came off them like a robe. For a moment three people stood there, and they looked rested.', sound: 'shatter', picture: () => chapel() + statue(3, 32, 97, 1.9, 0.9) + statue(5, 50, 99, 1.9, 2.1) + statue(4, 68, 97, 1.9, 1.5) },
+    { text: 'Then there was only the moon, and the tune. Hessel hummed the rest of it.', sound: 'use-hymn', picture: () => chapel() + soul(38, 84, 0) + soul(50, 90, 0.7) + soul(62, 84, 0.35) + person('hessel', 50, 100, 1.9) },
+  ],
   opening: [
     { text: 'For ninety years the light on Varn Skerry has turned every eleven seconds.', picture: () => sky(...NIGHT) + stars + cloud(20, 40, 1, '#20384c') + cloud(66, 30, 1.2, '#1c3346', 80) + waves(86, 1.6, '#17495a', 14) + island(92, 'on', 'on') + waves(93, 2, '#125062', 10, 2) + waves(101, 2.6, '#0e4152', 7) + waves(112, 3, '#0a3140', 5, 1) },
     { text: 'Four nights ago it stopped.', sound: 'snuffed', picture: () => sky(...NIGHT) + stars + cloud(20, 40, 1, '#20384c') + cloud(66, 30, 1.2, '#1c3346', 80) + waves(86, 1.6, '#17495a', 14) + island(92, 'dies', 'dies') + waves(93, 2, '#125062', 10, 2) + waves(101, 2.6, '#0e4152', 7) + waves(112, 3, '#0a3140', 5, 1) + '<rect x="-60" y="-20" width="220" height="190" class="night soft"/>' + eyes(22, 95, 1, 2.2) + eyes(66, 94, 1.1, 2.9) + eyes(41, 99, 1.5, 3.5) + eyes(73, 102, 1.3, 4) },

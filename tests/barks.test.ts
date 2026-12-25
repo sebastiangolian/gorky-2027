@@ -54,6 +54,27 @@ describe('what people say in a battle', () => {
     expect(after(b, { do: 'end' }, new Set(), true)).toMatchObject({ text: 'Get up. Please get up.' });
   });
 
+  it('is never a joke about a friend, whoever did it, and there are always words', () => {
+    const b = scene(['.......', '..sMs..', '...J...', '.R.....']);
+    for (const unit of b.units) if (unit.kind === 'shuck' || unit.kind === 'juno') unit.hp = 1;
+    const said = new Set<string>();
+    const swing = { do: 'attack' as const, id: find(b, 'mara').id, attack: 'anchor' as const, at: { x: 3, y: 0 } };
+    for (let i = 0; i < 4; i++) expect(['We carry everybody home. Everybody.', 'No. No, no, no.']).toContain(after(b, swing, said)?.text);
+  });
+
+  it('thanks no creature for what the fire, the sea or it itself has done', () => {
+    const fire = scene(['...s...', '.......', '.M..J..']);
+    find(fire, 'shuck').hp = 1;
+    fire.fire[3] = 2;
+    expect(run(fire, { do: 'end' }).events).toContainEqual(expect.objectContaining({ t: 'die' }));
+    expect(after(fire, { do: 'end' })).toBeNull();
+    const burr = declare(scene(['.......', '...b...', '...J...', '.M.....']), 'burr', 'burst', { dir: 2 });
+    expect(after(burr, { do: 'end' })).toBeNull();
+    const tide = scene(['.M..J..', '.......', '...s...'], { flood: 1 });
+    expect(run(tide, { do: 'end' }).events).toContainEqual(expect.objectContaining({ t: 'die', drowned: true }));
+    expect(after(tide, { do: 'end' })).toBeNull();
+  });
+
   it('is said by anybody when creatures hurt each other', () => {
     const b = declare(scene(['h..s...', 'M.....J']), 'hullback', 'ram', { dir: 1 });
     find(b, 'shuck').hp = 1;

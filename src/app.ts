@@ -20,7 +20,8 @@ import { BattleView } from './render/view';
 import { Awake } from './awake';
 import { share } from './share';
 import { load, loadBattle, loadDaily, moveOldWatch, save, saveBattle, saveDaily, type BattleKind, type Settings } from './store';
-import { Screens } from './ui/screens';
+import { Screens, type Moving } from './ui/screens';
+import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 
@@ -94,7 +95,10 @@ export class App {
     // An extra step in the history catches it. Browsers only count steps made after a touch.
     window.addEventListener('click', () => this.guard(), true);
     // A long press opens no menu of the browser.
-    root.addEventListener('contextmenu', (event) => event.preventDefault());
+    root.addEventListener('contextmenu', (event) => {
+      // Where text goes in, the menu with "Paste" is needed.
+      if (!(event.target instanceof HTMLTextAreaElement)) event.preventDefault();
+    });
     window.addEventListener('popstate', () => {
       if (this.back()) this.guard();
       else history.back();
@@ -227,8 +231,27 @@ export class App {
         back: () => this.title(),
       }),
       watch: () => this.watches(),
-      settings: () => this.screens.settings(this.settings, { change: (settings) => this.change(settings), back: () => this.title() }),
+      settings: () => this.screens.settings(this.settings, { change: (settings) => this.change(settings), back: () => this.title(), luggage: this.luggage() }),
     });
+  }
+
+  /** The way of a game from one device to another. */
+  private luggage(): Moving {
+    return {
+      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily }),
+      copy: (code) => navigator.clipboard?.writeText(code).then(() => true, () => false) ?? Promise.resolve(false),
+      use: (text) => {
+        const found = unpack(text);
+        if (!found) return false;
+        // Battles that were going on belong to the game that was here.
+        for (const kind of ['mission', 'watch', 'daily'] as const) saveBattle(kind, null);
+        this.daily = found.daily;
+        if (found.daily) saveDaily(found.daily);
+        this.keep(found.campaign);
+        this.title();
+        return true;
+      },
+    };
   }
 
   /** The watch of the day that was cut short, unless it was of another day. */
@@ -320,6 +343,7 @@ export class App {
         if (mission.goal.kind === 'survive' || mission === STORY.at(-1)) this.stage.dawn = true;
         const result = finish(this.campaign!, mission, after);
         reward = result.reward;
+        settle();
         this.keep(result.campaign);
       },
       onEnd: (after) => {

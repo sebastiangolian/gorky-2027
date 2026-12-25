@@ -29,7 +29,8 @@ they showed: red cells will be hit, and the number above a person is the health 
 
 Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
 the first boss there is an endless night watch, and every day a watch that is the same for everybody. A notebook keeps what is
-known about the creatures and what was said. The game saves itself after every move, can be put on the home screen and then works offline.
+known about the creatures and what was said. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
+code that carries it to another device, without any server.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,
 `Enter` confirm or end the turn, `U` undo, `Esc` back or pause.

@@ -1,10 +1,10 @@
 import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import { about, blasts, LESSONS, reasons, redCells } from './lessons';
 import type { FeatId } from './game/feats';
-import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -238,11 +238,21 @@ export class Play {
       const loss = unit.hp - (later?.hp ?? 0);
       if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true });
     }
+    this.watch(coming, after, true);
     return coming;
+  }
+
+  /** The thing to guard, among those who are about to lose health. */
+  private watch(coming: Map<number, Forecast>, after: Battle, threat: boolean): void {
+    const ward = wardOf(this.battle);
+    const left = wardOf(after)?.hp ?? 0;
+    if (ward && left < ward.hp) coming.set(ward.id, { loss: ward.hp - left, dies: left === 0, heal: 0, threat });
   }
 
   private anybodyFalls(): boolean {
     const coming = this.foresee();
+    const ward = wardOf(this.battle);
+    if (ward && coming.get(ward.id)?.dies) return true;
     return this.crew().some(({ id }) => coming.get(id)?.dies);
   }
 
@@ -258,6 +268,7 @@ export class Play {
       const change = (later?.hp ?? 0) - unit.hp;
       if (change !== 0) this.forecast.set(unit.id, { loss: Math.max(0, -change), heal: Math.max(0, change), dies: !later, threat: false });
     }
+    this.watch(this.forecast, after, false);
     if (command.do !== 'move') {
       // What gets light from it, and who loses the crust.
       const [now, then] = [lightOf(battle), lightOf(after)];
@@ -367,6 +378,8 @@ export class Play {
   private describe(command: Command): { title: string; text: string } {
     if (command.do === 'end') {
       const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
+      const ward = wardOf(this.battle);
+      if (ward && this.forecast.get(ward.id)?.dies) return { title: `${WARDS[ward.kind].name} will break.`, text: 'End the turn anyway? The mission would be lost.' };
       return { title: falling.length > 0 ? `${listed(falling)} will fall.` : 'Nobody has done anything yet.', text: 'End the turn anyway?' };
     }
     if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust.' };
@@ -376,7 +389,12 @@ export class Play {
     const { battle: after, events } = run(this.battle, command);
     const parts: string[] = [];
     for (const [id, { loss, dies, heal }] of this.forecast) {
-      const other = unitById(this.battle, id)!;
+      const other = unitById(this.battle, id);
+      if (!other) {
+        const ward = wardOf(this.battle)!;
+        parts.push(dies ? `${WARDS[ward.kind].name} breaks` : `${WARDS[ward.kind].name} −${loss}`);
+        continue;
+      }
       const who = other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
       const drowned = events.some((event) => event.t === 'die' && event.id === id && event.drowned);
       const crash = events.some((event) => event.t === 'bump' && event.id === id);

@@ -224,7 +224,7 @@ export const EBB_ASIDE: readonly Mission[] = [
     tips: { 1: 'You win when every chest is open. Fire, flares and the mirror work where a Murk drinks the lamps.' },
   },
   {
-    id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Hold the door for 6 turns', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'tide',
+    id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Keep the stove burning', ward: 'stove', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'tide',
     goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood'], 3: ['burr', 'burr'], 4: ['drudge', 'brood'], 5: ['hullback', 'shuck'] },
     map: [
       '#*...*#',
@@ -232,8 +232,8 @@ export const EBB_ASIDE: readonly Mission[] = [
       '~.....~',
       '~..l..~',
       '*.%.%.*',
-      '.......',
-      'o..L..o',
+      '...W...',
+      'o.L...o',
       '$.....$',
       '.MJHD..',
       '#.....#',
@@ -247,6 +247,6 @@ export const EBB_ASIDE: readonly Mission[] = [
       ['juno', 'The one at the end asked me what day it was.', 'surprised'],
       ['edda', 'I told him it was pay day. Somebody had to.', 'glad'],
     ],
-    tips: { 1: 'A Brood that goes over the edge leaves nothing behind. Push it into the water.' },
+    tips: { 1: 'Most creatures come for the stove. It cannot step aside: push, drag or strike whoever aims at it.', 2: 'A Brood that goes over the edge leaves nothing behind. Push it into the water.' },
   },
 ];

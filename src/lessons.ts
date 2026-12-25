@@ -1,6 +1,6 @@
 import { step, spread, DIRS, type Cell } from './core/grid';
-import { FOES, type FoeKind } from './game/kinds';
-import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
+import { FOES, WARDS, type FoeKind, type WardKind } from './game/kinds';
+import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
 import { floodIn } from './game/battle';
 import type { Battle, Event, Terrain } from './game/state';
 
@@ -31,6 +31,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'sea', text: 'That creature stands next to the water. Push or drag it in, and it drowns.', when: (b) => foesBy(b, 'water') },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
+  { id: 'ward', text: 'What you guard stands on a red cell. It cannot step aside: push, drag or strike whoever aims at it.', when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
   { id: 'lamp', text: 'Tap a dark lamp next to you to light it. That is the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them.', when: (b) => foesBy(b, 'spikes') },
@@ -84,6 +85,7 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
   if (b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y)) return { title: 'Purple ring.', text: 'Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.' };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
+  if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: `${prop.hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.` };
   if (prop?.kind === 'crate') return { title: 'Chest.', text: b.goal.kind === 'watch' ? 'Walk onto it to open it: 2 health, and one spent use back for every skill.' : 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
   if (prop?.kind === 'barrel') return { title: 'Barrel.', text: 'Blows up when it is hit: 2 damage all around, and fire.' };
   if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: 'Lamp.', text: 'It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.' };

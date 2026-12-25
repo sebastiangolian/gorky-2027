@@ -153,15 +153,15 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Its peal hits everything exactly two cells away. Next to it you are safe from that, but not from its claws.' },
   },
   {
-    id: 'raking', name: 'The Raking Floors', theme: 'works', goalText: 'Hold out until dawn', crew: ['mara', 'rook', 'juno'], spot: [80, 45],
-    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['drudge', 'burr'], 4: ['angler', 'burr'], 5: ['shuck', 'shuck'] },
+    id: 'raking', name: 'The Raking Floors', theme: 'works', goalText: 'Save the engine until dawn', ward: 'engine', crew: ['mara', 'rook', 'juno'], spot: [80, 45],
+    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['drudge', 'burr'], 4: ['angler', 'shuck'], 5: ['shuck', 'shuck', 'drudge'] },
     map: [
       '*..*..*',
       '...s...',
       '.%^.^%.',
       '...L...',
       '*.....*',
-      '.o...o.',
+      '.o.W.o.',
       '%....$%',
       '..MRJ..',
       '~~~~~~~',
@@ -172,7 +172,7 @@ export const MISSIONS: readonly Mission[] = [
       ['juno', 'Long enough to wish we had gone another way.'],
     ],
     after: [['rook', 'Sun is up. They went down through the salt like water through a sieve.'], ['mara', 'Then we follow them. That is where the lift goes, is it not?', 'stern']],
-    tips: { 1: 'You do not have to kill anything here. Stay alive for six turns.', 2: 'Burrs blow up when they die. Shoot them while they stand among their own.' },
+    tips: { 1: 'Most creatures come for the engine. It cannot step aside: push, drag or strike whoever aims at it.', 2: 'Burrs blow up when they die. Shoot them while they stand among their own.' },
   },
   {
     id: 'engine', name: 'The Winding Engine', theme: 'mine', goalText: 'Destroy the three Blooms', crew: ['mara', 'rook', 'juno'], spot: [60, 38],
@@ -394,16 +394,16 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     tips: { 1: 'Every spike is a weapon: 2 damage to whatever you push onto it.' },
   },
   {
-    id: 'rope', name: 'The Bell Rope', theme: 'chapel', goalText: 'Hold the tower for 7 turns', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
-    goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge'], 3: ['burr', 'burr'], 4: ['angler', 'wheeze'], 5: ['hullback'], 6: ['shuck', 'shuck', 'wickeater'] },
+    id: 'rope', name: 'The Bell Rope', theme: 'chapel', goalText: 'Keep the bell whole', ward: 'bell', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
+    goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge'], 3: ['burr', 'shuck'], 4: ['angler', 'wheeze'], 5: ['hullback', 'shuck'], 6: ['shuck', 'shuck', 'drudge'] },
     map: [
       '*.#.#.*',
-      '.......',
+      '..s.s..',
       '.%.l.%.',
       '*.....*',
       '..%.%..',
-      '$.....$',
-      'o..L..o',
+      '$..W..$',
+      'o.L...o',
       '.......',
       '.MRJH..',
       '#.....#',
@@ -414,7 +414,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
       ['hessel', 'Yes. I did not say it was a clever idea. I said it was a kind one.'],
     ],
     after: [['hessel', 'Eleven came. I counted them down the stairs. Eleven!', 'glad'], ['mara', 'Then it was a clever idea after all.', 'glad']],
-    tips: { 1: 'Nothing has to be killed. Keep together, near the light, and mind the barrels.' },
+    tips: { 1: 'Most creatures come for the bell. It cannot step aside: push, drag or strike whoever aims at it.' },
   },
 ];
 

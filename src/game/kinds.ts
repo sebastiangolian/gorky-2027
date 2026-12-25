@@ -82,4 +82,12 @@ export const FOES: Record<FoeKind, FoeInfo> = {
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
   },
 };
+/** Things to guard. They cannot step aside, and when one breaks the mission is lost. */
+export type WardKind = 'bell' | 'engine' | 'stove';
+export const WARDS: Record<WardKind, { name: string; hp: number; lost: string }> = {
+  bell: { name: 'The bell', hp: 5, lost: 'The bell is broken.' },
+  engine: { name: 'The engine', hp: 6, lost: 'The engine is broken.' },
+  stove: { name: 'The stove', hp: 6, lost: 'The stove is cold.' },
+};
+
 export const FOE_KINDS = Object.keys(FOES) as FoeKind[];

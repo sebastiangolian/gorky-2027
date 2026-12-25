@@ -97,6 +97,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .pips { display: flex; gap: 1px; padding: 1.5px; border-radius: 3px; background: rgb(3 10 14 / 82%); }
 .pips i { width: 4.5px; height: 6px; border-radius: 1px; background: #34454b; }
 .label.crew .pips .on, .label.crew .long i { background: var(--green); }
+.label.ward.beside { flex-direction: row-reverse; }
+.label.ward .pips .on { background: var(--amber); }
 .label.foe .pips .on, .label.foe .long i { background: #ff8a6b; }
 .life { display: flex; align-items: center; gap: 4px; }
 .life em { font: 700 12px system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }

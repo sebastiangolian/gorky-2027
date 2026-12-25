@@ -646,3 +646,25 @@ test('a watch page left open over midnight offers the new night, and does not be
   await expect(page.locator('.tonight')).toContainText('1 February');
   expect(await page.evaluate(() => window.app.play)).toBeNull();
 });
+
+test('what is guarded shows its health and what it would lose, and the game asks before it breaks', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran());
+  await go(page, 'The Bell Rope');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const bell = play.battle.props.find(({ kind }) => kind === 'bell')!;
+    const [shuck] = play.battle.units.filter(({ kind }) => kind === 'shuck');
+    const units = play.battle.units.map((unit) => (unit === shuck ? { ...unit, x: bell.x - 1, y: bell.y, intents: [{ attack: 'pinch' as const, aim: { dir: 1 as const } }] } : { ...unit, intents: [] }));
+    play.battle = { ...play.battle, units, props: play.battle.props.map((prop) => (prop === bell ? { ...bell, hp: 2 } : prop)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect(page.locator('.label.ward .on')).toHaveCount(2);
+  await expect(page.locator('.label.ward .threat')).toBeVisible();
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('The bell will break.');
+  await page.getByRole('button', { name: 'End', exact: true }).tap();
+  await expect(page.locator('.screens')).toContainText('The bell is broken.');
+  expect(errors).toEqual([]);
+});

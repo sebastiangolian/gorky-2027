@@ -21,8 +21,47 @@ const barrel = s('M-46 -8C-58 -50 -58 -88 -46 -128Q0 -142 46 -128C58 -88 58 -50 
 const crate = s('M-64 -4L-68 -56H68L64 -4Q0 6 -64 -4z', '#b98448', 3.4) + f('M20 -56H68L64 -4Q44 0 22 1z', '#85592c') + l('M-66 -32Q0 -26 66 -32', 2.4) + s('M-72 -54C-72 -92 -44 -104 0 -104C44 -104 72 -92 72 -54Q0 -46 -72 -54z', '#5f97a6', 3.4) + f('M20 -103C52 -100 72 -88 72 -54Q48 -51 24 -50C32 -70 30 -90 20 -103z', '#3c6876') + f('M-60 -64C-58 -84 -40 -92 -22 -95L-20 -86C-38 -84 -48 -78 -50 -63z', '#9fd0da')
   + s('M-46 -100L-32 -103L-30 -50L-46 -51zM32 -103L46 -100L46 -51L30 -50z', '#5b4027', 2.8) + s('M-46 -50L-30 -49V1L-44 -1zM30 -49L46 -50L44 -1L30 1z', '#5b4027', 2.8) + s('M-14 -62H14V-36Q0 -24 -14 -36z', BRASS, 3) + f('M4 -62H14V-36Q9 -31 4 -30z', DULL) + `<circle cx="0" cy="-49" r="4" fill="${INK}"/>`;
 
+const OAK = '#8a5f36';
+const OAK_DARK = '#5f3f22';
+const IRON = '#52606a';
+const IRON_DARK = '#364149';
+
+/** Cracks and splinters over something that has lost half of its health. */
+const hurt = (d: string): string => l(d, 4.4) + l(d, 1.6, '#f3e6c8');
+
+/** The small bell of the chapel, in a frame of oak. */
+const bell = (state: 'whole' | 'cracked' | 'broken'): string => {
+  const hanging = s('M-34 -58C-30 -70 -30 -96 -24 -112C-18 -126 18 -126 24 -112C30 -96 30 -70 34 -58Q0 -46 -34 -58z', BRASS, 3.4) + f('M8 -121Q20 -119 24 -112C30 -96 30 -70 34 -58Q22 -53 10 -52C18 -74 18 -100 8 -121z', DULL) + f('M-22 -72C-20 -88 -20 -98 -16 -110L-9 -113C-13 -98 -14 -86 -14 -70z', '#f6d687')
+    + l('M-30 -72Q0 -61 30 -72', 2.4) + s('M-6 -50H6V-42Q0 -36 -6 -42z', IRON, 2.6) + s('M-9 -132H9V-119H-9z', IRON, 2.8);
+  const frame = s('M-58 -2L-50 -150H-38L-42 -2zM58 -2L50 -150H38L42 -2z', OAK, 3.2) + f('M50 -2L45 -148H50L58 -2zM-48 -2L-44 -148H-38L-42 -2z', OAK_DARK) + s('M-70 -8H-30V4H-70zM30 -8H70V4H30z', OAK_DARK, 3);
+  const beam = s('M-66 -160Q0 -170 66 -160V-144Q0 -154 -66 -144z', OAK, 3.2) + f('M-64 -148Q0 -157 64 -148V-144Q0 -154 -64 -144z', OAK_DARK);
+  if (state === 'broken') return frame + s('M-66 -160L-14 -140L-24 -124L-66 -144zM66 -160L20 -146L28 -132L66 -144z', OAK, 3.2) + `<g transform="translate(6 48) rotate(24 0 -50)">${hanging}${hurt('M-4 -124L4 -104L-8 -88L6 -70L-2 -54')}</g>`;
+  return frame + beam + hanging + (state === 'cracked' ? hurt('M18 -116L8 -98L18 -84L6 -66M-46 -132L-52 -110L-44 -96') : '');
+};
+
+/** What starts the winding engine: a drum with a cable and a big wheel. */
+const engine = (state: 'whole' | 'cracked' | 'broken'): string => {
+  const spokes = Array.from({ length: 6 }, (_, i) => `M0 0L${(Math.cos((i * Math.PI) / 3) * 34).toFixed(1)} ${(Math.sin((i * Math.PI) / 3) * 34).toFixed(1)}`).join('');
+  const wheel = `<g transform="translate(-26 -64)${state === 'broken' ? ' translate(-10 22) rotate(20)' : ''}"><circle r="42" fill="none" stroke="${INK}" stroke-width="15"/><circle r="42" fill="none" stroke="#c8452f" stroke-width="9"/><path d="${spokes}" stroke="${INK}" stroke-width="10"/><path d="${spokes}" stroke="#c8452f" stroke-width="4.500"/><circle r="10" fill="${BRASS}" stroke="${INK}" stroke-width="3"/></g>`;
+  const body = s('M-68 -18H68V2Q0 8 -68 2z', IRON_DARK, 3.2) + s('M-6 -96H58V-18H-6z', IRON, 3.4) + f('M36 -96H58V-18H36z', IRON_DARK) + s('M2 -84H50V-34H2z', '#a98a52', 2.8) + l('M10 -84V-34M18 -84V-34M26 -84V-34M34 -84V-34M42 -84V-34', 2)
+    + s('M16 -132H36V-96H16z', IRON, 3) + f('M28 -132H36V-96H28z', IRON_DARK) + s('M10 -140H42V-129H10z', BRASS, 2.8);
+  return body + wheel + (state === 'whole' ? '' : hurt('M52 -92L40 -78L50 -62L38 -46')) + (state === 'broken' ? s('M58 -40L80 -34L74 -4L56 -10z', IRON, 3) + hurt('M8 -92L16 -72L4 -58') : '');
+};
+
+/** The stove of the night shift, with a fire behind the door. */
+const stove = (state: 'whole' | 'cracked' | 'broken'): string =>
+  (state === 'broken' ? s('M-10 -112L-40 -168L-24 -178L10 -112z', IRON_DARK, 3.2) : s('M-10 -112V-196H10V-112z', IRON_DARK, 3.2) + f('M-6 -114V-194H-2V-114z', IRON) + s('M-14 -152H14V-143H-14z', IRON, 2.6))
+  + s('M-40 -8L-48 6H-36L-28 -6zM40 -8L48 6H36L28 -6z', IRON_DARK, 3) + s('M-44 -10C-56 -46 -54 -82 -40 -104H40C54 -82 56 -46 44 -10Q0 4 -44 -10z', IRON, 3.4) + f('M20 -104H40C54 -82 56 -46 44 -10Q32 -5 18 -3C32 -40 32 -74 20 -104z', IRON_DARK) + f('M-40 -92C-48 -68 -47 -44 -42 -24L-35 -22C-40 -46 -39 -70 -32 -94z', '#7b8b95')
+  + s('M-48 -116H48V-102Q0 -96 -48 -102z', IRON, 3.2) + s('M-26 -78H26V-32H-26z', state === 'broken' ? '#1b2126' : '#ff9a35', 3.2) + (state === 'broken' ? '' : f('M-18 -34C-20 -50 -8 -54 -8 -70C4 -62 6 -54 8 -58C18 -48 18 -40 16 -34z', '#ffe08a')) + l('M-9 -78V-32M9 -78V-32M-26 -55H26', 3) + s('M26 -60H36V-50H26z', BRASS, 2.4)
+  + (state === 'whole' ? '' : hurt('M34 -98L24 -86L36 -72M-34 -30L-24 -20L-32 -8')) + (state === 'broken' ? hurt('M-44 -70L-32 -58L-42 -44') : '');
+
+const guarded = (draw: (state: 'whole' | 'cracked' | 'broken') => string, box: [number, number, number, number]) => (): Parts => ({ whole: { box, draw: draw('whole') }, cracked: { box, draw: draw('cracked') }, broken: { box, draw: draw('broken') } });
+
 export const THINGS: Record<Prop['kind'], () => Parts> = {
   lamp: () => ({ lit: { box: [-46, -228, 92, 236], draw: lamp(true) }, out: { box: [-46, -228, 92, 236], draw: lamp(false) } }),
   barrel: () => ({ whole: { box: [-60, -146, 120, 152], draw: barrel } }),
+  bell: guarded(bell, [-76, -174, 152, 184]),
+  engine: guarded(engine, [-94, -146, 180, 156]),
+  stove: guarded(stove, [-62, -202, 124, 214]),
   crate: () => ({ whole: { box: [-76, -108, 152, 114], draw: crate } }),
 };

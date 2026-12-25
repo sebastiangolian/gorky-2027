@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
-import { floodIn, floodRow, run } from '../src/game/battle';
+import { allowed, floodIn, floodRow, run } from '../src/game/battle';
+import { GIFT_IDS, offer, type GiftId } from '../src/game/gifts';
 import { createWatch, TIDE, waveFor } from '../src/game/watch';
-import { blockAt, distances, terrain } from '../src/game/board';
+import { attackOf, blockAt, distances, terrain } from '../src/game/board';
 import { playBattle } from './bot';
 
 /** Four go out at a time. */
@@ -53,7 +54,7 @@ describe('the night watch', () => {
   it('brings what lives further down once the night gets on', () => {
     const seen = (turn: number) => new Set(Array.from({ length: 200 }, (_, seed) => waveFor(turn, new Random(seed))).flat());
     for (const foe of ['murk', 'brood', 'tender'] as const) {
-      expect(seen(4).has(foe)).toBe(false);
+      expect(seen(1).has(foe)).toBe(false);
       expect(seen(9).has(foe)).toBe(true);
     }
     for (let seed = 0; seed < 200; seed++) expect(waveFor(12, new Random(seed)).filter((foe) => foe === 'tender').length).toBeLessThan(2);
@@ -76,5 +77,43 @@ describe('the night watch', () => {
     expect(floodRow(b)).toBeNull();
     expect(b.units).toHaveLength(4);
     expect(b.result).toBe('playing');
+  });
+});
+
+describe('a quiet hour', () => {
+  const night = (turn: number) => {
+    const b = createBattle(createWatch(5, CREW_KINDS), CREW_KINDS.map(recruit), 5);
+    return run({ ...b, turn, marks: [], units: b.units.filter(({ side }) => side === 'crew') }, { do: 'end' }).battle;
+  };
+
+  it('comes after every fifth turn, with three things to choose from', () => {
+    expect(night(3).gifts).toEqual([]);
+    const b = night(5);
+    expect(b.gifts).toHaveLength(3);
+    expect(night(5).gifts).toEqual(b.gifts);
+    const taken = run(b, { do: 'gift', gift: b.gifts![0]! }).battle;
+    expect(taken).toMatchObject({ gifts: [], taken: [b.gifts![0]] });
+    // Only one, and only what was offered.
+    expect(run(taken, { do: 'gift', gift: b.gifts![1]! }).events).toEqual([]);
+    expect(allowed(b, { do: 'gift', gift: GIFT_IDS.find((id) => !b.gifts!.includes(id))! })).toBe(false);
+  });
+
+  it('does what it says', () => {
+    const b = { ...night(5), gifts: [...GIFT_IDS] };
+    const [mara] = b.units;
+    mara!.hp = 1;
+    mara!.charges.harpoon = 0;
+    const after = (gift: GiftId) => run(b, { do: 'gift', gift }).battle.units[0]!;
+    expect(after('soup').hp).toBe(5);
+    expect(after('locker').charges.harpoon).toBe(3);
+    expect(attackOf(after('edge'), 'hook').damage).toBe(3);
+    expect(after('coats')).toMatchObject({ hp: 3, maxHp: mara!.maxHp + 2 });
+    expect(after('boots').move).toBe(mara!.move + 1);
+  });
+
+  it('does not offer twice what lasts the whole night', () => {
+    const b = night(5);
+    for (let random = 0; random < 40; random++) expect(offer({ ...b, random, taken: ['edge', 'boots'] }).filter((id) => id === 'edge' || id === 'boots')).toEqual([]);
+    expect(offer({ ...b, taken: ['edge', 'boots', 'coats'] })).toEqual(['soup', 'locker']);
   });
 });

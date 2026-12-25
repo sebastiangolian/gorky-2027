@@ -323,7 +323,7 @@ export class App {
       onEnd: (after) => {
         this.audio.play('lost');
         const turns = after.turn - 1;
-        this.screens.watched(turns, best, wereThere(after), this.play?.fates ?? [], {
+        this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
         });
@@ -434,7 +434,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
       },
     });
   }
@@ -474,6 +474,11 @@ export class App {
         return fresh;
       },
       met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
+      onGifts: (gifts, take) => this.screens.gifts(gifts, { take: (gift) => {
+        this.screens.close();
+        this.audio.play('buy');
+        take(gift);
+      } }),
       onChange: (now, left) => {
         keep(now, left);
         this.keep();

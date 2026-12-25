@@ -2,6 +2,7 @@ import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import type { GiftId } from './game/gifts';
 import { about, blasts, fates, hunted, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -29,6 +30,8 @@ export interface PlayOptions {
   /** Creatures the player knows. New ones are introduced and added. */
   met: FoeKind[];
   onPause: () => void;
+  /** Something can be chosen before the turn begins. */
+  onGifts?: ((gifts: readonly GiftId[], take: (gift: GiftId) => void) => void) | undefined;
   /** The moment the battle is decided, before anything is shown, so that closing the page cannot take it away. */
   onDecided: (battle: Battle) => void;
   /** Later, when the last blow has been shown. */
@@ -144,6 +147,12 @@ export class Play {
     }
     // Kept only now: a page closed during the conversation starts with the conversation again.
     this.options.onChange(this.battle, this.rewinds);
+    this.offer();
+  }
+
+  private offer(): void {
+    const { gifts } = this.battle;
+    if (gifts?.length) this.options.onGifts?.(gifts, (gift) => void this.send({ do: 'gift', gift }));
   }
 
   /** One explanation at a time, and none on top of a new creature. */
@@ -324,7 +333,7 @@ export class Play {
     else if (this.busy) hint = { title: '', text: this.theirs ? 'Tap the board to go faster.' : '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
-      confirm = { kindle: 'Light', end: 'End', attack: 'Go', move: 'Go' }[this.pending.do];
+      confirm = { kindle: 'Light', end: 'End', attack: 'Go', move: 'Go', gift: 'Go' }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
@@ -586,6 +595,7 @@ export class Play {
     this.settle();
     if (!this.unit) this.selected = this.crew()[0]?.id ?? null;
     this.refresh();
+    this.offer();
   }
 
   /** A tap or click on the board. */
@@ -813,6 +823,7 @@ export class Play {
     const { later } = this;
     this.later = null;
     later?.();
+    if (command.do === 'end') this.offer();
   }
 
   key(key: string): void {

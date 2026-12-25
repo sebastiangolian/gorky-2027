@@ -438,3 +438,5 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .stars.cold i.on { color: #a9e8ff; }
 .levels .card[aria-pressed='true'] { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
 .levels p, .left p { margin: 0; }
+.turns.many span { flex-basis: 100%; }
+.turns.many button { flex: 1; }

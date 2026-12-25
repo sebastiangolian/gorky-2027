@@ -3,6 +3,7 @@ import { walk } from '../core/grid';
 import { Random } from '../core/random';
 import { blockAt, cellOf, distances, terrain } from './board';
 import { recruit, createBattle, type MissionMap } from './setup';
+import { isQuiet } from './gifts';
 import type { CrewKind, FoeKind } from './kinds';
 
 /** The night watch: a different place every time, and creatures that never stop coming. */
@@ -12,17 +13,22 @@ const COST: readonly (readonly [FoeKind, number, number])[] = [
   ['shuck', 1, 1], ['wheeze', 1.5, 2], ['burr', 1.5, 3], ['wickeater', 1.5, 3], ['drudge', 2.5, 4], ['brood', 3, 6], ['gaff', 2.5, 5], ['angler', 2.5, 6], ['tender', 2, 7], ['murk', 2.5, 7], ['hullback', 4, 8],
 ];
 
+/** The watch begins as if some turns had gone by. */
+const EARLY = 3;
+
 /** After this turn the sea starts to take the board, a row every few turns, so that no watch goes on for ever. */
 export const TIDE = { from: 11, every: 3 };
 
 /** Who comes up at the end of a turn. A quiet turn now and then lets people breathe. */
 export const waveFor = (turn: number, random: Random): FoeKind[] => {
-  if (turn === 5 || turn === 10) return [];
-  let budget = 3 + turn * 0.9;
+  if (isQuiet(turn)) return [];
+  // The first hours are not for warming up.
+  const night = turn + EARLY;
+  let budget = 3 + night * 0.9;
   const wave: FoeKind[] = [];
   while (wave.length < 5) {
     // One creature that mends is enough, and late at night there is no room left for the smallest ones.
-    const able = COST.filter(([foe, cost, first]) => cost <= budget && first <= turn && !(foe === 'tender' && wave.includes(foe)));
+    const able = COST.filter(([foe, cost, first]) => cost <= budget && first <= night && !(foe === 'tender' && wave.includes(foe)));
     if (able.length === 0) break;
     const big = able.filter(([, cost]) => cost * (5 - wave.length) >= budget * 0.6);
     const [foe, cost] = random.pick(big.length > 0 ? big : able);

@@ -23,7 +23,7 @@ const boat = (s: Shapes, x: number, y: number, turn: number, color: number): voi
 /** The Petrel, waiting at the pier. */
 const tug = (s: Shapes, x: number, y: number): void => {
   s.taper(0x8f2f2a, 2.7, 0.42, 1.0, 1.08, { at: [x, -0.28, y], shade: 0.4 }).taper(0x8f2f2a, 0.7, 0.42, 0.62, 1.1, { at: [x + 1.5, -0.28, y], shade: 0.4 });
-  s.box(0xe9dfc8, 3.3, 0.07, 0.98, { at: [x + 0.16, -0.05, y] }).box(0x9b7448, 3.1, 0.04, 0.8, { at: [x + 0.12, 0, y] });
+  s.box(0xe9dfc8, 3.3, 0.07, 0.98, { at: [x + 0.16, -0.05, y] }).box(0x9b7448, 3.1, 0.04, 0.8, { at: [x + 0.12, 0, y], drawn: 'grain' });
   s.box(0xf0e8d6, 0.95, 0.42, 0.62, { at: [x + 0.35, 0.2, y], shade: 0.25 }).box(0x2f6b74, 1.08, 0.07, 0.74, { at: [x + 0.35, 0.44, y] });
   for (const at of [0.08, 0.36, 0.64]) s.box(LAMPLIGHT, 0.17, 0.15, 0.04, { at: [x + at, 0.25, y + 0.31], shade: 0, glow: 2.4 });
   s.tube(0xd9772e, 0.16, 0.18, 0.5, 9, { at: [x - 0.42, 0.26, y] }).tube(SOOT, 0.17, 0.17, 0.13, 9, { at: [x - 0.42, 0.53, y] });
@@ -62,7 +62,7 @@ const wagon = (s: Shapes, x: number, y: number): void => {
 
 const prop = (s: Shapes, x: number, y: number): void => {
   for (const side of [-0.7, 0.7]) s.box(0x7a5634, 0.17, 1.0, 0.17, { at: [x + side, 0.4, y] });
-  s.box(0x8f6840, 1.8, 0.17, 0.2, { at: [x, 0.95, y] }).ball(LAMPLIGHT, 0.09, 1, { at: [x, 0.72, y], shade: 0, glow: 2.4 }).tube(SOOT, 0.02, 0.02, 0.16, 5, { at: [x, 0.85, y] });
+  s.box(0x8f6840, 1.8, 0.17, 0.2, { at: [x, 0.95, y], drawn: 'grain' }).ball(LAMPLIGHT, 0.09, 1, { at: [x, 0.72, y], shade: 0, glow: 2.4 }).tube(SOOT, 0.02, 0.02, 0.16, 5, { at: [x, 0.85, y] });
 };
 
 /** What is left of a ship, lying on its side. */
@@ -97,12 +97,12 @@ const tank = (s: Shapes, x: number, y: number): void => {
 
 /** Ribs of a ship much older than the others, still standing in two rows. */
 const ribs = (s: Shapes, x: number, y: number): void => {
-  s.box(0x5a3f2e, 5.2, 0.16, 0.2, { at: [x, 0, y], turn: [0, 0.06, 0] });
+  s.box(0x5a3f2e, 5.2, 0.16, 0.2, { at: [x, 0, y], turn: [0, 0.06, 0], drawn: 'boards' });
   for (let i = 0; i < 8; i++) {
     const high = 1.5 - Math.abs(i - 3.2) * 0.17;
     for (const side of [-1, 1]) {
       if (i === 5 && side === 1) continue;
-      s.taper(0x6e4c33, 0.15, high, 0.17, 0.6, { at: [x - 2.2 + i * 0.62, high * 0.42, y + side * 0.62], turn: [side * 0.42, 0, 0] });
+      s.taper(0x6e4c33, 0.15, high, 0.17, 0.6, { at: [x - 2.2 + i * 0.62, high * 0.42, y + side * 0.62], turn: [side * 0.42, 0, 0], drawn: 'grain' });
       s.taper(0x6e4c33, 0.13, high * 0.55, 0.14, 0.5, { at: [x - 2.2 + i * 0.62, high * 1.02, y + side * 0.68], turn: [-side * 0.5, 0, 0] });
     }
   }
@@ -111,7 +111,7 @@ const ribs = (s: Shapes, x: number, y: number): void => {
 
 /** A ship that still has her colours, leaning on her side. */
 const hull = (s: Shapes, x: number, y: number): void => {
-  s.taper(0x3f7a5a, 4.6, 0.95, 1.3, 1.14, { at: [x, 0.36, y], turn: [0.22, 0.05, 0.05], shade: 0.45 }).box(0xf0e9d8, 5.1, 0.12, 0.1, { at: [x, 0.8, y + 0.78], turn: [0.22, 0.05, 0.05] });
+  s.taper(0x3f7a5a, 4.6, 0.95, 1.3, 1.14, { at: [x, 0.36, y], turn: [0.22, 0.05, 0.05], shade: 0.45, drawn: 'boards' }).box(0xf0e9d8, 5.1, 0.12, 0.1, { at: [x, 0.8, y + 0.78], turn: [0.22, 0.05, 0.05] });
   s.box(0x8f2f2a, 4.3, 0.26, 0.06, { at: [x - 0.05, 0.02, y + 0.58], turn: [0.35, 0.05, 0.05] });
   for (let i = 0; i < 5; i++) s.tube(0x2b3942, 0.12, 0.12, 0.05, 9, { at: [x - 1.5 + i * 0.72, 0.4 + i * 0.035, y + 0.7], turn: [Math.PI / 2 - 0.2, 0, 0] });
   s.box(0xe3d8c0, 1.3, 0.55, 0.8, { at: [x + 0.9, 1.12, y - 0.1], turn: [0.2, 0.05, 0.05], shade: 0.35 }).tube(SOOT, 0.17, 0.2, 0.8, 9, { at: [x - 0.1, 1.3, y - 0.2], turn: [0.2, 0, 0.12] }).tube(WOOD, 0.045, 0.07, 1.9, 6, { at: [x - 1.5, 1.6, y - 0.1], turn: [0.2, 0, 0.18] });
@@ -141,7 +141,7 @@ const crane = (s: Shapes, x: number, y: number, side: 1 | -1, color = 0xc9973f):
 
 /** A shed at the end of a pier on poles, with nets and boxes for the fish. */
 const jetty = (s: Shapes, x: number, y: number, random: Random): void => {
-  for (let i = 0; i < 9; i++) s.box(random.pick([0x8a6644, 0x956f4a, 0x7c5a3b]), 0.4, 0.07, 1.5, { at: [x - 1.7 + i * 0.42, 0, y], shade: 0.4 });
+  for (let i = 0; i < 9; i++) s.box(random.pick([0x8a6644, 0x956f4a, 0x7c5a3b]), 0.4, 0.07, 1.5, { at: [x - 1.7 + i * 0.42, 0, y], shade: 0.4, drawn: 'grain' });
   for (const dx of [-1.6, -0.4, 0.8, 1.6]) s.tube(0x4a3a2c, 0.08, 0.1, 1.1, 7, { at: [x + dx, -0.2, y + 0.75] });
   house(s, x - 0.6, y - 0.1, random, { w: 1.6, d: 0.9, h: 0.6, top: 0.5, roof: 0x3f6f78, plaster: 0x9c5a3c });
   for (let i = 0; i < 3; i++) s.box(i === 1 ? 0x5f8f9a : 0xb98a57, 0.34, 0.18, 0.26, { at: [x + 0.75 + (i % 2) * 0.4, 0.13 + (i > 1 ? 0.18 : 0), y + 0.1 + (i % 2) * 0.12], turn: [0, i * 0.3, 0] });
@@ -153,19 +153,19 @@ const jetty = (s: Shapes, x: number, y: number, random: Random): void => {
 const belfry = (s: Shapes, x: number, y: number): void => {
   const stone = 0x8f94ab;
   for (const side of [-1, 1]) s.taper(stone, 0.55, 2.0, 0.6, 0.86, { at: [x + side * 0.8, 0.6, y], shade: 0.5 }).box(0xb9c0cc, 0.6, 0.09, 0.66, { at: [x + side * 0.8, 1.2, y] });
-  s.box(stone, 2.2, 0.26, 0.6, { at: [x, 1.72, y], shade: 0.3 }).roof(0x4b5a78, 2.3, 0.6, 0.8, { at: [x, 2.14, y], shade: 0.35 });
+  s.box(stone, 2.2, 0.26, 0.6, { at: [x, 1.72, y], shade: 0.3, drawn: 'blocks' }).roof(0x4b5a78, 2.3, 0.6, 0.8, { at: [x, 2.14, y], shade: 0.35, drawn: 'tiles' });
   s.box(WOOD, 1.2, 0.1, 0.12, { at: [x, 1.5, y] }).tube(0xc9973f, 0.13, 0.33, 0.44, 10, { at: [x, 1.2, y], turn: [0, 0, 0.18], shade: 0.4 }).ball(SOOT, 0.07, 1, { at: [x - 0.04, 0.96, y] });
 };
 
 /** A wall of the nave. Two of its tall windows are whole, and in one the glass still has its colours. */
 const nave = (s: Shapes, x: number, y: number): void => {
   const stone = 0x8f94ab;
-  s.box(stone, 4.6, 0.6, 0.4, { at: [x, 0.1, y], shade: 0.4 });
+  s.box(stone, 4.6, 0.6, 0.4, { at: [x, 0.1, y], shade: 0.4, drawn: 'blocks' });
   [1.7, 1.9, 1.9, 1.2, 0.6].forEach((high, i) => {
     const at = x - 2.1 + i * 1.05;
-    s.box(stone, 0.34, high, 0.44, { at: [at, high / 2 + 0.2, y], shade: 0.45 }).box(0xb9c0cc, 0.4, 0.08, 0.5, { at: [at, high + 0.2, y] });
+    s.box(stone, 0.34, high, 0.44, { at: [at, high / 2 + 0.2, y], shade: 0.45, drawn: 'blocks' }).box(0xb9c0cc, 0.4, 0.08, 0.5, { at: [at, high + 0.2, y] });
     if (i > 2) return;
-    s.box(stone, 0.8, 0.22, 0.4, { at: [at + 0.52, 1.92 - (i > 1 ? 0.3 : 0), y], turn: [0, 0, i > 1 ? -0.34 : 0] });
+    s.box(stone, 0.8, 0.22, 0.4, { at: [at + 0.52, 1.92 - (i > 1 ? 0.3 : 0), y], turn: [0, 0, i > 1 ? -0.34 : 0], drawn: 'blocks' });
     if (i > 1) return;
     for (let k = 0; k < 6; k++) s.box([0xd9705a, 0xe0b045, 0x4d8f9a][(k + i) % 3]!, 0.3, 0.38, 0.05, { at: [at + 0.36 + (k % 2) * 0.32, 0.62 + Math.floor(k / 2) * 0.41, y], shade: 0, glow: i === 0 ? 1.5 : 0.7 });
   });
@@ -182,7 +182,7 @@ const washing = (s: Shapes, x: number, y: number, long: number): void => {
 const stall = (s: Shapes, x: number, y: number): void => {
   for (const side of [-0.6, 0.6]) s.tube(WOOD, 0.035, 0.04, 1.1, 6, { at: [x + side, 0.5, y + 0.3] }).tube(WOOD, 0.035, 0.04, 1.3, 6, { at: [x + side, 0.6, y - 0.3] });
   for (let i = 0; i < 6; i++) s.box(i % 2 ? 0xe8dcc0 : 0xb0412f, 0.25, 0.04, 0.95, { at: [x - 0.63 + i * 0.25, 1.15, y + 0.02], turn: [0.24, 0, 0], shade: 0.1 });
-  s.box(0x8a5f38, 1.3, 0.42, 0.5, { at: [x, 0.2, y], shade: 0.4 });
+  s.box(0x8a5f38, 1.3, 0.42, 0.5, { at: [x, 0.2, y], shade: 0.4, drawn: 'boards' });
   for (let i = 0; i < 4; i++) s.ball([0xd9772e, 0x6f8a4a, 0xc4402e, 0xd8c27a][i]!, 0.12, 1, { at: [x - 0.42 + i * 0.28, 0.48, y + 0.08] });
 };
 
@@ -193,7 +193,7 @@ const pump = (s: Shapes, x: number, y: number): void => {
 
 /** A belt that carries salt up into a silo. */
 const conveyor = (s: Shapes, x: number, y: number): void => {
-  s.tube(0x9a5a42, 0.8, 0.8, 1.9, 12, { at: [x + 2, 0.9, y], shade: 0.5 }).cone(0x55707a, 0.92, 0.55, 12, { at: [x + 2, 2.1, y] });
+  s.tube(0x9a5a42, 0.8, 0.8, 1.9, 12, { at: [x + 2, 0.9, y], shade: 0.5, drawn: 'boards' }).cone(0x55707a, 0.92, 0.55, 12, { at: [x + 2, 2.1, y] });
   for (const high of [0.5, 1.1, 1.6]) s.tube(SOOT, 0.82, 0.82, 0.05, 12, { at: [x + 2, high, y], shade: 0 });
   s.box(0x59656b, 3.3, 0.1, 0.42, { at: [x, 1.05, y + 0.1], turn: [0, 0, 0.55], shade: 0.2 }).box(0xe4ebe6, 3.1, 0.1, 0.26, { at: [x - 0.02, 1.12, y + 0.1], turn: [0, 0, 0.55], rough: 0.02 });
   for (const [dx, high] of [[-0.8, 0.55], [0.1, 1.1], [0.9, 1.6]] as const) for (const side of [-0.16, 0.36]) s.tube(SOOT, 0.04, 0.05, high, 6, { at: [x + dx, high / 2 - 0.05, y + side] });
@@ -210,7 +210,7 @@ const tower = (s: Shapes, x: number, y: number): void => {
 
 /** The wheel that pulls the cage up the shaft. */
 const winding = (s: Shapes, x: number, y: number): void => {
-  for (const side of [-1, 1]) s.box(WOOD, 0.17, 2.7, 0.17, { at: [x + side * 0.72, 1.0, y - 0.1], turn: [0, 0, side * 0.24], shade: 0.4 });
+  for (const side of [-1, 1]) s.box(WOOD, 0.17, 2.7, 0.17, { at: [x + side * 0.72, 1.0, y - 0.1], turn: [0, 0, side * 0.24], shade: 0.4, drawn: 'grain' });
   s.box(0x8f6840, 1.5, 0.15, 0.2, { at: [x, 0.95, y - 0.1] });
   s.ring(IRON, 0.72, 0.07, { at: [x, 1.95, y + 0.08] }).ball(0xc9973f, 0.13, 1, { at: [x, 1.95, y + 0.1] });
   for (let i = 0; i < 3; i++) s.box(IRON, 1.4, 0.05, 0.05, { at: [x, 1.95, y + 0.08], turn: [0, 0, (i * Math.PI) / 3] });
@@ -227,7 +227,7 @@ const giants = (s: Shapes, x: number, y: number): void => {
 /** Rooms for people who worked here, one on top of the other. */
 const cabins = (s: Shapes, x: number, y: number): void => {
   [[0, 0, 0xb8622f], [0.25, 0.72, 0x3f6f78], [1.95, 0, 0xc9a25a]].forEach(([dx, high, color], i) => {
-    s.box(color!, 1.8, 0.68, 0.9, { at: [x + dx!, high! + 0.28, y], shade: 0.4 }).box(SOOT, 1.86, 0.06, 0.96, { at: [x + dx!, high! + 0.63, y] });
+    s.box(color!, 1.8, 0.68, 0.9, { at: [x + dx!, high! + 0.28, y], shade: 0.4, drawn: 'boards' }).box(SOOT, 1.86, 0.06, 0.96, { at: [x + dx!, high! + 0.63, y] });
     for (const at of [-0.55, 0, 0.55]) s.box(0xe8dcc0, 0.32, 0.27, 0.03, { at: [x + dx! + at, high! + 0.34, y + 0.45], shade: 0 }).box((i + at * 2) % 2 > 0.5 ? LAMPLIGHT : 0x25404a, 0.24, 0.19, 0.05, { at: [x + dx! + at, high! + 0.34, y + 0.455], shade: 0, glow: (i + at * 2) % 2 > 0.5 ? 2.4 : 1 });
   });
 };

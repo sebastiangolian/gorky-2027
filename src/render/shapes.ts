@@ -2,6 +2,10 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, Cyli
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Random } from '../core/random';
 
+/** What a side is made of, for the lines somebody would draw on it. */
+export type Drawn = 'plain' | 'boards' | 'bricks' | 'tiles' | 'blocks' | 'rock' | 'ground' | 'grain';
+const DRAWN: readonly Drawn[] = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'ground', 'grain'];
+
 export interface Place {
   at?: readonly [number, number, number];
   turn?: readonly [number, number, number];
@@ -12,6 +16,9 @@ export interface Place {
   rough?: number;
   /** Above 1: shines by itself, like a window with a lamp behind it. */
   glow?: number;
+  drawn?: Drawn;
+  /** Too small or too thin for lines of its own. */
+  thin?: boolean;
 }
 
 /**
@@ -55,6 +62,27 @@ const outline = (geometry: BufferGeometry, round: boolean): void => {
   if (round) geometry.setAttribute('normal', new BufferAttribute(ink.slice(), 3));
 };
 
+/** Every side gets paper of its own to draw on: how far along it and how far up a point is, and what to draw. */
+const paper = (geometry: BufferGeometry, drawn: Drawn, [sx, sy, sz]: readonly [number, number, number], [px, py, pz]: readonly [number, number, number]): void => {
+  const position = geometry.getAttribute('position') as BufferAttribute;
+  const sheet = new Float32Array(position.count * 3);
+  const kind = DRAWN.indexOf(drawn);
+  // Two stones side by side do not have the same cracks.
+  const [left, low] = [px * 3.7 + pz * 1.9 + py, pz * 2.3 - px * 1.3 + 20];
+  const [a, b, c, normal, along, up] = Array.from({ length: 6 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
+  if (kind > 0) {
+    for (let face = 0; face < position.count; face += 3) {
+      const ends = [a, b, c].map((point, i) => point.fromBufferAttribute(position, face + i).set(point.x * sx, point.y * sy, point.z * sz));
+      normal.copy(b).sub(a).cross(up.copy(c).sub(a)).normalize();
+      along.set(Math.abs(normal.x) > 0.7 ? 0 : 1, 0, Math.abs(normal.x) > 0.7 ? 1 : 0);
+      up.copy(normal).cross(along).normalize();
+      if (up.y < -0.01) up.negate();
+      ends.forEach((point, i) => sheet.set([point.dot(along) + left, point.dot(up) + low, kind], (face + i) * 3));
+    }
+  }
+  geometry.setAttribute('sheet', new BufferAttribute(sheet, 3));
+};
+
 /** Two sides that meet at more than this angle have a line between them. Below it they are one round side. */
 const SHARP = Math.cos((50 * Math.PI) / 180);
 
@@ -94,7 +122,7 @@ export class Shapes {
   }
 
   add(source: BufferGeometry, color: number, place: Place = {}, round = false): this {
-    const { at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 0.35, rough = 0, glow = 1 } = place;
+    const { at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 0.35, rough = 0, glow = 1, drawn = 'plain', thin = false } = place;
     const geometry = source.index ? source.toNonIndexed() : source;
     for (const name of Object.keys(geometry.attributes)) if (name !== 'position') geometry.deleteAttribute(name);
     const position = geometry.getAttribute('position') as BufferAttribute;
@@ -124,9 +152,10 @@ export class Shapes {
       }
     }
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    paper(geometry, drawn, size, at);
     geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size)));
     geometry.computeVertexNormals();
-    if (!round) creases(geometry, this.edges);
+    if (!round && !thin) creases(geometry, this.edges);
     outline(geometry, round);
     this.parts.push(geometry);
     return this;
@@ -178,6 +207,7 @@ export class Shapes {
         at: [x + Math.cos(angle) * far, y + tall * 0.42, z + Math.sin(angle) * far],
         turn: [Math.sin(angle) * far * 1.6, angle, -Math.cos(angle) * far * 1.6],
         shade: 0.45,
+        thin: true,
       });
     }
     return this;

@@ -68,8 +68,9 @@ vec3 mist(vec3 color, vec3 at, vec3 light) {
   return mix(color, uMistColor, amount);
 }`;
 
-const VERTEX_HEAD = 'varying vec3 vAt; varying vec3 vUp;\n#include <common>';
+const VERTEX_HEAD = 'attribute vec3 sheet; varying vec3 vAt; varying vec3 vUp; varying vec3 vSheet;\n#include <common>';
 const VERTEX_BODY = /* glsl */ `#include <project_vertex>
+  vSheet = sheet;
   vec4 placed = vec4(transformed, 1.0);
   vec3 turned = objectNormal;
   #ifdef USE_INSTANCING
@@ -78,6 +79,55 @@ const VERTEX_BODY = /* glsl */ `#include <project_vertex>
   #endif
   vAt = (modelMatrix * placed).xyz;
   vUp = normalize(mat3(modelMatrix) * turned);`;
+
+/** Boards, bricks and tiles as somebody would draw them: with an unsteady hand, and not all of them. */
+const DRAWING = /* glsl */ `
+varying vec3 vSheet;
+float stroke(float far, float wide) { float soft = max(fwidth(far), 0.0005); return 1.0 - smoothstep(wide, wide + soft * 1.2, abs(far)); }
+/** Lines and patches: x is how much ink there is, y how much lighter or darker the paint is. */
+vec2 drawing() {
+  int kind = int(vSheet.z + 0.5);
+  if (kind == 0) return vec2(0.0);
+  vec2 p = vSheet.xy + 40.0;
+  p += (vec2(vnoise(p * 7.0), vnoise(p * 7.0 + 31.0)) - 0.5) * 0.022;
+  float there = vnoise(p * 2.7 + 5.0);
+  if (kind == 1) {
+    float row = floor(p.y / 0.15);
+    float y = fract(p.y / 0.15) * 0.15;
+    float end = fract(p.x / 0.62 + hash21(vec2(row, 3.0))) * 0.62;
+    float grain = stroke(y - 0.075 - 0.02 * sin(p.x * 9.0 + row * 4.0), 0.002) * step(0.6, vnoise(vec2(p.x * 3.1, row * 7.3)));
+    return vec2(max(max(stroke(min(y, 0.15 - y), 0.0035), stroke(end, 0.0035)), grain * 0.7), hash21(vec2(row, floor(p.x / 0.62 + hash21(vec2(row, 3.0))))) - 0.5);
+  }
+  if (kind == 2 || kind == 4) {
+    vec2 size = kind == 2 ? vec2(0.2, 0.085) : vec2(0.42, 0.21);
+    float row = floor(p.y / size.y);
+    float column = floor(p.x / size.x + row * 0.5);
+    vec2 in2 = vec2(fract(p.x / size.x + row * 0.5), fract(p.y / size.y)) * size;
+    vec2 near = min(in2, size - in2);
+    float brick = hash21(vec2(column, row));
+    // Plaster covers most of the bricks.
+    float seen = kind == 2 ? smoothstep(0.5, 0.56, there) : smoothstep(0.3, 0.4, there);
+    return vec2(max(stroke(near.x, 0.003), stroke(near.y, 0.003)) * seen, (brick - 0.5) * 1.3 * seen);
+  }
+  if (kind == 3) {
+    float row = floor(p.y / 0.13);
+    vec2 in2 = vec2(fract(p.x / 0.15 + row * 0.5) - 0.5, fract(p.y / 0.13)) * vec2(0.15, 0.13);
+    // The lower edge of a tile is round.
+    float round2 = in2.y - 0.03 * pow(abs(in2.x) / 0.075, 2.5);
+    float side = (0.075 - abs(in2.x)) + step(in2.y, 0.02);
+    return vec2(max(stroke(round2, 0.0045), stroke(side, 0.0025) * 0.8), (hash21(vec2(floor(p.x / 0.15 + row * 0.5), row)) - 0.5) * 1.1);
+  }
+  if (kind == 7) {
+    // The grain of a board, and now and then a nail.
+    float wave = p.y + 0.018 * sin(p.x * 5.0 + floor(p.x * 0.8) * 3.0);
+    return vec2(stroke(fract(wave / 0.075) * 0.075 - 0.037, 0.0022) * smoothstep(0.6, 0.66, vnoise(vec2(p.x * 2.3, floor(wave / 0.075) * 5.1))) * 0.8, 0.0);
+  }
+  if (kind == 6) return vec2(stroke(vnoise(p * vec2(2.1, 2.9)) - 0.5, 0.004) * smoothstep(0.62, 0.7, there) * 0.8, smoothstep(0.5, 0.52, vnoise(p * 1.3 + 9.0)) * 0.36 - 0.18);
+  // Rock: a few cracks and short strokes along them.
+  float crack = vnoise(p * vec2(2.4, 3.6)) - 0.5;
+  float hatch = stroke(fract((p.x + p.y * 0.6) * 9.0) - 0.5, 0.03) * smoothstep(0.62, 0.68, vnoise(p * 3.3 + 17.0));
+  return vec2(max(stroke(crack, 0.006) * step(0.45, there), hatch * 0.55), smoothstep(0.5, 0.52, vnoise(p * 1.9 + 9.0)) * 0.7 - 0.35);
+}`;
 
 export interface SurfaceUniforms {
   /** White flash of something that was just hit. */
@@ -96,7 +146,7 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', VERTEX_HEAD).replace('#include <project_vertex>', VERTEX_BODY);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `varying vec3 vAt; varying vec3 vUp;\n#include <common>\n${LIGHT}`)
+      .replace('#include <common>', `varying vec3 vAt; varying vec3 vUp;\n#include <common>\n${LIGHT}\n${DRAWING}`)
       .replace('#include <opaque_fragment>', /* glsl */ `
         vec3 lamps = lampLight(vAt, normalize(vUp));
         // Like a painted film cell: a few flat tones with a clear edge between them, no soft shading.
@@ -112,6 +162,9 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
           float stroke = vnoise(vAt.xz * vec2(0.9, 3.1) + 7.0) * 0.7 + vnoise(vAt.xz * vec2(2.6, 9.0)) * 0.3;
           outgoingLight *= 0.93 + 0.08 * smoothstep(0.44, 0.5, stroke) + 0.08 * smoothstep(0.62, 0.66, stroke);
         }
+        vec2 lines = drawing();
+        outgoingLight *= 1.0 + lines.y * 0.2;
+        outgoingLight = mix(outgoingLight, vec3(0.004, 0.005, 0.01) + outgoingLight * 0.16, lines.x);
         outgoingLight = mist(outgoingLight, vAt, lamps);
         float murk = 1.0 - texture2D(uField, (vAt.xz - uFieldAt.xy) * uFieldAt.zw).a;
         if (murk > 0.01 && vAt.y < 10.0) outgoingLight = mix(outgoingLight, vec3(0.03, 0.03, 0.07) + outgoingLight * 0.3, murk * (0.55 + 0.45 * smoothstep(0.35, 0.6, vnoise(vAt.xz * 2.2 + uTime * vec2(0.3, -0.2)))) * exp(-max(vAt.y, 0.0) * 1.2));

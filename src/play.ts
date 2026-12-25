@@ -1,8 +1,8 @@
-import { same, step, type Cell, type Dir } from './core/grid';
+import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
-import { about, LESSONS, reasons, redCells } from './lessons';
+import { about, blasts, LESSONS, reasons, redCells } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -38,6 +38,12 @@ export interface PlayOptions {
   /** After every command, before it is shown. */
   onPlayed: (before: Battle, command: Command, events: readonly Event[], after: Battle) => FeatId[];
 }
+
+/** "Rook, Hessel and Edda". */
+const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+/** Lamps that go out among these events. */
+const darkened = (events: readonly Event[]): Cell[] => events.flatMap((event) => (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit ? [event.prop] : []));
 
 /** Where things go when they are pushed: from their cell to the last one, or into whatever stops them. */
 const pushes = (events: readonly Event[], b: Battle): Pushed[] => {
@@ -242,6 +248,9 @@ export class Play {
     const { battle } = this;
     const { battle: after, events } = run(battle, command);
     marks.pushed = pushes(events, battle);
+    // An explosion reaches further than the attack that sets it off, and puts lamps out.
+    marks.aim = blasts(battle, events);
+    marks.danger = [...(marks.danger ?? []), ...darkened(events).map((lamp) => at(battle, lamp))];
     for (const unit of battle.units) {
       const later = unitById(after, unit.id);
       const change = (later?.hp ?? 0) - unit.hp;
@@ -294,11 +303,11 @@ export class Play {
       const info = FOES[foe.kind as FoeKind];
       hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${foe.intents.length > 1 ? ` This turn: ${foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(', then ')}.` : ''}${info.move > 0 ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
     } else if (this.read) hint = this.read;
-    else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: attackOf(unit, this.attack).text };
+    else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${attackOf(unit, this.attack).text}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` Reaches ${attackOf(unit, this.attack).range} cells.` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && !this.walkers().some(({ id }) => this.threatened(id)) };
+    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
   }
 
   private advice(unit: Unit): string {
@@ -310,16 +319,37 @@ export class Play {
 
   private next(unit: Unit): string {
     if (!unit.acted && lampsBy(this.battle, unit).length > 0) return 'Tap the lamp to light it.';
-    if (!unit.moved && !unit.acted) return 'Tap a blue cell to move, or choose an attack.';
+    if (!unit.moved && !unit.acted) return this.walkers().some(({ id }) => id === unit.id) ? 'Tap a blue cell to move, or choose an attack.' : 'No way out from here. Choose an attack.';
     if (!unit.acted) return 'Choose an attack, or tap a creature in reach.';
     if (!unit.moved) return 'Can still walk.';
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
-    if (waiting.length > 0) return `Done. ${waiting.join(' and ')} can still act.`;
+    if (waiting.length > 0) return `Done. ${listed(waiting)} can still act.`;
     const walkers = this.walkers();
     if (walkers.length === 0) return 'Everybody is done. End the turn.';
     const hit = walkers.filter(({ id }) => this.threatened(id));
-    const names = (hit.length > 0 ? hit : walkers).map(({ kind }) => CREW[kind as CrewKind].name).join(' and ');
-    return hit.length > 0 ? `Done. ${names} can still walk out of the way.` : `Done. ${names} can still walk, or end the turn.`;
+    const names = (hit.length > 0 ? hit : walkers).map(({ kind }) => CREW[kind as CrewKind].name);
+    return hit.length > 0 ? `Done. ${listed(names)} can still walk out of the way.` : `Done. ${listed(names)} can still walk, or end the turn.`;
+  }
+
+  /** Why an attack does not get to somebody. */
+  private why(unit: Unit, id: AttackId, target: Unit): string {
+    const { name, shape, range } = attackOf(unit, id);
+    const cells = cellsOf(target);
+    const far = Math.min(...cells.map((cell) => walk(unit, cell)));
+    const inLine = cells.find((cell) => cell.x === unit.x || cell.y === unit.y);
+    if (shape === 'touch' || shape === 'around') return `${name} only hits the next cell.`;
+    if (shape === 'lob') return `${name} flies ${range} cells.`;
+    if (!inLine) return `${name} flies in a straight line only.`;
+    if (far > range) return `${name} reaches ${range} cells.`;
+    const dir = towards(unit, inLine);
+    for (let cell = step(unit, dir); !cells.some((one) => same(one, cell)); cell = step(cell, dir)) {
+      const who = unitAt(this.battle, cell);
+      if (who) return `${who.side === 'crew' ? CREW[who.kind as CrewKind].name : FOES[who.kind as FoeKind].name} is in the way.`;
+      const thing = blockAt(this.battle, cell);
+      if (thing) return `A ${thing.kind} is in the way.`;
+      if (terrain(this.battle, cell) === 'wall') return 'There is a wall in the way.';
+    }
+    return `${name} cannot hit ${FOES[target.kind as FoeKind].name} from here.`;
   }
 
   /** Those who have not walked yet and have somewhere to go. */
@@ -335,7 +365,7 @@ export class Play {
   private describe(command: Command): { title: string; text: string } {
     if (command.do === 'end') {
       const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
-      return { title: falling.length > 0 ? `${falling.join(' and ')} will fall.` : 'Nobody has done anything yet.', text: 'End the turn anyway?' };
+      return { title: falling.length > 0 ? `${listed(falling)} will fall.` : 'Nobody has done anything yet.', text: 'End the turn anyway?' };
     }
     if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust.' };
     if (command.do !== 'attack') return { title: '', text: '' };
@@ -365,7 +395,11 @@ export class Play {
     const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
     if (small.length > 0) parts.push(small.length > 1 ? `${small.length} ${small[0]}s come out` : `a ${small[0]} comes out`);
     if (this.lit.size > 0) parts.push(`${this.lit.size === 1 ? FOES[unitById(this.battle, [...this.lit][0]!)!.kind as FoeKind].name : `${this.lit.size} creatures`} in the light`);
-    if (events.some((event) => event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit)) parts.push('a lamp goes out');
+    const out = darkened(events).length;
+    const goes = out > 1 ? `${out} lamps go out` : 'a lamp goes out';
+    // Where the lamps are the goal, that comes before everything else.
+    if (out > 0 && this.battle.goal.kind === 'lamps') parts.unshift(goes);
+    else if (out > 0) parts.push(goes);
     if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
     return { title: `${instead}${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
@@ -585,7 +619,7 @@ export class Play {
         // Keep the attack in hand, so that another target or another place can be tried.
         this.attack = tried;
         this.looked = null;
-        this.read = { title: 'Out of reach.', text: `${attackOf(unit, tried).name} cannot hit ${FOES[who.kind as FoeKind].name} from here.` };
+        this.read = { title: 'Out of reach.', text: this.why(unit, tried, who) };
       } else this.looked = again ? null : who.id;
       this.refresh();
       return;

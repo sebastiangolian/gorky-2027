@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { about, LESSONS, reasons } from '../src/lessons';
+import { about, blasts, LESSONS, reasons, redCells } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -14,6 +14,18 @@ describe('explanations', () => {
       expect(fits('sea', [`M..${letter}~`])).toBe(false);
       expect(fits('spikes', [`M..${letter}^`])).toBe(false);
     }
+  });
+});
+
+describe('red cells', () => {
+  it('cover everything an explosion will reach, also where nobody stands', () => {
+    // The Shuck hits the barrel, and the barrel hits everything around it.
+    const b = declare(scene(['.....', '.so..', '.....', 'M....']), 'shuck', 'pinch', { dir: 1 });
+    const { events } = run(b, { do: 'end' });
+    const around = [1, 2, 3, 6, 7, 8, 11, 12, 13];
+    expect(blasts(b, events).sort((one, two) => one - two)).toEqual(around);
+    expect(around.every((cell) => redCells(b, events).danger.has(cell))).toBe(true);
+    expect(redCells(b, events).danger.has(15)).toBe(false);
   });
 });
 

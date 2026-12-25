@@ -81,7 +81,8 @@ const goalText = (b: Battle): string => {
   }
   if (goal.kind === 'hunt') {
     const left = units.filter(({ kind }) => kind === goal.foe).length;
-    return left > 1 || FOES[goal.foe].boss !== true ? ` · ${left} left` : '';
+    // A big one is alone, the others are counted down to the last.
+    return FOES[goal.foe].size === 2 ? '' : ` · ${left} left`;
   }
   if (goal.kind !== 'clear') return '';
   const left = units.filter(({ side }) => side === 'foe').length;

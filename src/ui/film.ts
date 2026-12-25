@@ -1,4 +1,7 @@
 import '../film.css';
+import type { CrewKind } from '../game/kinds';
+import { crewPicture } from '../render/figures/crew';
+import { INK } from './drawn';
 
 /**
  * Short drawn films between the chapters: a few pictures that move, one tap each. A picture is cut to
@@ -39,19 +42,20 @@ const island = (y: number, light: Parameters<typeof lighthouse>[2], windows: str
   shape(`M8 ${y}q6-9 16-8q6-7 16-7l8-3h12l6 5q12 0 16 6q8 1 12 7z`, '#2f4f49') + shape(`M20 ${y - 5}q8-5 16-4M62 ${y - 8}q10 0 14 5`, 'none', 'class="thin"') + lighthouse(54, y - 16, light) + house(27, y - 8, '#b06a4c', '#3f6f78', windows) + house(38, y - 13, '#c7a678', '#9c4a3a', windows) + house(68, y - 6, '#7f9a98', '#7a5a78', windows);
 const eyes = (x: number, y: number, size: number, after: number): string => `<g class="eyes" style="animation-delay:${after}s"><ellipse cx="${x}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><ellipse cx="${x + 3.6 * size}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><circle cx="${x + 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/><circle cx="${x + 3.6 * size - 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/></g>`;
 
-type Who = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda';
-const LOOKS: Record<Who, { coat: string; skin: string; hat: string }> = {
-  mara: { coat: '#f2b52a', skin: '#d49a70', hat: shape('M-3.200-13.200q.2-2.600 3.200-2.600t3.200 2.600z', '#22384a') + box(-3.500, -13.500, 7.6, 0.9, '#182833') + shape('M-2.900-12.600q-1.400 3 .2 5', '#3a231b') },
-  rook: { coat: '#2f959c', skin: '#7a4c33', hat: shape('M-3-13q0-3.500 3-3.500t3 3.500z', '#4a5359') + shape('M-2.900-10.600q.4 3.600 2.900 3.600t2.900-3.600q-2.900 1.400-5.800 0z', '#17110e') },
-  juno: { coat: '#e05a2f', skin: '#f0c09c', hat: shape('M-3.200-10.800q-.8-5 3.200-5t3.200 5q-1-2-2.600-2.200q-2 .8-3.800 2.200z', '#9c3018') },
-  hessel: { coat: '#3d5590', skin: '#dcae8c', hat: shape('M-3-12.800q.3-3 3-3t3 3z', '#55657a') + shape('M-2.800-10.400q-.4 5 2.800 5.400q3.200-.4 2.800-5.400q-2.800 1.300-5.600 0z', '#e9e6dc') },
-  edda: { coat: '#3f8a56', skin: '#e2ab88', hat: shape('M-3.300-10.400q-.6-5 3.300-5t3.300 5q-1.600-2.600-3.300-2.600t-3.300 2.600z', '#a9a4a0') + '<circle cx="0" cy="-16.200" r="1.500" fill="#a9a4a0"/>' },
+const sheet = (svg: string, x: number, y: number, size: number): string => {
+  const [w, h] = [11 * size, 17.6 * size];
+  return `<image href="data:image/svg+xml,${encodeURIComponent(svg)}" x="${(x - w / 2).toFixed(2)}" y="${(y - h + 0.55 * size).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"/>`;
 };
-/** Somebody of the crew, seen from the front. */
-const person = (who: Who, x: number, y: number, size = 1, more = ''): string => {
-  const { coat, skin, hat } = LOOKS[who];
-  return `<g transform="translate(${x} ${y}) scale(${size})"><g class="nod" ${more}>${shape('M-2.800 0L-2.400-7h4.800L2.800 0z', coat)}<circle cx="0" cy="-10.400" r="3.100" fill="${skin}"/><g class="soft" fill="#15131a"><circle cx="-1.100" cy="-10.700" r=".45"/><circle cx="1.100" cy="-10.700" r=".45"/></g><path class="thin" d="M-.9-9.200q.9.700 1.800 0M-1.800-11.900l1.200-.2M.6-12.100l1.200.2"/>${hat}</g></g>`;
-};
+/** Somebody of the crew, the same drawing as on the board. */
+const person = (who: CrewKind, x: number, y: number, size = 1, mood: Parameters<typeof crewPicture>[1] = {}): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(crewPicture(who, { time: 1 + x, ...mood }), x, y, size)}</g>`;
+/** The same person made of salt. */
+const salted = (svg: string): string =>
+  svg.replace(/fill="#([0-9a-f]{6})"/g, (whole, color: string) => {
+    if (whole.includes(INK)) return whole;
+    const [r, g, b] = [0, 2, 4].map((at) => parseInt(color.slice(at, at + 2), 16) / 255) as [number, number, number];
+    const light = 0.62 + 0.36 * (r * 0.3 + g * 0.55 + b * 0.15);
+    return `fill="rgb(${[light * 240, light * 250, light * 248].map(Math.round).join(' ')})"`;
+  });
 
 const tug = (x: number, y: number, size: number, crew: string): string => `
   <g transform="translate(${x} ${y}) scale(${size})"><g class="rock">
@@ -72,7 +76,7 @@ const rig = (x: number, y: number, state: string): string => `<g transform="tran
 
 const gull = (x: number, y: number, after: number): string => `<path class="gull" style="animation-delay:${-after}s" d="M${x} ${y}q2-2.400 4 0q2-2.400 4 0"/>`;
 const sun = '<circle cx="50" cy="72" r="13" class="sun"/>';
-const statue = (who: Who, x: number, y: number, size: number, after: number): string => `${person(who, x, y, size)}<g transform="translate(${x} ${y}) scale(${size})" class="crust" style="animation-delay:${after}s">${shape('M-3.200 .3L-2.800-7l-1.200-3q.4-5.500 4-5.800t4 5.800L2.800-7 3.200.3z', '#e8eeea')}<path class="thin" d="M-1-15l1.500 3-2 3 2 4M2.800-9l-1.800 2"/></g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
+const statue = (who: CrewKind, x: number, y: number, size: number, after: number): string => `${person(who, x, y, size, { time: 1 })}<g class="crust" style="animation-delay:${after}s">${sheet(salted(crewPicture(who)), x, y, size)}</g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
 
 const NIGHT = ['#0a1424', '#1f4152'] as const;
 const MORNING = ['#3b5a7a', '#f0b27a'] as const;

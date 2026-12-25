@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CREW, FOES, type CrewKind, type FoeKind } from '../src/game/kinds';
 import { BEASTS } from '../src/render/figures/beasts';
 import type { Action } from '../src/render/figures/figure';
+import { crewPicture } from '../src/render/figures/crew';
 import { foePicture } from '../src/render/figures/foes';
 import { THINGS } from '../src/render/figures/things';
 import { partsOf } from '../src/render/figures/people';
@@ -28,6 +29,14 @@ describe('drawn figures', () => {
   it.each(creatures)('%s has a picture for everything it does', (kind) => {
     for (const action of ['idle', 'strike', 'shoot', 'throw', 'raise', 'hurt', 'burst'] as Action[]) {
       for (const k of [0, 0.2, 0.5, 1]) expect(foePicture(kind, { action, k, walk: k, stride: k, tense: 1, time: k * 7 })).not.toMatch(/NaN|undefined/);
+    }
+  });
+
+  it.each(people)('%s has a picture for everything they do, from both sides', (kind) => {
+    for (const back of [false, true]) {
+      for (const action of ['idle', 'strike', 'shoot', 'throw', 'raise', 'hurt'] as Action[]) {
+        for (const k of [0, 0.2, 0.5, 1]) expect(crewPicture(kind, { action, k, walk: k, stride: k, turn: k * 3, time: k * 7 }, back)).not.toMatch(/NaN|undefined/);
+      }
     }
   });
 

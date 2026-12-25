@@ -10,7 +10,7 @@ Bring light, and it breaks.
 
 | | | | |
 |---|---|---|---|
-| ![The film at the beginning](docs/pictures/film.jpg) | ![Beams of The Choir cross the board](docs/pictures/battle.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
+| ![The film at the beginning](docs/pictures/film.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
 
@@ -29,7 +29,7 @@ they showed: red cells will be hit, and the number above a person is the health 
 
 Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
 the first boss there is an endless night watch, and every day a watch that is the same for everybody. A notebook keeps what is
-known about the creatures and what was said. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
+known about the creatures and what was said, with twelve tricks to try. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
 code that carries it to another device, without any server.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,
@@ -46,7 +46,7 @@ TypeScript and [Three.js](https://threejs.org/), without a game engine, download
 |---|---|
 | `src/core` | Cells, directions, seeded random numbers |
 | `src/game` | The rules, missions and campaign. No screen, no Three.js |
-| `src/render` | The scene, drawn like an animated film: ink lines, a few flat tones, large faces. Figures are built and animated in code |
+| `src/render` | The scene, drawn like an animated film: clear ink lines and a few flat tones. People and creatures are cut-out figures (`figures/`): SVG drawings of heads, arms and claws that turn around their joints. Houses and rocks are solid, with lines, bricks and tiles drawn on them |
 | `src/audio` | Synthesiser: effects and music that writes itself |
 | `src/ui` | Display, pages and icons in HTML and CSS, the charts and the films in SVG |
 | `src/play.ts` | Turns taps into commands, and events into animations |

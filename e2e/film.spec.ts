@@ -165,3 +165,25 @@ test('a talk is on the screen before its board is built, and skipping it at once
   await expect(page.locator('.screens.open')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('a great creature is seen from close by before the first battle with it, by whoever hears the talk out', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  for (let i = 0; i < 3; i++) await page.locator('.say').tap();
+  await expect(page.locator('.tell strong')).toHaveText('The Toll');
+  await expect(page.locator('.scene')).toHaveCount(0);
+  await page.waitForTimeout(1100);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: height, height: width });
+  await expect(page.locator('.meet svg')).toHaveAttribute('viewBox', '-30 43 160 72');
+  await expect(page.locator('.meet svg')).toHaveCount(1);
+  await page.locator('.tell').tap();
+  await settled(page);
+  // Not introduced a second time on the board.
+  await expect(page.locator('.banner.show')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

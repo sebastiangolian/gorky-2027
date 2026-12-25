@@ -6,7 +6,7 @@ import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './gam
 import { feats, newTally } from './game/feats';
 import { wardOf } from './game/board';
 import { CREW_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
-import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Mission } from './game/missions';
+import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
 import { createBattle } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
@@ -18,6 +18,7 @@ import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { meetingOf } from './ui/meetings';
 import { Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
@@ -321,13 +322,19 @@ export class App {
   }
 
   private brief(mission: Mission): void {
-    const begin = (): void => {
+    const begin = (met = false): void => {
       this.build();
-      this.begin();
+      this.begin(met);
     };
     const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
-    if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart(), whereOf(mission)), () => this.chart());
-    else this.screens.talk(mission.before, begin, () => this.chart(), whereOf(mission));
+    const { goal } = mission;
+    // A great creature is seen once from close by. Whoever skips the talk wants to fight.
+    const meet = this.campaign!.stars[mission.id] === undefined && goal.kind === 'hunt' && meetingOf(goal.foe)
+      ? () => this.screens.meet(goal.foe, mission.crew, whereOf(mission), () => begin(true), () => this.chart())
+      : () => begin();
+    const talk = (lines: readonly Line[]): void => this.screens.talk(lines, meet, () => this.chart(), whereOf(mission), () => begin());
+    if (film) this.screens.film(film, () => talk(mission.before.filter(([who]) => who !== null)), () => this.chart());
+    else talk(mission.before);
     // On a slow phone the board takes half a second. That is long after a tap, but not for somebody who reads.
     this.ahead = { board: () => this.start(mission, false), timer: window.setTimeout(() => this.build(), 150) };
   }
@@ -341,10 +348,10 @@ export class App {
   }
 
   /** From here on the player may act. */
-  private begin(): void {
+  private begin(met = false): void {
     this.screens.close();
     this.resize();
-    this.play?.begin();
+    this.play?.begin(met);
   }
 
   start(mission: Mission, begin = true): void {

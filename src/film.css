@@ -75,10 +75,26 @@
 @keyframes film-leap { 0%, 60%, 100% { transform: translate(-3px, 9px) rotate(20deg); } 25% { transform: translate(0, -9px) rotate(-15deg); } 45% { transform: translate(4px, 7px) rotate(35deg); } }
 @keyframes film-flap { 50% { transform: rotate(-12deg) translateY(-1px); } }
 
+/* The first sight of a great creature. */
+.meet .tell strong { display: block; font: 700 34px/1.1 var(--serif); margin-bottom: 6px; }
+@media (orientation: landscape) and (max-height: 500px) { .meet .tell { padding-bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 17px; } .meet .tell strong { font-size: 25px; margin-bottom: 0; } .meet .tell i { margin-top: 0; } }
+.film svg .looms { animation: meet-loom 0.9s cubic-bezier(0.2, 1.3, 0.5, 1) both; transform-box: fill-box; transform-origin: 50% 100%; }
+.film svg .shows { animation: meet-show 5s 0.9s step-end infinite both; }
+.film svg .rests { animation: meet-rest 5s 0.9s step-end infinite both; }
+.film svg .peal { fill: none; stroke: #ffd890; stroke-width: 1; animation: meet-peal 1.6s both; transform-box: fill-box; transform-origin: center; }
+.film svg .backs { filter: brightness(0.5); animation: meet-back 0.9s both; }
+@keyframes meet-loom { from { transform: translateY(26px) scale(0.72); } }
+@keyframes meet-show { 0% { opacity: 0; } 8% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes meet-rest { 0% { opacity: 1; } 8% { opacity: 0; } 34%, 100% { opacity: 1; } }
+@keyframes meet-peal { 0% { opacity: 0; transform: scale(0.8); } 15% { opacity: 0.9; } 100% { opacity: 0; transform: scale(4); } }
+@keyframes meet-back { from { transform: translateY(14px); } }
+
 /* Without motion every picture shows how it ends. */
 @media (prefers-reduced-motion: reduce) {
   :is(.film, .scene) svg, :is(.film, .scene) svg *, .film .tell span { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
   :is(.film, .scene) svg .eyes { opacity: 1; }
+  .film svg :is(.shows, .peal) { display: none; }
+  .film svg .rests { opacity: 1; animation: none; }
   .scene svg .lurking { animation: none !important; visibility: hidden; }
 }
 
@@ -86,16 +102,16 @@
 .scene { position: absolute; inset: 0; overflow: hidden; background: #0a1424; }
 .scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(5 12 18 / 55%) 78%); }
 .talk .page { position: relative; }
-.scene svg .thin { stroke-width: 0.55; }
-.scene svg .moon { fill: #f4ecd0; stroke: none; filter: drop-shadow(0 0 6px #f4ecd0); }
-.scene svg .ray { fill: #ffe6a4; stroke: none; opacity: 0.13; }
-.scene svg .halo { opacity: 0.2; animation: scene-lamp 3.1s ease-in-out infinite; }
+:is(.meet, .scene) svg .thin { stroke-width: 0.55; }
+:is(.meet, .scene) svg .moon { fill: #f4ecd0; stroke: none; filter: drop-shadow(0 0 6px #f4ecd0); }
+:is(.meet, .scene) svg .ray { fill: #ffe6a4; stroke: none; opacity: 0.13; }
+:is(.meet, .scene) svg .halo { opacity: 0.2; animation: scene-lamp 3.1s ease-in-out infinite; }
 /* Laid over like this the light warms the colours and leaves the ink black. */
-.scene svg .morning { fill: #ffc48a; stroke: none; opacity: 0.75; mix-blend-mode: overlay; }
+:is(.meet, .scene) svg .morning { fill: #ffc48a; stroke: none; opacity: 0.75; mix-blend-mode: overlay; }
 .scene.dawn svg :is(.moon, .star) { display: none; }
-.scene svg .flash { fill: #dfeaff; stroke: none; opacity: 0; animation: scene-flash 9s infinite; }
-.scene svg .rain { animation: scene-rain 0.5s linear infinite; }
-.scene svg .kelp { animation: scene-sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+:is(.meet, .scene) svg .flash { fill: #dfeaff; stroke: none; opacity: 0; animation: scene-flash 9s infinite; }
+:is(.meet, .scene) svg .rain { animation: scene-rain 0.5s linear infinite; }
+:is(.meet, .scene) svg .kelp { animation: scene-sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes scene-lamp { 40% { opacity: 0.28; } 55% { opacity: 0.22; } 70% { opacity: 0.3; } }
 @keyframes scene-flash { 0%, 91%, 100% { opacity: 0; } 92% { opacity: 0.5; } 93% { opacity: 0.1; } 94% { opacity: 0.4; } }
 @keyframes scene-rain { from { transform: translate(5.2px, -18px); } }

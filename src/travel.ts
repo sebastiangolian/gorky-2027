@@ -1,6 +1,7 @@
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
-import { readCampaign, readDaily } from './store';
+import type { FeatId } from './game/feats';
+import { readCampaign, readDaily, readFeats } from './store';
 
 /**
  * The game lives in the browser of one device. As a line of text it can be sent to another one, or kept
@@ -12,10 +13,11 @@ const MARK = 'SALT1-';
 export interface Luggage {
   campaign: Campaign;
   daily: DailyRecord | null;
+  feats: FeatId[];
 }
 
-export const pack = ({ campaign, daily }: Luggage): string => {
-  const bytes = new TextEncoder().encode(JSON.stringify({ campaign, daily }));
+export const pack = (luggage: Luggage): string => {
+  const bytes = new TextEncoder().encode(JSON.stringify(luggage));
   return MARK + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 };
 
@@ -25,9 +27,9 @@ export const unpack = (text: string): Luggage | null => {
   if (!code) return null;
   try {
     const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
-    const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as { campaign?: unknown; daily?: unknown };
+    const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Partial<Record<keyof Luggage, unknown>>;
     const campaign = readCampaign(value.campaign);
-    return campaign && { campaign, daily: readDaily(value.daily) };
+    return campaign && { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats) };
   } catch {
     return null;
   }

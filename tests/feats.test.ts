@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { run } from '../src/game/battle';
+import { FEAT_IDS, feats, newTally, type FeatId } from '../src/game/feats';
+import type { Battle, Command } from '../src/game/state';
+import { readFeats } from '../src/store';
+import { declare, find, scene } from './helpers';
+
+/** Plays commands one after another and says which feats came of it. */
+const done = (start: Battle, commands: readonly ((b: Battle) => Command)[], tally = newTally(start)): FeatId[] => {
+  let b = start;
+  return commands.flatMap((next) => {
+    const command = next(b);
+    const { battle, events } = run(b, command);
+    const fresh = feats(tally, b, command, events, battle);
+    b = battle;
+    return fresh;
+  });
+};
+const end = (): Command => ({ do: 'end' });
+
+describe('feats', () => {
+  it('two that drown in one turn, but not in two', () => {
+    const b = scene(['~s.s~', '..M..', '.....']);
+    b.units = b.units.map((unit) => (unit.side === 'foe' ? { ...unit, move: 0 } : unit));
+    const swing = (at: Battle): Command => ({ do: 'attack', id: find(at, 'mara').id, attack: 'anchor', at: { x: 1, y: 0 } });
+    const both = { ...b, units: b.units };
+    const { battle, events } = run(both, swing(both));
+    const drowned = events.filter((event) => event.t === 'die' && event.drowned).length;
+    expect(feats({ ...newTally(both), drowned: 2 - drowned }, both, swing(both), events, battle)).toContain('drown');
+    expect(done(both, [end, end])).not.toContain('drown');
+  });
+
+  it('three lamps, and three rings kept shut', () => {
+    const b = scene(['lMl', '.l.', '...']);
+    const kindle = (at: Battle): Command => ({ do: 'kindle', id: find(at, 'mara').id, lamp: at.props.find((prop) => !prop.lit)!.id });
+    const tally = { ...newTally(b), lamps: 2 };
+    expect(done(b, [kindle], tally)).toEqual(['lamps']);
+    expect(done(b, [kindle])).toEqual([]);
+    const ring = { ...scene(['M..']), marks: [{ x: 0, y: 0, foe: 'shuck' as const }] };
+    expect(done(ring, [end], { ...newTally(ring), rings: 2 })).toContain('rings');
+  });
+
+  it('a friend dragged out of harm, but not out of nothing', () => {
+    const rope = (at: Battle): Command => ({ do: 'attack', id: find(at, 'edda').id, attack: 'rope', at: find(at, 'rook') });
+    const calm = scene(['D..R.', '.....', '.....']);
+    expect(done(calm, [rope])).toEqual([]);
+    const danger = declare(scene(['D..Rs', '.....', '.....']), 'shuck', 'pinch', { dir: 3 });
+    expect(done(danger, [rope])).toEqual(['rope']);
+  });
+
+  it('a win without a scratch counts only when the whole battle was seen', () => {
+    const b = { ...scene(['M.E']), goal: { kind: 'exit' as const }, units: scene(['M.E']).units.filter(({ kind }) => kind === 'mara') };
+    const walk = (at: Battle): Command => ({ do: 'move', id: find(at, 'mara').id, to: { x: 2, y: 0 } });
+    expect(done(b, [walk])).toEqual(['unhurt']);
+    expect(done({ ...b, turn: 3 }, [walk])).toEqual([]);
+    expect(done({ ...b, fallen: ['rook'] }, [walk])).toEqual(['unhurt', 'alone']);
+  });
+
+  it('what was saved is read with care', () => {
+    expect(readFeats(['dark', 'dark', 'nonsense', 4])).toEqual(['dark']);
+    expect(readFeats(null)).toEqual([]);
+    expect(FEAT_IDS).toHaveLength(12);
+  });
+});

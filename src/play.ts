@@ -3,6 +3,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
 import { about, LESSONS, reasons, redCells } from './lessons';
+import type { FeatId } from './game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -33,6 +34,8 @@ export interface PlayOptions {
   onEnd: (battle: Battle) => void;
   /** Called after everything that changes the battle, so that it can be kept. */
   onChange: (battle: Battle, rewinds: number) => void;
+  /** After every command, before it is shown. */
+  onPlayed: (before: Battle, command: Command, events: readonly Event[], after: Battle) => FeatId[];
 }
 
 /** Where things go when they are pushed: from their cell to the last one, or into whatever stops them. */
@@ -604,6 +607,7 @@ export class Play {
     this.battle = battle;
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds);
+    const tricks = this.options.onPlayed(before, command, events, battle);
     if (battle.result !== 'playing') {
       this.over = true;
       this.options.onDecided(battle);
@@ -619,6 +623,10 @@ export class Play {
     }
     await this.view.play(events);
     if (this.gone) return;
+    if (tricks.length > 0) {
+      this.hud.toast(tricks);
+      this.options.sound('trick');
+    }
     this.view.speed = 1;
     this.view.show(battle);
     this.busy = false;

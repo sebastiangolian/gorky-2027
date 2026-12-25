@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { open, settled, veteran } from './helpers';
+import { go, open, settled, veteran } from './helpers';
 
 /** Every page, in the order a player opens them. */
 const PAGES: [string, (page: Page) => Promise<void>][] = [
@@ -85,7 +85,7 @@ test('the notebook knows the creatures that were met, and what was said', async 
   await open(page, veteran({ met: ['shuck', 'toll'] }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: 'Notes' }).tap();
-  await expect(page.locator('.paper li b')).toHaveText(['Shuck', 'The Toll']);
+  await expect(page.locator('.paper ul:not(.tricks) li b')).toHaveText(['Shuck', 'The Toll']);
   await expect(page.locator('.paper')).toContainText(/\d+ more pages are still empty\./);
   await page.getByRole('button', { name: 'Landfall' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: /^Back/ })).toBeInViewport({ ratio: 1 });
@@ -120,4 +120,24 @@ test('a game goes to another device as a line of text', async ({ page, browser }
   await other.getByRole('button', { name: /^Continue/ }).tap();
   await expect(other.locator('.purse')).toContainText('13');
   await other.close();
+});
+
+test('a trick is praised when it is done, and is written down', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'Landfall');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, waves: {}, marks: [], units: play.battle.units.filter(({ side }) => side === 'crew').concat(play.battle.units.filter(({ side }) => side === 'foe').slice(0, 1).map((unit) => ({ ...unit, x: 0, y: 0, hp: 1, move: 0, intents: [] }))) };
+    play.battle.terrain[0] = 'water';
+    // The last creature is gone after this turn, and nobody was hurt.
+    play.battle.units = play.battle.units.filter(({ side }) => side === 'crew');
+    play.view.show(play.battle);
+    play.refresh();
+    void play.send({ do: 'move', id: play.battle.units[0]!.id, to: { x: play.battle.units[0]!.x, y: play.battle.units[0]!.y - 1 } });
+  });
+  await expect(page.locator('.toast')).toContainText('Not a scratch');
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await expect(page.locator('.tricks .has')).toHaveText([/Not a scratch/]);
 });

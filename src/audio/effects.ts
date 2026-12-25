@@ -102,6 +102,7 @@ export const EFFECTS: Record<string, Effect> = {
   won: all(...[294, 370, 440, 587].map((from, i) => tone({ from, long: 1.4 - i * 0.15, loud: 0.1, after: i * 0.13, attack: 0.03, kind: 'triangle' }))),
   lost: all(...[220, 208, 165, 110].map((from, i) => tone({ from, long: 1.3, loud: 0.13, after: i * 0.28, attack: 0.05, kind: 'triangle' }))),
 
+  trick: all(...[587, 740, 880, 1175].map((from, i) => tone({ from, long: 0.5 - i * 0.05, loud: 0.09, after: i * 0.09, kind: 'triangle' }))),
   'use-hook': swing, 'use-knife': swing, 'use-pinch': swing, 'use-crush': swing,
   'use-slam': all(swing, tone({ from: 90, to: 40, long: 0.3, loud: 0.45, after: 0.18 })),
   'use-anchor': all(hiss({ from: 300, to: 1300, long: 0.3, loud: 0.2, attack: 0.12 }), ...[0.05, 0.1, 0.15].map((after) => tone({ from: 1250, long: 0.05, loud: 0.05, after, kind: 'square' }))),

@@ -18,7 +18,7 @@ import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
-import { Screens, type Chance, type Moving } from './ui/screens';
+import { Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -326,8 +326,8 @@ export class App {
       this.begin();
     };
     const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
-    if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart(), mission), () => this.chart());
-    else this.screens.talk(mission.before, begin, () => this.chart(), mission);
+    if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart(), whereOf(mission)), () => this.chart());
+    else this.screens.talk(mission.before, begin, () => this.chart(), whereOf(mission));
     // On a slow phone the board takes half a second. That is long after a tap, but not for somebody who reads.
     this.ahead = { board: () => this.start(mission, false), timer: window.setTimeout(() => this.build(), 150) };
   }
@@ -373,7 +373,7 @@ export class App {
         else {
           const ward = wardOf(after);
           const fates = this.play?.fates ?? [];
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : fates.at(-1)?.sea ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() }, { theme: mission.theme, weather: mission.weather });
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : fates.at(-1)?.sea ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() }, whereOf(mission));
         }
       },
     });
@@ -384,7 +384,7 @@ export class App {
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
-    const where = { theme: mission.theme, weather: mission.weather, dawn: mission.goal.kind === 'survive' || ending };
+    const where = { ...whereOf(mission), done: true, dawn: mission.goal.kind === 'survive' || ending };
     this.screens.won(this.campaign!, mission, reward, rest, fallen, { go: () => {
       if (ending) this.ashore();
       const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());

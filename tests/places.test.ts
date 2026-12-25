@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { place } from '../src/ui/places';
 
-const THEMES = [...new Set(ALL_MISSIONS.map(({ theme }) => theme)), 'camp' as const];
+const THEMES = [...new Set(ALL_MISSIONS.flatMap(({ theme, scene }) => (scene ? [theme, scene] : [theme]))), 'camp' as const];
 
 describe('places behind the pages', () => {
   it.each(THEMES)('draws %s for a standing and a lying phone', (theme) => {
@@ -11,6 +11,13 @@ describe('places behind the pages', () => {
       expect(picture).not.toMatch(/NaN|undefined|Infinity/);
       expect(picture.match(/<(path|rect|circle|ellipse)/g)!.length).toBeGreaterThan(20);
     }
+  });
+
+  it('shows what has been done there', () => {
+    for (const theme of ['channel', 'rock', 'mess'] as const) expect(place(theme, false, { done: true })).not.toBe(place(theme, false));
+    // Four lamps are dark until they are lit. The great light burns all the time.
+    expect(place('channel', false, { done: true }).match(/#ffd45e/g)?.length).toBe(4);
+    expect(place('channel', false)).not.toContain('#ffd45e');
   });
 
   it('puts on the cover whoever is there, and the light only when it burns', () => {

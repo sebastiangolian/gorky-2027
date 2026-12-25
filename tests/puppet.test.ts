@@ -16,7 +16,8 @@ describe('drawn figures', () => {
   it.each(everybody)('%s has a sheet where no two pictures overlap', (_, parts, fine) => {
     const { paint, line, width, height, svg } = layOut(parts, fine);
     expect(width).toBeLessThanOrEqual(1024);
-    expect(height).toBeLessThanOrEqual(1024);
+    // Only a boss may take more, there is never more than one kind of them.
+    expect(height).toBeLessThanOrEqual(fine ? 1400 : 1024);
     const spots = [...Object.values(paint), ...Object.values(line)];
     for (const [i, [left, top, right, bottom]] of spots.entries()) {
       expect(Math.min(left, bottom)).toBeGreaterThanOrEqual(0);

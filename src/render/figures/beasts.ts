@@ -174,7 +174,15 @@ export const BEASTS: Record<FoeKind, () => Parts> = {
       return s('M0 -94L236 0L0 94Q-26 0 0 -94z', '#c3d0d4', 4.2) + f('M0 94L236 0L-10 20Q-10 60 0 94z', '#8396a0')
         + [0, 1, 2, 3].map((i) => { const x = i * 58 + step * 19.3 + 4; if (x > 214) return ''; const [a, b] = [half(x), half(Math.min(236, x + 30))]; return s(`M${x.toFixed(1)} ${(-a).toFixed(1)}Q${(x + 34).toFixed(1)} ${(a * 0.1).toFixed(1)} ${(x + 30).toFixed(1)} ${b.toFixed(1)}L${(x + 16).toFixed(1)} ${(half(x + 16)).toFixed(1)}Q${(x + 18).toFixed(1)} 0 ${x.toFixed(1)} ${(-a).toFixed(1)}z`, '#5d6f79', 3); }).join('');
     };
+    /** The same drill from the front, pointing to the player and down. */
+    const ahead = (step: number): string => s('M-86 6Q-80 -62 0 -66Q80 -62 86 6Q60 40 0 158Q-60 40 -86 6z', '#c3d0d4', 4.2) + f('M30 -62Q80 -50 86 6Q60 40 0 158Q34 60 30 -62z', '#8396a0')
+      + [-1, 0, 1, 2].map((i) => { const k = i + step / 3; const y = k * 40 - 8; const wide = k < 0 ? 86 + k * 14 : 86 - k * 25; return s(`M${-wide} ${y}Q${-wide * 0.2} ${y + 40} ${wide} ${y - 8}L${wide * 0.88} ${y + 12}Q0 ${y + 56} ${-wide * 0.86} ${y + 18}z`, '#5d6f79', 3); }).join('');
+    const bolts = (far: number, n: number): string => Array.from({ length: n }, (_, i) => dot(Math.cos((i / n) * 6.283) * far, Math.sin((i / n) * 6.283) * far, 5.5, '#a9bbc4', 2)).join('');
     return {
+      stack: { box: [-46, -130, 92, 150], draw: s('M-24 14L-30 -100H30L24 14z', '#5d6f79', 4) + f('M8 14L10 -100H30L24 14z', '#3d4a52') + s('M-42 -124H42V-98H-42z', BRASS, 3.6) },
+      front: { box: [-156, -172, 312, 324], draw: salt([-70, -112, 56, -16, 22], [-14, -126, 70, 2, 26], [50, -118, 52, 20, 20]) + dot(0, 0, 138, RUST, 4.6) + f('M40 -132A138 138 0 0 1 40 132A170 170 0 0 0 40 -132z', '#853a1c') + dot(0, 0, 110, '#5d6f79', 4) + f('M30 -106A110 110 0 0 1 30 106A150 150 0 0 0 30 -106z', '#3d4a52') + bolts(123, 12) + eye(-50, -58, 29, '#3d4a52', '#ffa63d') + eye(50, -58, 29, '#3d4a52', '#ffa63d', -0.45) },
+      tail: { box: [-156, -172, 312, 324], draw: salt([-60, -114, 60, -14, 24], [4, -128, 66, 4, 24], [62, -112, 48, 22, 18]) + dot(0, 0, 138, RUST, 4.6) + f('M40 -132A138 138 0 0 1 40 132A170 170 0 0 0 40 -132z', '#853a1c') + dot(0, 0, 112, '#c4552a', 3.6) + f('M30 -108A112 112 0 0 1 30 108A150 150 0 0 0 30 -108z', '#9c4320') + bolts(125, 12) + s('M-34 66H34V92Q0 104 -34 92z', '#3d4a52', 3.4) + s('M-22 70H22V80H-22z', '#ffa63d', 2) },
+      ahead0: { box: [-96, -76, 192, 244], draw: ahead(0) }, ahead1: { box: [-96, -76, 192, 244], draw: ahead(1) }, ahead2: { box: [-96, -76, 192, 244], draw: ahead(2) },
       leg: { box: [-16, -88, 172, 172], draw: crabLeg(130, 58, 72, '#71838d', '#46545d', 16) },
       boiler: { box: [-236, -272, 420, 330], draw:
         s('M-146 -100L-166 -232H-110L-100 -100z', '#5d6f79', 4) + s('M-176 -250H-100V-226H-176z', BRASS, 3.6) + salt([20, -132, 72, -10, 20], [54, -124, 88, 14, 22], [96, -112, 60, 24, 18])

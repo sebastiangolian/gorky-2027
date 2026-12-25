@@ -2,6 +2,7 @@ import '../film.css';
 import type { CrewKind } from '../game/kinds';
 import { crewPicture } from '../render/figures/crew';
 import { INK } from './drawn';
+import { box, SHADE, shape, strokes } from './sketch';
 import { townsperson } from './townsfolk';
 
 /**
@@ -18,16 +19,13 @@ interface Shot {
   sound?: string;
 }
 
-const shape = (d: string, fill: string, more = ''): string => `<path d="${d}" fill="${fill}" ${more}/>`;
-const box = (x: number, y: number, w: number, h: number, fill: string, more = ''): string => shape(`M${x} ${y}h${w}v${h}h${-w}z`, fill, more);
-
-const sky = (top: string, low: string): string => `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset=".2" stop-color="${top}"/><stop offset=".62" stop-color="${low}"/></linearGradient></defs><rect x="-60" y="-20" width="220" height="190" fill="url(#sky)" class="soft"/>`;
+const sky = (top: string, low: string): string => `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset=".2" stop-color="${top}"/><stop offset=".62" stop-color="${low}"/></linearGradient></defs><rect x="-60" y="-20" width="220" height="190" fill="url(#sky)" class="soft"/>${strokes([-60, 0, 200, 78], 70, [13, -3.4], 'stroke:#fff;stroke-opacity:.05;stroke-width:1.1')}${strokes([-60, 0, 200, 60], 46, [9, -2.4], 'stroke:#040a16;stroke-opacity:.1;stroke-width:.7', 2)}`;
 const stars = [[20, 30], [34, 44], [48, 22], [61, 38], [77, 28], [88, 52], [12, 58], [28, 62], [70, 58], [55, 12], [40, 6], [84, 10], [5, 20], [95, 34], [24, 14]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${0.35 + (i % 3) * 0.16}" class="star" style="animation-delay:${-i * 0.7}s"/>`).join('');
 const cloud = (x: number, y: number, size: number, fill: string, slow = 60): string => `<g class="cloud" style="animation-duration:${slow}s">${`<g transform="translate(${x} ${y}) scale(${size})">${shape('M0 0q-7-1-4-5q1-5 6-3q2-6 8-3q7-2 6 4q5 3 0 7z', fill)}</g>`}</g>`;
 
 /** One row of waves that never ends. */
 const waves = (y: number, high: number, fill: string, seconds: number, phase = 0): string =>
-  `<g class="waves" style="animation-duration:${seconds}s;animation-delay:${-phase}s"><path d="M-80 ${y}${`q5 ${-high} 10 0t10 0`.repeat(13)}V170H-80z" fill="${fill}"/><path class="foam" d="M-76 ${y + 2.6}${'q3-1.200 6 0m14 0'.repeat(13)}"/></g>`;
+  `<g class="waves" style="animation-duration:${seconds}s;animation-delay:${-phase}s"><path d="M-80 ${y}${`q5 ${-high} 10 0t10 0`.repeat(13)}V170H-80z" fill="${fill}"/><path class="foam" d="M-76 ${y + 2.6}${'q3-1.200 6 0m14 0'.repeat(13)}"/><path class="swell" d="M-78 ${y + 5}${'q2.500-.9 5 0m5 2.400q1.500-.6 3 0m7-2.400'.repeat(11)}"/></g>`;
 
 const lighthouse = (x: number, y: number, lit: 'on' | 'off' | 'dies' | 'wakes'): string => `
   <g transform="translate(${x} ${y})">
@@ -40,7 +38,7 @@ const lighthouse = (x: number, y: number, lit: 'on' | 'off' | 'dies' | 'wakes'):
 const house = (x: number, y: number, wall: string, roof: string, lit: string): string =>
   box(x, y - 5, 8, 5, wall) + shape(`M${x - 1} ${y - 5}l2-4h6l2 4z`, roof) + `<rect x="${x + 1.4}" y="${y - 3.8}" width="1.800" height="2" class="window ${lit}"/><rect x="${x + 4.8}" y="${y - 3.8}" width="1.800" height="2" class="window ${lit}"/>`;
 const island = (y: number, light: Parameters<typeof lighthouse>[2], windows: string): string =>
-  shape(`M8 ${y}q6-9 16-8q6-7 16-7l8-3h12l6 5q12 0 16 6q8 1 12 7z`, '#2f4f49') + shape(`M20 ${y - 5}q8-5 16-4M62 ${y - 8}q10 0 14 5`, 'none', 'class="thin"') + lighthouse(54, y - 16, light) + house(27, y - 8, '#b06a4c', '#3f6f78', windows) + house(38, y - 13, '#c7a678', '#9c4a3a', windows) + house(68, y - 6, '#7f9a98', '#7a5a78', windows);
+  shape(`M8 ${y}q6-9 16-8q6-7 16-7l8-3h12l6 5q12 0 16 6q8 1 12 7z`, '#2f4f49') + shape(`M20 ${y - 5}q8-5 16-4M62 ${y - 8}q10 0 14 5`, 'none', 'class="thin"') + strokes([22, y - 7, 60, 6], 34, [1.6, -1.5], 'stroke:#0f2723;stroke-opacity:.6;stroke-width:.35', 3) + strokes([24, y - 8, 52, 5], 18, [2, -0.8], 'stroke:#a9d0a4;stroke-opacity:.35;stroke-width:.45', 4) + lighthouse(54, y - 16, light) + house(27, y - 8, '#b06a4c', '#3f6f78', windows) + house(38, y - 13, '#c7a678', '#9c4a3a', windows) + house(68, y - 6, '#7f9a98', '#7a5a78', windows);
 const eyes = (x: number, y: number, size: number, after: number): string => `<g class="eyes" style="animation-delay:${after}s"><ellipse cx="${x}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><ellipse cx="${x + 3.6 * size}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><circle cx="${x + 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/><circle cx="${x + 3.6 * size - 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/></g>`;
 
 const sheet = (svg: string, x: number, y: number, size: number): string => {
@@ -82,6 +80,10 @@ const statue = (who: number, x: number, y: number, size: number, after: number):
 const NIGHT = ['#0a1424', '#1f4152'] as const;
 const MORNING = ['#3b5a7a', '#f0b27a'] as const;
 
+/** Sand and paving under the feet, from a height down. */
+const grit = (y: number): string => strokes([-58, y, 212, 40], 120, [3.4, 0.5], 'stroke:#6e5a34;stroke-opacity:.5;stroke-width:.4', 5) + strokes([-58, y, 212, 40], 60, [2.6, -0.3], 'stroke:#fff3cf;stroke-opacity:.35;stroke-width:.5', 6);
+const COBBLES = `<path class="thin" style="opacity:.45" d="${[101, 104.5, 108.5, 113].flatMap((y, row) => Array.from({ length: 26 }, (_, i) => `M${(-56 + i * 8 + (row % 2) * 4).toFixed(1)} ${y}q3-1.900 6 0`)).join('')}"/>`;
+
 const FILMS: Record<FilmId, readonly Shot[]> = {
   opening: [
     { text: 'For ninety years the light on Varn Skerry has turned every eleven seconds.', picture: () => sky(...NIGHT) + stars + cloud(20, 40, 1, '#20384c') + cloud(66, 30, 1.2, '#1c3346', 80) + waves(86, 1.6, '#17495a', 14) + island(92, 'on', 'on') + waves(93, 2, '#125062', 10, 2) + waves(101, 2.6, '#0e4152', 7) + waves(112, 3, '#0a3140', 5, 1) },
@@ -90,11 +92,11 @@ const FILMS: Record<FilmId, readonly Shot[]> = {
   ],
   dawn: [
     { text: 'Clean oil, a clean flame. The lens turned once, slowly, and then as if it had never stopped.', sound: 'lamp', picture: () => sky(...NIGHT) + stars + waves(86, 1.6, '#17495a', 14) + arm(36, 82, -1, 1.4) + arm(66, 84, 1, 1.9) + island(92, 'wakes', 'wakes') + arm(46, 92, -1, 2.3) + waves(93, 2, '#125062', 10, 2) + waves(101, 2.6, '#0e4152', 7) + waves(112, 3, '#0a3140', 5, 1) },
-    { text: 'And in the streets of the town, somebody sneezed.', sound: 'shatter', picture: () => sky(...MORNING) + sun + cloud(24, 52, 1, '#c98a72') + waves(76, 1.2, '#4b8a94', 14) + shape('M-60 88q50-6 110-2t110 2v90H-60z', '#8d9a8c') + house(14, 88, '#c7a678', '#9c4a3a', 'on') + house(76, 88, '#7f9a98', '#3f6f78', 'on') + shape('M-60 98q60-4 220 0v80H-60z', '#707a77') + statue(0, 33, 100, 1.5, 0.9) + statue(1, 50, 103, 1.45, 1.5) + statue(2, 67, 100, 1.5, 2.1) },
+    { text: 'And in the streets of the town, somebody sneezed.', sound: 'shatter', picture: () => sky(...MORNING) + sun + cloud(24, 52, 1, '#c98a72') + waves(76, 1.2, '#4b8a94', 14) + shape('M-60 88q50-6 110-2t110 2v90H-60z', '#8d9a8c') + house(14, 88, '#c7a678', '#9c4a3a', 'on') + house(76, 88, '#7f9a98', '#3f6f78', 'on') + shape('M-60 98q60-4 220 0v80H-60z', '#707a77') + COBBLES + statue(0, 33, 100, 1.5, 0.9) + statue(1, 50, 103, 1.45, 1.5) + statue(2, 67, 100, 1.5, 2.1) },
   ],
   ebb: [
-    { text: 'Three nights after the lamp was lit, the sea went out.', sound: 'flood', picture: () => sky('#24405c', '#8a7f86') + cloud(30, 40, 1.2, '#5d6680') + cloud(74, 50, 0.9, '#6b6f84', 70) + waves(82, 1.6, '#1f6a7a', 12) + waves(88, 2.2, '#1a5c6c', 8, 1) + waves(100, 2.6, '#175464', 6, 2) + `<g class="leaving">${shape('M-60 96q50-7 110-3t110 0v110H-60z', '#a38c63')}${shape('M-60 104q60-4 220 2v110H-60z', '#b39b6c')}</g>` + '<path class="ripple left" d="M20 112q4-2 8 0t8 0M52 108q4-2 8 0t8 0M66 118q4-2 8 0t8 0M30 122q4-2 8 0t8 0"/>' + `<g transform="translate(64 106) rotate(-14)">${shape('M-12-4h24l-4 7H-8z', '#3f7a80')}<path class="thin" d="M-9-1.500h18"/></g>` + lighthouse(28, 98, 'on') + '<g class="flap"><path d="M38 112q3-2.500 6 0q-3 2.500-6 0zM44 112l2.400-1.600v3.200z" fill="#d98a6a"/></g>' },
-    { text: 'In the morning it had still not come back. And out there, on iron legs, something was running.', sound: 'rumble', picture: () => sky('#4b5f7a', '#d8b48c') + cloud(26, 42, 1, '#98899a') + waves(70, 1, '#3d7f8c', 16) + shape('M-60 74q50-4 110-2t110 0v100H-60z', '#b39b6c') + '<path class="ripple" d="M20 92q4-2 8 0t8 0M62 98q4-2 8 0t8 0M36 104q4-2 8 0t8 0"/><ellipse cx="30" cy="84" rx="8" ry="1.800" fill="#1d7384"/><ellipse cx="74" cy="90" rx="6" ry="1.500" fill="#1d7384"/>' + rig(53, 66, 'runs') },
+    { text: 'Three nights after the lamp was lit, the sea went out.', sound: 'flood', picture: () => sky('#24405c', '#8a7f86') + cloud(30, 40, 1.2, '#5d6680') + cloud(74, 50, 0.9, '#6b6f84', 70) + waves(82, 1.6, '#1f6a7a', 12) + waves(88, 2.2, '#1a5c6c', 8, 1) + waves(100, 2.6, '#175464', 6, 2) + `<g class="leaving">${shape('M-60 96q50-7 110-3t110 0v110H-60z', '#a38c63')}${shape('M-60 104q60-4 220 2v110H-60z', '#b39b6c')}${grit(107)}</g>` + '<path class="ripple left" d="M20 112q4-2 8 0t8 0M52 108q4-2 8 0t8 0M66 118q4-2 8 0t8 0M30 122q4-2 8 0t8 0"/>' + `<g transform="translate(64 106) rotate(-14)">${shape('M-12-4h24l-4 7H-8z', '#3f7a80')}<path class="thin" d="M-9-1.500h18"/></g>` + lighthouse(28, 98, 'on') + '<g class="flap"><path d="M38 112q3-2.500 6 0q-3 2.500-6 0zM44 112l2.400-1.600v3.200z" fill="#d98a6a"/></g>' },
+    { text: 'In the morning it had still not come back. And out there, on iron legs, something was running.', sound: 'rumble', picture: () => sky('#4b5f7a', '#d8b48c') + cloud(26, 42, 1, '#98899a') + waves(70, 1, '#3d7f8c', 16) + shape('M-60 74q50-4 110-2t110 0v100H-60z', '#b39b6c') + grit(77) + '<path class="ripple" d="M20 92q4-2 8 0t8 0M62 98q4-2 8 0t8 0M36 104q4-2 8 0t8 0"/><ellipse cx="30" cy="84" rx="8" ry="1.800" fill="#1d7384"/><ellipse cx="74" cy="90" rx="6" ry="1.500" fill="#1d7384"/>' + rig(53, 66, 'runs') },
   ],
   home: [
     { text: 'The drill stopped. For the first time in twenty years nobody on Varn Skerry could hear it, and everybody noticed.', sound: 'undo', picture: () => sky('#2b4766', '#9aa3a8') + cloud(28, 44, 1.1, '#6d7c90') + rig(53, 66, 'stops') + `<g class="rising">${waves(88, 1.8, '#2f8a96', 10)}${waves(95, 2.4, '#26798a', 7, 1)}${waves(104, 3, '#1d6678', 5)}</g>` },
@@ -107,4 +109,4 @@ export const film = (id: FilmId): readonly Shot[] => FILMS[id];
 /** A lying phone sees less of the height and more of the sides. */
 export const viewOf = (wide: boolean): string => (wide ? '-30 43 160 72' : '0 0 100 150');
 
-export const frame = ({ picture }: Shot, wide: boolean): string => `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${picture()}</svg>`;
+export const frame = ({ picture }: Shot, wide: boolean): string => `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${picture()}</svg>`;

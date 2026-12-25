@@ -1,12 +1,11 @@
 import { isOpen, lampBurns, type Campaign } from '../game/campaign';
 import { MISSIONS, missionById, SIDE_MISSIONS, type Mission } from '../game/missions';
+import { box, SHADE, shape, strokes } from './sketch';
 
 /** The chart of the island, drawn by hand: 100 wide and 150 high, with every place where its mission is. */
 
 const COAST = 'M50 147C38 148 33 141 24 138 13 134 14 126 10 119 5 110 9 103 5 93 1 82 8 76 5 64 2 52 6 44 10 36 14 27 20 26 25 19 32 9 41 13 50 8 60 2 70 1 80 2 93 3 97 12 95 23 93 33 98 38 95 49 92 59 97 64 93 74 90 83 96 90 91 99 86 108 87 116 80 123 73 129 73 138 64 142 59 145 55 146 50 147z';
 
-export const shape = (d: string, fill: string, more = ''): string => `<path d="${d}" fill="${fill}" ${more}/>`;
-export const box = (x: number, y: number, w: number, h: number, fill: string): string => shape(`M${x} ${y}h${w}v${h}h${-w}z`, fill);
 /** The chart fills whatever room there is. What stands on it keeps its shape, see --slim. */
 export const upright = (x: number, y: number, draw: string): string => `<g class="upright" style="transform-origin:${x}px ${y}px">${draw}</g>`;
 const windows = (x: number, y: number, gap: number, lit: string): string => [...lit].map((on, i) => `<rect x="${x + i * gap}" y="${y}" width="1.5" height="1.7" class="${on === '1' ? 'lit' : 'dim'}"/>`).join('');
@@ -59,10 +58,11 @@ export const island = (campaign: Campaign): string => {
   // From the back to the front, so that nearer things cover farther ones.
   const all = [...MISSIONS, ...SIDE_MISSIONS].sort((one, two) => one.spot[1] - two.spot[1]);
   const aside = SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission));
-  return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">
+  return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">${SHADE}
     <path class="deep" d="${COAST}" transform="translate(50 75) scale(1.16 1.09) translate(-50 -75)"/><path class="shoal" d="${COAST}" transform="translate(50 75) scale(1.07 1.045) translate(-50 -75)"/>
     <path class="beach" d="${COAST}"/><path class="grass" d="${COAST}" transform="translate(50 75) scale(.93 .955) translate(-50 -75)"/>
     <path class="field" d="M20 84q14-9 30 1t32-4l-2 12q-18 8-30 0T20 97zM30 20q16-8 34-6l-4 9q-16-2-28 6zM60 128q10-6 18-6l-6 10q-6 4-14 4z"/>
+    <clipPath id="land"><path d="${COAST}" transform="translate(50 75) scale(.92 .945) translate(-50 -75)"/></clipPath><g clip-path="url(#land)">${strokes([4, 4, 92, 140], 150, [2.6, -1.9], 'stroke:#16302a;stroke-opacity:.34;stroke-width:1.2')}${strokes([4, 4, 92, 140], 90, [3.4, -0.7], 'stroke:#dff0c8;stroke-opacity:.16;stroke-width:1.6', 2)}</g>
     ${[[1, 30], [96, 112], [2, 140], [88, 137], [-4, 82], [98, 58]].map(([x, y]) => wave(x!, y!)).join('')}
     ${hill(24, 88, 15, 7)}${hill(74, 97, 12, 5)}${hill(68, 40, 15, 7)}${hill(48, 137, 14, 5)}${hill(30, 56, 13, 6)}
     ${[[12, 112, 0.9], [17, 116, 1], [58, 95, 0.9], [54, 98, 0.7], [72, 118, 0.9], [25, 134, 0.8], [47, 62, 0.8], [51, 65, 1], [86, 57, 0.8], [66, 27, 0.7], [11, 86, 0.8], [66, 132, 0.8]].map(([x, y, size]) => pine(x!, y!, size)).join('')}

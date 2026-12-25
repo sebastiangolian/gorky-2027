@@ -218,6 +218,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .isle svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .isle svg path, .isle svg rect, .isle svg circle, .isle svg ellipse { stroke: #0c1318; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .isle svg .upright { transform: scaleX(var(--slim, 1)); }
+.isle svg .grain { fill: none; }
 .isle svg .deep { fill: #0d3240; stroke: none; }
 .isle svg .shoal { fill: #1a5563; stroke: none; }
 .isle svg .beach { fill: #a8996c; stroke-width: 2.4; }

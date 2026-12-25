@@ -40,6 +40,8 @@ await Promise.all([
   picture('talk', async (page) => {
     await page.getByRole('button', { name: /^Continue/ }).tap();
     await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+    // The second line, so that both of them are there.
+    await page.locator('.say').tap();
   }),
   picture('battle', async (page) => {
     await start(page, 'cottage', 1);
@@ -55,7 +57,7 @@ await Promise.all([
   await page.waitForFunction(() => window.app);
   await start(page, 'lamp', 0);
   await page.waitForFunction(() => !window.app.play.busy);
-  await page.addStyleTag({ content: '.hud{visibility:hidden}.name{position:fixed;left:56px;bottom:48px;z-index:9;font:600 104px/0.95 var(--serif);color:#fff3da;text-shadow:0 0 40px rgb(255 176 70/60%),0 3px 14px #000}.name small{display:block;font-size:31px;line-height:1.3;color:#dfe9e6}' });
+  await page.addStyleTag({ content: '.hud{visibility:hidden}.name{position:fixed;left:56px;bottom:48px;z-index:9;font:600 104px/0.95 var(--serif);color:#fff3da;text-shadow:0 0 40px rgb(255 176 70/60%),0 3px 14px #000}.name small{display:block;margin-top:14px;font-size:31px;line-height:1.3;color:#dfe9e6}' });
   await page.evaluate(() => {
     const { innerWidth: w, innerHeight: h } = window;
     window.app.stage.fit(w, h, window.app.play.battle, { left: w * 0.42, top: 70, right: w + 40, bottom: h - 6 });

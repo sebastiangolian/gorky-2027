@@ -852,3 +852,27 @@ test('a blow that will hit nobody is crossed out, and the sea says where it thro
   });
   await expect(page.locator('.hud')).toContainText('The sea will throw Mara where the arrow points, for 2 health');
 });
+
+test('somebody has a word to say about a creature that drowns, until the next tap', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck'] }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const said = page.locator('.bark');
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const [mara, foe] = [battle.units.find(({ side }) => side === 'crew')!, battle.units.find(({ kind }) => kind === 'shuck')!];
+    const terrain = battle.terrain.map((_, i) => (i === battle.w * 4 ? 'water' as const : 'floor' as const));
+    play.battle = { ...battle, props: [], marks: [], waves: { 9: ['shuck'] }, terrain, units: [{ ...mara, x: 2, y: 4 }, { ...foe, x: 1, y: 4, intents: [] }, { ...foe, id: 99, x: 5, y: 0, intents: [] }] };
+    play.view.show(play.battle);
+    await play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: 1, y: 4 } });
+  });
+  await expect(said).toHaveText('Back where you came from.');
+  const box = (await said.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  // Two lines, not one word in each.
+  expect(box.height).toBeLessThan(70);
+  await page.touchscreen.tap(20, 400);
+  await expect(said).toHaveCount(0);
+});

@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { same, spread, step, towards, walk, type Cell, type Dir } from './core/grid';
+import { remark } from './barks';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
@@ -93,6 +94,9 @@ export class Play {
   private lit = new Set<number>();
   /** Where the creatures' turn would throw people. */
   private thrown: Pushed[] = [];
+  /** What has been said in this battle, and the turn from which on somebody may speak again. */
+  private readonly said = new Set<string>();
+  private quiet = 1;
   /** People whom the rising sea will carry off at the end of the turn. */
   private swept: ReadonlySet<number> = new Set();
   /** Creatures whose attacks will hit nothing. */
@@ -849,10 +853,25 @@ export class Play {
     // One explanation at a time, and none on top of a new creature.
     if (this.looked === null) this.teach();
     this.refresh();
+    this.talk(before, command, events, battle);
     const { later } = this;
     this.later = null;
     later?.();
     if (command.do === 'end') this.offer();
+  }
+
+  /** Now and then somebody says something. Not while the game explains something, and not every turn. */
+  private talk(before: Battle, command: Command, events: readonly Event[], battle: Battle): void {
+    if (battle.turn < this.quiet || this.looked !== null) return;
+    const words = remark(before, command, events, battle, this.said);
+    const view = words && this.view.units.get(words.id);
+    if (!words || !view) return;
+    this.said.add(words.text);
+    this.quiet = battle.turn + 2;
+    // After the creatures' turn its number stands on the board first.
+    window.setTimeout(() => {
+      if (!this.gone && !this.over && !this.busy && this.view.units.get(words.id) === view) this.hud.bark(this.stage.toScreen(view.at.clone().setY(1.45)), words.text);
+    }, command.do === 'end' ? 1100 : 0);
   }
 
   key(key: string): void {

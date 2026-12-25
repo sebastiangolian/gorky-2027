@@ -46,6 +46,26 @@ await Promise.all([
   picture('chart', async (page) => {
     await page.getByRole('button', { name: /^Continue/ }).tap();
   }),
+  picture('meeting', async (page) => {
+    await page.evaluate(async () => {
+      const { missionById } = await import('/src/game/missions.ts');
+      const { goal, crew, theme, weather } = missionById('lamp');
+      window.app.screens.meet(goal.foe, crew, { theme, weather }, () => {});
+    });
+  }),
+  picture('film', async (page) => {
+    await page.evaluate(() => window.app.screens.film('voices', () => {}));
+    // Two of them are awake, the boy not yet.
+    await page.waitForTimeout(700);
+  }),
+  picture('seabed', async (page) => {
+    await page.evaluate(async () => {
+      const { STORY } = await import('/src/game/missions.ts');
+      const { campaign } = window.app;
+      campaign.stars = Object.fromEntries(STORY.slice(0, 16).map(({ id }, i) => [id, 1 + ((i * 7) % 3)]));
+      window.app.chart();
+    });
+  }),
 ]);
 
 // The picture shown with a link to the game: the cover, with something in the water behind the crew.

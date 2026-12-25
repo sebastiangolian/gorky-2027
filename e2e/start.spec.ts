@@ -122,6 +122,7 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   const errors = watch(page);
   await open(page, veteran());
   await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
   await settled(page);
   await page.evaluate(() => {
     const play = window.app.play!;
@@ -143,7 +144,7 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Leave' }).tap();
-  await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Best: 5 turns');
+  await expect(page.getByRole('button', { name: /^Another place/ })).toContainText('Best: 5 turns');
   expect(errors).toEqual([]);
 });
 
@@ -268,6 +269,7 @@ test('a night watch and a mission are kept side by side', async ({ page }) => {
   await go(page, 'The Raking Floors');
   await page.reload();
   await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
   await settled(page);
   await page.reload();
   await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('The Raking Floors, turn 1');
@@ -517,3 +519,43 @@ for (const [name, viewport] of [['an upright', { width: 390, height: 844 }], ['a
     await expect.poll(away).toBeLessThan(1);
   });
 }
+
+test('the watch of the day is the same after a break, is remembered and can be shared', async ({ page }) => {
+  const errors = watch(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; } } });
+  });
+  await open(page, veteran());
+  const begin = async (name: RegExp): Promise<void> => {
+    await page.getByRole('button', { name: /^Night watch/ }).tap();
+    await page.getByRole('button', { name }).tap();
+    await settled(page);
+  };
+  const place = (): Promise<string> => page.evaluate(() => JSON.stringify([window.app.play!.battle.terrain, window.app.play!.battle.units]));
+  await begin(/^Take the watch/);
+  const first = await place();
+  await page.reload();
+  await begin(/^Go on, turn 1/);
+  expect(await place()).toBe(first);
+
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const [mara] = play.battle.units;
+    const shuck = { ...mara!, id: 999, side: 'foe' as const, kind: 'shuck' as const, x: mara!.x, y: mara!.y - 1, hp: 3, maxHp: 3, facing: 2 as const, attacks: ['pinch' as const], intents: [{ attack: 'pinch' as const, aim: { dir: 2 as const } }] };
+    play.battle = { ...play.battle, turn: 8, marks: [], units: [{ ...mara!, hp: 1 }, shuck] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await page.getByRole('button', { name: 'End', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Your best tonight' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tell somebody' }).tap();
+  await expect(page.getByRole('button', { name: /^Tell somebody/ })).toContainText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain('I held for 7 turns');
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await expect(page.locator('.tonight')).toContainText('Tonight: 7 turns');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Night watch/ })).toContainText('Tonight: 7 turns');
+  expect(errors).toEqual([]);
+});

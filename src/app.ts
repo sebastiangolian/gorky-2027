@@ -1,6 +1,7 @@
 import { Sound } from './audio/sound';
 import { crewFor, fighter, finish, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
 import { floodRow } from './game/battle';
+import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { CREW_KINDS, FOES, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, MISSIONS, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
@@ -15,13 +16,15 @@ import { takePortraits } from './render/portraits';
 import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
 import { Awake } from './awake';
-import { load, loadBattle, moveOldWatch, save, saveBattle, type BattleKind, type Settings } from './store';
+import { share } from './share';
+import { load, loadBattle, loadDaily, moveOldWatch, save, saveBattle, saveDaily, type BattleKind, type Settings } from './store';
 import { Screens } from './ui/screens';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 
 interface Fight {
-  /** Null for a night watch. */
+  kind: BattleKind;
+  /** A mission, the date of a watch of the day, or null for any other watch. */
   mission: string | null;
   rewinds: number | undefined;
   again: () => void;
@@ -36,6 +39,7 @@ export class App {
   private readonly audio = new Sound();
   private campaign: Campaign | null;
   private settings: Settings;
+  private daily: DailyRecord | null = loadDaily();
   private readonly stage: Stage;
   private quality: Quality;
   private readonly screens: Screens;
@@ -44,6 +48,7 @@ export class App {
   /** The great lamp, once it burns again. */
   private beacon: Beacon | null = null;
   private paused = false;
+  private fighting: BattleKind = 'mission';
   private readonly awake = new Awake();
   private readonly pace = new Pace();
   private last = performance.now();
@@ -203,7 +208,7 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: loadBattle('watch') }, {
+    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null }, {
       go: () => {
         if (!this.resume('mission')) this.chart();
       },
@@ -216,10 +221,57 @@ export class App {
         },
         back: () => this.title(),
       }),
-      watch: () => {
+      watch: () => this.watches(),
+      settings: () => this.screens.settings(this.settings, { change: (settings) => this.change(settings), back: () => this.title() }),
+    });
+  }
+
+  /** The watch of the day that was cut short, unless it was of another day. */
+  private tonight(): ReturnType<typeof loadBattle> {
+    const kept = loadBattle('daily');
+    return kept?.mission === dayOf(new Date()) ? kept : null;
+  }
+
+  private watches(): void {
+    this.ashore();
+    const day = dayOf(new Date());
+    this.screens.watches({
+      tonight: createDaily(day), kept: this.tonight(), today: this.daily?.day === day ? this.daily.best : null, streak: streakOn(this.daily, day), record: this.daily?.record ?? 0,
+      other: loadBattle('watch'), best: this.campaign!.watch,
+    }, {
+      tonight: () => {
+        if (!this.resume('daily')) this.startDaily(day);
+      },
+      other: () => {
         if (!this.resume('watch')) this.watch();
       },
-      settings: () => this.screens.settings(this.settings, { change: (settings) => this.change(settings), back: () => this.title() }),
+      back: () => this.title(),
+    });
+  }
+
+  private startDaily(day: string): void {
+    const { place, crew, seed } = createDaily(day);
+    this.enterDaily(day, place.theme, createBattle(place, crew, seed));
+    this.play?.begin();
+  }
+
+  private enterDaily(day: string, theme: Theme, battle: Battle, rewinds: number = REWINDS.steady): void {
+    let best = false;
+    this.fight(battle, { theme, goalText: 'Hold as long as you can' }, {
+      kind: 'daily', mission: day, rewinds, again: () => this.startDaily(day),
+      onDecided: (after) => {
+        best = this.daily?.day !== day || after.turn - 1 > this.daily.best;
+        this.daily = keepDaily(this.daily, day, after.turn - 1);
+        saveDaily(this.daily);
+      },
+      onEnd: (after) => {
+        this.audio.play('lost');
+        const turns = after.turn - 1;
+        this.screens.watched(turns, best, {
+          rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
+          share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
+        });
+      },
     });
   }
 
@@ -252,7 +304,7 @@ export class App {
     let reward: Reward | null = null;
     const first = this.campaign!.stars[mission.id] === undefined;
     this.fight(battle, mission, {
-      mission: mission.id, rewinds, again: () => this.start(mission),
+      kind: 'mission', mission: mission.id, rewinds, again: () => this.start(mission),
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive') this.stage.dawn = true;
@@ -304,26 +356,27 @@ export class App {
   private enterWatch(theme: Theme, battle: Battle, rewinds?: number): void {
     let best = false;
     this.fight(battle, { theme, goalText: 'Hold as long as you can' }, {
-      mission: null, rewinds, again: () => this.watch(),
+      kind: 'watch', mission: null, rewinds, again: () => this.watch(),
       onDecided: (after) => {
         best = after.turn - 1 > this.campaign!.watch;
         if (best) this.keep({ ...this.campaign!, watch: after.turn - 1 });
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, best, { rewind: this.revival(), again: () => this.watch(), back: () => this.title() });
+        this.screens.watched(after.turn - 1, best, { rewind: this.revival(), again: () => this.watch(), back: () => this.watches() });
       },
     });
   }
 
   /** Goes on with the battle that was cut short. Returns false when there is none, or it no longer fits. */
   private resume(kind: BattleKind): boolean {
-    const kept = this.campaign ? loadBattle(kind) : null;
+    const kept = !this.campaign ? null : kind === 'daily' ? this.tonight() : loadBattle(kind);
     if (!kept) return false;
-    const mission = kept.mission === null ? undefined : missionById(kept.mission);
+    const mission = kind !== 'mission' || kept.mission === null ? undefined : missionById(kept.mission);
     try {
       if (kind === 'mission' && mission) this.enter(mission, kept.battle, kept.rewinds);
       else if (kind === 'watch' && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept.rewinds);
+      else if (kind === 'daily' && kept.theme in PALETTES) this.enterDaily(kept.mission!, kept.theme as Theme, kept.battle, kept.rewinds);
       else return false;
       this.play?.begin();
       return true;
@@ -333,13 +386,13 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather'>, { mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather'>, { kind, mission, rewinds = REWINDS[this.campaign!.difficulty], again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.clear();
     this.paused = false;
     this.screens.close();
     this.audio.place(mood(battle));
-    const kind: BattleKind = mission === null ? 'watch' : 'mission';
+    this.fighting = kind;
     const keep = (now: Battle, left: number): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, rewinds, sound: this.noise, tips: place.tips,
@@ -362,10 +415,9 @@ export class App {
       },
       again,
       leave: () => {
-        const watching = this.play?.battle.goal.kind === 'watch';
-        saveBattle(watching ? 'watch' : 'mission', null);
-        if (watching) this.title();
-        else this.chart();
+        saveBattle(this.fighting, null);
+        if (this.fighting === 'mission') this.chart();
+        else this.watches();
       },
       change: (settings) => this.change(settings),
     });

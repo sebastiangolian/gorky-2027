@@ -12,6 +12,10 @@ const PAGES: [string, (page: Page) => Promise<void>][] = [
     await page.getByRole('button', { name: 'Back', exact: true }).tap();
     await page.getByRole('button', { name: 'New game' }).tap();
   }],
+  ['watches', async (page) => {
+    await page.getByRole('button', { name: 'Back', exact: true }).tap();
+    await page.getByRole('button', { name: /^Night watch/ }).tap();
+  }],
   ['chart', async (page) => {
     await page.getByRole('button', { name: 'Back', exact: true }).tap();
     await page.getByRole('button', { name: /^Continue/ }).tap();

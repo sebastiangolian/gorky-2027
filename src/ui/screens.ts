@@ -1,12 +1,16 @@
 import { buy, canSpend, isOffered, isOpen, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Reward } from '../game/campaign';
 import { ATTACKS } from '../game/attacks';
+import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, MISSIONS, SIDE_MISSIONS, missionById, type Mission, type Speaker } from '../game/missions';
 import { NOTES } from '../game/notes';
 import { portrait, speaker } from '../render/portraits';
+import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
+
+const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower' };
 
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {
@@ -60,7 +64,7 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
+  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, turn ${kept.mission.battle.turn}` : next ? next.name : 'The light is burning';
     this.show(campaign && !next ? 'title dawn' : 'title', `
@@ -69,9 +73,25 @@ export class Screens {
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>Continue<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">New game</button>
-        ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">Night watch<small>${kept.watch ? `Go on, turn ${kept.watch.battle.turn}` : campaign.watch > 0 ? `Best: ${campaign.watch} turns` : 'How long can you hold?'}</small></button>` : ''}
+        ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">Night watch<small>${kept.watch ? `Go on, turn ${kept.watch.battle.turn}` : kept.today !== null ? `Tonight: ${kept.today} ${kept.today === 1 ? 'turn' : 'turns'}` : 'A new place every night'}</small></button>` : ''}
         <button type="button" data-go="settings">Settings</button>
       </div>`, actions);
+  }
+
+  /** The watch of the day, and the one with a random place. */
+  watches(state: { tonight: Daily; kept: Interrupted | null; today: number | null; streak: number; record: number; other: Interrupted | null; best: number }, actions: { tonight: () => void; other: () => void; back: () => void }): void {
+    const { tonight, kept, today, streak, record, other, best } = state;
+    const turns = (count: number): string => `${count} ${count === 1 ? 'turn' : 'turns'}`;
+    const date = new Date(`${tonight.day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    const marks = [today !== null ? `Tonight: ${turns(today)}` : '', record > 0 ? `Longest: ${turns(record)}` : '', streak > 1 ? `${streak} nights in a row` : ''].filter(Boolean);
+    this.show('choice watches', `
+      <h2>Night watch</h2>
+      <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date}. The same place and the same tools for everybody.</small>
+        <ul>${tonight.gifts.map(({ who, name, text }) => `<li><img src="${portrait(who)}" alt=""><span><b>${CREW[who].name}</b> ${name}<small>${text}</small></span></li>`).join('')}</ul>
+        ${marks.length > 0 ? `<p class="marks">${marks.join(' · ')}</p>` : ''}
+        <button type="button" class="yes" data-go="tonight" data-first>${kept ? `Go on, turn ${kept.battle.turn}` : today !== null ? 'Again' : 'Take the watch'}</button></section>
+      <div class="stack"><button type="button" data-go="other">Another place<small>${other ? `Go on, turn ${other.battle.turn}` : best > 0 ? `Best: ${turns(best)}` : 'With your own crew'}</small></button>
+      <button type="button" data-go="back">Back</button></div>`, actions);
   }
 
   difficulty(warn: boolean, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
@@ -246,10 +266,15 @@ export class Screens {
       <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, actions, null);
   }
 
-  watched(turns: number, best: boolean, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
-    this.show('result', `
-      <h2>${best ? 'Your longest watch' : 'The watch is over'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
-      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Another place</button><button type="button" data-go="back">Leave</button></div>`, actions, null);
+  watched(turns: number, best: boolean, actions: { rewind: (() => void) | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
+    const page = this.show('result', `
+      <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
+      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
+      ...actions,
+      share: () => void actions.share?.().then((how) => {
+        if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = 'Tell somebody<small role="status">Copied</small>';
+      }),
+    }, null);
   }
 
   pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {

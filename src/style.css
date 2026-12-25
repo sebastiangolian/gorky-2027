@@ -257,6 +257,14 @@ svg { width: 24px; height: 24px; flex: none; }
 .told { display: flex; flex-wrap: wrap; gap: 8px; }
 .told button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #8a6f4c; background: #f8f0da; color: #2a2119; font: 15px var(--serif); }
 
+.tonight { border-color: var(--amber); display: grid; gap: 6px; }
+.tonight > b { font: 600 20px/1.2 var(--serif); }
+.tonight ul { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
+.tonight li { display: flex; align-items: center; gap: 10px; }
+.tonight li img { width: 44px; height: 44px; border-radius: 10px; background: #12303a; flex: none; }
+.tonight li b { display: inline; }
+.tonight .marks { margin: 0; color: var(--amber); font-weight: 600; font-size: 15px; }
+
 .result .page { justify-content: center; }
 .screens.open.result { background: rgb(5 15 21 / 78%); }
 .earned { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 12px; font-size: 18px; }
@@ -290,6 +298,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .camp .list { grid-column: 2; grid-row: 2 / 4; }
   .choice .page { justify-content: flex-start; }
   .levels .page { max-width: 860px; }
+  .watches .page { max-width: 860px; }
+  .tonight ul { grid-template-columns: repeat(3, 1fr); }
   .levels .stack { display: grid; grid-template-columns: repeat(3, 1fr); }
   .levels .stack .card { justify-content: flex-start; }
   .levels .stack button:last-child { grid-column: 1 / -1; }

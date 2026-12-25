@@ -1,4 +1,5 @@
 import type { Campaign } from './game/campaign';
+import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
 import type { Battle } from './game/state';
 
@@ -68,16 +69,17 @@ export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = localStor
 export interface Interrupted {
   /** Goes up when the rules change so much that older battles make no sense. */
   version: number;
-  /** The mission, or null for a night watch. */
+  /** The mission, null for a night watch, or the date of a watch of the day. */
   mission: string | null;
   theme: string;
   battle: Battle;
   rewinds: number;
 }
 
-/** A mission and a night watch are kept side by side: starting one must not throw away the other. */
-export type BattleKind = 'mission' | 'watch';
-const BATTLE_KEYS: Record<BattleKind, string> = { mission: 'saltlight-battle', watch: 'saltlight-watch' };
+/** Kept side by side: starting one must not throw away the others. */
+export type BattleKind = 'mission' | 'watch' | 'daily';
+const BATTLE_KEYS: Record<BattleKind, string> = { mission: 'saltlight-battle', watch: 'saltlight-watch', daily: 'saltlight-tonight' };
+const DAILY_KEY = 'saltlight-daily';
 export const BATTLE_VERSION = 1;
 
 /** Older versions kept a night watch in the place of a mission. */
@@ -111,5 +113,28 @@ export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'
     else storage.removeItem(BATTLE_KEYS[kind]);
   } catch {
     // Without storage an interrupted battle is lost, as before.
+  }
+};
+
+export const readDaily = (value: unknown): DailyRecord | null => {
+  if (!isRecord(value) || typeof value.day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value.day)) return null;
+  const { day, best, streak, record } = value;
+  return count(best) && count(streak) && count(record) ? { day, best, streak, record } : null;
+};
+
+/** Days in a row belong to the player, not to one campaign, so they have a place of their own. */
+export const loadDaily = (storage: Pick<Storage, 'getItem'> = localStorage): DailyRecord | null => {
+  try {
+    return readDaily(JSON.parse(storage.getItem(DAILY_KEY) ?? 'null'));
+  } catch {
+    return null;
+  }
+};
+
+export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+  try {
+    storage.setItem(DAILY_KEY, JSON.stringify(record));
+  } catch {
+    // The watch still counts until the page is closed.
   }
 };

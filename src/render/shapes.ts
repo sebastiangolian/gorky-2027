@@ -55,9 +55,38 @@ const outline = (geometry: BufferGeometry, round: boolean): void => {
   if (round) geometry.setAttribute('normal', new BufferAttribute(ink.slice(), 3));
 };
 
+/** Two sides that meet at more than this angle have a line between them. Below it they are one round side. */
+const SHARP = Math.cos((50 * Math.PI) / 180);
+
+/** The edges a pen would draw: where two sides meet at a clear angle. Three numbers for each end. */
+const creases = (geometry: BufferGeometry, into: number[]): void => {
+  const position = geometry.getAttribute('position').array;
+  const normal = geometry.getAttribute('normal').array;
+  const open = new Map<string, { from: number; to: number; face: number }>();
+  const name = (i: number): string => `${Math.round(position[i * 3]! * 2000)},${Math.round(position[i * 3 + 1]! * 2000)},${Math.round(position[i * 3 + 2]! * 2000)}`;
+  const names = Array.from({ length: position.length / 3 }, (_, i) => name(i));
+  for (let i = 0; i < names.length; i++) {
+    const next = i % 3 === 2 ? i - 2 : i + 1;
+    const [a, b] = [names[i]!, names[next]!];
+    if (a === b) continue;
+    // The side on the other side of the edge goes along it the other way.
+    const other = open.get(`${b} ${a}`);
+    if (!other) {
+      open.set(`${a} ${b}`, { from: i, to: next, face: i });
+      continue;
+    }
+    open.delete(`${b} ${a}`);
+    const [m, n] = [other.face * 3, i * 3];
+    if (normal[m]! * normal[n]! + normal[m + 1]! * normal[n + 1]! + normal[m + 2]! * normal[n + 2]! > SHARP) continue;
+    for (const end of [i, next]) into.push(position[end * 3]!, position[end * 3 + 1]!, position[end * 3 + 2]!);
+  }
+};
+
 /** Collects simple shapes and turns them into one mesh with coloured, flat faces. */
 export class Shapes {
   private readonly parts: BufferGeometry[] = [];
+  /** Ends of the lines inside the shapes. */
+  readonly edges: number[] = [];
   private readonly random: Random;
 
   constructor(seed = 1) {
@@ -97,6 +126,7 @@ export class Shapes {
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size)));
     geometry.computeVertexNormals();
+    if (!round) creases(geometry, this.edges);
     outline(geometry, round);
     this.parts.push(geometry);
     return this;

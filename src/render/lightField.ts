@@ -27,6 +27,8 @@ export class LightField {
   private readonly now: Float32Array;
   private readonly bytes: Uint8Array;
   private readonly texture: DataTexture;
+  private readonly clear: Float32Array;
+  private readonly clearGoal: Float32Array;
   private settled = false;
 
   constructor(private battle: Battle) {
@@ -34,6 +36,8 @@ export class LightField {
     this.h = (battle.h + MARGIN * 2) * FINE;
     this.goal = new Float32Array(this.w * this.h * 3);
     this.now = new Float32Array(this.goal.length);
+    this.clear = new Float32Array(this.w * this.h).fill(1);
+    this.clearGoal = new Float32Array(this.w * this.h).fill(1);
     this.bytes = new Uint8Array(this.w * this.h * 4);
     this.texture = new DataTexture(this.bytes, this.w, this.h, RGBAFormat);
     this.texture.magFilter = this.texture.minFilter = LinearFilter;
@@ -42,11 +46,30 @@ export class LightField {
     shared.uTexel.value = 1.5 / this.w;
   }
 
-  set(battle: Battle): void {
+  /** `murks` are places where lamps and lanterns are of no use. */
+  set(battle: Battle, murks: readonly Source[] = []): void {
     this.battle = battle;
     this.goal.fill(0);
-    for (const source of sourcesOf(battle)) this.shine(source);
+    this.clearGoal.fill(1);
+    for (const source of sourcesOf({ ...battle, glows: [], fire: [] })) this.shine(source);
+    for (const murk of murks) this.swallow(murk);
+    // Flares, beams and fire burn there all the same.
+    for (const source of sourcesOf({ ...battle, props: [] })) this.shine(source);
     this.settled = false;
+  }
+
+  private swallow({ x, y, reach }: Source): void {
+    const radius = Math.sqrt(reach) + 0.45;
+    for (let ty = 0; ty < this.h; ty++) {
+      for (let tx = 0; tx < this.w; tx++) {
+        const far = Math.hypot((tx + 0.5) / FINE - MARGIN - 0.5 - x, (ty + 0.5) / FINE - MARGIN - 0.5 - y);
+        const left = Math.min(1, Math.max(0, (far - radius + 0.35) / 0.35));
+        if (left >= 1) continue;
+        const i = ty * this.w + tx;
+        this.clearGoal[i] = Math.min(this.clearGoal[i]!, left);
+        for (let c = 0; c < 3; c++) this.goal[i * 3 + c]! *= left;
+      }
+    }
   }
 
   private shine({ x, y, reach, color }: Source): void {
@@ -89,7 +112,11 @@ export class LightField {
         this.now[i + c]! += change * speed;
         this.bytes[o + c] = Math.min(255, this.now[i + c]! * 182);
       }
-      this.bytes[o + 3] = 255;
+      const p = i / 3;
+      const change = this.clearGoal[p]! - this.clear[p]!;
+      left = Math.max(left, Math.abs(change));
+      this.clear[p]! += change * speed;
+      this.bytes[o + 3] = this.clear[p]! * 255;
     }
     this.texture.needsUpdate = true;
     this.settled = left < 0.004;

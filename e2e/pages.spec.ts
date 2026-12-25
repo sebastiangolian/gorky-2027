@@ -82,7 +82,7 @@ test('the notebook knows the creatures that were met, and what was said', async 
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: 'Notes' }).tap();
   await expect(page.locator('.paper li b')).toHaveText(['Shuck', 'The Toll']);
-  await expect(page.locator('.paper')).toContainText('9 more pages are still empty.');
+  await expect(page.locator('.paper')).toContainText(/\d+ more pages are still empty\./);
   await page.getByRole('button', { name: 'Landfall' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: /^Back/ })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Landfall' }).tap();

@@ -47,12 +47,12 @@ export interface Signals {
 /** From the ground to the top of a lamp. */
 const LAMP_HEIGHT = 1.1;
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
-const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3 };
+const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3, edda: 4 };
 
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
   harpoon: 'shoot', rivet: 'shoot', spit: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', mirror: 'raise', foghorn: 'raise', peal: 'raise',
-  flare: 'throw', oil: 'throw', patch: 'raise', worklamp: 'raise', burst: 'burst',
+  flare: 'throw', oil: 'throw', weight: 'throw', rope: 'shoot', patch: 'raise', worklamp: 'raise', keg: 'raise', burst: 'burst',
 };
 
 export class BattleView {
@@ -130,10 +130,24 @@ export class BattleView {
   }
 
   private relight(battle: Pick<Battle, 'props' | 'glows' | 'fire' | 'w'>): void {
-    this.field.set({ ...this.battle, props: battle.props, glows: battle.glows, fire: battle.fire });
+    this.battle = { ...this.battle, props: battle.props, glows: battle.glows, fire: battle.fire };
+    this.shadow();
     this.fires = battle.fire.flatMap((turns, i) => (turns > 0 ? [{ x: i % battle.w, y: Math.floor(i / battle.w) }] : []));
     const light = lightOf(this.battle);
     for (const view of this.units.values()) view.lit = view.unit.side === 'crew' || isLit(this.battle, view.unit, light);
+  }
+
+  /** The light on the ground, without what is swallowed around some creatures where they are now. */
+  private shadow(): void {
+    const murks = [...this.units.values()].flatMap(({ unit, at }) => {
+      const reach = unit.side === 'foe' ? FOES[unit.kind as FoeKind].murk : undefined;
+      return reach ? [{ x: Math.round(at.x), y: Math.round(at.z), reach, color: [0, 0, 0] as const }] : [];
+    });
+    this.field.set(this.battle, murks);
+  }
+
+  private carriesDark(view: UnitView): boolean {
+    return view.unit.side === 'foe' && FOES[view.unit.kind as FoeKind].murk !== undefined;
   }
 
   private place(unit: Unit): Vector3 {
@@ -258,6 +272,7 @@ export class BattleView {
             view.at.lerpVectors(from, to, k);
             view.stride += this.lastStep * 1.4;
           }
+          if (this.carriesDark(view)) this.shadow();
         }
         view.walk = 0;
         break;
@@ -295,6 +310,7 @@ export class BattleView {
         if (!view) return;
         const half = (view.unit.size - 1) / 2;
         await this.glide(view, new Vector3(event.to.x + half, 0, event.to.y + half), 0.13, event.drag ? 0.05 : 0.12);
+        if (this.carriesDark(view)) this.shadow();
         effects.spray({ at: view.at.clone(), color: 0x9fb0b3, count: 4, size: 0.08, up: 0.7, speed: 0.8 });
         break;
       }
@@ -318,6 +334,7 @@ export class BattleView {
         const view = this.units.get(event.id);
         if (!view) return;
         this.units.delete(event.id);
+        if (this.carriesDark(view)) this.shadow();
         signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : 'shatter');
         void this.fall(view, event.drowned);
         await this.wait(FOES[view.unit.kind as FoeKind]?.boss ? 1.1 : 0.2);
@@ -336,10 +353,10 @@ export class BattleView {
           this.root.add(view.root);
         }
         view.set(event.prop.lit);
-        signals.sound(event.prop.kind === 'crate' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
+        signals.sound(event.prop.kind !== 'lamp' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
         const at = new Vector3(event.prop.x, 0.8, event.prop.y);
         if (event.prop.lit) effects.spark({ at, color: 0xffc866, count: 14, size: 0.16, speed: 0.8, up: 1.2 });
-        else effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
+        else if (event.prop.kind === 'lamp') effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
         this.battle = { ...this.battle, props: [...this.battle.props.filter(({ id }) => id !== event.prop.id), event.prop] };
         this.relight(this.battle);
         await this.wait(0.22);
@@ -393,6 +410,7 @@ export class BattleView {
         effects.ring(at.clone().setY(0.05), 0xb58cff, 0.2, 0.9);
         signals.sound('emerge');
         await this.glide(view, this.place(event.unit), 0.32);
+        if (this.carriesDark(view)) this.shadow();
         break;
       }
       case 'intents': {
@@ -437,9 +455,12 @@ export class BattleView {
       effects.light(start, 0xffc27a, 1.4, 9);
       effects.beam(start.clone().setY(0.6), end, 0xffd9a0, 0.03, 0.16);
       effects.spark({ at: end, color: 0xffd08a, count: 10, size: 0.12, speed: 2 });
-    } else if (event.attack === 'harpoon' || event.attack === 'lure') {
+    } else if (event.attack === 'harpoon' || event.attack === 'lure' || event.attack === 'rope') {
       effects.beam(start.clone().setY(0.55), end, event.attack === 'lure' ? 0xa8ffe0 : 0xe8dcc0, 0.022, 0.42);
       await this.wait(0.1);
+    } else if (event.attack === 'weight') {
+      await this.lob(start, end, 0x9aa7ad, 1.1, 0.3);
+      effects.spray({ at: end, color: 0xe8f1ef, count: 12, size: 0.1, up: 1.6 });
     } else if (event.attack === 'spit') {
       await this.lob(start, end, 0x8fe0c8, 0.1, 0.24);
       effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });

@@ -348,5 +348,89 @@ const undertow = (): Figure => {
   });
 };
 
-const BUILD: Record<FoeKind, () => Figure> = { shuck, wheeze, drudge, wickeater, angler, burr, hullback, bloom, toll, choir, undertow };
+/** A cuttlefish of cold ink that drifts over the sand with a cloak of darkness around it. */
+const murk = (): Figure => {
+  const rig = new Rig('murk');
+  const INK = 0x232a4a;
+  const body = rig.part((s) => {
+    s.ball(INK, 0.24, 2, { at: [0, 0.12, -0.02], size: [1, 1.35, 0.9], shade: 0.6 }).ball(0x394273, 0.15, 1, { at: [0, 0.34, -0.05], size: [1, 1.2, 0.9] });
+    s.crystals(0x59659c, 6, 0.12, 0.3, [0, 0.42, -0.08]);
+    for (const x of [-0.1, 0.1]) s.ball(0xbfe6ff, 0.062, 1, { at: [x, 0.14, 0.185], size: [1.1, 0.8, 0.6], shade: 0, glow: 1.6 }).ball(0x0c1024, 0.024, 1, { at: [x * 0.9, 0.135, 0.225], shade: 0 });
+  });
+  const arms = Array.from({ length: 9 }, (_, i) => rig.part((s) => {
+    for (let j = 0; j < 5; j++) s.ball(j > 3 ? 0x59659c : INK, 0.06 - j * 0.008, 0, { at: [0, -0.04 - j * 0.085, 0] });
+  }, [Math.cos(i * 0.698) * 0.15, -0.06, Math.sin(i * 0.698) * 0.13]));
+  return rig.done(1.2, ({ time, walk, action, k, tense }) => {
+    const b = action === 'strike' ? blow(k) : 0;
+    const hurt = action === 'hurt' ? HURT(k) : 0;
+    const beat = Math.sin(time * 1.9);
+    rig.body.position.set(0, 0.58 + beat * 0.05, b * 0.35 - hurt * 0.18);
+    rig.body.rotation.x = walk * 0.3 + b * 0.4 - hurt * 0.5;
+    body.scale.set(1 - beat * 0.04, 1 + beat * 0.05, 1);
+    arms.forEach((one, i) => {
+      const angle = i * 0.698;
+      const wide = 0.35 + tense * 0.15 + beat * 0.12 - Math.max(0, b) * 0.6;
+      one.rotation.set(-Math.sin(angle) * wide + Math.sin(time * 2.3 + i) * 0.12 + walk * 0.4, 0, Math.cos(angle) * wide + Math.cos(time * 2 + i * 1.6) * 0.12);
+    });
+  });
+};
+
+/** A mother crab with a back full of eggs. Something in there is already awake. */
+const brood = (): Figure => {
+  const rig = new Rig('brood');
+  const legs = legsOf(rig, 3, 0.2, 0.3, 0x8a5a4a, 0.2);
+  const shell = rig.part((s) => {
+    s.ball(0x8a5a4a, 0.3, 1, { size: [1.1, 0.55, 1.05] });
+    for (const x of [-0.1, 0.1]) s.ball(EYE, 0.05, 1, { at: [x, 0.08, 0.3], shade: 0 });
+    s.crystals(SALT, 4, 0.1, 0.16, [0, 0.1, 0.16]);
+  }, [0, 0.24, 0], rig.body, 21);
+  const eggs = rig.part((s) => {
+    for (const [x, y, z, r] of [[0, 0.13, -0.08, 0.2], [-0.19, 0.06, -0.02, 0.15], [0.2, 0.06, -0.03, 0.15], [-0.1, 0.07, -0.25, 0.14], [0.12, 0.08, -0.26, 0.14], [0.02, 0.27, -0.16, 0.13]] as const) {
+      s.ball(0xe8a25c, r, 2, { at: [x, y, z], shade: 0.4 });
+      s.ball(0x3c2430, r * 0.34, 1, { at: [x * 1.1, y + r * 0.62, z + r * 0.55], shade: 0 }).ball(EYE, r * 0.14, 0, { at: [x * 1.1 - 0.02, y + r * 0.72, z + r * 0.8], shade: 0 });
+    }
+  }, [0, 0.36, 0]);
+  const claws = [-1, 1].map((side) => rig.part((s) => {
+    s.ball(0xa86a52, 0.11, 1, { at: [0, 0, 0.12], size: [0.8, 0.7, 1.2] }).cone(SALT, 0.045, 0.2, 5, { at: [0.035, 0, 0.27], turn: [Math.PI / 2, 0, 0.15] }).cone(SALT, 0.035, 0.16, 5, { at: [-0.045, 0, 0.25], turn: [Math.PI / 2, 0, -0.15] });
+  }, [0.26 * side, 0.22, 0.2]));
+  return rig.done(0.86, ({ time, walk, stride, action, k, tense }) => {
+    crawl(legs, stride * 0.8, walk, time);
+    const b = action === 'strike' ? blow(k) : 0;
+    const hurt = action === 'hurt' ? HURT(k) : 0;
+    shell.position.y = 0.24 + Math.sin(time * 2.2) * 0.015;
+    eggs.scale.set(1 + Math.sin(time * 3.1) * 0.03, 1 + Math.sin(time * 3.1 + 1) * 0.06, 1);
+    eggs.rotation.z = Math.sin(stride * 9) * 0.1 * walk;
+    rig.body.position.z = b * 0.3 - hurt * 0.14;
+    claws.forEach((one, i) => one.rotation.set(-0.2 - tense * 0.5 + b * 0.5 + Math.sin(time * 3 + i) * 0.07, (i === 0 ? -1 : 1) * (0.3 - Math.max(0, b) * 0.5), 0));
+  });
+};
+
+/** Tall, thin and careful, with a warm light in its belly. */
+const tender = (): Figure => {
+  const rig = new Rig('tender');
+  const GREEN = 0x5c8f7d;
+  const legs = legsOf(rig, 2, 0.07, 0.42, GREEN, 0.3);
+  const trunk = rig.part((s) => {
+    s.taper(GREEN, 0.2, 0.42, 0.18, 0.7, { at: [0, 0.2, 0], shade: 0.5 }).ball(0xa8ffc0, 0.115, 2, { at: [0, 0.13, 0.075], shade: 0, glow: 1.5 });
+    for (let i = 0; i < 3; i++) s.box(SALT, 0.24 - i * 0.03, 0.03, 0.2 - i * 0.02, { at: [0, 0.26 + i * 0.07, 0] });
+  }, [0, 0.34, 0]);
+  const head = rig.part((s) => {
+    s.ball(SALT, 0.13, 1, { size: [0.9, 1, 1.05], rough: 0.012 }).cone(SALT_DARK, 0.055, 0.3, 5, { at: [0, -0.04, 0.22], turn: [Math.PI / 2 + 0.35, 0, 0] });
+    for (const x of [-0.07, 0.07]) s.ball(0xa8ffc0, 0.036, 1, { at: [x, 0.035, 0.1], shade: 0, glow: 1.4 });
+    for (const x of [-0.05, 0, 0.05]) s.cone(SALT, 0.025, 0.17, 4, { at: [x, 0.15, -0.05], turn: [-0.5, 0, -x * 5] });
+  }, [0, 0.5, 0.03], trunk);
+  const arms = [-1, 1].map((side) => rig.part((s) => {
+    s.tube(GREEN, 0.02, 0.028, 0.32, 5, { at: [side * 0.1, 0.02, 0.1], turn: [1, 0, -side * 0.7] }).cone(SALT, 0.02, 0.24, 4, { at: [side * 0.18, 0.06, 0.32], turn: [Math.PI / 2, 0, side * 0.2] });
+  }, [0.12 * side, 0.32, 0.02], trunk));
+  return rig.done(1.18, ({ time, walk, stride, action, k }) => {
+    crawl(legs, stride * 0.8, walk, time);
+    const hurt = action === 'hurt' ? HURT(k) : 0;
+    trunk.rotation.set(0.1 + Math.sin(time * 1.2) * 0.05 - hurt * 0.5, 0, Math.sin(time * 0.9) * 0.05);
+    head.rotation.set(0.15 + Math.sin(time * 1.6) * 0.12, Math.sin(time * 0.8) * 0.5, 0);
+    arms.forEach((one, i) => one.rotation.set(Math.sin(time * 5 + i * 1.6) * 0.18 - 0.15, 0, 0));
+    rig.body.position.set(0, Math.sin(time * 2) * 0.015, -hurt * 0.15);
+  });
+};
+
+const BUILD: Record<FoeKind, () => Figure> = { shuck, wheeze, drudge, wickeater, angler, burr, hullback, bloom, toll, choir, undertow, murk, brood, tender };
 export const foeFigure = (kind: FoeKind): Figure => BUILD[kind]();

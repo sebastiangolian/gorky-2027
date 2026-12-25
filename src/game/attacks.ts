@@ -42,6 +42,10 @@ export interface Attack {
   heal?: number;
   /** Puts up a lamp on an empty cell. */
   lamp?: boolean;
+  /** Rolls a barrel onto an empty cell. */
+  keg?: boolean;
+  /** Breaks the crust, so the dark does not halve it. */
+  blunt?: boolean;
   /** The attacker does not survive it. */
   last?: boolean;
 }
@@ -63,12 +67,17 @@ const attacks = {
   mirror: { name: 'Mirror', text: 'A beam through everything in a line. Lights its path.', shape: 'beam', range: 5, damage: 2, light: 1 },
   oil: { name: 'Lamp oil', text: 'Sets nine cells on fire for 2 turns.', shape: 'lob', range: 3, damage: 1, splash: true, fire: 2, charges: 2 },
   foghorn: { name: 'Foghorn', text: 'Pushes everything around you 2 cells away.', shape: 'around', range: 1, damage: 0, push: 2, charges: 2 },
+  // Edda
+  weight: { name: 'Shop weight', text: 'Flies over everything and cracks the crust: full damage in the dark.', shape: 'lob', range: 3, damage: 2, blunt: true },
+  rope: { name: 'Life line', text: 'Drags the first one in a line next to her, friend or creature. Does not hurt.', shape: 'line', range: 5, damage: 0, pull: true, charges: 3 },
+  keg: { name: 'Powder keg', text: 'Rolls a barrel onto an empty cell next to her. Anything that hits it sets it off.', shape: 'touch', range: 1, damage: 0, keg: true, charges: 1 },
 
   // Creatures
   pinch: { name: 'Pinch', text: 'Hits the next cell.', shape: 'touch', range: 1, damage: 2 },
   spit: { name: 'Brine spit', text: 'Hits the first target in a line and leaves brine.', shape: 'line', range: 5, damage: 1, brine: true },
   slam: { name: 'Slam', text: 'Hits the three cells in front.', shape: 'sweep', range: 1, damage: 3 },
   snuff: { name: 'Snuff', text: 'Puts out a lamp, or stings.', shape: 'touch', range: 1, damage: 1, snuff: true },
+  blot: { name: 'Blot', text: 'Hits the next cell. Puts out a lamp.', shape: 'touch', range: 1, damage: 2, snuff: true },
   lure: { name: 'Lure', text: 'Drags the first target in a line.', shape: 'line', range: 4, damage: 1, pull: true },
   burst: { name: 'Burst', text: 'Blows itself up over every cell around it.', shape: 'around', range: 1, damage: 2, last: true },
   ram: { name: 'Ram', text: 'Runs in a straight line and pushes what it hits.', shape: 'charge', range: 6, damage: 3, push: 2 },

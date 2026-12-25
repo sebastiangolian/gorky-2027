@@ -92,7 +92,20 @@ class Turn {
     this.say({ t: 'die', id: unit.id, drowned });
     if (unit.side === 'crew') this.b.fallen.push(unit.kind as CrewKind);
     else if (FOES[unit.kind as FoeKind].bursts && !drowned && !spent) this.blast(unit, 0);
+    else if (FOES[unit.kind as FoeKind].splits && !drowned) this.split(unit);
     this.relight();
+  }
+
+  /** The small ones crawl out where it stood and next to it. They attack from the next turn on. */
+  private split(unit: Unit): void {
+    const { b } = this;
+    const { kind, count } = FOES[unit.kind as FoeKind].splits!;
+    const free = [{ x: unit.x, y: unit.y }, ...DIRS.map((dir) => step(unit, dir))].filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !blockAt(b, cell));
+    for (const cell of free.slice(0, count)) {
+      const small = createFoe(b, kind, cell);
+      b.units.push(small);
+      this.say({ t: 'emerge', unit: small });
+    }
   }
 
   private ignite(cell: Cell, turns: number): boolean {
@@ -212,10 +225,10 @@ class Turn {
       this.say({ t: 'fire', fire: b.fire });
       this.relight();
     }
-    if (attack.lamp && hits[0]) {
-      const lamp: Prop = { id: b.nextId++, kind: 'lamp', x: hits[0].x, y: hits[0].y, lit: true };
-      b.props.push(lamp);
-      this.say({ t: 'prop', prop: lamp });
+    if ((attack.lamp || attack.keg) && hits[0]) {
+      const thing: Prop = { id: b.nextId++, kind: attack.lamp ? 'lamp' : 'barrel', x: hits[0].x, y: hits[0].y, lit: Boolean(attack.lamp) };
+      b.props.push(thing);
+      this.say({ t: 'prop', prop: thing });
       this.relight();
       return;
     }
@@ -236,7 +249,7 @@ class Turn {
     // The farthest go first, so that a pushed row does not trip over itself.
     const order = [...struckUnits].sort(([, one], [, two]) => spread(two, unit) - spread(one, unit));
     for (const [other, hit] of order) {
-      this.hurt(other, attack.damage);
+      this.hurt(other, attack.damage, attack.blunt);
       if (other.hp <= 0) continue;
       if (attack.pull) this.push(other, opposite(hit.dir), Math.max(0, Math.abs(other.x - unit.x) + Math.abs(other.y - unit.y) - 1), true);
       else if (attack.push) this.push(other, hit.dir, attack.push);
@@ -387,6 +400,16 @@ class Turn {
         const amount = Math.min(heals, unit.maxHp - unit.hp);
         unit.hp += amount;
         this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });
+      }
+    }
+    for (const unit of this.b.units) {
+      const mends = unit.side === 'foe' ? FOES[unit.kind as FoeKind].mends : undefined;
+      if (!mends) continue;
+      for (const other of this.b.units) {
+        const amount = Math.min(mends.amount, other.maxHp - other.hp);
+        if (other === unit || other.side !== 'foe' || amount <= 0 || !cellsOf(other).some((cell) => spread(cell, unit) <= mends.reach)) continue;
+        other.hp += amount;
+        this.say({ t: 'heal', id: other.id, amount, hp: other.hp });
       }
     }
   }

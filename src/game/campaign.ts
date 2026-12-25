@@ -43,6 +43,11 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'hessel-oil2', who: 'hessel', name: 'Third barrel', text: 'Lamp oil: 4 uses', cost: 5, needs: 'hessel-oil', mod: ['oil', { charges: 4 }] },
   { id: 'hessel-mirror', who: 'hessel', name: 'Silvered glass', text: 'Mirror: 3 damage', cost: 5, mod: ['mirror', { damage: 3 }] },
   life('hessel'),
+  { id: 'edda-keg', who: 'edda', name: 'Powder keg', text: 'New skill: rolls a barrel next to her', cost: 3, learns: 'keg' },
+  { id: 'edda-weight', who: 'edda', name: 'Seven pounder', text: 'Shop weight: 3 damage', cost: 5, mod: ['weight', { damage: 3 }] },
+  { id: 'edda-rope', who: 'edda', name: 'Spare coil', text: 'Life line: 5 uses', cost: 3, mod: ['rope', { charges: 5 }] },
+  { id: 'edda-keg2', who: 'edda', name: 'Back room', text: 'Powder keg: 3 uses', cost: 4, needs: 'edda-keg', mod: ['keg', { charges: 3 }] },
+  life('edda'),
 ];
 
 export interface Member {

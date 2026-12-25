@@ -6,10 +6,10 @@ import type { Battle, Goal, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
 const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', E: 'exit' };
-const FOE_LETTERS: Record<string, FoeKind> = {
-  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow',
+export const FOE_LETTERS: Record<string, FoeKind> = {
+  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender',
 };
-const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel' };
+const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda' };
 
 export interface MissionMap {
   map: readonly string[];

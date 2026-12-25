@@ -4,7 +4,9 @@ import { BackSide, Color, DataTexture, LinearFilter, Mesh, MeshLambertMaterial, 
  * Lamps, flares and fire are one small picture of the board (see lightField.ts) that every surface
  * looks up. Any number of lamps costs the same, and what looks lit is lit by the rules.
  */
-const blank = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat);
+/** One for each person. */
+const LANTERNS = 5;
+const blank = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat);
 blank.magFilter = LinearFilter;
 
 export const shared = {
@@ -15,7 +17,7 @@ export const shared = {
   uTexel: { value: 0.01 },
   uFlicker: { value: 1 },
   /** Lanterns of the crew: place and strength. */
-  uLantern: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
+  uLantern: { value: Array.from({ length: LANTERNS }, () => new Vector4()) },
   /** One short flash: a blast, a shot, a welding arc. */
   uFlash: { value: new Vector4(0, 0, 0, 0) },
   uFlashColor: { value: new Color(1, 0.7, 0.4) },
@@ -36,22 +38,24 @@ float vnoise(vec2 p) {
 export const LIGHT = /* glsl */ `
 uniform float uTime, uTexel, uFlicker, uMist;
 uniform sampler2D uField;
-uniform vec4 uFieldAt, uLantern[4], uFlash;
+uniform vec4 uFieldAt, uLantern[${LANTERNS}], uFlash;
 uniform vec3 uFlashColor, uMistColor, uGlow;
 ${NOISE}
 vec3 lampLight(vec3 at, vec3 n) {
   vec2 g = (at.xz - uFieldAt.xy) * uFieldAt.zw;
-  vec3 field = texture2D(uField, g).rgb;
+  // The last channel is 0 where something swallows the light.
+  vec4 seen = texture2D(uField, g);
+  vec3 field = seen.rgb;
   vec2 slope = vec2(
     texture2D(uField, g + vec2(uTexel, 0.0)).r - texture2D(uField, g - vec2(uTexel, 0.0)).r,
     texture2D(uField, g + vec2(0.0, uTexel)).r - texture2D(uField, g - vec2(0.0, uTexel)).r);
   vec3 from = normalize(vec3(slope.x * 3.0, 0.55, slope.y * 3.0));
   vec3 sum = field * uFlicker * (0.42 + 0.75 * max(dot(n, from), 0.0));
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < ${LANTERNS}; i++) {
     vec3 d = uLantern[i].xyz - at;
     float far = length(d);
     float fall = max(0.0, 1.0 - far / 1.95);
-    sum += uGlow * uLantern[i].w * uFlicker * fall * fall * 2.5 * (0.35 + 0.75 * max(dot(n, d / max(far, 0.001)), 0.0));
+    sum += seen.a * uGlow * uLantern[i].w * uFlicker * fall * fall * 2.5 * (0.35 + 0.75 * max(dot(n, d / max(far, 0.001)), 0.0));
   }
   vec3 f = uFlash.xyz - at;
   float reach = max(0.0, 1.0 - length(f) / 5.0);
@@ -116,6 +120,8 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
         float frost = uCrust * smoothstep(0.2, 0.9, grain) * 0.42;
         outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.7) * (0.35 + 0.4 * max(vUp.y, 0.0)), frost);
         outgoingLight = mist(outgoingLight, vAt, lamps);
+        float murk = 1.0 - texture2D(uField, (vAt.xz - uFieldAt.xy) * uFieldAt.zw).a;
+        if (murk > 0.01 && vAt.y < 10.0) outgoingLight = mix(outgoingLight, vec3(0.03, 0.03, 0.07) + outgoingLight * 0.3, murk * (0.55 + 0.45 * smoothstep(0.35, 0.6, vnoise(vAt.xz * 2.2 + uTime * vec2(0.3, -0.2)))) * exp(-max(vAt.y, 0.0) * 1.2));
         outgoingLight = mix(outgoingLight, vec3(1.0, 0.95, 0.86), uHit);
         #include <opaque_fragment>`);
   };

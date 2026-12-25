@@ -111,6 +111,11 @@ export const lightOf = (b: Battle): number[] => {
   };
   for (const prop of b.props) if (prop.kind === 'lamp' && prop.lit) shine(prop, LAMP_REACH);
   for (const unit of b.units) if (unit.side === 'crew') shine(unit, LANTERN_REACH);
+  // It swallows what comes from afar. What burns right there it cannot swallow.
+  for (const unit of b.units) {
+    const murk = unit.side === 'foe' ? FOES[unit.kind as FoeKind].murk : undefined;
+    if (murk) for (let i = 0; i < light.length; i++) if (spread(unit, cellOf(b, i)) <= murk) light[i] = 0;
+  }
   for (const glow of b.glows) shine(glow, 0);
   b.fire.forEach((turns, i) => {
     if (turns > 0) shine(cellOf(b, i), 1);
@@ -239,7 +244,7 @@ export const targets = (b: Battle, unit: Unit, id: AttackId): Target[] => {
     const friend = unitAt(b, cell);
     return friend?.side === 'crew' && friend.hp < friend.maxHp;
   });
-  if (attack.lamp) return cells.filter((cell) => ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !closes(b, unit, cell));
+  if (attack.lamp || attack.keg) return cells.filter((cell) => ['floor', 'brine'].includes(terrain(b, cell)) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !closes(b, unit, cell));
   return cells;
 };
 

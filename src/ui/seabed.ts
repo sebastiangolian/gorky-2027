@@ -1,6 +1,7 @@
 import { isOpen, nextMission, type Campaign } from '../game/campaign';
 import { EBB_ASIDE, EBB_MISSIONS, missionById, type Mission } from '../game/missions';
-import { at, box, shape, trail, upright, wave } from './island';
+import { at, trail, upright, wave } from './island';
+import { box, SHADE, shape, strokes } from './sketch';
 
 /** The chart of the second chapter: the bay without its water, from the lighthouse out to the rig. */
 
@@ -29,9 +30,10 @@ export const seabed = (campaign: Campaign): string => {
   const open = EBB_MISSIONS.filter((mission) => isOpen(campaign, mission));
   const aside = EBB_ASIDE.filter((mission) => isOpen(campaign, mission));
   const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(...at(mission), PLACES[mission.id] ?? '')}</g>`;
-  return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">
+  return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">${SHADE}
     <path class="sand" d="M-3 12q12 5 26 1t28 2 26-2 26 1V146q-14 5-30 3t-30 1-26-1-20 0z"/>
     <path class="wall" d="M-3 14V-4q8 5 16 0t16 0 16 0 16 0 16 0 16 0 13 0V13q-12 4-26 1t-26 2-28-2-26 0z"/><path class="foam" d="M-3 9q12 5 26 1t28 2 26-2 26 1"/>
+    ${strokes([0, 18, 96, 124], 130, [4.4, 0.7], 'stroke:#6e5a34;stroke-opacity:.4;stroke-width:1.2')}${strokes([0, 18, 96, 124], 80, [3.6, -0.4], 'stroke:#fff3cf;stroke-opacity:.26;stroke-width:1.5', 2)}
     ${[[4, 118], [40, 128], [66, 134], [50, 70], [6, 60], [48, 52], [80, 76], [38, 20], [6, 36], [54, 90]].map(([x, y]) => ripples(x!, y!)).join('')}
     ${pool(58, 124, 8, 3)}${pool(10, 108, 7, 3)}${pool(56, 79, 7, 2.6)}${pool(52, 40, 8, 3)}${pool(88, 122, 6, 2.4)}${pool(8, 72, 5, 2)}
     ${[[62, 119, '#d9705a'], [26, 104, '#e09a4e'], [92, 86, '#b65a86'], [47, 61, '#d9705a'], [10, 52, '#b65a86'], [90, 136, '#e09a4e']].map(([x, y, color]) => coral(x as number, y as number, color as string)).join('')}

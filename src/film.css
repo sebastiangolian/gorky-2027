@@ -13,6 +13,8 @@
 .film svg .soft, .film svg .soft * { stroke: none; }
 .film svg .thin { fill: none; stroke-width: 0.4; }
 .film svg .foam { fill: none; stroke: #b9dfe2; stroke-width: 0.45; opacity: 0.55; }
+.film svg .grain { fill: none; }
+.film svg .swell { fill: none; stroke: #04121c; stroke-width: 0.4; opacity: 0.4; }
 .film svg .ripple { fill: none; stroke: #8f7a52; }
 .film svg .steel { fill: none; stroke: #8f4a2c; stroke-width: 1.3; }
 .film svg .star { fill: #fdf3d6; stroke: none; animation: film-star 4s infinite; }

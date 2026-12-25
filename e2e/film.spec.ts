@@ -95,10 +95,14 @@ test('the place stays from the last blow through the talk, and the camp has one 
 test('the board is not drawn while a talk covers it, and is there when the battle begins', async ({ page }) => {
   await open(page, veteran());
   await page.getByRole('button', { name: /^Continue/ }).tap();
+  // Longer than a board is drawn behind a page.
+  await page.waitForTimeout(1200);
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await expect(page.locator('.scene')).toBeVisible();
   const drawn = () => page.evaluate(() => (window.app as unknown as { stage: { renderer: { info: { render: { frame: number } } } } }).stage.renderer.info.render.frame);
   await expect.poll(async () => { const before = await drawn(); await page.waitForTimeout(400); return (await drawn()) - before; }, { timeout: 15_000 }).toBe(0);
+  // It was drawn for a moment, or the battle would begin with a stutter.
+  expect(await drawn()).toBeGreaterThan(0);
   const before = await drawn();
   await page.getByRole('button', { name: 'Skip' }).tap();
   await settled(page);
@@ -186,4 +190,14 @@ test('a great creature is seen from close by before the first battle with it, by
   // Not introduced a second time on the board.
   await expect(page.locator('.banner.show')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('the notes stand before the cover again after an old talk was read', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await page.getByRole('button', { name: 'The Boiler House' }).tap();
+  await expect(page.locator('.scene')).toHaveAttribute('data-place', /^works/);
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
 });

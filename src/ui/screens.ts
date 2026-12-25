@@ -462,7 +462,7 @@ export class Screens {
         const icon = upgrade.learns ?? upgrade.mod?.[0];
         return `<div class="card">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. Needs ${UPGRADES.find(({ id }) => id === upgrade.needs)!.name}` : ''}</small></div>
           ${has ? `<button type="button" class="yes giveback" data-go="undo" data-value="${upgrade.id}" aria-label="Give ${upgrade.name} back">Undo</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="Get ${upgrade.name} for ${upgrade.cost}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${ICONS.salvage}${upgrade.cost}</button></div>`}`;
-      }).join('')}${owned.length > 0 ? `<ul class="owned" aria-label="${CREW[who].name} has">${owned.map((upgrade) => `<li title="${upgrade.text}">${upgrade.learns || upgrade.mod ? attackIcon(upgrade.learns ?? upgrade.mod![0]) : upgrade.hp ? ICONS.patch : ICONS.star}${upgrade.name}</li>`).join('')}</ul>` : ''}</div>`, {
+      }).join('')}${owned.length > 0 ? `<ul class="owned" aria-label="${CREW[who].name} has">${owned.map((upgrade) => `<li><details name="owned"><summary>${upgrade.learns || upgrade.mod ? attackIcon(upgrade.learns ?? upgrade.mod![0]) : upgrade.hp ? ICONS.patch : ICONS.star}${upgrade.name}</summary>${upgrade.text}</details></li>`).join('')}</ul>` : ''}</div>`, {
       back: actions.back,
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind, false, got),
       treat: () => {
@@ -486,6 +486,7 @@ export class Screens {
 
   /** What is known about the creatures, and everything that has been said so far. */
   notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
+    this.cover(campaign);
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
     const card = (kind: FoeKind): string => {
       const { name, text, hp, move, attacks, boss } = FOES[kind];

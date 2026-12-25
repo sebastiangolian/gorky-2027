@@ -80,6 +80,21 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
   return parts.join(', ');
 };
 
+/**
+ * Whom the rising sea throws, and every push and bump that moves somebody for good. Whoever is pushed into the
+ * water is hauled out again where they stood; the sea may still take them from there.
+ */
+export const carried = (events: readonly Event[]): { swept: Set<number>; moves: Extract<Event, { t: 'push' | 'bump' }>[] } => {
+  const found = events.findIndex((event) => event.t === 'terrain' && event.terrain === 'water');
+  const rises = found < 0 ? events.length : found;
+  const wet = (part: readonly Event[]): Set<number> => new Set(part.flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
+  const washed = wet(events.slice(0, rises));
+  return {
+    swept: wet(events.slice(rises)),
+    moves: events.flatMap((event, i) => ((event.t === 'push' || event.t === 'bump') && (i > rises || !washed.has(event.id)) ? [event] : [])),
+  };
+};
+
 /** Creatures whose attacks will hit nothing: nobody stands there any more. */
 export const idle = (b: Battle, events: readonly Event[]): Set<number> => {
   const found = new Set(b.units.filter(({ intents }) => intents.length > 0).map(({ id }) => id));
@@ -87,9 +102,10 @@ export const idle = (b: Battle, events: readonly Event[]): Set<number> => {
   for (const event of events) {
     if (event.t === 'attack') who = event.id;
     // After the attacks come the fire, the sea and the rings.
-    else if (event.t === 'intents') who = null;
+    else if (['intents', 'marks', 'phase'].includes(event.t)) who = null;
     else if (event.t === 'fire' && who === null) break;
-    else if (who !== null && !['light', 'terrain', 'fire'].includes(event.t)) found.delete(who);
+    // Whoever blows up falls also when nobody is near.
+    else if (who !== null && !['light', 'terrain', 'fire'].includes(event.t) && !(event.t === 'die' && event.id === who)) found.delete(who);
   }
   return found;
 };

@@ -326,7 +326,12 @@ svg { width: 24px; height: 24px; flex: none; }
 .list .giveback { background: none; border: 2px solid var(--amber); color: var(--amber); }
 .list .yes svg, .health .yes svg { width: 18px; height: 18px; color: inherit; }
 .owned { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.owned li { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; border-radius: 12px; background: rgb(8 24 31 / 82%); color: #cfdedd; font-size: 14px; }
+.owned li { border-radius: 12px; background: rgb(8 24 31 / 82%); color: #cfdedd; font-size: 14px; }
+.owned li:has([open]) { flex-basis: 100%; }
+.owned summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 12px 5px 9px; cursor: pointer; }
+.owned summary::-webkit-details-marker { display: none; }
+.owned [open] { padding: 0 12px 10px; }
+.owned [open] summary { padding-inline: 0; color: var(--amber); }
 .owned svg { width: 18px; height: 18px; }
 
 .pair { display: flex; gap: 10px; }

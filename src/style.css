@@ -265,6 +265,11 @@ svg { width: 24px; height: 24px; flex: none; }
 .isle svg .pool { fill: #1d7384; }
 .isle svg .wall { fill: #1a5f73; stroke-width: 2.4; }
 .isle svg .foam { fill: none; stroke: #d9f0ee; stroke-width: 2.4; }
+.isle svg .shallow { fill: #2a8c9a; fill-opacity: 0.74; stroke: none; }
+.isle svg .fish { animation: swim 7s ease-in-out infinite; }
+.isle svg .bob { animation: bob 4s ease-in-out infinite; }
+@keyframes swim { 50% { transform: translate(-5px, 1.5px); } }
+@keyframes bob { 50% { transform: translateY(1.2px); } }
 .isle svg .rib { fill: none; stroke: #6a4630; stroke-width: 4; }
 .isle svg .steel { fill: none; stroke: #b0603a; stroke-width: 3; }
 .isle svg .twig { fill: none; stroke-width: 3.4; }
@@ -444,7 +449,7 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .notes .paper li:nth-child(2) { border-top: 0; }
   .isle .spot { width: 44px; height: 44px; margin: -22px; }
 }
-@media (prefers-reduced-motion: reduce) { .spot.next span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .spot.next span, .isle svg :is(.fish, .bob) { animation: none; } }
 @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
 .screens.open.help { background: rgb(5 15 21 / 95%); }
 dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 5px; font: 800 13px/18px system-ui; text-align: center; }

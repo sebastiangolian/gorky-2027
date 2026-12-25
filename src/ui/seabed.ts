@@ -3,7 +3,7 @@ import { EBB_ASIDE, EBB_MISSIONS, missionById, type Mission } from '../game/miss
 import { at, trail, upright, wave } from './island';
 import { box, rods, SHADE, shape, strokes } from './sketch';
 
-/** The chart of the second chapter: the bay without its water, from the lighthouse out to the rig. */
+/** The chart of the second chapter: the bay without its water, from the lighthouse out to the rig. After the story the sea is back. */
 
 const ribs = (x: number, y: number, size: number): string =>
   shape(`M${x} ${y}q${9 * size} ${5 * size} ${20 * size} 0l${-2.5 * size} ${4.5 * size}q${-7 * size} ${2.4 * size} ${-15 * size} 0z`, '#7a5138') +
@@ -25,20 +25,28 @@ const PLACES: Record<string, string> = {
   nine: rods('steel', 'M72 24l5-24 5 24M74 16h6M75.500 9h3M73 20l7-8M81 20l-6-8') + shape('M84 24v-9h10v9z', '#b8622f') + shape('M84 20.500v-3h10v3z', '#e8dcc0', 'class="soft"') + '<circle cx="88.800" cy="18.300" r=".9" fill="none"/><path d="M89.700 18.300v1.600" fill="none"/>' + shape('M66 27h32v-3H66z', '#66777f') + rods('steel', 'M69 27v7M80 27v7M95 27v7') + '<circle cx="77" cy="-1" r="1.400" class="lit"/>',
 };
 
+/** What lies on the ground is under water again, and what stands on legs is not. */
+const SUNK = ['wrecks', 'boy', 'constance'];
+const fish = (x: number, y: number, after: number): string => `<g class="fish" style="animation-delay:${-after}s">${upright(x, y, `<path d="M${x} ${y}q3-2.600 6 0l2-1.600v3.200l-2-1.600q-3 2.600-6 0z" fill="#e09a4e"/>`)}</g>`;
+const tug = (x: number, y: number): string => `<g class="bob">${upright(x, y, shape(`M${x - 8} ${y - 3}h14q1.600 0 3-1.600l-1.600 5.400q-.6 1.600-2 1.600h-11.400q-1.600 0-2-2z`, '#8f2f2a') + box(x - 3, y - 8, 6, 5, '#f0e8d6') + box(x - 3.6, y - 9, 7.2, 1.2, '#2f6b74') + box(x - 6.4, y - 9.5, 2, 6.5, '#d9772e') + `<rect x="${x - 1.6}" y="${y - 6.6}" width="3" height="1.800" class="lit"/>`)}<path class="foam" d="M${x - 11} ${y + 3}q4 2 9 .6t11 .2"/></g>`;
+
 export const seabed = (campaign: Campaign): string => {
   const over = !nextMission(campaign);
   const open = EBB_MISSIONS.filter((mission) => isOpen(campaign, mission));
   const aside = EBB_ASIDE.filter((mission) => isOpen(campaign, mission));
+  const all = [...EBB_MISSIONS, ...EBB_ASIDE].sort((one, two) => one.spot[1] - two.spot[1]);
   const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(...at(mission), PLACES[mission.id] ?? '')}</g>`;
   return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">${SHADE}
-    <path class="sand" d="M-3 4H103V146q-14 5-30 3t-30 1-26-1-20 0z"/>
-    <path class="wall" d="M-3 14V-4q8 5 16 0t16 0 16 0 16 0 16 0 16 0 13 0V13q-12 4-26 1t-26 2-28-2-26 0z"/><path class="foam" d="M-1 9.500q12 4.500 25 .5t27 2 26-2 24 1"/>
+    <path class="sand" d="M-3 ${over ? -4 : 4}H103V146q-14 5-30 3t-30 1-26-1-20 0z"/>
+    ${over ? '' : `<path class="wall" d="M-3 14V-4q8 5 16 0t16 0 16 0 16 0 16 0 16 0 13 0V13q-12 4-26 1t-26 2-28-2-26 0z"/><path class="foam" d="M-1 9.500q12 4.500 25 .5t27 2 26-2 24 1"/>`}
     ${strokes([0, 18, 96, 124], 130, [4.4, 0.7], 'stroke:#6e5a34;stroke-opacity:.4;stroke-width:1.2')}${strokes([0, 18, 96, 124], 80, [3.6, -0.4], 'stroke:#fff3cf;stroke-opacity:.26;stroke-width:1.5', 2)}
     ${[[4, 118], [40, 128], [66, 134], [50, 70], [6, 60], [48, 52], [80, 76], [38, 20], [6, 36], [54, 90]].map(([x, y]) => ripples(x!, y!)).join('')}
-    ${pool(58, 124, 8, 3)}${pool(22, 113, 6, 2.6)}${pool(56, 79, 7, 2.6)}${pool(52, 40, 8, 3)}${pool(88, 122, 6, 2.4)}${pool(8, 72, 5, 2)}
+    ${over ? '' : pool(58, 124, 8, 3) + pool(22, 113, 6, 2.6) + pool(56, 79, 7, 2.6) + pool(52, 40, 8, 3) + pool(88, 122, 6, 2.4) + pool(8, 72, 5, 2)}
     ${[[62, 119, '#d9705a'], [26, 104, '#e09a4e'], [92, 86, '#b65a86'], [47, 61, '#d9705a'], [10, 52, '#b65a86'], [90, 136, '#e09a4e']].map(([x, y, color]) => coral(x as number, y as number, color as string)).join('')}
-    ${wave(12, 5)}${wave(46, 4)}${wave(30, 8)}
-    ${[...EBB_MISSIONS, ...EBB_ASIDE].sort((one, two) => one.spot[1] - two.spot[1]).map(place).join('')}
+    ${over
+      ? `${all.filter(({ id }) => SUNK.includes(id)).map(place).join('')}<path class="shallow" d="M-3-4H103V128q-16 6-32 2t-32 1-24-2-18 1z"/><path class="foam" d="M-3 130q8 1.500 18-1t24 2 32-1 32-2"/>${[[8, 14], [40, 8], [60, 46], [4, 48], [34, 60], [58, 66], [4, 66], [30, 104], [62, 122], [2, 118]].map(([x, y]) => wave(x!, y!)).join('')}${fish(34, 90, 0)}${fish(60, 58, 2)}${fish(84, 112, 4)}${tug(47, 118)}`
+      : `${wave(12, 5)}${wave(46, 4)}${wave(30, 8)}`}
+    ${all.filter(({ id }) => !over || !SUNK.includes(id)).map(place).join('')}
     <path class="way far" d="${trail(EBB_MISSIONS.map(at))}"/><path class="way" d="${trail(open.map(at))}"/>
     <path class="way aside" d="${aside.map((mission) => trail([at(missionById(mission.opens!)!), at(mission)])).join('')}"/>
   </svg>`;

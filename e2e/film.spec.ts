@@ -31,3 +31,16 @@ test('who left during the film comes back to it', async ({ page }) => {
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await expect(page.locator('.tell')).toContainText('For ninety years');
 });
+
+test('a phone turned during a film shows the other part of the picture', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Steady/ }).tap();
+  await page.locator('.tell').tap();
+  const picture = page.locator('.screens.film svg').first();
+  await expect(picture).toHaveAttribute('viewBox', '0 0 100 150');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(picture).toHaveAttribute('viewBox', '-30 43 160 72');
+  // It is still the same picture.
+  await expect(page.locator('.tell')).toContainText('Four nights ago');
+});

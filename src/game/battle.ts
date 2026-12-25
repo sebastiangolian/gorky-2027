@@ -197,7 +197,7 @@ class Turn {
     const hits: Hit[] = struck(attack, cells);
     if ('dir' in aim && attack.shape !== 'around' && attack.shape !== 'ring') unit.facing = aim.dir;
     else if ('dx' in aim && (aim.dx || aim.dy)) unit.facing = Math.abs(aim.dx) > Math.abs(aim.dy) ? (aim.dx > 0 ? 1 : 3) : aim.dy > 0 ? 2 : 0;
-    this.say({ t: 'attack', id: unit.id, attack: id, cells: cells.map(({ x, y }) => ({ x, y })), aim });
+    this.say({ t: 'attack', id: unit.id, attack: id, cells: cells.map(({ x, y }) => ({ x, y })), hits: hits.map(({ x, y }) => ({ x, y })), aim });
 
     if (attack.shape === 'charge' && 'dir' in aim) {
       const { dir } = aim;

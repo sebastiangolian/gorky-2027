@@ -7,7 +7,7 @@ import { NOTES } from '../game/notes';
 import { portrait, speaker } from '../render/portraits';
 import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
-import { film, frame, type FilmId } from './film';
+import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
 import { island } from './island';
 import { seabed } from './seabed';
@@ -212,6 +212,11 @@ export class Screens {
       if (shot.sound) this.sound(shot.sound);
     };
     draw(0);
+  }
+
+  /** The phone was turned: a film shows another part of its picture and goes on. */
+  resize(w: number, h: number): void {
+    if (this.root.classList.contains('film')) this.root.querySelector('svg')?.setAttribute('viewBox', viewOf(w > h));
   }
 
   camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara'): void {

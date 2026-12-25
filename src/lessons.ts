@@ -34,6 +34,14 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 
+/** Where the creatures' attacks land and what they pass on the way, as the turn will really go: one attack can clear the way for the next one. */
+export const redCells = (b: Battle, events: readonly Event[], only: number | null = null): { danger: Set<number>; path: Set<number> } => {
+  const attacks = events.filter((event) => event.t === 'attack' && (only === null || only === event.id)) as Extract<Event, { t: 'attack' }>[];
+  const danger = new Set(attacks.flatMap(({ hits }) => hits.map((cell) => at(b, cell))));
+  const path = new Set(attacks.flatMap(({ cells }) => cells.map((cell) => at(b, cell))).filter((cell) => !danger.has(cell)));
+  return { danger, path };
+};
+
 /** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1". */
 export const reasons = (b: Battle, events: readonly Event[], id: number): string => {
   const parts: string[] = [];

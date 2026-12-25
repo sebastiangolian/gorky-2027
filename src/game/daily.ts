@@ -47,9 +47,11 @@ const before = (day: string): string => {
 };
 
 export const keepDaily = (last: DailyRecord | null, day: string, turns: number): DailyRecord => {
+  // A clock that went back, as on a flight to the west, takes no night away.
+  if (last && last.day > day) return { ...last, record: Math.max(last.record, turns) };
   if (last?.day === day) return { ...last, best: Math.max(last.best, turns), record: Math.max(last.record, turns) };
   return { day, best: turns, streak: last?.day === before(day) ? last.streak + 1 : 1, record: Math.max(last?.record ?? 0, turns) };
 };
 
 /** Days in a row, as it looks today: a missed day ends it. */
-export const streakOn = (last: DailyRecord | null, day: string): number => (last && (last.day === day || last.day === before(day)) ? last.streak : 0);
+export const streakOn = (last: DailyRecord | null, day: string): number => (last && (last.day >= day || last.day === before(day)) ? last.streak : 0);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { isLit, lightOf, targets } from '../src/game/board';
 import type { Battle, Unit } from '../src/game/state';
+import { redCells } from '../src/lessons';
 import { declare, scene as battleOf, veterans } from './helpers';
 
 const one = (b: Battle, kind: string): Unit => b.units.find((unit) => unit.kind === kind)!;
@@ -77,9 +78,10 @@ describe('creatures of the sea bed', () => {
   });
 
   it('a Tender goes to whoever is hurt', () => {
-    const b = battleOf(['.......', 't......', '.......', '.......', '......d', '.......', 'M......']);
-    const hurt = { ...b, units: b.units.map((unit) => (unit.kind === 'drudge' ? { ...unit, hp: 1, move: 0 } : unit)) };
-    const far = (battle: Battle): number => Math.abs(one(battle, 'tender').x - 6) + Math.abs(one(battle, 'tender').y - 4);
+    // Away from the people, and past a creature that is well.
+    const b = battleOf(['M......', '.......', '.......', 'h..t...', '.......', '.......', '......d']);
+    const hurt = { ...b, units: b.units.map((unit) => (unit.kind === 'drudge' ? { ...unit, hp: 1, move: 0 } : unit.kind === 'hullback' ? { ...unit, move: 0 } : unit)) };
+    const far = (battle: Battle): number => Math.abs(one(battle, 'tender').x - 6) + Math.abs(one(battle, 'tender').y - 6);
     expect(far(run(hurt, { do: 'end' }).battle)).toBeLessThan(far(hurt));
   });
 });
@@ -102,10 +104,23 @@ describe('Number Nine', () => {
   it('goes through rubble, but not through a wall', () => {
     const through = crash(['A.%..', '.....', 'M....'], 1);
     expect(through.terrain).not.toContain('rubble');
-    const map = ['A.#..', '.....', '.....', '....M'];
+    const map = ['A..#..', '......', '......', '.....M'];
     const { events } = run(declare(battleOf(map), 'auger', 'bore', { dir: 1 }), { do: 'end' });
-    expect(events.find(({ t }) => t === 'boom')).toBeUndefined();
-    expect(events.filter(({ t }) => t === 'terrain')).toEqual([]);
+    // One step, up to the wall. After that it walks on its own.
+    expect(events.find(({ t }) => t === 'move')).toMatchObject({ path: [{ x: 1, y: 0 }] });
+    expect(events.find(({ t }) => t === 'attack')).toMatchObject({ cells: [{ x: 2, y: 0 }, { x: 2, y: 1 }] });
+  });
+
+  it('shows in red where its second attack lands after the first one has cleared the way', () => {
+    const b = battleOf(['......', '......', '..DA..', '......', '.M....']);
+    const [edda, auger] = [one(b, 'edda'), one(b, 'auger')];
+    const both = { ...b, units: b.units.map((unit) => (unit === auger ? { ...unit, intents: [{ attack: 'spoil' as const, aim: { dx: edda.x - auger.x, dy: edda.y - auger.y } }, { attack: 'bore' as const, aim: { dir: 3 as const } }] } : { ...unit, hp: 1 })) };
+    const { events, battle } = run(both, { do: 'end' });
+    expect(one(battle, 'edda')).toBeUndefined();
+    const { danger } = redCells(both, events);
+    // To the edge, with nobody left to stop it.
+    expect([12, 18].map((cell) => danger.has(cell))).toEqual([true, true]);
+    expect(redCells(both, events, edda.id).danger.size).toBe(0);
   });
 
   it('is hurt by a barrel in its way', () => {

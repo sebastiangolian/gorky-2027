@@ -126,6 +126,7 @@ export class App {
 
   private readonly resize = (): void => {
     const { innerWidth: w, innerHeight: h } = window;
+    this.screens.resize(w, h);
     if (this.play) this.play.resize(w, h);
     else if (this.scenery) this.stage.fit(w, h, this.scenery.battle, w > h ? { left: w * 0.42, top: 20, right: w - 10, bottom: h - 10 } : { left: -w * 0.12, top: h * (this.beacon ? 0.24 : 0.36), right: w * 1.12, bottom: h * (this.beacon ? 0.72 : 1) });
   };
@@ -241,7 +242,9 @@ export class App {
       other: loadBattle('watch'), best: this.campaign!.watch,
     }, {
       tonight: () => {
-        if (!this.resume('daily')) this.startDaily(day);
+        // The page may have been open since yesterday.
+        if (dayOf(new Date()) !== day) this.watches();
+        else if (!this.resume('daily')) this.startDaily(day);
       },
       other: () => {
         if (!this.resume('watch')) this.watch();

@@ -2,7 +2,7 @@ import { same, step, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
-import { about, LESSONS, reasons } from './lessons';
+import { about, LESSONS, reasons, redCells } from './lessons';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -179,27 +179,15 @@ export class Play {
     const marks: Marks = {};
     this.forecast = new Map();
     if (!this.busy && !this.over) {
-      const danger = new Set<number>();
-      const path = new Set<number>();
-      for (const foe of battle.units) {
-        if (foe.side !== 'foe' || (this.looked !== null && this.looked !== foe.id)) continue;
-        for (const intent of foe.intents) {
-          const attack = attackOf(foe, intent.attack);
-          const cells = covered(battle, foe, attack, intent.aim);
-          for (const cell of cells) path.add(at(battle, cell));
-          for (const cell of struck(attack, cells)) danger.add(at(battle, cell));
-        }
-      }
-      for (const cell of danger) path.delete(cell);
-      marks.danger = danger;
-      marks.path = path;
+      const coming = this.foresee();
+      Object.assign(marks, redCells(battle, this.ahead, this.looked));
       const row = floodRow(battle);
       if (row !== null && battle.turn >= battle.flood! - 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
       else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
       if (!this.pending || this.pending.do === 'end') {
-        this.forecast = this.foresee();
+        this.forecast = coming;
         // Where people would be thrown or dragged.
         marks.pushed = this.thrown;
       }

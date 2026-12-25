@@ -19,26 +19,40 @@ export interface Place {
  * same shape a little larger, so without this it would tear open at the corners.
  */
 const outline = (geometry: BufferGeometry, round: boolean): void => {
-  const position = geometry.getAttribute('position');
-  const normal = geometry.getAttribute('normal');
-  const sums = new Map<string, Vector3>();
-  const keys = Array.from({ length: position.count }, (_, i) => `${Math.round(position.getX(i) * 2000)},${Math.round(position.getY(i) * 2000)},${Math.round(position.getZ(i) * 2000)}`);
-  const seen = new Set<string>();
-  keys.forEach((key, i) => {
-    const own = new Vector3().fromBufferAttribute(normal, i);
+  const position = geometry.getAttribute('position').array;
+  const normal = geometry.getAttribute('normal').array;
+  const count = position.length / 3;
+  const ink = new Float32Array(position.length);
+  /** For every corner: the sum of its directions, and the directions themselves. */
+  const corners = new Map<number, { x: number; y: number; z: number; seen: number[] }>();
+  const own: { x: number; y: number; z: number; seen: number[] }[] = [];
+  const whole = (value: number): number => Math.min(131071, Math.max(0, Math.round(value * 2000) + 65536));
+  for (let i = 0; i < count; i++) {
+    const at = i * 3;
+    // One number for three rounded coordinates. Text would do too, and take ten times as long.
+    const key = (whole(position[at]!) * 131072 + whole(position[at + 1]!)) * 131072 + whole(position[at + 2]!);
+    let corner = corners.get(key);
+    if (!corner) corners.set(key, (corner = { x: 0, y: 0, z: 0, seen: [] }));
+    own.push(corner);
+    const [x, y, z] = [normal[at]!, normal[at + 1]!, normal[at + 2]!];
     // Two triangles of one flat side count once.
-    const face = `${key}|${own.x.toFixed(2)},${own.y.toFixed(2)},${own.z.toFixed(2)}`;
-    if (seen.has(face)) return;
-    seen.add(face);
-    sums.set(key, (sums.get(key) ?? new Vector3()).add(own));
-  });
-  const ink = new Float32Array(position.count * 3);
-  keys.forEach((key, i) => {
-    const way = sums.get(key)!.clone().normalize();
-    way.toArray(ink, i * 3);
-    if (round) normal.setXYZ(i, way.x, way.y, way.z);
+    const { seen } = corner;
+    let known = false;
+    for (let k = 0; k < seen.length && !known; k += 3) known = seen[k]! * x + seen[k + 1]! * y + seen[k + 2]! * z > 0.9995;
+    if (known) continue;
+    seen.push(x, y, z);
+    corner.x += x;
+    corner.y += y;
+    corner.z += z;
+  }
+  own.forEach(({ x, y, z }, i) => {
+    const long = Math.hypot(x, y, z) || 1;
+    ink[i * 3] = x / long;
+    ink[i * 3 + 1] = y / long;
+    ink[i * 3 + 2] = z / long;
   });
   geometry.setAttribute('ink', new BufferAttribute(ink, 3));
+  if (round) geometry.setAttribute('normal', new BufferAttribute(ink.slice(), 3));
 };
 
 /** Collects simple shapes and turns them into one mesh with coloured, flat faces. */
@@ -75,7 +89,9 @@ export class Shapes {
       for (let i = face; i < face + 3; i++) {
         const up = (position.getY(i) - min.y) / Math.max(max.y - min.y, 1e-4);
         const value = vary * (1 - shade * (1 - up));
-        colors.set([tint.r * value, tint.g * value, tint.b * value], i * 3);
+        colors[i * 3] = tint.r * value;
+        colors[i * 3 + 1] = tint.g * value;
+        colors[i * 3 + 2] = tint.b * value;
       }
     }
     geometry.setAttribute('color', new BufferAttribute(colors, 3));

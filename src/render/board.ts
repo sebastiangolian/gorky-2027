@@ -134,10 +134,14 @@ export class BoardView {
     this.sea = new Mesh(new PlaneGeometry(48, 48).rotateX(-Math.PI / 2), waterMaterial(palette.water, 1));
     this.sea.position.set(battle.w / 2, -0.42, battle.h / 2);
     this.root.add(this.sea, this.solid);
+    const ground = new Shapes(battle.w * 31 + battle.h);
+    const tall = new Shapes(battle.w * 17 + battle.h);
+    surroundings(ground, tall, battle, theme);
+    for (const mesh of this.meshes(ground, tall)) this.root.add(mesh);
     this.rebuild(battle);
   }
 
-  /** Builds the ground again. Needed only when the sea takes a row or brine is spilled. */
+  /** Builds the ground of the board again, not what lies around it. Needed when the sea takes a row, brine is spilled or rubble breaks. */
   rebuild(battle: Battle): void {
     for (const child of [...this.solid.children]) {
       this.solid.remove(child);
@@ -166,15 +170,16 @@ export class BoardView {
         if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);
       }
     }
-    surroundings(ground, tall, battle, theme);
-    const floorMesh = new Mesh(ground.build(), surface());
-    floorMesh.receiveShadow = true;
-    this.solid.add(inked(floorMesh));
-    if (!tall.empty) {
-      const mesh = new Mesh(tall.build(), surface());
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.solid.add(inked(mesh));
-    }
+    for (const mesh of this.meshes(ground, tall)) this.solid.add(mesh);
+  }
+
+  private meshes(ground: Shapes, tall: Shapes): Mesh[] {
+    return [ground, tall].filter((shapes) => !shapes.empty).map((shapes) => {
+      const mesh = new Mesh(shapes.build(), surface());
+      mesh.castShadow = shapes === tall;
+      mesh.receiveShadow = true;
+      return inked(mesh);
+    });
   }
 
   dispose(): void {

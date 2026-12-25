@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { about, blasts, LESSONS, reasons, redCells } from '../src/lessons';
+import { about, blasts, fates, LESSONS, reasons, redCells } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -37,6 +37,13 @@ describe('what somebody is about to lose', () => {
     expect(why(b)).toBe('Ram 3, knocked into something 1');
   });
 
+  it('does not take the blow on the second one for the knock of the first', () => {
+    // Number Nine runs into both of them, and each has a wall behind.
+    const b = declare(scene(['A..J#', '...M#']), 'auger', 'bore', { dir: 1 });
+    expect(why(b)).toBe('Bore 3, knocked into something 1');
+    expect(reasons(b, run(b, { do: 'end' }).events, find(b, 'juno').id)).toBe('Bore 3, knocked into something 1');
+  });
+
   it('names the water, the spikes, the fire and the ring', () => {
     expect(why(declare(scene(['h..M~']), 'hullback', 'ram', { dir: 1 }))).toBe('Ram 3, water 2');
     expect(why(declare(scene(['h..M^', '.....']), 'hullback', 'ram', { dir: 1 }))).toContain('spikes 2');
@@ -44,6 +51,17 @@ describe('what somebody is about to lose', () => {
     b.fire[0] = 1;
     b.marks = [{ x: 0, y: 0, foe: 'shuck' }];
     expect(why(b)).toBe('fire 1, ring 1');
+  });
+});
+
+describe('how somebody fell', () => {
+  it('names the attack, the turn, and the sea only when it was the sea', () => {
+    const b = declare(scene(['s....', 'M....', '.....', '.....'], { flood: 5 }), 'shuck', 'pinch', { dir: 2 });
+    find(b, 'mara').hp = 1;
+    expect(fates(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Pinch 1', sea: false }]);
+    const low = scene(['s....', '.....', '.....', 'M....'], { flood: 1 });
+    find(low, 'mara').hp = 1;
+    expect(fates(low, run(low, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: true }]);
   });
 });
 

@@ -14,6 +14,8 @@ import { island } from './island';
 import { seabed } from './seabed';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
 import { forgetful } from '../travel';
+import { GRIM } from '../game/battle';
+import type { Fate } from '../lessons';
 
 /** What the page for moving the game needs. */
 export interface Moving {
@@ -47,6 +49,23 @@ export const staged = (lines: readonly Line[]): Staged[] => {
 };
 
 /** Full-screen pages between battles. One is open at a time. */
+/** What a lost battle can go back to. */
+export interface Chance {
+  turns: readonly number[];
+  /** The one to begin with. */
+  best: number;
+  to: (turn: number) => void;
+}
+
+const wayBack = (chance: Chance | undefined): string =>
+  chance ? `<div class="turns" role="group" aria-label="Take back"><span>Take back to turn</span>${chance.turns.map((turn) => `<button type="button" data-go="rewind" data-value="${turn}" aria-label="Back to the start of turn ${turn}" ${turn === chance.best ? 'class="big" data-first' : ''}>${turn}</button>`).join('')}</div>` : '';
+
+const goBack = (chance: Chance | undefined) => (turn: string): void => chance?.to(Number(turn));
+
+/** Who fell when, and to what. It is what one can learn from a defeat. */
+const fellTo = (fates: readonly Fate[]): string =>
+  fates.length > 0 ? `<ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b> turn ${turn}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
+
 export class Screens {
   private readonly root: HTMLElement;
   /** Moves the face of whoever is talking. */
@@ -330,10 +349,12 @@ export class Screens {
   notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
     const card = (kind: FoeKind): string => {
-      const { name, text, hp, move, attacks } = FOES[kind];
+      const { name, text, hp, move, attacks, boss } = FOES[kind];
+      // On Grim they are stronger, and these pages have to agree with the board.
+      const [more, harder] = campaign.difficulty === 'grim' ? [boss ? GRIM.boss : GRIM.hp, GRIM.damage] : [0, 0];
       const [who, note] = NOTES[kind];
-      const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage}`).join(', ');
-      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${hp} health · ${move > 0 ? `moves ${move}` : 'does not move'}${hits ? ` · ${hits}` : ''}</small><p>${text}</p><q>${note}</q> <cite>${CREW[who].name}</cite></div></li>`;
+      const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage + harder}`).join(', ');
+      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${hp + more} health · ${move > 0 ? `moves ${move}` : 'does not move'}${hits ? ` · ${hits}` : ''}</small><p>${text}</p><q>${note}</q> <cite>${CREW[who].name}</cite></div></li>`;
     };
     const told = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] !== undefined);
     const page = this.show('notes', `
@@ -367,23 +388,23 @@ export class Screens {
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, 'Nobody fell')}${line(reward.extra, mission.par ? `Within ${mission.par} turns` : 'Every chest opened')}</ul>
-      ${rest === null ? '' : `<p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p><p class="rest">${rest}</p>`}
+      <p class="purse">${ICONS.salvage} +${reward.salvage} salvage</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>Go on</button></div>`, actions);
   }
 
-  lost(reason: string, crew: readonly CrewKind[], actions: { rewind: (() => void) | undefined; again: () => void; back: () => void }): void {
+  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | undefined; again: () => void; back: () => void }): void {
     this.show('result lost', `
       ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}
-      <h2>The dark closes in</h2><p class="lead">${reason}</p>
-      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, actions, null);
+      <h2>The dark closes in</h2><p class="lead">${reason}</p>${fellTo(fates)}
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">Try again</button><button type="button" data-go="back">Leave</button></div>`, { ...actions, rewind: goBack(actions.rewind) }, null);
   }
 
-  watched(turns: number, best: boolean, crew: readonly CrewKind[], actions: { rewind: (() => void) | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
+  watched(turns: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | undefined; again: () => void; back: () => void; share?: () => Promise<string> }): void {
     const page = this.show('result', `
       ${this.cast(crew, () => (best ? 'glad' : 'worried'))}
-      <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>
-      <div class="stack">${actions.rewind ? '<button type="button" class="big" data-go="rewind" data-first>Take back the last turn</button>' : ''}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
-      ...actions,
+      <h2>${!best ? 'The watch is over' : actions.share ? 'Your best tonight' : 'Your longest watch'}</h2><p class="lead">You held for <b>${turns}</b> ${turns === 1 ? 'turn' : 'turns'}.</p>${fellTo(fates)}
+      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${actions.rewind ? '' : 'class="big" data-first'} data-go="again">${actions.share ? 'Try again' : 'Another place'}</button>${actions.share ? '<button type="button" data-go="share">Tell somebody</button>' : ''}<button type="button" data-go="back">Leave</button></div>`, {
+      ...actions, rewind: goBack(actions.rewind),
       share: () => void actions.share?.().then((how) => {
         if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = 'Tell somebody<small role="status">Copied</small>';
       }),

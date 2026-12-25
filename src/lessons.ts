@@ -1,5 +1,5 @@
 import { step, spread, DIRS, type Cell } from './core/grid';
-import { FOES, WARDS, type FoeKind, type WardKind } from './game/kinds';
+import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
 import { floodIn } from './game/battle';
 import type { Battle, Event, Terrain, Unit } from './game/state';
@@ -74,7 +74,7 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
   // Between the attacks of the creatures only the ground hurts: first the fire, then the rings.
   const ground = own ? [...(b.fire[at(b, own)]! > 0 ? ['fire'] : []), 'ring'] : [];
   let source: string | null = null;
-  // Something that explains only the next hurts, such as a crash, which costs both sides 1.
+  // Something that explains only the next hurts, such as a crash, which costs both sides 1 if there are two.
   let once = { name: '', left: 0 };
   for (const event of events) {
     if (event.t === 'attack') {
@@ -82,7 +82,7 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
       source = foe ? attackOf(foe, event.attack).name : null;
     } else if (event.t === 'intents') source = null;
     else if (event.t === 'boom') source = 'explosion';
-    if (event.t === 'bump') once = { name: 'knocked into something', left: 2 };
+    if (event.t === 'bump') once = { name: 'knocked into something', left: event.into === undefined ? 1 : 2 };
     else if (event.t === 'splash') once = { name: 'water', left: 1 };
     else if (event.t === 'push') once = terrain(b, event.to) === 'spikes' ? { name: 'spikes', left: 1 } : event.drag && once.name === 'water' ? once : { name: '', left: 0 };
     else if (event.t === 'hurt') {
@@ -93,6 +93,25 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
   }
   return parts.join(', ');
 };
+
+/** How somebody fell, for the page after a lost battle. */
+export interface Fate {
+  kind: CrewKind;
+  turn: number;
+  /** "Pinch 2, Pinch 2", or nothing when it is not known. */
+  how: string;
+  /** The rising water took them. */
+  sea: boolean;
+}
+
+export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
+  events.flatMap((event) => {
+    const unit = event.t === 'die' ? b.units.find((one) => one.id === event.id) : undefined;
+    if (event.t !== 'die' || unit?.side !== 'crew') return [];
+    const how = reasons(b, events, unit.id);
+    const sea = event.drowned || (b.flood !== null && how.split(', ').at(-1)!.startsWith('water'));
+    return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? 'the sea' : ''), sea }];
+  });
 
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {

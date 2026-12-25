@@ -2,7 +2,7 @@ import { same, step, towards, walk, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
-import { about, blasts, LESSONS, hunted, reasons, redCells } from './lessons';
+import { about, blasts, fates, hunted, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -59,6 +59,9 @@ const pushes = (events: readonly Event[], b: Battle): Pushed[] => {
 };
 
 /** One mission as the player sees it: taps go in, commands go to the rules, events go to the view. */
+/** How many turns can be gone back to after a defeat. */
+const KEPT = 5;
+
 export class Play {
   readonly view: BattleView;
   readonly hud: Hud;
@@ -75,6 +78,8 @@ export class Play {
   private fresh: number | null = null;
   private readonly undos: Battle[] = [];
   private turns: Battle[];
+  /** Who fell, and to what. */
+  fates: Fate[] = [];
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
   /** Creatures that what is being aimed brings into the light, where they take full damage. */
@@ -202,7 +207,7 @@ export class Play {
     this.lit = new Set();
     if (!this.busy && !this.over) {
       const coming = this.foresee();
-      Object.assign(marks, redCells(battle, this.ahead, this.looked));
+      Object.assign(marks, redCells(battle, this.ahead, this.looked === this.fresh ? null : this.looked));
       const row = floodRow(battle);
       if (row !== null && floodIn(battle) <= 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
@@ -555,19 +560,27 @@ export class Play {
     this.hud.announce('Turn taken back', 'calm');
   }
 
-  /** Goes back to the start of the turn that lost the battle. */
-  revive(): void {
-    if (this.gone || this.battle.result !== 'lost' || this.rewinds === 0) return;
-    this.over = false;
-    this.rewind();
+  /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
+  get chances(): { turns: number[]; best: number } | null {
+    if (this.rewinds === 0) return null;
+    const most = Math.max(...this.turns.map((battle) => battle.units.filter(({ side }) => side === 'crew').length));
+    // The last turn with everybody there.
+    const best = [...this.turns].reverse().find((battle) => battle.units.filter(({ side }) => side === 'crew').length === most)!;
+    return { turns: this.turns.map(({ turn }) => turn), best: best.turn };
   }
 
-  get canRevive(): boolean {
-    return this.rewinds > 0;
+  /** Goes back to the start of one of those turns. It costs the same as taking back one. */
+  revive(turn: number): void {
+    const start = this.turns.findIndex((battle) => battle.turn === turn);
+    if (this.gone || this.battle.result !== 'lost' || this.rewinds === 0 || start < 0) return;
+    this.over = false;
+    this.turns.length = start + 1;
+    this.rewind();
   }
 
   private restore(battle: Battle): void {
     this.battle = battle;
+    this.fates = this.fates.filter(({ kind }) => battle.fallen.includes(kind));
     this.options.onChange(battle, this.rewinds);
     this.view.show(battle);
     this.settle();
@@ -743,6 +756,7 @@ export class Play {
     if (command.do === 'move') this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;
+    this.fates.push(...fates(before, events));
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds);
     // Whoever has beaten one of them does not need to be introduced to the next.
@@ -784,7 +798,7 @@ export class Play {
     }
     if (command.do === 'end') {
       this.turns.push(battle);
-      if (this.turns.length > 3) this.turns.shift();
+      if (this.turns.length > KEPT) this.turns.shift();
       this.hud.announce(`Turn ${battle.turn}`, 'ours');
       this.selected = this.crew()[0]?.id ?? null;
       this.introduce();

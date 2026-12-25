@@ -187,7 +187,8 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
   // One turn can be taken back, also the one that lost everything.
-  await page.getByRole('button', { name: 'Take back the last turn' }).tap();
+  await expect(page.locator('.fell')).toContainText('Mara turn 6: Pinch');
+  await page.getByRole('group', { name: 'Take back' }).getByRole('button').last().tap();
   await settled(page);
   await expect(page.locator('.screens.open')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
@@ -743,4 +744,27 @@ test('a game that did not arrive says so and can be fetched again', async ({ pag
   await page.unroute(/\.js$/);
   await page.getByRole('button', { name: 'Try again' }).tap();
   await expect(page.getByRole('button', { name: 'New game' })).toBeVisible();
+});
+
+test('a lost battle says who fell to what, and goes on from the turn one chooses', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'The Cisterns');
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    while (play.battle.result === 'playing') {
+      // The third turn is the last.
+      if (play.battle.turn === 3) play.battle = { ...play.battle, units: play.battle.units.map((one) => (one.side === 'crew' ? { ...one, hp: 1 } : one)), marks: play.battle.units.filter(({ side }) => side === 'crew').map(({ x, y }) => ({ x, y, foe: 'shuck' as const })) };
+      await play.send({ do: 'end' });
+    }
+  });
+  await expect(page.getByRole('heading', { name: 'The dark closes in' })).toBeVisible();
+  // It was not the water.
+  await expect(page.locator('.lead')).toHaveText('Nobody is left standing.');
+  await expect(page.locator('.fell li').first()).toContainText(/turn \d/);
+  const turns = page.getByRole('group', { name: 'Take back' }).getByRole('button');
+  await expect(turns).toHaveText(['1', '2', '3']);
+  await page.getByRole('button', { name: 'Back to the start of turn 2' }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => [window.app.play!.battle.turn, window.app.play!.battle.units.filter(({ side }) => side === 'crew').length])).toEqual([2, 4]);
+  await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
 });

@@ -26,6 +26,26 @@ export interface Moving {
 
 const PLACES: Record<Theme, string> = { pier: 'The old pier', town: 'The empty street', works: 'The salt works', chapel: 'The chapel yard', mine: 'The lower gallery', tower: 'The foot of the tower', ebb: 'The sea bed', rig: 'The iron deck', stage: 'The landing stage' };
 
+interface Staged {
+  /** The speaker stands on the right. */
+  right: boolean;
+  /** Who is listening on the other side, still looking the way they did when they last spoke. */
+  other: { who: CrewKind; feeling: Feeling } | null;
+}
+/** Puts people on two sides, so that a talk goes to and fro. Somebody new takes the place of whoever has been silent longer. */
+export const staged = (lines: readonly Line[]): Staged[] => {
+  const sides: ({ who: CrewKind; feeling: Feeling } | null)[] = [null, null];
+  let last = 1;
+  return lines.map(([who, , feeling = 'calm']) => {
+    if (!who) return { right: false, other: null };
+    const known = sides.findIndex((one) => one?.who === who);
+    const side = known >= 0 ? known : 1 - last;
+    sides[side] = { who, feeling };
+    last = side;
+    return { right: side === 1, other: sides[1 - side] ?? null };
+  });
+};
+
 /** Full-screen pages between battles. One is open at a time. */
 export class Screens {
   private readonly root: HTMLElement;
@@ -179,12 +199,15 @@ export class Screens {
   /** A conversation, one line at a time. */
   talk(lines: readonly Line[], done: () => void, back?: () => void): void {
     let i = 0;
+    const scene = staged(lines);
     const draw = (): void => {
       const [who, text, feeling = 'calm'] = lines[i]!;
+      const { right, other } = scene[i]!;
       this.show(`talk ${who ?? 'nobody'}`, `
         <button type="button" class="skip" data-go="skip">Skip</button>
-        <button type="button" class="say" data-go="next" data-first>
+        <button type="button" class="say ${right ? 'right' : ''}" data-go="next" data-first>
           ${who ? `<img src="${drawn(who, 'still', false, feeling)}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
+          ${other ? `<img class="other" src="${drawn(other.who, 'still', false, other.feeling)}" alt="">` : ''}
           <span class="text">${text}</span><span class="more" aria-hidden="true">${i + 1 < lines.length ? '▾' : '●'}</span>
         </button>`, {
         next: () => {

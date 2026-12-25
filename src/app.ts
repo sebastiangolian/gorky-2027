@@ -15,7 +15,6 @@ import { Play } from './play';
 import { Beacon } from './render/beacon';
 import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
-import { takePortraits } from './render/portraits';
 import { Stage, type Quality } from './render/stage';
 import { BattleView } from './render/view';
 import { Awake } from './awake';
@@ -68,7 +67,6 @@ export class App {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'The board');
     root.append(canvas);
-    takePortraits();
     this.quality = this.settings.quality;
     this.stage = new Stage(canvas, this.quality);
     this.audio.set(this.settings.sound, this.settings.music);

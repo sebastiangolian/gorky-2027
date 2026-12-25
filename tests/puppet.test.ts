@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { CREW, type CrewKind } from '../src/game/kinds';
+import { CREW, FOES, type CrewKind, type FoeKind } from '../src/game/kinds';
+import { BEASTS } from '../src/render/figures/beasts';
+import type { Action } from '../src/render/figures/figure';
+import { foePicture } from '../src/render/figures/foes';
 import { partsOf } from '../src/render/figures/people';
-import { layOut } from '../src/render/figures/puppet';
+import { COARSE, layOut, type Parts } from '../src/render/figures/puppet';
 
 const people = Object.keys(CREW) as CrewKind[];
+const creatures = Object.keys(FOES) as FoeKind[];
+const everybody: [string, Parts, number | undefined][] = [...people.map((kind): [string, Parts, undefined] => [kind, partsOf(kind), undefined]), ...creatures.map((kind): [string, Parts, number | undefined] => [kind, BEASTS[kind](), FOES[kind].size === 2 ? COARSE : undefined])];
 
 describe('drawn figures', () => {
-  it.each(people)('%s has a sheet where no two pictures overlap', (kind) => {
-    const { paint, line, width, height, svg } = layOut(partsOf(kind));
+  it.each(everybody)('%s has a sheet where no two pictures overlap', (_, parts, fine) => {
+    const { paint, line, width, height, svg } = layOut(parts, fine);
     expect(width).toBeLessThanOrEqual(1024);
     expect(height).toBeLessThanOrEqual(1024);
     const spots = [...Object.values(paint), ...Object.values(line)];
@@ -17,6 +22,12 @@ describe('drawn figures', () => {
       for (const other of spots.slice(i + 1)) expect(left < other[2] && other[0] < right && bottom < other[1] && other[3] < top).toBe(false);
     }
     expect(svg).not.toMatch(/NaN|undefined/);
+  });
+
+  it.each(creatures)('%s has a picture for everything it does', (kind) => {
+    for (const action of ['idle', 'strike', 'shoot', 'throw', 'raise', 'hurt', 'burst'] as Action[]) {
+      for (const k of [0, 0.2, 0.5, 1]) expect(foePicture(kind, { action, k, walk: k, stride: k, tense: 1, time: k * 7 })).not.toMatch(/NaN|undefined/);
+    }
   });
 
   it('draws the line around a person with one colour only', () => {

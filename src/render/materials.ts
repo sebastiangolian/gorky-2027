@@ -82,27 +82,22 @@ const VERTEX_BODY = /* glsl */ `#include <project_vertex>
 export interface SurfaceUniforms {
   /** White flash of something that was just hit. */
   uHit: IUniform<number>;
-  /** 1 for a creature in the dark, covered by a hard crust. */
+  /** 1 for a creature in the dark, which has no colours. */
   uCrust: IUniform<number>;
   /** 0 to 1: falls apart into grains. */
   uGone: IUniform<number>;
 }
 
-export type Surface = MeshLambertMaterial & { own: SurfaceUniforms };
-
 /** The one material of the game: vertex colours, moonlight, lamps and mist. */
-export const surface = (options: { emissive?: number; transparent?: boolean; opacity?: number } = {}): Surface => {
-  const material = new MeshLambertMaterial({ vertexColors: true, ...options }) as Surface;
+export const surface = (options: { emissive?: number; transparent?: boolean; opacity?: number } = {}): MeshLambertMaterial => {
+  const material = new MeshLambertMaterial({ vertexColors: true, ...options });
   if (options.emissive !== undefined) material.emissive = new Color(options.emissive);
-  material.own = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 } };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared, material.own);
+    Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', VERTEX_HEAD).replace('#include <project_vertex>', VERTEX_BODY);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `varying vec3 vAt; varying vec3 vUp; uniform float uHit, uCrust, uGone;\n#include <common>\n${LIGHT}`)
+      .replace('#include <common>', `varying vec3 vAt; varying vec3 vUp;\n#include <common>\n${LIGHT}`)
       .replace('#include <opaque_fragment>', /* glsl */ `
-        float grain = vnoise(vAt.xy * 13.0 + vAt.z * 9.0);
-        if (uGone > 0.0 && grain < uGone * 1.05) discard;
         vec3 lamps = lampLight(vAt, normalize(vUp));
         // Like a painted film cell: a few flat tones with a clear edge between them, no soft shading.
         vec3 fall = outgoingLight / max(diffuseColor.rgb, vec3(0.004)) + lamps;
@@ -117,12 +112,9 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
           float stroke = vnoise(vAt.xz * vec2(0.9, 3.1) + 7.0) * 0.7 + vnoise(vAt.xz * vec2(2.6, 9.0)) * 0.3;
           outgoingLight *= 0.93 + 0.08 * smoothstep(0.44, 0.5, stroke) + 0.08 * smoothstep(0.62, 0.66, stroke);
         }
-        float frost = uCrust * smoothstep(0.2, 0.9, grain) * 0.42;
-        outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.7) * (0.35 + 0.4 * max(vUp.y, 0.0)), frost);
         outgoingLight = mist(outgoingLight, vAt, lamps);
         float murk = 1.0 - texture2D(uField, (vAt.xz - uFieldAt.xy) * uFieldAt.zw).a;
         if (murk > 0.01 && vAt.y < 10.0) outgoingLight = mix(outgoingLight, vec3(0.03, 0.03, 0.07) + outgoingLight * 0.3, murk * (0.55 + 0.45 * smoothstep(0.35, 0.6, vnoise(vAt.xz * 2.2 + uTime * vec2(0.3, -0.2)))) * exp(-max(vAt.y, 0.0) * 1.2));
-        outgoingLight = mix(outgoingLight, vec3(1.0, 0.95, 0.86), uHit);
         #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => 'surface';
@@ -132,38 +124,31 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
 const INK = 0x0b0d14;
 
 /** The line around things: the same shape, a little larger, seen only from behind. Always equally wide on the screen. */
-export const inkSkin = (own?: Surface): ShaderMaterial =>
-  new ShaderMaterial({
-    side: BackSide,
-    uniforms: { uInk: shared.uInk, uGone: own?.own.uGone ?? { value: 0 }, uHit: own?.own.uHit ?? { value: 0 }, uColor: { value: new Color(INK) } },
-    vertexShader: /* glsl */ `
-      attribute vec3 ink; uniform vec2 uInk; varying vec3 vAt;
-      void main() {
-        vec4 at = modelMatrix * vec4(position, 1.0);
-        vAt = at.xyz;
-        gl_Position = projectionMatrix * viewMatrix * at;
-        vec3 way = normalMatrix * ink;
-        vec2 out2 = way.xy / max(length(way.xy), 0.001) * min(1.0, length(way.xy) * 1.8);
-        gl_Position.xy += out2 * uInk * gl_Position.w;
-        // A little further away, so that the line stays behind its own shape.
-        gl_Position.z += 0.0004 * gl_Position.w;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uGone, uHit; uniform vec3 uColor; varying vec3 vAt;
-      ${NOISE}
-      void main() {
-        if (uGone > 0.0 && vnoise(vAt.xy * 13.0 + vAt.z * 9.0) < uGone * 1.05) discard;
-        gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.95, 0.86), uHit), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-
-/** One skin for everything that never falls apart. */
-const still = inkSkin();
+const ink = new ShaderMaterial({
+  side: BackSide,
+  uniforms: { uInk: shared.uInk, uColor: { value: new Color(INK) } },
+  vertexShader: /* glsl */ `
+    attribute vec3 ink; uniform vec2 uInk;
+    void main() {
+      vec4 at = modelMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * viewMatrix * at;
+      vec3 way = normalMatrix * ink;
+      vec2 out2 = way.xy / max(length(way.xy), 0.001) * min(1.0, length(way.xy) * 1.8);
+      gl_Position.xy += out2 * uInk * gl_Position.w;
+      // A little further away, so that the line stays behind its own shape.
+      gl_Position.z += 0.0004 * gl_Position.w;
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform vec3 uColor;
+    void main() {
+      gl_FragColor = vec4(uColor, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
 
 /** Draws an ink line around a mesh. */
-export const inked = (mesh: Mesh, skin: ShaderMaterial = still): Mesh => {
-  const line = new Mesh(mesh.geometry, skin);
+export const inked = (mesh: Mesh): Mesh => {
+  const line = new Mesh(mesh.geometry, ink);
   line.name = 'ink';
   mesh.add(line);
   return mesh;

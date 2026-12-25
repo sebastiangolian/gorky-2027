@@ -10,7 +10,7 @@ Bring light, and it breaks.
 
 | | | | |
 |---|---|---|---|
-| ![Title](docs/pictures/title.jpg) | ![Beams of The Choir cross the board](docs/pictures/battle.jpg) | ![The Undertow, wrapped around the great lamp](docs/pictures/boss.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
+| ![The film at the beginning](docs/pictures/film.jpg) | ![Beams of The Choir cross the board](docs/pictures/battle.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
 
@@ -27,8 +27,9 @@ they showed: red cells will be hit, and the number above a person is the health 
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
 - Moves can be undone. One whole turn in a mission can be taken back.
 
-Twelve missions and four side missions, three bosses, 20 upgrades, three difficulties, and an endless night watch after the first
-boss. The game saves itself after every move, can be put on the home screen and then works offline.
+Two chapters with eighteen missions and four side missions, five people, four bosses, 25 upgrades and three difficulties. After
+the first boss there is an endless night watch, and every day a watch that is the same for everybody. A notebook keeps what is
+known about the creatures and what was said. The game saves itself after every move, can be put on the home screen and then works offline.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,
 `Enter` confirm or end the turn, `U` undo, `Esc` back or pause.
@@ -46,7 +47,7 @@ TypeScript and [Three.js](https://threejs.org/), without a game engine, download
 | `src/game` | The rules, missions and campaign. No screen, no Three.js |
 | `src/render` | The scene, drawn like an animated film: ink lines, a few flat tones, large faces. Figures are built and animated in code |
 | `src/audio` | Synthesiser: effects and music that writes itself |
-| `src/ui` | Display, pages and icons in HTML and CSS |
+| `src/ui` | Display, pages and icons in HTML and CSS, the charts and the films in SVG |
 | `src/play.ts` | Turns taps into commands, and events into animations |
 | `tests` | Tests of the rules, and a bot that plays |
 | `e2e` | Browser tests on phone screens |

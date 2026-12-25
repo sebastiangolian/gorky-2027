@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 
 const address = process.argv[2] ?? 'http://localhost:5173';
-const crew = Object.fromEntries(['mara', 'rook', 'juno', 'hessel'].map((kind) => [kind, { hp: 6, upgrades: [] }]));
+const crew = Object.fromEntries(['mara', 'rook', 'juno', 'hessel', 'edda'].map((kind) => [kind, { hp: 6, upgrades: [] }]));
 const stars = { landfall: 3, road: 2, infirmary: 3, boilers: 1, toll: 2, raking: 3 };
 const campaign = { difficulty: 'steady', salvage: 6, watch: 0, stars, crew };
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -21,8 +21,8 @@ const picture = async (name, prepare) => {
 
 const start = async (page, id, turns) => {
   await page.evaluate(async (wanted) => {
-    const { MISSIONS } = await import('/src/game/missions.ts');
-    window.app.start(MISSIONS.find((mission) => mission.id === wanted));
+    const { ALL_MISSIONS } = await import('/src/game/missions.ts');
+    window.app.start(ALL_MISSIONS.find((mission) => mission.id === wanted));
   }, id);
   for (let i = 0; i < turns; i++) {
     await page.evaluate(() => window.app.play.send({ do: 'end' }));
@@ -31,12 +31,17 @@ const start = async (page, id, turns) => {
 };
 
 await Promise.all([
-  picture('title', async () => undefined),
+  picture('film', async (page) => {
+    await page.getByRole('button', { name: 'New game' }).tap();
+    await page.getByRole('button', { name: /^Steady/ }).tap();
+    await page.locator('.tell').tap();
+    await page.locator('.tell').tap();
+  }),
   picture('chart', (page) => page.getByRole('button', { name: /^Continue/ }).tap()),
   picture('battle', async (page) => {
     await start(page, 'choir', 1);
   }),
-  picture('boss', (page) => start(page, 'lamp', 1)),
+  picture('boss', (page) => start(page, 'nine', 1)),
 ]);
 
 // The picture shown with a link to the game.

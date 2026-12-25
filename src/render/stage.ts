@@ -157,13 +157,14 @@ export class Stage {
     if (cell) this.focus.set(cell.x, 0, cell.y);
   }
 
-  update(dt: number): void {
+  /** Nothing is drawn while something else covers the whole screen. */
+  update(dt: number, seen = true): void {
     // Leaning in takes its time, but nobody waits for the way back.
     this.zoom += (this.zoomGoal - this.zoom) * Math.min(1, dt * (this.zoomGoal ? 5 : 11));
     const time = shared.uTime.value;
     const shake = this.shake;
     this.place(this.distance * (1 - this.zoom * 0.07), Math.sin(time * 71) * shake * 0.5, Math.cos(time * 59) * shake * 0.5);
-    this.renderer.render(this.scene, this.camera);
+    if (seen) this.renderer.render(this.scene, this.camera);
   }
 
   toScreen(point: Vector3): { x: number; y: number } {

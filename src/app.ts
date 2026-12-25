@@ -58,6 +58,8 @@ export class App {
   /** The great lamp, once it burns again. */
   private beacon: Beacon | null = null;
   private paused = false;
+  /** For how many seconds the board has been out of sight, behind a film or a talk. */
+  private hidden = 0;
   private fighting: BattleKind = 'mission';
   private readonly awake = new Awake();
   private readonly pace = new Pace();
@@ -149,7 +151,7 @@ export class App {
     // A slow phone shows fewer pictures, not a slower game. Only a real pause is cut short.
     const dt = Math.min(0.15, (now - this.last) / 1000);
     // Lowered for this visit only. What the player chose stays in the settings.
-    const lower = this.paused || !moving ? null : this.pace.add((now - this.last) / 1000, this.quality);
+    const lower = this.paused || !moving || this.hidden > 0 ? null : this.pace.add((now - this.last) / 1000, this.quality);
     if (lower) this.show(lower);
     this.last = now;
     if (!this.paused) {
@@ -158,7 +160,9 @@ export class App {
       if (view) view.still = this.still.matches;
       this.scenery?.update(dt);
       this.beacon?.update(this.still.matches ? 1 : shared.uTime.value);
-      this.stage.update(dt);
+      this.hidden = this.screens.covers ? this.hidden + dt : 0;
+      // It is still drawn for a moment, so that everything is ready when the battle begins.
+      this.stage.update(dt, this.hidden < 1);
       this.play?.update(dt);
     }
   };

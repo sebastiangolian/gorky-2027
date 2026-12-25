@@ -1,4 +1,5 @@
 import './style.css';
+import './drawn.css';
 import { App } from './app';
 
 const root = document.querySelector<HTMLElement>('#app')!;

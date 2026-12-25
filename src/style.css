@@ -73,7 +73,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .row .crew .done img { filter: grayscale(0.8) brightness(0.55); }
 .row .crew .bar { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 6px; border-radius: 3px; background: #06141a; overflow: hidden; }
 .row .crew .bar i { display: block; height: 100%; background: var(--green); }
-.row .crew b { position: absolute; right: 5px; bottom: 10px; font-size: 14px; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+/* On a plate of its own: on a white beard a white number cannot be read, and a grin beside it looks like a minus. */
+.row .crew b { position: absolute; right: 3px; bottom: 11px; min-width: 19px; padding: 0 4px; border-radius: 7px 7px 3px 7px; background: #0b1a21; font-size: 14px; line-height: 18px; text-align: center; }
 .row .crew .left { position: absolute; left: 5px; top: 5px; display: flex; gap: 3px; }
 .row .crew .left i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #06141a; background: #3b5158; }
 .row .crew .left i.on { background: #7fd6ff; }
@@ -130,6 +131,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .float.good { font-size: 16px; }
 @keyframes rise { 20% { transform: translate(-50%, -110%) scale(1.25); } to { transform: translate(-50%, -230%); opacity: 0; } }
 .toast { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; animation: toast 3.4s both; }
+/* The health of a great creature stands there. */
+@media (orientation: portrait) { .hud:has(.boss:not(:empty)) .toast { top: calc(96px + env(safe-area-inset-top)); } }
 .toast p { margin: 0; max-width: 330px; padding: 8px 14px 9px 40px; position: relative; border-radius: 14px; background: #efe4c9; color: #2a2119; box-shadow: 0 6px 18px rgb(0 0 0 / 45%), 0 0 0 2px #15131a; }
 .toast svg { position: absolute; left: 11px; top: 10px; width: 21px; height: 21px; color: #d08a1c; }
 .toast b { font: 600 17px/1.2 var(--serif); }
@@ -410,8 +413,9 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   /* Five people in two rows, so that the card under them stays on the screen. */
   .camp .people button { flex: 1 1 28%; }
   .camp .people:has(> :nth-child(4):last-child) button { flex-basis: 40%; }
-  .camp .people img { max-width: 40px; }
-  .camp .health { grid-column: 1; align-self: start; flex-direction: column; align-items: stretch; gap: 6px; padding-block: 8px; }
+  .camp .people img { max-width: 32px; }
+  .camp .people button { padding: 3px 6px 5px; }
+  .camp .health { grid-column: 1; align-self: start; flex-direction: column; align-items: stretch; gap: 4px; padding-block: 6px 9px; }
   .health img { display: none; }
   .camp .list { grid-column: 2; grid-row: 2 / 4; }
   .choice .page { justify-content: flex-start; }

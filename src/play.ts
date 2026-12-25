@@ -360,7 +360,7 @@ export class Play {
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${foe.intents.length > 1 ? ` This turn: ${foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(', then ')}.` : ''}${info.move > 0 ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
+      hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${foe.intents.length > 1 ? ` This turn: ${foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(', then ')}.` : ''}${info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
     } else if (this.read) hint = this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${attackOf(unit, this.attack).text}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` Reaches ${attackOf(unit, this.attack).range} cells.` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };

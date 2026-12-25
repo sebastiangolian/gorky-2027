@@ -277,7 +277,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
   },
   {
-    id: 'causeway', name: 'The Causeway', theme: 'pier', scene: 'causeway', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
+    id: 'causeway', name: 'The Causeway', theme: 'pier', scene: 'causeway', weather: 'storm', goalText: 'Leave nothing alive', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
     map: [
       '~~.*.~~',
@@ -300,7 +300,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Hullbacks cannot be pushed. They can be made to ram each other.' },
   },
   {
-    id: 'lamp', name: 'The Great Lamp', theme: 'tower', scene: 'top', weather: 'storm', goalText: 'Drive The Undertow off the light', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
+    id: 'lamp', name: 'The Great Lamp', theme: 'tower', scene: 'top', weather: 'storm', goalText: 'Drive The Undertow off', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
     goal: { kind: 'hunt', foe: 'undertow' }, waves: { 3: ['wheeze'], 5: ['shuck'], 7: ['wickeater'], 9: ['drudge'], 11: ['gaff'] },
     map: [
       '~~~~~~~',

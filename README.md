@@ -10,7 +10,7 @@ Bring light, and it breaks.
 
 | | | |
 | --- | --- | --- |
-| ![The film at the beginning](docs/pictures/film.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
+| ![The cover, with the crew on the pier](docs/pictures/cover.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
 | ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Creatures around the bell that has to be guarded](docs/pictures/guard.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.

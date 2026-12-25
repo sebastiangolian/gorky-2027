@@ -76,7 +76,7 @@ test('the place stays from the last blow through the talk, and the camp has one 
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await expect(page.locator('.health b')).toContainText('Rook');
   await page.getByRole('button', { name: 'Back to the chart' }).tap();
-  await expect(page.locator('.scene')).toHaveCount(0);
+  await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await page.getByRole('button', { name: 'Skip' }).tap();
   await settled(page);
@@ -118,4 +118,23 @@ test('a battle opens in a circle around whoever is chosen, and taps go through i
   });
   expect(seen).toEqual({ inside: true, under: true });
   await expect(page.locator('.iris')).toHaveCount(0);
+});
+
+test('the cover has the crew on it, lets the board rest, and is drawn anew for a phone that is turned', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran());
+  const crew = page.locator('.scene image');
+  await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
+  await expect(crew.first()).toBeVisible();
+  const people = async () => crew.evaluateAll((all) => all.map((one) => Number(one.getAttribute('x'))));
+  const before = await people();
+  expect(before.length).toBe(4);
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: Math.max(width, height), height: Math.min(width, height) });
+  // Next to the menu, not behind it.
+  await expect.poll(async () => (await crew.first().boundingBox())!.x).toBeGreaterThan(Math.max(width, height) * 0.45);
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
+  expect(await page.evaluate(() => (window.app as unknown as { stage: { renderer: { info: { render: { frame: number } } } } }).stage.renderer.info.render.frame)).toBe(0);
+  expect(errors).toEqual([]);
 });

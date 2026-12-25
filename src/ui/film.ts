@@ -19,12 +19,12 @@ interface Shot {
   sound?: string;
 }
 
-const sky = (top: string, low: string): string => `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset=".2" stop-color="${top}"/><stop offset=".62" stop-color="${low}"/></linearGradient></defs><rect x="-60" y="-20" width="220" height="190" fill="url(#sky)" class="soft"/>${strokes([-60, 0, 200, 78], 70, [13, -3.4], 'stroke:#fff;stroke-opacity:.05;stroke-width:1.1')}${strokes([-60, 0, 200, 60], 46, [9, -2.4], 'stroke:#040a16;stroke-opacity:.1;stroke-width:.7', 2)}`;
-const stars = [[20, 30], [34, 44], [48, 22], [61, 38], [77, 28], [88, 52], [12, 58], [28, 62], [70, 58], [55, 12], [40, 6], [84, 10], [5, 20], [95, 34], [24, 14]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${0.35 + (i % 3) * 0.16}" class="star" style="animation-delay:${-i * 0.7}s"/>`).join('');
-const cloud = (x: number, y: number, size: number, fill: string, slow = 60): string => `<g class="cloud" style="animation-duration:${slow}s">${`<g transform="translate(${x} ${y}) scale(${size})">${shape('M0 0q-7-1-4-5q1-5 6-3q2-6 8-3q7-2 6 4q5 3 0 7z', fill)}</g>`}</g>`;
+export const sky = (top: string, low: string): string => `<defs><linearGradient id="sky" x2="0" y2="1"><stop offset=".2" stop-color="${top}"/><stop offset=".62" stop-color="${low}"/></linearGradient></defs><rect x="-60" y="-20" width="220" height="190" fill="url(#sky)" class="soft"/>${strokes([-60, 0, 200, 78], 70, [13, -3.4], 'stroke:#fff;stroke-opacity:.05;stroke-width:1.1')}${strokes([-60, 0, 200, 60], 46, [9, -2.4], 'stroke:#040a16;stroke-opacity:.1;stroke-width:.7', 2)}`;
+export const stars = [[20, 30], [34, 44], [48, 22], [61, 38], [77, 28], [88, 52], [12, 58], [28, 62], [70, 58], [55, 12], [40, 6], [84, 10], [5, 20], [95, 34], [24, 14]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${0.35 + (i % 3) * 0.16}" class="star" style="animation-delay:${-i * 0.7}s"/>`).join('');
+export const cloud = (x: number, y: number, size: number, fill: string, slow = 60): string => `<g class="cloud" style="animation-duration:${slow}s">${`<g transform="translate(${x} ${y}) scale(${size})">${shape('M0 0q-7-1-4-5q1-5 6-3q2-6 8-3q7-2 6 4q5 3 0 7z', fill)}</g>`}</g>`;
 
 /** One row of waves that never ends. */
-const waves = (y: number, high: number, fill: string, seconds: number, phase = 0): string =>
+export const waves = (y: number, high: number, fill: string, seconds: number, phase = 0): string =>
   `<g class="waves" style="animation-duration:${seconds}s;animation-delay:${-phase}s"><path d="M-80 ${y}${`q5 ${-high} 10 0t10 0`.repeat(13)}V170H-80z" fill="${fill}"/><path class="foam" d="M-76 ${y + 2.6}${'q3-1.200 6 0m14 0'.repeat(13)}"/><path class="swell" d="M-78 ${y + 5}${'q2.500-.9 5 0m5 2.400q1.500-.6 3 0m7-2.400'.repeat(11)}"/></g>`;
 
 const lighthouse = (x: number, y: number, lit: 'on' | 'off' | 'dies' | 'wakes'): string => `
@@ -68,12 +68,12 @@ const gull = (x: number, y: number, after: number): string => `<path class="gull
 const sun = '<circle cx="50" cy="72" r="13" class="sun"/>';
 const statue = (who: number, x: number, y: number, size: number, after: number): string => `<g class="nod" style="animation-delay:${-x / 9}s">${sheet(townsperson(who), x, y, size)}</g><g class="crust" style="animation-delay:${after}s">${sheet(salted(townsperson(who)), x, y, size)}</g>${[0, 1, 2, 3, 4].map((i) => `<rect class="flake" x="${x - 3 + i * 1.5}" y="${y - 8 * size}" width="1.300" height="1.300" fill="#f2f6f3" style="animation-delay:${after + i * 0.13}s"/>`).join('')}`;
 
-const NIGHT = ['#0a1424', '#1f4152'] as const;
+export const NIGHT = ['#0a1424', '#1f4152'] as const;
 const MORNING = ['#3b5a7a', '#f0b27a'] as const;
 
 /** Sand and paving under the feet, from a height down. */
-const grit = (y: number): string => strokes([-58, y, 212, 40], 120, [3.4, 0.5], 'stroke:#6e5a34;stroke-opacity:.5;stroke-width:.4', 5) + strokes([-58, y, 212, 40], 60, [2.6, -0.3], 'stroke:#fff3cf;stroke-opacity:.35;stroke-width:.5', 6);
-const COBBLES = `<path class="thin" style="opacity:.45" d="${[101, 104.5, 108.5, 113].flatMap((y, row) => Array.from({ length: 26 }, (_, i) => `M${(-56 + i * 8 + (row % 2) * 4).toFixed(1)} ${y}q3-1.900 6 0`)).join('')}"/>`;
+export const grit = (y: number): string => strokes([-58, y, 212, 40], 120, [3.4, 0.5], 'stroke:#6e5a34;stroke-opacity:.5;stroke-width:.4', 5) + strokes([-58, y, 212, 40], 60, [2.6, -0.3], 'stroke:#fff3cf;stroke-opacity:.35;stroke-width:.5', 6);
+export const COBBLES = `<path class="thin" style="opacity:.45" d="${[101, 104.5, 108.5, 113].flatMap((y, row) => Array.from({ length: 26 }, (_, i) => `M${(-56 + i * 8 + (row % 2) * 4).toFixed(1)} ${y}q3-1.900 6 0`)).join('')}"/>`;
 
 const FILMS: Record<FilmId, readonly Shot[]> = {
   opening: [

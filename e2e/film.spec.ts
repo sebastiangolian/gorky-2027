@@ -44,3 +44,25 @@ test('a phone turned during a film shows the other part of the picture', async (
   // It is still the same picture.
   await expect(page.locator('.tell')).toContainText('Four nights ago');
 });
+
+test('people talk in front of a drawn place, which stays while they talk and turns with the phone', async ({ page }) => {
+  const errors = watch(page);
+  await open(page);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Steady/ }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  const picture = page.locator('.scene svg');
+  await expect(picture).toBeVisible();
+  await picture.evaluate((svg) => svg.setAttribute('data-same', 'yes'));
+  await page.locator('.say').tap();
+  await expect(picture).toHaveAttribute('data-same', 'yes');
+  const standing = await picture.getAttribute('viewBox');
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: height, height: width });
+  await expect(picture).not.toHaveAttribute('viewBox', standing!);
+  await expect(page.locator('.scene')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await settled(page);
+  await expect(page.locator('.scene')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

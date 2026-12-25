@@ -353,8 +353,8 @@ export class App {
       this.play?.begin();
     };
     const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
-    if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart()), () => this.chart());
-    else this.screens.talk(mission.before, begin, () => this.chart());
+    if (film) this.screens.film(film, () => this.screens.talk(mission.before.filter(([who]) => who !== null), begin, () => this.chart(), mission), () => this.chart());
+    else this.screens.talk(mission.before, begin, () => this.chart(), mission);
   }
 
   start(mission: Mission, begin = true): void {
@@ -398,8 +398,9 @@ export class App {
       if (ending) this.ashore();
       const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());
       const film = first ? mission.films?.after : undefined;
-      if (film) this.screens.film(film, () => this.screens.talk(mission.after.filter(([who]) => who !== null), on));
-      else this.screens.talk(first ? mission.after : [], on);
+      const where = { theme: mission.theme, weather: mission.weather, dawn: mission.goal.kind === 'survive' || ending };
+      if (film) this.screens.film(film, () => this.screens.talk(mission.after.filter(([who]) => who !== null), on, undefined, where));
+      else this.screens.talk(first ? mission.after : [], on, undefined, where);
     } });
   }
 

@@ -1,7 +1,7 @@
 /* The films between the chapters. Pictures are drawn in src/ui/film.ts. */
 .screens.open.film { background: #0a1424; }
 .film .page { max-width: none; width: 100%; padding: 0; position: relative; overflow: hidden; }
-.film svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: film-in 0.9s; }
+:is(.film, .scene) svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: film-in 0.9s; }
 .film .skip { position: absolute; z-index: 1; right: calc(14px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); margin: 0; }
 .film .tell { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; text-align: center; padding: 0 24px calc(30px + env(safe-area-inset-bottom)); background: linear-gradient(transparent 58%, rgb(5 12 18 / 88%) 84%); font: 21px/1.4 var(--serif); }
 .film .tell span { max-width: 560px; animation: film-text 1s both; text-shadow: 0 1px 6px #000; }
@@ -9,49 +9,49 @@
 .film .tell:focus-visible { outline: none; }
 .film .tell:focus-visible i { width: 34px; margin-inline: auto; border-radius: 8px; box-shadow: 0 0 0 2px var(--amber); }
 
-.film svg path, .film svg rect, .film svg circle, .film svg ellipse { stroke: #0b1016; stroke-width: 0.5; stroke-linejoin: round; stroke-linecap: round; }
-.film svg .soft, .film svg .soft * { stroke: none; }
-.film svg .thin { fill: none; stroke-width: 0.4; }
-.film svg .foam { fill: none; stroke: #b9dfe2; stroke-width: 0.45; opacity: 0.55; }
-.film svg .grain { fill: none; }
-.film svg .swell { fill: none; stroke: #04121c; stroke-width: 0.4; opacity: 0.4; }
-.film svg .ripple { fill: none; stroke: #8f7a52; }
-.film svg .steel { fill: none; stroke: #b0603a; stroke-width: 1.3; }
-.film svg .steel.inked { stroke: #0b1016; stroke-width: 2.3; }
-.film svg .star { fill: #fdf3d6; stroke: none; animation: film-star 4s infinite; }
-.film svg .sun { fill: #ffdf9a; stroke: none; filter: drop-shadow(0 0 8px #ffdc8c); }
-.film svg .gull { fill: none; stroke: #23313d; stroke-width: 0.7; animation: film-gull 9s ease-in-out infinite; }
-.film svg .window { stroke-width: 0.35; fill: #25404a; }
-.film svg .window.on, .film svg .lens.on { fill: #ffd27a; }
-.film svg .lens { fill: #1c2a33; }
-.film svg .window.dies, .film svg .lens.dies { animation: film-die 1.6s 0.9s both; }
-.film svg .window.wakes, .film svg .lens.wakes { animation: film-die 1.2s 0.5s reverse both; }
-.film svg .halo { fill: #ffd890; stroke: none; opacity: 0.35; filter: blur(2px); }
-.film svg .halo.dies { animation: film-fade 1.4s 0.9s both; }
-.film svg .halo.wakes { animation: film-fade 1.4s 0.5s reverse both; }
-.film svg .beam path { stroke: none; opacity: 0.55; filter: blur(0.6px); }
-.film svg .beam.dies { animation: film-fade 1.5s 0.9s both; }
-.film svg .beam.wakes { animation: film-fade 1.5s 0.5s reverse both; }
-.film svg .sweep { transform-origin: 0 -29px; animation: film-sweep 11s linear infinite; }
-.film svg .night { fill: #050a14; opacity: 0.45; animation: film-fade 2s 0.9s reverse both; }
-.film svg .eyes { fill: #ffe9a0; opacity: 0; animation: film-eyes 5s both infinite; transform-box: fill-box; transform-origin: center; }
-.film svg .waves { animation: film-waves 8s linear infinite; }
-.film svg .cloud { animation: film-cloud 60s linear infinite alternate; }
-.film svg .rock { animation: film-rock 4.5s ease-in-out infinite; }
-.film svg .nod { animation: film-nod 3.4s ease-in-out infinite; }
-.film svg .smoke { fill: #8b98a0; opacity: 0; animation: film-smoke 4.4s linear infinite; }
-.film svg .arm { animation: film-arm 2.6s ease-in both; }
-.film svg .crust { animation: film-crust 0.9s both; }
-.film svg .flake { stroke-width: 0.25; opacity: 0; animation: film-flake 1.5s ease-in both; }
-.film svg .leaving { animation: film-leave 7s ease-in-out both; }
-.film svg .left { animation: film-fade 1.5s 5s reverse both; }
-.film svg .rising { animation: film-rise 6s 1s ease-out both; }
-.film svg .drill { animation: film-drill 0.5s ease-in-out infinite alternate; }
-.film svg .rig.stops .drill { animation-iteration-count: 5; }
-.film svg .signal { fill: #ff6a4a; animation: film-star 1.2s infinite; }
-.film svg .rig.stops .signal { fill: #59646b; animation: none; }
-.film svg .leap { animation: film-leap 4s 1.5s ease-in-out infinite both; transform-box: fill-box; transform-origin: center; }
-.film svg .flap { animation: film-flap 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+:is(.film, .scene) svg path, :is(.film, .scene) svg rect, :is(.film, .scene) svg circle, :is(.film, .scene) svg ellipse { stroke: #0b1016; stroke-width: 0.5; stroke-linejoin: round; stroke-linecap: round; }
+:is(.film, .scene) svg .soft, :is(.film, .scene) svg .soft * { stroke: none; }
+:is(.film, .scene) svg .thin { fill: none; stroke-width: 0.4; }
+:is(.film, .scene) svg .foam { fill: none; stroke: #b9dfe2; stroke-width: 0.45; opacity: 0.55; }
+:is(.film, .scene) svg .grain { fill: none; }
+:is(.film, .scene) svg .swell { fill: none; stroke: #04121c; stroke-width: 0.4; opacity: 0.4; }
+:is(.film, .scene) svg .ripple { fill: none; stroke: #8f7a52; }
+:is(.film, .scene) svg .steel { fill: none; stroke: #b0603a; stroke-width: 1.3; }
+:is(.film, .scene) svg .steel.inked { stroke: #0b1016; stroke-width: 2.3; }
+:is(.film, .scene) svg .star { fill: #fdf3d6; stroke: none; animation: film-star 4s infinite; }
+:is(.film, .scene) svg .sun { fill: #ffdf9a; stroke: none; filter: drop-shadow(0 0 8px #ffdc8c); }
+:is(.film, .scene) svg .gull { fill: none; stroke: #23313d; stroke-width: 0.7; animation: film-gull 9s ease-in-out infinite; }
+:is(.film, .scene) svg .window { stroke-width: 0.35; fill: #25404a; }
+:is(.film, .scene) svg .window.on, :is(.film, .scene) svg .lens.on { fill: #ffd27a; }
+:is(.film, .scene) svg .lens { fill: #1c2a33; }
+:is(.film, .scene) svg .window.dies, :is(.film, .scene) svg .lens.dies { animation: film-die 1.6s 0.9s both; }
+:is(.film, .scene) svg .window.wakes, :is(.film, .scene) svg .lens.wakes { animation: film-die 1.2s 0.5s reverse both; }
+:is(.film, .scene) svg .halo { fill: #ffd890; stroke: none; opacity: 0.35; filter: blur(2px); }
+:is(.film, .scene) svg .halo.dies { animation: film-fade 1.4s 0.9s both; }
+:is(.film, .scene) svg .halo.wakes { animation: film-fade 1.4s 0.5s reverse both; }
+:is(.film, .scene) svg .beam path { stroke: none; opacity: 0.55; filter: blur(0.6px); }
+:is(.film, .scene) svg .beam.dies { animation: film-fade 1.5s 0.9s both; }
+:is(.film, .scene) svg .beam.wakes { animation: film-fade 1.5s 0.5s reverse both; }
+:is(.film, .scene) svg .sweep { transform-origin: 0 -29px; animation: film-sweep 11s linear infinite; }
+:is(.film, .scene) svg .night { fill: #050a14; opacity: 0.45; animation: film-fade 2s 0.9s reverse both; }
+:is(.film, .scene) svg .eyes { fill: #ffe9a0; opacity: 0; animation: film-eyes 5s both infinite; transform-box: fill-box; transform-origin: center; }
+:is(.film, .scene) svg .waves { animation: film-waves 8s linear infinite; }
+:is(.film, .scene) svg .cloud { animation: film-cloud 60s linear infinite alternate; }
+:is(.film, .scene) svg .rock { animation: film-rock 4.5s ease-in-out infinite; }
+:is(.film, .scene) svg .nod { animation: film-nod 3.4s ease-in-out infinite; }
+:is(.film, .scene) svg .smoke { fill: #8b98a0; opacity: 0; animation: film-smoke 4.4s linear infinite; }
+:is(.film, .scene) svg .arm { animation: film-arm 2.6s ease-in both; }
+:is(.film, .scene) svg .crust { animation: film-crust 0.9s both; }
+:is(.film, .scene) svg .flake { stroke-width: 0.25; opacity: 0; animation: film-flake 1.5s ease-in both; }
+:is(.film, .scene) svg .leaving { animation: film-leave 7s ease-in-out both; }
+:is(.film, .scene) svg .left { animation: film-fade 1.5s 5s reverse both; }
+:is(.film, .scene) svg .rising { animation: film-rise 6s 1s ease-out both; }
+:is(.film, .scene) svg .drill { animation: film-drill 0.5s ease-in-out infinite alternate; }
+:is(.film, .scene) svg .rig.stops .drill { animation-iteration-count: 5; }
+:is(.film, .scene) svg .signal { fill: #ff6a4a; animation: film-star 1.2s infinite; }
+:is(.film, .scene) svg .rig.stops .signal { fill: #59646b; animation: none; }
+:is(.film, .scene) svg .leap { animation: film-leap 4s 1.5s ease-in-out infinite both; transform-box: fill-box; transform-origin: center; }
+:is(.film, .scene) svg .flap { animation: film-flap 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 
 @keyframes film-in { from { opacity: 0; transform: scale(1.06); } }
 @keyframes film-text { from { opacity: 0; transform: translateY(8px); } }
@@ -77,6 +77,25 @@
 
 /* Without motion every picture shows how it ends. */
 @media (prefers-reduced-motion: reduce) {
-  .film svg, .film svg *, .film .tell span { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-  .film svg .eyes { opacity: 1; }
+  :is(.film, .scene) svg, :is(.film, .scene) svg *, .film .tell span { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  :is(.film, .scene) svg .eyes { opacity: 1; }
 }
+
+/* The place behind a conversation, drawn in src/ui/places.ts. */
+.scene { position: absolute; inset: 0; overflow: hidden; background: #0a1424; }
+.scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 40%, rgb(5 12 18 / 55%) 78%); }
+.talk .page { position: relative; }
+.scene svg .thin { stroke-width: 0.55; }
+.scene svg .moon { fill: #f4ecd0; stroke: none; filter: drop-shadow(0 0 6px #f4ecd0); }
+.scene svg .ray { fill: #ffe6a4; stroke: none; opacity: 0.13; }
+.scene svg .halo { opacity: 0.2; animation: scene-lamp 3.1s ease-in-out infinite; }
+/* Laid over like this the light warms the colours and leaves the ink black. */
+.scene svg .morning { fill: #ffc48a; stroke: none; opacity: 0.75; mix-blend-mode: overlay; }
+.scene.dawn svg :is(.moon, .star) { display: none; }
+.scene svg .flash { fill: #dfeaff; stroke: none; opacity: 0; animation: scene-flash 9s infinite; }
+.scene svg .rain { animation: scene-rain 0.5s linear infinite; }
+.scene svg .kelp { animation: scene-sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes scene-lamp { 40% { opacity: 0.28; } 55% { opacity: 0.22; } 70% { opacity: 0.3; } }
+@keyframes scene-flash { 0%, 91%, 100% { opacity: 0; } 92% { opacity: 0.5; } 93% { opacity: 0.1; } 94% { opacity: 0.4; } }
+@keyframes scene-rain { from { transform: translate(5.2px, -18px); } }
+@keyframes scene-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg); } }

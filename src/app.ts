@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { wardOf } from './game/board';
@@ -234,8 +234,29 @@ export class App {
         back: () => this.title(),
       }),
       watch: () => this.watches(),
-      settings: () => this.screens.settings(this.settings, { change: (settings) => this.change(settings), back: () => this.title(), luggage: this.luggage() }),
+      settings: () => this.options(),
     });
+  }
+
+  private options(): void {
+    const { campaign } = this;
+    this.screens.settings(this.settings, {
+      change: (settings) => this.change(settings), back: () => this.title(), luggage: this.luggage(),
+      ...(campaign ? { level: { now: campaign.difficulty, open: () => this.level(() => this.options()) } } : {}),
+    });
+  }
+
+  private level(back: () => void): void {
+    this.screens.level(this.campaign!, { pick: (difficulty) => {
+      this.keep(changeLevel(this.campaign!, difficulty));
+      back();
+    }, back });
+  }
+
+  /** What there is to do when the story is over. */
+  private left(): void {
+    const notes = (): void => this.screens.notes(this.campaign!, { back: () => this.left() }, this.feats);
+    this.screens.left(this.campaign!, this.feats.length, { chart: () => this.chart(), side: () => this.chart(), notes, grim: () => this.level(() => this.left()), watch: () => this.watches(), back: () => this.title() });
   }
 
   /** The way of a game from one device to another. */
@@ -371,7 +392,7 @@ export class App {
       // Side missions can be left for after the end. They lead back to the chart.
       const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
       if (ending) this.ashore();
-      const on = (): void => (ending ? this.title() : this.chart());
+      const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());
       const film = first ? mission.films?.after : undefined;
       if (film) this.screens.film(film, () => this.screens.talk(mission.after.filter(([who]) => who !== null), on));
       else this.screens.talk(first ? mission.after : [], on);

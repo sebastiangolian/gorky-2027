@@ -221,3 +221,39 @@ test('nobody stands on the board any more when the crew talks about it', async (
   });
   expect(left).toEqual([true, 0]);
 });
+
+test('the level can be changed in the middle of a game', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: /^How dark is the night/ }).tap();
+  await page.getByRole('button', { name: /^Grim/ }).tap();
+  await expect(page.getByRole('button', { name: /^How dark is the night/ })).toContainText('Grim');
+  await page.getByRole('button', { name: 'Back' }).tap();
+  await go(page, 'Landfall');
+  expect(await page.evaluate(() => window.app.play!.battle.grim)).toBe(true);
+});
+
+test('after the last film the game says what is left to do', async ({ page }) => {
+  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide'.split(' ').map((id) => [id, 2]));
+  await open(page, veteran({ stars, grim: ['landfall'], crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } } }));
+  await go(page, 'Number Nine');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    // One blow is enough, and it stands next to Mara.
+    play.battle = { ...play.battle, marks: [], units: play.battle.units.filter(({ kind, side }) => side === 'crew' || kind === 'auger').map((one) => (one.side === 'foe' ? { ...one, hp: 1, intents: [] } : one)) };
+    const nine = play.battle.units.find(({ kind }) => kind === 'auger')!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    Object.assign(mara, { x: nine.x, y: nine.y + 2 });
+    play.view.show(play.battle);
+    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: nine.x, y: nine.y + 1 } });
+  });
+  await page.getByRole('button', { name: 'Go on' }).tap();
+  while ((await page.getByRole('heading', { name: 'The light is burning' }).count()) === 0) {
+    await page.getByRole('button', { name: 'Skip' }).tap({ timeout: 2000 }).catch(() => undefined);
+  }
+  await expect(page.locator('.left .stack button')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: /won on Grim/ })).toContainText('1 of ');
+  await page.getByRole('button', { name: /places nobody has been to/ }).tap();
+  // It leads to one of them, not to the last mission again.
+  await expect(page.locator('.about .yes')).toHaveText('Go');
+});

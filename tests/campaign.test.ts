@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buy, crewFor, fighter, finish, giveBack, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { buy, changeLevel, crewFor, fighter, finish, giveBack, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { distances, terrain } from '../src/game/board';
-import { DEFAULTS, load, loadBattle, moveOldWatch, save, saveBattle } from '../src/store';
+import { DEFAULTS, load, loadBattle, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
 
 describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
@@ -163,6 +163,29 @@ describe('the campaign', () => {
     expect(buy(campaign, 'mara-anchor')).toBe(campaign);
     campaign.crew.mara!.hp = 1;
     expect(treat(campaign, 'mara')).toMatchObject({ salvage: 1, crew: { mara: { hp: maxHp(campaign, 'mara') } } });
+  });
+});
+
+describe('another level in the middle of a game', () => {
+  it('keeps what was won and bought, and nobody has more health than fits', () => {
+    const calm = { ...newCampaign('calm'), salvage: 4, stars: { landfall: 3 } };
+    expect(calm.crew.mara!.hp).toBe(CREW.mara.hp + 3);
+    const grim = changeLevel(calm, 'grim');
+    expect(grim).toMatchObject({ difficulty: 'grim', salvage: 4, stars: { landfall: 3 } });
+    expect(grim.crew.mara!.hp).toBe(CREW.mara.hp);
+    expect(changeLevel({ ...grim, crew: { ...grim.crew, mara: { hp: 1, upgrades: [] } } }, 'calm').crew.mara!.hp).toBe(CREW.mara.hp + 3);
+    expect(calm.difficulty).toBe('calm');
+  });
+
+  it('remembers what was won on Grim, also after it was saved', () => {
+    const mission = MISSIONS[0]!;
+    const start = newCampaign('steady');
+    const won = (grim: boolean) => finish(start, mission, { ...createBattle(mission, crewFor(start, mission), 1, grim), result: 'won' }).campaign;
+    expect(won(false).grim).toBeUndefined();
+    expect(won(true).grim).toEqual(['landfall']);
+    expect(finish(won(true), mission, { ...createBattle(mission, crewFor(start, mission), 1, true), result: 'won' }).campaign.grim).toEqual(['landfall']);
+    expect(readCampaign(JSON.parse(JSON.stringify(won(true))))!.grim).toEqual(['landfall']);
+    expect(readCampaign({ ...won(true), grim: ['landfall', 'toll', 7] })!.grim).toEqual(['landfall']);
   });
 });
 

@@ -62,6 +62,7 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.tell')).toContainText('The drill stopped');
   await skip(page);
+  await page.getByRole('button', { name: 'Good night' }).tap();
   await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
   expect(errors).toEqual([]);
 });

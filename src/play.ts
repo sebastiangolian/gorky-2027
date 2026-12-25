@@ -64,6 +64,8 @@ export class Play {
   readonly hud: Hud;
   battle: Battle;
   busy = false;
+  /** A tap made while somebody was still walking. The last one counts, and is carried out when they stand. */
+  private later: (() => void) | null = null;
   private selected: number | null = null;
   private attack: AttackId | null = null;
   /** A command that waits for the second tap. */
@@ -307,7 +309,7 @@ export class Play {
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
+    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
   }
 
   private advice(unit: Unit): string {
@@ -405,8 +407,18 @@ export class Play {
     return { title: `${instead}${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
   }
 
+  /** True if this has to wait until the walk or the blow is over. In the creatures' half of the turn nothing is remembered. */
+  private waits(what: () => void): boolean {
+    if (!this.busy) return false;
+    if (!this.theirs && !this.over) {
+      this.later = what;
+      this.view.speed = 3;
+    }
+    return true;
+  }
+
   select(id: number): void {
-    if (this.busy) return;
+    if (this.waits(() => this.select(id))) return;
     this.options.sound('tap');
     // The arrows start from whoever is chosen.
     this.cursor = null;
@@ -417,7 +429,7 @@ export class Play {
 
   choose(attack: AttackId): void {
     const { unit } = this;
-    if (this.busy || !unit || unit.acted) return;
+    if (!unit || unit.acted || this.waits(() => this.choose(attack))) return;
     this.options.sound('tap');
     const again = this.attack === attack;
     this.settle();
@@ -444,7 +456,7 @@ export class Play {
 
   /** Ends the turn, but asks first when that would cost a life, or when nobody has done anything: that is a slip of the finger. */
   private end(): void {
-    if (this.busy || this.over) return;
+    if (this.over || this.waits(() => this.end())) return;
     // Worked out again: while an attack is being aimed, the numbers on the board are about that attack.
     const asks = this.idle || this.anybodyFalls();
     if (asks && this.pending?.do !== 'end') {
@@ -534,6 +546,12 @@ export class Play {
   tap(x: number, y: number): void {
     if (this.busy) {
       this.view.speed = 3;
+      // A tap on the ground only hurries: remembered, it would send off whoever is chosen next.
+      const met = this.view.unitUnder(x, y)?.unit.id;
+      if (met !== undefined) this.waits(() => {
+        const one = unitById(this.battle, met);
+        if (one) this.point({ x: one.x, y: one.y }, one, true);
+      });
       return;
     }
     if (this.over) return;
@@ -702,6 +720,7 @@ export class Play {
     this.view.show(battle);
     this.busy = false;
     if (battle.result !== 'playing') {
+      this.later = null;
       this.refresh();
       await this.view.wait(0.3);
       if (battle.result === 'won') await this.view.cheer();
@@ -723,6 +742,9 @@ export class Play {
     // One explanation at a time, and none on top of a new creature.
     if (this.looked === null) this.teach();
     this.refresh();
+    const { later } = this;
+    this.later = null;
+    later?.();
   }
 
   key(key: string): void {

@@ -477,7 +477,7 @@ test('an empty turn asks first, and a target out of reach keeps the attack in ha
   await page.getByRole('button', { name: /^Boat hook/ }).tap();
   const toll = (await unit(page, 'toll'))!;
   await tapCell(page, toll.x, toll.y);
-  await expect(page.locator('.hint')).toContainText('Boat hook cannot hit The Toll from here.');
+  await expect(page.locator('.hint')).toContainText('Boat hook only hits the next cell.');
   await expect(page.getByRole('button', { name: /^Boat hook/ })).toHaveAttribute('aria-pressed', 'true');
 });
 

@@ -1,6 +1,6 @@
 import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, type FoeKind } from './game/kinds';
-import { at, blockAt, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
+import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
 import { floodIn } from './game/battle';
 import type { Battle, Event, Terrain } from './game/state';
 
@@ -37,10 +37,17 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 
+/** Every cell that an explosion among these events reaches. */
+export const blasts = (b: Battle, events: readonly Event[]): number[] => [...new Set(events.flatMap((event) => (event.t === 'boom' ? cellsAround(b, event.at) : [])))];
+const cellsAround = (b: Battle, centre: Cell): number[] =>
+  b.terrain.flatMap((kind, i) => (kind !== 'wall' && spread(cellOf(b, i), centre) <= 2 ? [i] : []));
+
 /** Where the creatures' attacks land and what they pass on the way, as the turn will really go: one attack can clear the way for the next one. */
 export const redCells = (b: Battle, events: readonly Event[], only: number | null = null): { danger: Set<number>; path: Set<number> } => {
   const attacks = events.filter((event) => event.t === 'attack' && (only === null || only === event.id)) as Extract<Event, { t: 'attack' }>[];
   const danger = new Set(attacks.flatMap(({ hits }) => hits.map((cell) => at(b, cell))));
+  // Whatever blows up on the way hits everything around it, also cells where nobody stands yet.
+  if (only === null) for (const cell of blasts(b, events)) danger.add(cell);
   const path = new Set(attacks.flatMap(({ cells }) => cells.map((cell) => at(b, cell))).filter((cell) => !danger.has(cell)));
   return { danger, path };
 };

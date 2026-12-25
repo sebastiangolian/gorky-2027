@@ -62,6 +62,9 @@ export interface Where extends Look {
 /** The place of a mission. */
 export const whereOf = ({ scene, theme, weather }: Mission): Where => ({ theme: scene ?? theme, weather });
 
+/** Nights that are held until morning end with one, and so do both chapters. */
+export const bringsDawn = (mission: Mission): boolean => mission.goal.kind === 'survive' || mission === MISSIONS.at(-1) || mission === STORY.at(-1);
+
 /** What a lost battle can go back to. */
 export interface Chance {
   turns: readonly number[];
@@ -404,16 +407,32 @@ export class Screens {
   }
 
   /** A few moving pictures, one tap each. */
-  film(id: FilmId, done: () => void, back?: () => void): void {
+  film(id: FilmId, done: () => void, back?: () => void, skip = done): void {
     const shots = film(id);
     const draw = (i: number): void => {
       const shot = shots[i]!;
       const next = i + 1 < shots.length ? () => draw(i + 1) : done;
       this.show('film', `${frame(shot, window.innerWidth > window.innerHeight)}<button type="button" class="tell" data-go="next" data-first><span>${shot.text}<i aria-hidden="true">${i + 1 < shots.length ? '▾' : '●'}</i></span></button>
-        <button type="button" class="skip" data-go="skip">Skip</button>`, { next, skip: done, back });
+        <button type="button" class="skip" data-go="skip">Skip</button>`, { next, skip, back });
       if (shot.sound) this.sound(shot.sound);
     };
     draw(0);
+  }
+
+  /** All there was to see and hear around a mission, one after the other. */
+  private retell(mission: Mission, done: () => void): void {
+    const { films, goal, crew, theme, weather } = mission;
+    // A film says what the lines without a speaker say otherwise.
+    const spoken = (lines: readonly Line[], shown: unknown): readonly Line[] => (shown ? lines.filter(([who]) => who !== null) : lines);
+    const after = (): void => {
+      const talk = (): void => this.talk(spoken(mission.after, films?.after), done, done, { ...whereOf(mission), done: true, dawn: bringsDawn(mission) });
+      if (films?.after) this.film(films.after, talk, done, done);
+      else talk();
+    };
+    const meet = (): void => (goal.kind === 'hunt' && meetingOf(goal.foe) ? this.meet(goal.foe, crew, { theme, weather }, after, done) : after());
+    const before = (): void => this.talk(spoken(mission.before, films?.before), meet, done, whereOf(mission), done);
+    if (films?.before) this.film(films.before, before, done, done);
+    else before();
   }
 
   /** The first sight of a great creature, between the talk and the battle. */
@@ -508,10 +527,10 @@ export class Screens {
       tell: (id: string) => {
         const mission = missionById(id)!;
         const far = page.scrollTop;
-        this.talk([...mission.before, ...mission.after], () => {
+        this.retell(mission, () => {
           this.notes(campaign, actions, feats);
           this.root.querySelector('.page')!.scrollTop = far;
-        }, () => this.notes(campaign, actions, feats), whereOf(mission));
+        });
       },
     });
   }

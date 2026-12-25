@@ -19,7 +19,7 @@ import { Awake } from './awake';
 import { share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, loadSaid, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
-import { Screens, whereOf, type Chance, type Moving } from './ui/screens';
+import { bringsDawn, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -392,7 +392,7 @@ export class App {
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
-    const where = { ...whereOf(mission), done: true, dawn: mission.goal.kind === 'survive' || ending };
+    const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
     this.screens.won(this.campaign!, mission, reward, rest, fallen, { go: () => {
       if (ending) this.ashore();
       const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());

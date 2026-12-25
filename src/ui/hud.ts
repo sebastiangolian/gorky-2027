@@ -301,7 +301,7 @@ export class Hud {
     const panel = this.panel.getBoundingClientRect();
     const beside = panel.left > w * 0.4;
     // The labels above the heads in the last row need some room.
-    return { left: beside ? 8 : 4, top: top.bottom + 24, right: beside ? panel.left - 8 : w - 4, bottom: beside ? h - 8 : panel.top - 4 };
+    return { left: beside ? 8 : 4, top: top.bottom + (beside ? 24 : 32), right: beside ? panel.left - 8 : w - 4, bottom: beside ? h - 8 : panel.top - 4 };
   }
 
   dispose(): void {

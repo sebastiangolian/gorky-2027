@@ -1,6 +1,6 @@
 import { isOpen, nextMission, type Campaign } from '../game/campaign';
 import { EBB_ASIDE, EBB_MISSIONS, missionById, type Mission } from '../game/missions';
-import { at, box, shape, trail, wave } from './island';
+import { at, box, shape, trail, upright, wave } from './island';
 
 /** The chart of the second chapter: the bay without its water, from the lighthouse out to the rig. */
 
@@ -8,7 +8,7 @@ const ribs = (x: number, y: number, size: number): string =>
   shape(`M${x} ${y}q${9 * size} ${5 * size} ${20 * size} 0l${-2.5 * size} ${4.5 * size}q${-7 * size} ${2.4 * size} ${-15 * size} 0z`, '#7a5138') +
   [3, 6.5, 10, 13.5, 17].map((dx) => `<path class="rib" d="M${x + dx * size} ${y + 1.6 * size}q${-1.4 * size} ${-3.4 * size} 0 ${-7 * size}"/>`).join('');
 const lamp = (x: number, y: number): string => shape(`M${x - 0.5} ${y}v-6h1v6z`, '#4a5359') + `<circle cx="${x}" cy="${y - 7.200}" r="1.500" class="lit"/>`;
-const coral = (x: number, y: number, color: string): string => `<path d="M${x} ${y}v-4M${x} ${y - 1.5}l-2.2-2.600M${x} ${y - 2}l2.200-2.200" fill="none" style="stroke:${color};stroke-width:4"/>`;
+const coral = (x: number, y: number, color: string): string => upright(x, y, `<path d="M${x} ${y}v-4M${x} ${y - 1.5}l-2.2-2.600M${x} ${y - 2}l2.200-2.200" fill="none" style="stroke:${color};stroke-width:4"/>`);
 const pool = (x: number, y: number, w: number, h: number): string => `<ellipse class="pool" cx="${x}" cy="${y}" rx="${w}" ry="${h}"/>`;
 const ripples = (x: number, y: number): string => `<path class="ripple" d="M${x} ${y}q3-1.500 6 0t6 0M${x + 3} ${y + 2.6}q3-1.500 6 0"/>`;
 
@@ -28,7 +28,7 @@ export const seabed = (campaign: Campaign): string => {
   const over = !nextMission(campaign);
   const open = EBB_MISSIONS.filter((mission) => isOpen(campaign, mission));
   const aside = EBB_ASIDE.filter((mission) => isOpen(campaign, mission));
-  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${PLACES[mission.id] ?? ''}</g>`;
+  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(...at(mission), PLACES[mission.id] ?? '')}</g>`;
   return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">
     <path class="sand" d="M-3 12q12 5 26 1t28 2 26-2 26 1V146q-14 5-30 3t-30 1-26-1-20 0z"/>
     <path class="wall" d="M-3 14V-4q8 5 16 0t16 0 16 0 16 0 16 0 16 0 13 0V13q-12 4-26 1t-26 2-28-2-26 0z"/><path class="foam" d="M-3 9q12 5 26 1t28 2 26-2 26 1"/>

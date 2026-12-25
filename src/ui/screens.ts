@@ -183,6 +183,14 @@ export class Screens {
       },
       play: (id: string) => actions.play(missionById(id)!),
     });
+    // How much narrower things have to be drawn to keep their shape on a chart that is wider than its paper.
+    const isle = page.querySelector<HTMLElement>('.isle')!;
+    const fit = (): void => {
+      const { clientWidth: w, clientHeight: h } = isle;
+      if (w > 0) isle.style.setProperty('--slim', Math.min(1.1, Math.max(0.35, h / 150 / (w / 100))).toFixed(3));
+    };
+    fit();
+    new ResizeObserver(fit).observe(isle);
     const about = page.querySelector<HTMLElement>('.about')!;
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;

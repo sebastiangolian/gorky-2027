@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Campaign } from '../src/game/campaign';
-import { go, open, settled, tapCell, unit, veteran, watch } from './helpers';
+import { go, open, settled, skip, tapCell, unit, veteran, watch } from './helpers';
 
 const { stars, crew } = veteran();
 /** The lamp burns. `done` more missions of the second chapter are over. */
@@ -60,8 +60,8 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Number Nine' })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Go on' }).tap();
-  await expect(page.locator('.say')).toContainText('The drill stopped');
-  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.locator('.tell')).toContainText('The drill stopped');
+  await skip(page);
   await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
   expect(errors).toEqual([]);
 });

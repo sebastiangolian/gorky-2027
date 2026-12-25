@@ -10,6 +10,8 @@ export interface Place {
   shade?: number;
   /** Uneven corners, for things that nobody made. */
   rough?: number;
+  /** Above 1: shines by itself, like a window with a lamp behind it. */
+  glow?: number;
 }
 
 /**
@@ -49,7 +51,7 @@ export class Shapes {
   }
 
   add(source: BufferGeometry, color: number, place: Place = {}, round = false): this {
-    const { at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 0.35, rough = 0 } = place;
+    const { at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 0.35, rough = 0, glow = 1 } = place;
     const geometry = source.index ? source.toNonIndexed() : source;
     for (const name of Object.keys(geometry.attributes)) if (name !== 'position') geometry.deleteAttribute(name);
     const position = geometry.getAttribute('position') as BufferAttribute;
@@ -65,7 +67,7 @@ export class Shapes {
     }
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
-    const tint = new Color(color);
+    const tint = new Color(color).multiplyScalar(glow);
     const colors = new Float32Array(position.count * 3);
     for (let face = 0; face < position.count; face += 3) {
       // Round things are one colour, as if painted with one stroke.
@@ -93,6 +95,14 @@ export class Shapes {
     const geometry = new BoxGeometry(w, h, d);
     const position = geometry.getAttribute('position');
     for (let i = 0; i < position.count; i++) if (position.getY(i) > 0) position.setXYZ(i, position.getX(i) * top, position.getY(i), position.getZ(i) * top);
+    return this.add(geometry, color, place);
+  }
+
+  /** A roof with its ridge along x. */
+  roof(color: number, w: number, h: number, d: number, place?: Place): this {
+    const geometry = new BoxGeometry(w, h, d);
+    const position = geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) if (position.getY(i) > 0) position.setZ(i, position.getZ(i) * 0.08);
     return this.add(geometry, color, place);
   }
 

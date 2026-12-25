@@ -3,29 +3,9 @@ import { Random } from '../core/random';
 import { at, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
 import { inked, LIGHT, shared, surface } from './materials';
+import { floor, rubble, surroundings, wall } from './scenery';
 import { Shapes } from './shapes';
-
-export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower';
-
-interface Palette {
-  floor: readonly number[];
-  wall: number;
-  trim: number;
-  rubble: number;
-  /** What lies around the board. */
-  around: 'sea' | 'land';
-  ground: number;
-  water: number;
-}
-
-export const PALETTES: Record<Theme, Palette> = {
-  pier: { floor: [0x8a6644, 0x956f4a, 0x7c5a3b], wall: 0x96582f, trim: 0xc9a25a, rubble: 0x5b4a3a, around: 'sea', ground: 0x3b4a4c, water: 0x0d3440 },
-  town: { floor: [0x7b8580, 0x858f88, 0x707a77], wall: 0xa0533f, trim: 0xa9b8b2, rubble: 0x6b6d6a, around: 'land', ground: 0x566064, water: 0x0f3a42 },
-  works: { floor: [0x93a3a0, 0x9dada8, 0x879694], wall: 0x85502f, trim: 0xb86a32, rubble: 0x9c8258, around: 'land', ground: 0x7e8b8e, water: 0x13444c },
-  chapel: { floor: [0x686a86, 0x737595, 0x5d5f79], wall: 0x858aa0, trim: 0xc4cbc9, rubble: 0x6a5240, around: 'sea', ground: 0x434b55, water: 0x0c2f3e },
-  mine: { floor: [0x4f5c74, 0x586780, 0x475369], wall: 0x5d6c86, trim: 0xcfe0e2, rubble: 0x6a5842, around: 'land', ground: 0x333a45, water: 0x0a2c3b },
-  tower: { floor: [0x8f8468, 0x9b9073, 0x81775e], wall: 0xb0412f, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },
-};
+import { PALETTES, type Theme } from './themes';
 
 const waterMaterial = (color: number, deep: number): ShaderMaterial =>
   new ShaderMaterial({
@@ -174,19 +154,19 @@ export class BoardView {
         const kind = terrain(battle, { x, y });
         const random = Random.for(x, y, theme.length * 77);
         if (kind === 'water') continue;
-        this.floor(ground, theme, x, y, random, kind === 'exit' ? 0xb99a5a : random.pick(palette.floor), kind === 'brine');
+        floor(ground, theme, x, y, random, kind === 'exit' ? 0xb99a5a : random.pick(palette.floor), kind === 'brine');
         if (kind === 'brine') {
           const pool = new Mesh(new PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), this.brineSkin);
           pool.position.set(x, 0.012, y);
           this.brine.push(pool);
           this.solid.add(pool);
         }
-        if (kind === 'wall') this.wall(tall, theme, x, y, random, battle);
-        if (kind === 'rubble') this.rubble(tall, theme, x, y, random);
+        if (kind === 'wall') wall(tall, theme, x, y, random, battle);
+        if (kind === 'rubble') rubble(tall, theme, x, y, random);
         if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);
       }
     }
-    this.surroundings(ground, tall, battle);
+    surroundings(ground, tall, battle, theme);
     const floorMesh = new Mesh(ground.build(), surface());
     floorMesh.receiveShadow = true;
     this.solid.add(inked(floorMesh));
@@ -194,102 +174,6 @@ export class BoardView {
       const mesh = new Mesh(tall.build(), surface());
       mesh.castShadow = mesh.receiveShadow = true;
       this.solid.add(inked(mesh));
-    }
-  }
-
-  private floor(s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean): void {
-    const top = sunk ? -0.05 : 0;
-    if (theme === 'pier') {
-      for (let i = 0; i < 4; i++) s.box(color, 0.98, 0.09, 0.225, { at: [x + random.range(-0.012, 0.012), top - 0.045 + random.range(-0.012, 0), y - 0.375 + i * 0.25], shade: 0.5 });
-      s.box(0x3a2d23, 0.12, 0.7, 0.12, { at: [x - 0.36, -0.42, y] });
-      return;
-    }
-    if (theme === 'town' || theme === 'chapel') {
-      const split = random.range(-0.15, 0.15);
-      s.box(color, 0.47 + split, 0.4, 0.96, { at: [x - 0.245 + split / 2, top - 0.2 + random.range(-0.02, 0), y], shade: 0.6 });
-      s.box(color, 0.47 - split, 0.4, 0.96, { at: [x + 0.245 + split / 2, top - 0.2 + random.range(-0.02, 0), y], shade: 0.6 });
-      return;
-    }
-    s.taper(color, 0.985, 0.4, 0.985, 0.97, { at: [x, top - 0.2 + random.range(-0.018, 0), y], shade: 0.6 });
-    if (theme !== 'tower' && !sunk && random.chance(0.3)) s.crystals(PALETTES[theme].trim, 3, 0.08, 0.1, [x + random.range(-0.35, 0.35), -0.02, y + random.range(-0.35, 0.35)]);
-  }
-
-  private wall(s: Shapes, theme: Theme, x: number, y: number, random: Random, battle: Battle): void {
-    const { wall, trim } = PALETTES[theme];
-    // Walls in the front rows are lower, so that nobody disappears behind them.
-    const front = y >= battle.h - 3 && y < battle.h;
-    const open = (dx: number, dy: number): boolean => terrain(battle, { x: x + dx, y: y + dy }) !== 'wall';
-    // The same goes for a wall with a cell behind it that somebody can stand on.
-    const hides = y > 0 && open(0, -1);
-    const h = front ? 0.3 : (hides ? 0.44 : 0.72) + random.range(0, hides ? 0.06 : 0.12);
-    if (theme === 'pier') {
-      // Stacked cargo.
-      s.box(wall, 0.84, 0.46, 0.84, { at: [x, 0.23, y], turn: [0, random.range(-0.06, 0.06), 0] });
-      for (const z of [-0.3, 0.3]) s.box(trim, 0.87, 0.07, 0.07, { at: [x, 0.36, y + z] }).box(trim, 0.87, 0.07, 0.07, { at: [x, 0.09, y + z] });
-      if (front) return;
-      if (random.chance(0.6)) s.box(0x4e6d72, 0.52, 0.32, 0.5, { at: [x + random.range(-0.1, 0.1), 0.62, y], turn: [0, random.range(-0.5, 0.5), 0] });
-      else s.tube(trim, 0.2, 0.24, 0.14, 8, { at: [x, 0.53, y] });
-      return;
-    }
-    if (theme === 'mine') {
-      const high = h + (hides && !front ? 0.1 : 0.25);
-      s.taper(wall, 1.02, high, 1.02, front ? 0.85 : 0.72, { at: [x, high / 2, y], rough: 0.09, shade: 0.55 });
-      if (random.chance(0.55)) s.crystals(trim, 5, 0.22, 0.4, [x + random.range(-0.15, 0.15), h + 0.1, y]);
-      return;
-    }
-    s.box(wall, 1, h, 1, { at: [x, h / 2, y], shade: 0.55 });
-    if (theme === 'works') {
-      s.box(trim, 1.02, 0.07, 1.02, { at: [x, h * 0.35, y] }).tube(trim, 0.1, 0.1, 1.0, 7, { at: [x, h + 0.09, y + 0.2], turn: [0, 0, Math.PI / 2] });
-      if (random.chance(0.4)) s.tube(0x3f474a, 0.16, 0.16, 0.12, 8, { at: [x, h + 0.06, y - 0.2] });
-      return;
-    }
-    s.box(trim, 1.06, 0.09, 1.06, { at: [x, h + 0.03, y] });
-    if (open(0, 1) && !front) for (let i = 0; i < 3; i++) s.box(theme === 'town' ? 0x8f6254 : 0x868c96, 0.26, 0.11, 0.04, { at: [x - 0.3 + i * 0.3 + random.range(-0.03, 0.03), 0.18 + (i % 2) * 0.22, y + 0.5], shade: 0.1 });
-    if (theme === 'tower' && open(0, 1) && !front) s.box(trim, 1.01, 0.22, 0.04, { at: [x, h * 0.55, y + 0.5] });
-    if (theme === 'chapel' && random.chance(0.3)) s.crystals(0xdfe8e6, 5, 0.25, 0.35, [x, h, y]);
-  }
-
-  private rubble(s: Shapes, theme: Theme, x: number, y: number, random: Random): void {
-    const { rubble, trim } = PALETTES[theme];
-    if (theme === 'works') {
-      // Sacks of salt that nobody came for. Heaps looked too much like spikes.
-      for (const [dx, high, dy, turn] of [[-0.21, 0.13, -0.16, 0.15], [0.22, 0.13, -0.1, -0.2], [-0.02, 0.13, 0.22, 1.5], [0.02, 0.36, -0.02, 0.6]] as const) {
-        s.box(rubble, 0.4, 0.24, 0.52, { at: [x + dx, high, y + dy], turn: [0, turn, 0], rough: 0.03 }).box(0x5d4630, 0.42, 0.03, 0.06, { at: [x + dx, high + 0.12, y + dy], turn: [0, turn, 0] });
-      }
-      return;
-    }
-    if (theme === 'pier') {
-      s.ring(0xa58a5c, 0.24, 0.07, { at: [x, 0.07, y], turn: [Math.PI / 2, 0, 0] }).ring(0x94794c, 0.22, 0.07, { at: [x, 0.17, y], turn: [Math.PI / 2, 0, 0] }).box(rubble, 0.2, 0.4, 0.2, { at: [x, 0.2, y] });
-      return;
-    }
-    if (theme === 'chapel') {
-      s.box(rubble, 0.92, 0.07, 0.26, { at: [x, 0.24, y + 0.06] }).box(rubble, 0.92, 0.34, 0.06, { at: [x, 0.36, y - 0.14] }).box(rubble, 0.07, 0.26, 0.3, { at: [x - 0.38, 0.13, y] }).box(rubble, 0.07, 0.26, 0.3, { at: [x + 0.38, 0.13, y] });
-      return;
-    }
-    for (let i = 0; i < 5; i++) s.box(i === 4 ? trim : rubble, random.range(0.18, 0.4), random.range(0.14, 0.3), random.range(0.18, 0.36), { at: [x + random.range(-0.26, 0.26), 0.1 + (i > 2 ? 0.14 : 0), y + random.range(-0.26, 0.26)], turn: [random.range(-0.3, 0.3), random.range(0, 3), random.range(-0.3, 0.3)], rough: 0.02 });
-  }
-
-  /** Beyond the edge: posts and rocks in the sea, or dark ground with whatever the place is known for. */
-  private surroundings(ground: Shapes, tall: Shapes, battle: Battle): void {
-    const palette = PALETTES[this.theme];
-    const random = Random.for(battle.w, battle.h, 5);
-    const outside = (x: number, y: number): boolean => x < 0 || y < 0 || x >= battle.w || y >= battle.h;
-    for (let y = -5; y < battle.h + 4; y++) {
-      for (let x = -5; x < battle.w + 5; x++) {
-        if (!outside(x, y)) continue;
-        const gap = Math.max(-x, x - battle.w + 1, -y, y - battle.h + 1);
-        if (palette.around === 'land') {
-          ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5 });
-          if (random.chance(0.16)) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);
-          // Nothing tall in front of the board, or it would cover the first row.
-          else if (gap > 1 && y < battle.h && random.chance(0.22)) this.wall(tall, this.theme, x, y, random, battle);
-        } else if (gap > 1 && random.chance(0.13)) {
-          tall.ball(0x39464a, 0.42, 1, { at: [x, -0.4, y], size: [1.1, 0.7, 1], rough: 0.08 });
-          if (random.chance(0.5)) tall.crystals(0xb9cfd0, 4, 0.2, 0.4, [x, -0.2, y]);
-        } else if (gap === 1 && y > -2 && y < battle.h && (x === -1 || x === battle.w) && y % 3 === 1) {
-          tall.tube(0x4a3a2c, 0.09, 0.1, 0.95, 7, { at: [x + (x < 0 ? 0.35 : -0.35), -0.1, y] }).tube(0xdfe8e6, 0.1, 0.1, 0.06, 7, { at: [x + (x < 0 ? 0.35 : -0.35), 0.38, y] });
-        }
-      }
     }
   }
 

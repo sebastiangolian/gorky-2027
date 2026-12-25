@@ -1,4 +1,4 @@
-import type { Theme } from '../render/board';
+import type { Theme } from '../render/themes';
 import { walk } from '../core/grid';
 import { Random } from '../core/random';
 import { blockAt, cellOf, distances, terrain } from './board';

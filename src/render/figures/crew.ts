@@ -232,5 +232,5 @@ export const crewFigure = (kind: CrewKind, expression: Expression = 'still'): Fi
       left.arm.rotation.z = -0.12 - back * 0.8;
       right.arm.rotation.z = 0.1 + back * 0.8;
     }
-  }, 1.48 * look.tall + (kind === 'rook' ? 0.06 : 0));
+  }, 1.6 * look.tall + (kind === 'rook' ? 0.06 : 0));
 };

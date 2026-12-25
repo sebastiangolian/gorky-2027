@@ -30,6 +30,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .top {
   position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px;
   padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+  background: linear-gradient(rgb(5 14 19 / 82%) 45%, transparent);
 }
 .round { width: 48px; height: 48px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); display: grid; place-items: center; position: relative; flex: none; }
 .round em { position: absolute; right: -2px; bottom: -2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--amber); color: #2a1a04; font: 700 12px/20px system-ui; }

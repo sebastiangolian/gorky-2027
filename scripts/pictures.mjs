@@ -48,21 +48,24 @@ await Promise.all([
   }),
 ]);
 
-// The picture shown with a link to the game.
+// The picture shown with a link to the game: the cover, with something in the water behind the crew.
 {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-  await page.addInitScript((saved) => localStorage.setItem('saltlight', JSON.stringify(saved)), { settings: {}, campaign });
   await page.goto(address);
   await page.waitForFunction(() => window.app);
-  await start(page, 'lamp', 0);
-  await page.waitForFunction(() => !window.app.play.busy);
-  await page.addStyleTag({ content: '.hud{visibility:hidden}.name{position:fixed;left:56px;bottom:48px;z-index:9;font:600 104px/0.95 var(--serif);color:#fff3da;text-shadow:0 0 40px rgb(255 176 70/60%),0 3px 14px #000}.name small{display:block;margin-top:14px;font-size:31px;line-height:1.3;color:#dfe9e6}' });
-  await page.evaluate(() => {
-    const { innerWidth: w, innerHeight: h } = window;
-    window.app.stage.fit(w, h, window.app.play.battle, { left: w * 0.42, top: 70, right: w + 40, bottom: h - 6 });
-    document.body.insertAdjacentHTML('beforeend', '<div class="name">Saltlight<small>In the dark they are hard as stone.<br>Bring light.</small></div>');
+  await page.evaluate(async () => {
+    const { place } = await import('/src/ui/places.ts');
+    document.body.innerHTML = `<style>.scene::after{display:none}.scene .cloud{animation:none}</style><div class="scene" style="position:fixed;inset:0">${place('cover', true, { crew: ['rook', 'mara', 'edda', 'juno', 'hessel'] })}</div>
+      <div style="position:fixed;left:58px;bottom:36px;color:#fff3da;text-shadow:0 2px 14px #000,0 0 40px #000,0 0 6px #000">
+      <b style="font:600 108px/1 var(--serif);letter-spacing:-.02em">Saltlight</b><br><span style="font:31px/1.3 var(--serif)">In the dark they are hard as stone.<br>Bring light.</span></div>`;
+    const svg = document.querySelector('.scene svg');
+    svg.setAttribute('viewBox', '-27 42 160 84');
+    const beast = svg.querySelector('.lurking');
+    beast.style.animation = 'none';
+    for (const [name, value] of Object.entries({ x: 0, y: 59, width: 42, height: 42 })) beast.setAttribute(name, value);
   });
-  await page.waitForTimeout(900);
-  await page.screenshot({ path: 'public/share.jpg', type: 'jpeg', quality: 84 });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'public/share.jpg', quality: 86, type: 'jpeg' });
 }
+
 await browser.close();

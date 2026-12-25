@@ -1,6 +1,7 @@
 import { Random } from '../core/random';
 import type { Weather } from '../render/weather';
 import type { Theme } from '../render/themes';
+import { foePicture } from '../render/figures/foes';
 import type { Spot } from '../game/missions';
 import { salted } from './drawn';
 import { cloud, COBBLES, eyes, grit, island, NIGHT, person, rig, sheet, sky, stars, viewOf, waves } from './film';
@@ -52,6 +53,9 @@ export interface Look {
   dry?: boolean;
 }
 
+/** What lives out there comes up now and then to have a look. The next wave hides the rest of it. */
+const lurking = (x: number, y: number): string => `<image class="lurking" href="data:image/svg+xml,${encodeURIComponent(foePicture('undertow'))}" x="${x}" y="${y - 17}" width="28" height="28"/>`;
+
 /** The cover of the game: the skerry with its light, dark or burning, and the crew in front of it. The menu lies over the left side of a lying phone. */
 const cover = (wide: boolean, { dawn = false, crew = ['mara', 'rook'], dry = false }: Look): string => {
   const [middle, feet, step, size] = wide ? [92, 108, crew.length > 3 ? 12.5 : 17, crew.length > 3 ? 1.35 : 1.7] : [50, crew.length > 3 ? 96 : 100, crew.length > 3 ? 13.6 : 19, crew.length > 3 ? 1.3 : 1.75];
@@ -60,7 +64,7 @@ const cover = (wide: boolean, { dawn = false, crew = ['mara', 'rook'], dry = fal
   const far = (wide ? 77 : 70);
   return (dawn ? sky('#1f3d66', '#e8a673') : sky(...NIGHT)) + stars + cloud(24, 40, 1.1, dawn ? '#5c6688' : '#20384c') + cloud(74, 52, 0.9, dawn ? '#a87f7c' : '#1c3346', 80) + cloud(120, 58, 1.2, dawn ? '#8a7580' : '#1c3346', 70)
     + waves(far - 4, 1.2, sea[0]!, 15) + `<g transform="translate(${wide ? 34 : 6} ${far - 92 * (wide ? 0.62 : 0.8)}) scale(${wide ? 0.62 : 0.8})">${island(92, light, light)}</g>`
-    + (dry ? shape(`M-60 ${far - 1}q50-3 110-1t110 1v100H-60z`, '#b39b6c') + grit(far + 3) + `<ellipse cx="30" cy="${far + 9}" rx="9" ry="1.600" fill="#1d7384"/><ellipse cx="72" cy="${far + 14}" rx="7" ry="1.400" fill="#1d7384"/>` : waves(far, 1.6, sea[1]!, 10, 2) + waves(far + 9, 2.2, sea[2]!, 7))
+    + (dry ? shape(`M-60 ${far - 1}q50-3 110-1t110 1v100H-60z`, '#b39b6c') + grit(far + 3) + `<ellipse cx="30" cy="${far + 9}" rx="9" ry="1.600" fill="#1d7384"/><ellipse cx="72" cy="${far + 14}" rx="7" ry="1.400" fill="#1d7384"/>` : waves(far, 1.6, sea[1]!, 10, 2) + (dawn ? '' : lurking(wide ? 6 : 58, far + 9)) + waves(far + 9, 2.2, sea[2]!, 7))
     + (dawn ? '' : eyes(22, far + 6, 0.9, 1.4) + eyes(70, far + 12, 1.2, 2.6) + eyes(38, far + 15, 1.4, 4))
     + big(`M-60 ${feet - 9}H160V170H-60z`, dawn ? '#a5794c' : '#7a5634') + `<path class="thin" d="${Array.from({ length: 23 }, (_, i) => { const x = -60 + i * 10; return `M${x} ${feet - 9}L${(x - middle) * 2.2 + middle} 170`; }).join('')}"/>` + strokes([-60, feet - 7, 220, 60], 150, [0.4, 5], 'stroke:#3a2412;stroke-opacity:.45;stroke-width:.4', 4)
     + `<path d="M-60 ${feet - 9}H160V${feet - 7.4}H-60z" fill="#4a3220"/>` + [-34, 6, 94, 134].map((x) => box(x - 1.6, feet - 17, 3.2, 10, '#4a3626') + shape(`M${x - 2.4} ${feet - 17}q2.400-2.400 4.800 0z`, '#dfe8e6')).join('')

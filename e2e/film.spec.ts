@@ -123,7 +123,7 @@ test('a battle opens in a circle around whoever is chosen, and taps go through i
 test('the cover has the crew on it, lets the board rest, and is drawn anew for a phone that is turned', async ({ page }) => {
   const errors = watch(page);
   await open(page, veteran());
-  const crew = page.locator('.scene image');
+  const crew = page.locator('.scene .nod image');
   await expect(page.locator('.scene')).toHaveAttribute('data-place', /^cover/);
   await expect(crew.first()).toBeVisible();
   const people = async () => crew.evaluateAll((all) => all.map((one) => Number(one.getAttribute('x'))));

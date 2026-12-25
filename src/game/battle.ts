@@ -3,7 +3,7 @@ import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, type Hit } from './board';
 import { plan } from './foes';
-import { FOES, type CrewKind, type FoeKind } from './kinds';
+import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
 import type { Aim, Battle, Command, Event, Prop, Unit } from './state';
 
@@ -293,7 +293,7 @@ class Turn {
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
-    if (crew.length === 0) b.result = 'lost';
+    if (crew.length === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
     else if (won) b.result = 'won';
     if (b.result !== 'playing') this.say({ t: 'end', result: b.result });
   }

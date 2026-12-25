@@ -17,6 +17,8 @@ export const ICONS = {
   foghorn: svg('<path d="M3 10v4h4l7 5V5L7 10z"/><path d="M17 9c1 2 1 4 0 6M20 7c2 3 2 7 0 10"/>'),
   weight: svg('<circle cx="12" cy="5" r="2"/><path d="M9 7.500h6l3.500 12.500h-13z"/><path d="M10.500 13h3l-2 4"/>'),
   rope: svg('<path d="M3 19c5 0 4-7 8-7s3 5 6 3 1-8-3-8"/><circle cx="17" cy="5" r="2.500"/>'),
+  sling: svg('<path d="M12 21v-8M12 13C7 11 6 8 6 4M12 13c5-2 6-5 6-9"/><path d="M6 5c4 3 8 3 12 0" stroke-dasharray="2 2"/><circle cx="12" cy="7" r="1.500"/>'),
+  shout: svg('<path d="M4 13a5 5 0 0 0 9 3l-3-3 3-3a5 5 0 0 0-9 3z"/><path d="M16 10l4-3M17 13h4M16 16l4 3"/>'),
   keg: svg('<path d="M7 4h10c2 5 2 11 0 16H7c-2-5-2-11 0-16zM5.800 9h12.400M5.800 15h12.400"/><path d="M12 4V2l3-.5"/>'),
   undo: svg('<path d="M8 5 3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3"/>'),
   rewind: svg('<path d="M4 4v6h6"/><path d="M4.500 10a8.500 8.500 0 1 1-1 5"/><path d="M12 8v5l3 2"/>'),

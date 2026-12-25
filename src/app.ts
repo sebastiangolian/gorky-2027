@@ -324,7 +324,7 @@ export class App {
         this.audio.play(after.result);
         this.audio.place(reward ? 'dawn' : 'shore');
         if (reward) this.won(mission, reward, first);
-        else this.screens.lost(floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
+        else this.screens.lost(after.fallen.includes('tam') ? 'Tam has to be carried home.' : floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
       },
     });
   }

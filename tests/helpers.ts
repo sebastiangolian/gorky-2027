@@ -4,11 +4,11 @@ import { run } from '../src/game/battle';
 import { unitAt } from '../src/game/board';
 import type { FoeKind, Kind } from '../src/game/kinds';
 import { createBattle, FOE_LETTERS, recruit, type Fighter, type MissionMap } from '../src/game/setup';
-import { CREW, CREW_KINDS } from '../src/game/kinds';
+import { CREW, PEOPLE } from '../src/game/kinds';
 import type { Aim, Battle, Command, Event, Unit } from '../src/game/state';
 
 /** Everyone with every attack. */
-export const veterans = (): Fighter[] => CREW_KINDS.map((kind) => ({ ...recruit(kind), attacks: [...CREW[kind].attacks] }));
+export const veterans = (): Fighter[] => PEOPLE.map((kind) => ({ ...recruit(kind), attacks: [...CREW[kind].attacks] }));
 
 /** A battle where creatures have not declared anything, so a test decides what they do. */
 export const scene = (map: string[], rest: Partial<MissionMap> = {}): Battle => {

@@ -5,7 +5,7 @@ import { BackSide, Color, DataTexture, LinearFilter, Mesh, MeshLambertMaterial, 
  * looks up. Any number of lamps costs the same, and what looks lit is lit by the rules.
  */
 /** One for each person. */
-const LANTERNS = 5;
+const LANTERNS = 6;
 const blank = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, RGBAFormat);
 blank.magFilter = LinearFilter;
 

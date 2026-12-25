@@ -32,12 +32,14 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'rook-arc', who: 'rook', name: 'Second battery', text: 'Arc welder: 5 uses', cost: 3, mod: ['arc', { charges: 5 }] },
   { id: 'rook-rivet', who: 'rook', name: 'Hot rivets', text: 'Rivet gun: 3 damage', cost: 5, mod: ['rivet', { damage: 3 }] },
   { id: 'rook-worklamp2', who: 'rook', name: 'Heavy stand', text: 'Work lamp: 4 uses', cost: 4, needs: 'rook-worklamp', mod: ['worklamp', { charges: 4 }] },
+  { id: 'rook-boots', who: 'rook', name: 'Lighter tanks', text: 'Moves 4 cells', cost: 4, move: 1 },
   life('rook'),
   { id: 'juno-patch', who: 'juno', name: 'First aid', text: 'New skill, Patch up: gives back 3 health', cost: 2, learns: 'patch' },
   { id: 'juno-patch2', who: 'juno', name: 'Field kit', text: 'Patch up: gives back 5 health', cost: 5, needs: 'juno-patch', mod: ['patch', { heal: 5, text: 'Gives back 5 health to a friend next to you, or to yourself.' }] },
   { id: 'juno-flare', who: 'juno', name: 'Flare belt', text: 'Flare: 5 uses', cost: 3, mod: ['flare', { charges: 5 }] },
   { id: 'juno-knife', who: 'juno', name: 'Whetstone', text: 'Dive knife: 3 damage', cost: 4, mod: ['knife', { damage: 3 }] },
   { id: 'juno-fins', who: 'juno', name: 'Light boots', text: 'Moves 5 cells', cost: 3, move: 1 },
+  life('juno'),
   { id: 'hessel-foghorn', who: 'hessel', name: 'Foghorn', text: 'New skill: pushes everything around him 2 cells', cost: 3, learns: 'foghorn' },
   { id: 'hessel-oil', who: 'hessel', name: 'Good oil', text: 'Lamp oil: 2 damage', cost: 4, mod: ['oil', { damage: 2 }] },
   { id: 'hessel-oil2', who: 'hessel', name: 'Third barrel', text: 'Lamp oil: 4 uses', cost: 5, needs: 'hessel-oil', mod: ['oil', { charges: 4 }] },
@@ -45,6 +47,7 @@ export const UPGRADES: readonly Upgrade[] = [
   life('hessel'),
   { id: 'edda-keg', who: 'edda', name: 'Powder keg', text: 'New skill: rolls a barrel next to her', cost: 3, learns: 'keg' },
   { id: 'edda-weight', who: 'edda', name: 'Seven pounder', text: 'Shop weight: 3 damage', cost: 5, mod: ['weight', { damage: 3 }] },
+  { id: 'edda-arm', who: 'edda', name: 'Good arm', text: 'Shop weight flies 4 cells', cost: 4, mod: ['weight', { range: 4 }] },
   { id: 'edda-rope', who: 'edda', name: 'Spare coil', text: 'Life line: 5 uses', cost: 3, mod: ['rope', { charges: 5 }] },
   { id: 'edda-keg2', who: 'edda', name: 'Back room', text: 'Powder keg: 3 uses', cost: 4, needs: 'edda-keg', mod: ['keg', { charges: 3 }] },
   life('edda'),
@@ -128,6 +131,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
   for (const kind of mission.crew) {
+    if (CREW[kind].guest) continue;
     const unit = battle.units.find((one) => one.kind === kind);
     const most = maxHp(after, kind);
     // Everyone rests a little. Whoever fell comes back with half their health.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buy, crewFor, fighter, finish, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
-import { ALL_MISSIONS, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
+import { CREW } from '../src/game/kinds';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { distances, terrain } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, moveOldWatch, save, saveBattle } from '../src/store';
@@ -62,14 +63,14 @@ describe('the campaign', () => {
 
   it('opens side missions on the way, and never waits for them', () => {
     const campaign = newCampaign('steady');
-    expect(SIDE_MISSIONS.some((mission) => isOpen(campaign, mission))).toBe(false);
-    for (const mission of SIDE_MISSIONS) {
-      const at = MISSIONS.findIndex(({ id }) => id === mission.opens);
+    expect([...SIDE_MISSIONS, ...EBB_ASIDE].some((mission) => isOpen(campaign, mission))).toBe(false);
+    for (const mission of [...SIDE_MISSIONS, ...EBB_ASIDE]) {
+      const at = STORY.findIndex(({ id }) => id === mission.opens);
       expect(at, mission.id).toBeGreaterThanOrEqual(0);
       expect(isOpen({ ...campaign, stars: { [mission.opens!]: 1 } }, mission)).toBe(true);
       // Everybody who goes there has joined by then.
-      const joined = MISSIONS.slice(0, at + 1).flatMap(({ crew }) => crew);
-      for (const kind of mission.crew) expect(joined, mission.id).toContain(kind);
+      const joined = STORY.slice(0, at + 1).flatMap(({ crew }) => crew);
+      for (const kind of mission.crew.filter((one) => !CREW[one].guest)) expect(joined, mission.id).toContain(kind);
     }
   });
 

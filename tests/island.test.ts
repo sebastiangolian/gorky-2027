@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { newCampaign } from '../src/game/campaign';
-import { EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY } from '../src/game/missions';
+import { EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY } from '../src/game/missions';
 import { island } from '../src/ui/island';
 import { seabed } from '../src/ui/seabed';
 
@@ -18,6 +18,6 @@ test('every mission has its place on the chart, and places stay pale until the w
 test('the chart of the sea bed has its places too', () => {
   const lit = { ...newCampaign('steady'), stars: Object.fromEntries(MISSIONS.map(({ id }) => [id, 1])) };
   expect(seabed(lit)).not.toMatch(/<g class="place[^>]*><\/g>/);
-  expect(seabed(lit).match(/class="place far"/g)).toHaveLength(EBB_MISSIONS.length - 1);
+  expect(seabed(lit).match(/class="place far"/g)).toHaveLength(EBB_MISSIONS.length + EBB_ASIDE.length - 1);
   expect(seabed({ ...lit, stars: Object.fromEntries(STORY.map(({ id }) => [id, 1])) })).not.toContain('class="place far"');
 });

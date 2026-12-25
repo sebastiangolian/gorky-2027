@@ -73,6 +73,9 @@ const attacks = {
   weight: { name: 'Shop weight', text: 'Flies over everything and cracks the crust: full damage in the dark.', shape: 'lob', range: 3, damage: 2, blunt: true },
   rope: { name: 'Life line', text: 'Drags the first one in a line next to her, friend or creature. Only what is on the way can hurt.', shape: 'line', range: 5, damage: 0, pull: true, charges: 3 },
   keg: { name: 'Powder keg', text: 'Rolls a barrel onto an empty cell next to her. Anything that hits it sets it off.', shape: 'touch', range: 1, damage: 0, keg: true, charges: 1 },
+  // Tam
+  sling: { name: 'Sling', text: 'A stone at the first target in a line.', shape: 'line', range: 4, damage: 1 },
+  shout: { name: 'Shout', text: 'Pushes everything around him 1 cell away.', shape: 'around', range: 1, damage: 0, push: 1, charges: 2 },
 
   // Creatures
   pinch: { name: 'Pinch', text: 'Hits the next cell.', shape: 'touch', range: 1, damage: 2 },

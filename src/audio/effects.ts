@@ -116,6 +116,8 @@ export const EFFECTS: Record<string, Effect> = {
   'use-foghorn': all(tone({ from: 98, long: 0.9, loud: 0.3, kind: 'sawtooth', attack: 0.06 }), tone({ from: 147, long: 0.9, loud: 0.14, kind: 'sawtooth', attack: 0.06 })),
   'use-weight': all(swing, tone({ from: 1500, to: 1350, long: 0.12, loud: 0.12, kind: 'triangle', after: 0.42 }), tone({ from: 120, to: 60, long: 0.16, loud: 0.34, after: 0.42 })),
   'use-rope': all(hiss({ from: 700, to: 2400, long: 0.28, loud: 0.12, attack: 0.08 }), hiss({ from: 420, long: 0.3, loud: 0.1, sharp: 4, after: 0.3 })),
+  'use-sling': all(hiss({ from: 900, to: 2600, long: 0.16, loud: 0.14, attack: 0.05 }), tone({ from: 900, to: 500, long: 0.05, loud: 0.16, after: 0.4, kind: 'triangle' })),
+  'use-shout': all(tone({ from: 420, to: 620, long: 0.16, loud: 0.16, kind: 'triangle', attack: 0.03 }), tone({ from: 640, to: 480, long: 0.32, loud: 0.18, kind: 'triangle', after: 0.16, attack: 0.03 })),
   'use-keg': all(...[0, 0.11, 0.2, 0.28].map((after) => tone({ from: 150, to: 90, long: 0.09, loud: 0.22, kind: 'triangle', after }))),
   'use-blot': all(hiss({ from: 900, to: 160, long: 0.35, loud: 0.22, sharp: 0.6 }), tone({ from: 90, to: 50, long: 0.3, loud: 0.2 })),
   'use-spit': all(hiss({ from: 700, to: 1700, long: 0.16, loud: 0.22, after: 0.12 }), tone({ from: 320, to: 130, long: 0.14, loud: 0.14, after: 0.12 })),

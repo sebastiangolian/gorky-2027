@@ -1,7 +1,7 @@
 import type { Theme } from '../render/themes';
 import type { Weather } from '../render/weather';
 import type { CrewKind } from './kinds';
-import { EBB_MISSIONS } from './ebb';
+import { EBB_ASIDE, EBB_MISSIONS } from './ebb';
 import type { MissionMap } from './setup';
 
 export type Speaker = CrewKind | null;
@@ -415,12 +415,12 @@ export const SIDE_MISSIONS: readonly Mission[] = [
   },
 ];
 
-export { EBB_MISSIONS };
+export { EBB_ASIDE, EBB_MISSIONS };
 
 /** The whole story, one mission after another. */
 export const STORY: readonly Mission[] = [...MISSIONS, ...EBB_MISSIONS];
 
 /** Everything on the charts. New ones go to the end: the place in the list decides which creatures come up where. */
-export const ALL_MISSIONS: readonly Mission[] = [...MISSIONS, ...SIDE_MISSIONS, ...EBB_MISSIONS];
+export const ALL_MISSIONS: readonly Mission[] = [...MISSIONS, ...SIDE_MISSIONS, ...EBB_MISSIONS, ...EBB_ASIDE];
 
 export const missionById = (id: string): Mission | undefined => ALL_MISSIONS.find((mission) => mission.id === id);

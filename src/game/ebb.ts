@@ -164,3 +164,89 @@ export const EBB_MISSIONS: readonly Mission[] = [
     tips: { 1: 'It runs straight and does not look. Leave a barrel between you and the drill, or stand so that it runs past.' },
   },
 ];
+
+/** Off the way, on the ground where the sea was. Nobody has to go there. */
+export const EBB_ASIDE: readonly Mission[] = [
+  {
+    id: 'boy', name: 'The Boy Who Counted', theme: 'ebb', goalText: 'Bring Tam back', crew: ['rook', 'juno', 'edda', 'tam'], spot: [90, 80], opens: 'wrecks',
+    goal: { kind: 'exit' }, waves: { 2: ['shuck'], 3: ['shuck'], 5: ['burr', 'shuck'] },
+    map: [
+      '#..B..#',
+      '...%...',
+      '*.....*',
+      '~~...~~',
+      '..%.%..',
+      '*.....*',
+      '.s.L.m.',
+      '~..$..~',
+      '..%.%..',
+      '..RJD..',
+      '#EEEEE#',
+    ],
+    before: [
+      ['juno', 'There is somebody on that rock. Somebody small.'],
+      ['tam', 'Four hundred and six. Four hundred and seven. Hello! I am not lost, I am counting how far it is!'],
+      ['edda', "That is the harbour master's boy. He should have been in bed since yesterday."],
+      ['rook', 'Stay where you are, lad! No. Do not stay where you are. Come here, and come quickly.'],
+    ],
+    after: [
+      ['tam', 'Six hundred and twelve steps from the wall to the rock. Nobody has ever known that before.'],
+      ['edda', 'And how many back?'],
+      ['tam', 'I lost count. There were things.'],
+    ],
+    tips: { 1: 'Tam cannot fight much, but he is quick. If he falls, it is over. Come and meet him halfway.' },
+  },
+  {
+    id: 'constance', name: 'The Constance', theme: 'ebb', goalText: 'Open all four crates', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [8, 62], opens: 'channel', par: 8,
+    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['murk'], 5: ['shuck', 'brood'] },
+    map: [
+      '#$...$#',
+      '..%.%..',
+      '*.m...*',
+      '~~...~~',
+      '$..l..$',
+      '.%...%.',
+      '*..a..*',
+      '..s.s..',
+      '...L...',
+      '#MRHD.#',
+    ],
+    before: [
+      ['mara', 'I have to go back to her. The Constance. It will not take long.'],
+      ['hessel', 'I remember her. Green, with a white rail. She used to sound her horn when she came past, just for me.'],
+      ['edda', 'Four crates in the hold, says the ledger. Paid for, never delivered. I should like to see those.'],
+    ],
+    after: [
+      ['mara', 'The captain wrote it down. "Light on Varn Skerry not seen. Holding course on trust." That was the last line.'],
+      ['hessel', 'That was the night they told me to save oil.'],
+      ['mara', 'I know, Keeper. I am taking her bell to the harbour. You can ring it when you light the lamp.'],
+    ],
+    tips: { 1: 'You win when every crate is open. Fire, flares and the mirror work where a Murk drinks the lamps.' },
+  },
+  {
+    id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Hold the door for 6 turns', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [90, 52], opens: 'legs',
+    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood'], 3: ['burr', 'burr'], 4: ['drudge', 'brood'], 5: ['hullback', 'shuck'] },
+    map: [
+      '#*...*#',
+      '.%.r.%.',
+      '~.....~',
+      '~..l..~',
+      '*.%.%.*',
+      '.......',
+      'o..L..o',
+      '$.....$',
+      '.MJHD..',
+      '#.....#',
+    ],
+    before: [
+      ['edda', 'Eleven men at a long table, with their cups in their hands. The night shift. The company never sent them home.'],
+      ['juno', 'They are warm. Under the salt, I mean. Give them a while with the stove on, and they will wake up.'],
+      ['mara', 'Then they get a while. Shut that door, and stand in front of it.'],
+    ],
+    after: [
+      ['juno', 'The one at the end asked me what day it was.'],
+      ['edda', 'I told him it was pay day. Somebody had to.'],
+    ],
+    tips: { 1: 'A Brood that goes over the edge leaves nothing behind. Push it into the water.' },
+  },
+];

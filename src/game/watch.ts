@@ -13,12 +13,12 @@ const COST: readonly (readonly [FoeKind, number, number])[] = [
 ];
 
 /** After this turn the sea starts to take the board, a row every few turns, so that no watch goes on for ever. */
-export const TIDE = { from: 12, every: 3 };
+export const TIDE = { from: 11, every: 3 };
 
 /** Who comes up at the end of a turn. A quiet turn now and then lets people breathe. */
 export const waveFor = (turn: number, random: Random): FoeKind[] => {
   if (turn === 5 || turn === 10) return [];
-  let budget = 2 + turn * 0.8;
+  let budget = 3 + turn * 0.9;
   const wave: FoeKind[] = [];
   while (wave.length < 5) {
     // One creature that mends is enough, and late at night there is no room left for the smallest ones.
@@ -55,13 +55,16 @@ const draw = (random: Random, crew: readonly CrewKind[]): string[] => {
     for (let y = from; y < Math.min(H - 2, from + long); y++) cells[y]![x] = '~';
   }
   put('#', random.int(1, 3), 2, 5);
-  put('%', random.int(2, 4), 1, 6);
+  // Nothing right behind the backs of the crew, where it could not be seen.
+  put('%', random.int(2, 4), 1, 5);
   put('^', random.int(1, 3), 1, 5);
   put('L', 1, 3, 5);
   put('l', random.int(1, 2), 1, 5);
-  put('o', random.int(1, 3), 1, 6);
+  put('o', random.int(1, 3), 1, 5);
   put('$', 1, 1, 5);
   put('*', 6, 0, 5);
+  // Two are there already: a watch is short, and nobody should have to wait for it to begin.
+  put('s', 2, 0, 2);
   crew.forEach((kind, i) => (cells[H - 2]![Math.floor((W - crew.length) / 2) + i] = START[kind]));
   return cells.map((row) => row.join(''));
 };

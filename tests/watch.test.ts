@@ -32,6 +32,14 @@ describe('the night watch', () => {
     expect(size(12)).toBeGreaterThan(1.5);
   });
 
+  it('begins at once, with nothing hidden behind the crew', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const b = createBattle(createWatch(seed, CREW_KINDS), CREW_KINDS.map(recruit), seed);
+      expect(b.units.filter(({ side }) => side === 'foe'), `${seed}`).toHaveLength(2);
+      for (const one of b.units.filter(({ side }) => side === 'crew')) expect(b.props.some(({ x, y }) => x === one.x && y === one.y - 1), `${seed}`).toBe(false);
+    }
+  });
+
   it('ends, and careful people last longer', () => {
     const last = (care: number) => [1, 2, 3].map((seed) => playBattle(createBattle(createWatch(seed, CREW_KINDS), CREW_KINDS.map(recruit), seed), { care, random: new Random(seed) }, 30).turns);
     const mean = (turns: number[]) => turns.reduce((sum, one) => sum + one, 0) / turns.length;

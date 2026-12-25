@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
-import { createWatch, waveFor } from '../src/game/watch';
+import { floodIn, floodRow, run } from '../src/game/battle';
+import { createWatch, TIDE, waveFor } from '../src/game/watch';
 import { blockAt, distances, terrain } from '../src/game/board';
 import { playBattle } from './bot';
 
@@ -39,5 +40,33 @@ describe('the night watch', () => {
     const careless = last(0.05);
     expect(mean(careful)).toBeGreaterThan(mean(careless));
     expect(mean(careless)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('brings what lives further down once the night gets on', () => {
+    const seen = (turn: number) => new Set(Array.from({ length: 200 }, (_, seed) => waveFor(turn, new Random(seed))).flat());
+    for (const foe of ['murk', 'brood', 'tender'] as const) {
+      expect(seen(4).has(foe)).toBe(false);
+      expect(seen(9).has(foe)).toBe(true);
+    }
+    for (let seed = 0; seed < 200; seed++) expect(waveFor(12, new Random(seed)).filter((foe) => foe === 'tender').length).toBeLessThan(2);
+  });
+
+  it('gives the board to the sea, a row every few turns, and stops at the last one', () => {
+    let b = createBattle(createWatch(3, CREW_KINDS), CREW_KINDS.map(recruit), 3);
+    const rows: (number | null)[] = [];
+    for (let turn = 1; turn < 45; turn++) {
+      // Nobody can fall here: only the sea is looked at.
+      b = { ...b, units: b.units.filter(({ side }) => side === 'crew').map((unit) => ({ ...unit, hp: 90, maxHp: 90 })), marks: [] };
+      const [row, due] = [floodRow(b), floodIn(b) === 0];
+      b = run(b, { do: 'end' }).battle;
+      if (floodRow(b) !== row) {
+        expect(due).toBe(true);
+        rows.push(b.turn - 1);
+      }
+    }
+    expect(rows).toEqual(Array.from({ length: b.h - 1 }, (_, i) => TIDE.from + i * TIDE.every));
+    expect(floodRow(b)).toBeNull();
+    expect(b.units).toHaveLength(4);
+    expect(b.result).toBe('playing');
   });
 });

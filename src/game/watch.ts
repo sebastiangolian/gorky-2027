@@ -9,8 +9,11 @@ import type { CrewKind, FoeKind } from './kinds';
 
 const COST: readonly (readonly [FoeKind, number, number])[] = [
   // Creature, what it costs, and the first turn it may come.
-  ['shuck', 1, 1], ['wheeze', 1.5, 2], ['burr', 1.5, 3], ['wickeater', 1.5, 3], ['drudge', 2.5, 4], ['angler', 2.5, 6], ['hullback', 4, 8],
+  ['shuck', 1, 1], ['wheeze', 1.5, 2], ['burr', 1.5, 3], ['wickeater', 1.5, 3], ['drudge', 2.5, 4], ['brood', 3, 6], ['angler', 2.5, 6], ['tender', 2, 7], ['murk', 2.5, 7], ['hullback', 4, 8],
 ];
+
+/** After this turn the sea starts to take the board, a row every few turns, so that no watch goes on for ever. */
+export const TIDE = { from: 12, every: 3 };
 
 /** Who comes up at the end of a turn. A quiet turn now and then lets people breathe. */
 export const waveFor = (turn: number, random: Random): FoeKind[] => {
@@ -18,9 +21,11 @@ export const waveFor = (turn: number, random: Random): FoeKind[] => {
   let budget = 2 + turn * 0.8;
   const wave: FoeKind[] = [];
   while (wave.length < 5) {
-    const able = COST.filter(([, cost, first]) => cost <= budget && first <= turn);
+    // One creature that mends is enough, and late at night there is no room left for the smallest ones.
+    const able = COST.filter(([foe, cost, first]) => cost <= budget && first <= turn && !(foe === 'tender' && wave.includes(foe)));
     if (able.length === 0) break;
-    const [foe, cost] = random.pick(able);
+    const big = able.filter(([, cost]) => cost * (5 - wave.length) >= budget * 0.6);
+    const [foe, cost] = random.pick(big.length > 0 ? big : able);
     wave.push(foe);
     budget -= cost;
   }
@@ -69,7 +74,7 @@ export interface Watch extends MissionMap {
 export const createWatch = (seed: number, crew: readonly CrewKind[]): Watch => {
   for (let round = 0; ; round++) {
     const random = Random.for(seed, round);
-    const watch: Watch = { map: draw(random, crew), goal: { kind: 'watch' }, theme: random.pick(THEMES) };
+    const watch: Watch = { map: draw(random, crew), goal: { kind: 'watch' }, flood: TIDE.from, theme: random.pick(THEMES) };
     const battle = createBattle(watch, crew.map(recruit), seed);
     const start = battle.units.find((unit) => unit.side === 'crew')!;
     const far = distances(battle, start, [start]);

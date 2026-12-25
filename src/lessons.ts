@@ -1,5 +1,6 @@
 import { step, DIRS, type Cell } from './core/grid';
 import { at, blockAt, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
+import { floodIn } from './game/battle';
 import type { Battle, Event, Terrain } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
@@ -31,6 +32,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'lamp', text: 'Tap a dark lamp next to you to light it. That is the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them.', when: (b) => foesBy(b, 'spikes') },
+  { id: 'tide', text: 'The tide comes in. The striped row goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 

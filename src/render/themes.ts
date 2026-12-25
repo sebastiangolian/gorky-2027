@@ -1,4 +1,4 @@
-export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower';
+export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig';
 
 interface Palette {
   floor: readonly number[];
@@ -18,4 +18,6 @@ export const PALETTES: Record<Theme, Palette> = {
   chapel: { floor: [0x686a86, 0x737595, 0x5d5f79], wall: 0x858aa0, trim: 0xc4cbc9, rubble: 0x6a5240, around: 'sea', ground: 0x434b55, water: 0x0c2f3e },
   mine: { floor: [0x4f5c74, 0x586780, 0x475369], wall: 0x5d6c86, trim: 0xcfe0e2, rubble: 0x6a5842, around: 'land', ground: 0x333a45, water: 0x0a2c3b },
   tower: { floor: [0x8f8468, 0x9b9073, 0x81775e], wall: 0xb0412f, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },
+  ebb: { floor: [0xa38c63, 0xad966b, 0x99835c], wall: 0x4d5560, trim: 0xe4ece6, rubble: 0x6e4c33, around: 'land', ground: 0x75674c, water: 0x145a68 },
+  rig: { floor: [0x66777f, 0x6f8189, 0x5e6e76], wall: 0xb8622f, trim: 0xe0b045, rubble: 0x7d6a55, around: 'sea', ground: 0x4a4b4c, water: 0x0d3a48 },
 };

@@ -1,7 +1,7 @@
 import type { AttackId } from './attacks';
 
-export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel';
-export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow';
+export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda';
+export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender';
 export type Kind = CrewKind | FoeKind;
 
 export interface CrewInfo {
@@ -17,6 +17,7 @@ export const CREW: Record<CrewKind, CrewInfo> = {
   rook: { name: 'Rook', role: 'Engineer', hp: 8, move: 3, attacks: ['rivet', 'arc', 'worklamp'] },
   juno: { name: 'Juno', role: 'Diver', hp: 6, move: 4, attacks: ['knife', 'flare', 'patch'] },
   hessel: { name: 'Hessel', role: 'Keeper', hp: 6, move: 3, attacks: ['mirror', 'oil', 'foghorn'] },
+  edda: { name: 'Edda', role: 'Storekeeper', hp: 6, move: 3, attacks: ['weight', 'rope', 'keg'] },
 };
 export const CREW_KINDS = Object.keys(CREW) as CrewKind[];
 
@@ -40,6 +41,12 @@ export interface FoeInfo {
   calls?: { every: number; kind: FoeKind; most: number };
   /** Health that comes back each turn spent in the dark. */
   heals?: number;
+  /** No lamp and no lantern shines this far around it, squared. Flares, beams and fire do. */
+  murk?: number;
+  /** Falls apart into smaller ones when it dies, unless it drowns. */
+  splits?: { kind: FoeKind; count: number };
+  /** Gives health back to other creatures this near, squared. */
+  mends?: { reach: number; amount: number };
   boss?: boolean;
 }
 
@@ -52,6 +59,9 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   burr: { name: 'Burr', text: 'Blows up when it dies. Kill it from afar, among its own.', hp: 2, move: 3, attacks: ['burst'], bursts: true },
   hullback: { name: 'Hullback', text: 'Rams in a straight line. Too heavy to push.', hp: 7, move: 2, attacks: ['ram', 'pinch'], heavy: true },
   bloom: { name: 'Bloom', text: 'Does not move. Calls a Shuck every second turn.', hp: 5, move: 0, attacks: [], heavy: true, calls: { every: 2, kind: 'shuck', most: 5 } },
+  murk: { name: 'Murk', text: 'Carries the dark along. Near it lamps and lanterns are no use, only flares, beams and fire.', hp: 4, move: 2, attacks: ['blot'], murk: 2 },
+  brood: { name: 'Brood', text: 'Falls apart into two Shucks when it dies. Not if it drowns.', hp: 5, move: 2, attacks: ['pinch'], splits: { kind: 'shuck', count: 2 } },
+  tender: { name: 'Tender', text: 'Does not attack. Every turn it gives 2 health back to each creature around it.', hp: 4, move: 3, attacks: [], mends: { reach: 2, amount: 2 } },
   toll: {
     name: 'The Toll', text: 'Peal hits two cells away. Crush hits whoever is next to it and throws them back, into others too.', hp: 26, move: 2,
     attacks: ['peal', 'crush'], size: 2, heavy: true, boss: true, calls: { every: 3, kind: 'shuck', most: 4 },

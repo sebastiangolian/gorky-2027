@@ -1,3 +1,4 @@
+import { Random } from './core/random';
 import { Sound } from './audio/sound';
 import { crewFor, fighter, finish, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
 import { floodRow } from './game/battle';
@@ -346,7 +347,10 @@ export class App {
   /** Holds out in a random place for as long as possible, with everybody rested. */
   watch(seed = Date.now() % 1_000_000): void {
     const campaign = this.campaign!;
-    const kinds = CREW_KINDS.filter((kind) => campaign.crew[kind]);
+    const all = CREW_KINDS.filter((kind) => campaign.crew[kind]);
+    // Four at a time. Who stays at home is another matter every night.
+    const home = all.length > 4 ? new Random(seed).pick(all) : null;
+    const kinds = all.filter((kind) => kind !== home);
     const place = createWatch(seed, kinds);
     const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
     this.enterWatch(place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));

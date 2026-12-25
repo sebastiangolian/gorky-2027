@@ -108,7 +108,7 @@ describe('the campaign', () => {
 
   it('sells every upgrade once, and each one changes something', () => {
     let campaign = { ...newCampaign('steady'), salvage: 999 };
-    for (const kind of ['juno', 'hessel'] as const) campaign.crew[kind] = { hp: 6, upgrades: [] };
+    for (const kind of ['juno', 'hessel', 'edda'] as const) campaign.crew[kind] = { hp: 6, upgrades: [] };
     for (const { id, who } of UPGRADES) {
       const before = fighter(campaign, who);
       campaign = buy(campaign, id);

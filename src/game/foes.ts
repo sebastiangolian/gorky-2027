@@ -77,7 +77,10 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   if (best.intents.length > 0) return best;
 
   // Nothing to attack yet: come closer.
-  const goals = info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : b.units.filter((unit) => unit.side === 'crew');
+  const others = info.mends ? b.units.filter((unit) => unit.side === 'foe' && unit !== foe && !FOES[unit.kind as FoeKind].mends) : [];
+  // Whoever is hurt first, or else anybody it can stay behind.
+  const patients = others.some((unit) => unit.hp < unit.maxHp) ? others.filter((unit) => unit.hp < unit.maxHp) : others;
+  const goals = patients.length > 0 ? patients : info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : b.units.filter((unit) => unit.side === 'crew');
   const far = distances(b, foe, goals.map(({ x, y }) => ({ x, y })));
   // Nobody can be reached on foot: stand as near as possible.
   if (far[at(b, foe)] === Infinity) for (let i = 0; i < far.length; i++) far[i] = Math.min(...goals.map((goal) => spread(goal, cellOf(b, i))));

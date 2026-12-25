@@ -138,7 +138,7 @@ export class Hud {
         const info = attackOf(selected, id);
         const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
         const off = busy || selected.acted || left === 0;
-        const what = info.damage > 0 ? `${info.damage} damage` : info.heal ? `+${info.heal} health` : info.push ? `push ${info.push}` : 'light';
+        const what = info.damage > 0 ? `${info.damage} damage` : info.heal ? `+${info.heal} health` : info.push ? `push ${info.push}` : info.pull ? 'drag' : info.keg ? 'barrel' : 'light';
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
           ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${left} left">${left}</em>`}</button>`;
       }).join('')

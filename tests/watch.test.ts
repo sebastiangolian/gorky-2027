@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
-import { CREW_KINDS } from '../src/game/kinds';
+import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
 import { createWatch, waveFor } from '../src/game/watch';
 import { blockAt, distances, terrain } from '../src/game/board';
 import { playBattle } from './bot';
+
+/** Four go out at a time. */
+const CREW_KINDS = EVERYBODY.slice(0, 4);
 
 describe('the night watch', () => {
   it('always finds a place where people can get everywhere', () => {

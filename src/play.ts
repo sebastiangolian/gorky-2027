@@ -229,7 +229,7 @@ export class Play {
       if (unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
       const later = unitById(after, unit.id);
       const loss = unit.hp - (later?.hp ?? 0);
-      if (loss > 0) coming.set(unit.id, { loss, dies: !later, heal: 0, threat: true });
+      if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true });
     }
     return coming;
   }
@@ -323,7 +323,15 @@ export class Play {
       parts.push(drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`);
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
-    if (parts.length === 0) parts.push(after.props.length > this.battle.props.length ? 'a new lamp here' : 'nobody is hit');
+    // Nobody is hurt, but somebody ends up elsewhere.
+    for (const event of events) {
+      if (event.t !== 'push' || this.forecast.has(event.id)) continue;
+      const other = unitById(this.battle, event.id);
+      const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
+      const text = `${who} is ${event.drag ? 'dragged' : 'pushed'}`;
+      if (who && !parts.includes(text)) parts.push(text);
+    }
+    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here' : 'a new lamp here');
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
     return { title: `${instead}${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
   }

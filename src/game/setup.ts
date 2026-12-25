@@ -1,7 +1,7 @@
 import type { AttackId } from './attacks';
 import { attackOf } from './board';
 import { createFoe, open } from './battle';
-import { CREW, type CrewKind, type FoeKind } from './kinds';
+import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds';
 import type { Battle, Goal, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
@@ -16,6 +16,8 @@ export interface MissionMap {
   goal: Goal;
   waves?: Record<number, FoeKind[]>;
   flood?: number;
+  /** What stands on the letter W and has to be kept whole. */
+  ward?: WardKind;
 }
 
 /** A person as they go into a mission, with everything gathered on the way. */
@@ -48,6 +50,11 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
       if (letter === 'L' || letter === 'l') battle.props.push({ id: battle.nextId++, kind: 'lamp', x, y, lit: letter === 'L' });
       if (letter === 'o') battle.props.push({ id: battle.nextId++, kind: 'barrel', x, y, lit: false });
       if (letter === '$') battle.props.push({ id: battle.nextId++, kind: 'crate', x, y, lit: false });
+      if (letter === 'W' && mission.ward) {
+        // On the hardest setting every blow is heavier, and there are more of them.
+        const hp = WARDS[mission.ward].hp + (grim ? 3 : 0);
+        battle.props.push({ id: battle.nextId++, kind: mission.ward, x, y, lit: false, hp, maxHp: hp });
+      }
       const kind = CREW_LETTERS[letter];
       const fighter = crew.find((one) => one.kind === kind);
       if (fighter) {

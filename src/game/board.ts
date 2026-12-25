@@ -1,9 +1,11 @@
 import { between, DIRS, same, spread, step, type Cell, type Dir } from '../core/grid';
 import { ATTACKS, type Attack, type AttackId } from './attacks';
-import { FOES, type FoeKind } from './kinds';
+import { FOES, type FoeKind, type WardKind } from './kinds';
 import type { Aim, Battle, Prop, Terrain, Unit } from './state';
 
 /** Questions about the board. Nothing here changes it. */
+
+export type Ward = Prop & { kind: WardKind; hp: number; maxHp: number };
 
 export const LAMP_REACH = 5;
 const LANTERN_REACH = 2;
@@ -25,6 +27,9 @@ export const unitAt = (b: Battle, { x, y }: Cell): Unit | undefined => {
 export const unitById = (b: Battle, id: number): Unit | undefined => b.units.find((unit) => unit.id === id);
 /** Something that stands in the way. Crates do not: people walk up and open them. */
 export const blockAt = (b: Battle, cell: Cell): Prop | undefined => b.props.find((prop) => prop.kind !== 'crate' && same(prop, cell));
+
+/** The thing to guard, if there is one. */
+export const wardOf = (b: Battle): Ward | undefined => b.props.find((prop): prop is Ward => prop.hp !== undefined);
 
 export const flies = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].flies);
 export const heavy = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].heavy);

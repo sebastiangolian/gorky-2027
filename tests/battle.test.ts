@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { run } from '../src/game/battle';
-import { at, distances, lightOf, reachable, targets } from '../src/game/board';
+import { createFoe, run } from '../src/game/battle';
+import { at, distances, lightOf, reachable, targets, unitById, wardOf } from '../src/game/board';
+import type { Battle } from '../src/game/state';
 import { attack, declare, find, has, play, scene } from './helpers';
 
 const END = { do: 'end' } as const;
@@ -265,5 +266,45 @@ describe('a work lamp', () => {
     expect(spots(['~$~', '~.~', '.R.', '...'])).toEqual(['0,2', '1,3', '2,2']);
     expect(spots(['~E~', '~.~', '.R.', '...'])).toEqual(['0,2', '1,3', '2,2']);
     expect(spots(['^l^', '~.~', '.R.', '...'])).toEqual(['0,2', '1,3', '2,2']);
+  });
+});
+
+describe('something to guard', () => {
+  const guarded = (map: string[]) => scene(map, { ward: 'bell' });
+  const left = (b: Battle): number => wardOf(b)!.hp;
+
+  it('loses health to creatures and explosions, not to the crew', () => {
+    const b = guarded(['.sW.M', '.....']);
+    const whole = left(b);
+    declare(b, 'shuck', 'pinch', { dir: 1 });
+    expect(left(play(b, END))).toBe(whole - 2);
+    expect(left(attack(guarded(['..W.R']), 'rook', 'rivet', { x: 2, y: 0 }))).toBe(whole);
+    expect(left(attack(guarded(['Wo..R']), 'rook', 'rivet', { x: 1, y: 0 }))).toBe(whole - 2);
+  });
+
+  it('is a good anvil: whoever is pushed into it is hurt, and it is not', () => {
+    const b = attack(guarded(['WdM']), 'mara', 'hook', { x: 1, y: 0 });
+    expect(find(b, 'drudge').hp).toBeLessThan(find(guarded(['WdM']), 'drudge').hp - 2);
+    expect(left(b)).toBe(left(guarded(['WdM'])));
+  });
+
+  it('decides the mission when it breaks', () => {
+    const b = guarded(['.sW.M', '.....']);
+    wardOf(b)!.hp = 1;
+    declare(b, 'shuck', 'pinch', { dir: 1 });
+    const after = play(b, END);
+    expect(left(after)).toBe(0);
+    expect(after.result).toBe('lost');
+  });
+
+  it('draws creatures that would otherwise go for people', () => {
+    const aimed = Array.from({ length: 6 }, (_, i) => {
+      const b = guarded(['.......', 'W.....M', '.......']);
+      b.units.push(createFoe({ ...b, nextId: 30 + i }, 'shuck', { x: 3, y: 1 }));
+      const foe = unitById(play(b, END), 30 + i)!;
+      return foe.x;
+    });
+    expect(aimed.filter((x) => x < 3)).toHaveLength(4);
+    expect(aimed.filter((x) => x > 3)).toHaveLength(2);
   });
 });

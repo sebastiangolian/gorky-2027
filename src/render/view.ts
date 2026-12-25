@@ -131,7 +131,7 @@ export class BattleView {
         this.props.set(prop.id, view);
         this.root.add(view.root);
       }
-      view.set(prop.lit);
+      view.set(prop);
     }
     this.relight(battle);
   }
@@ -153,7 +153,7 @@ export class BattleView {
     });
     this.field.set(this.battle, murks);
     // A lamp that burns where its light is swallowed must not look as if it were out.
-    for (const prop of this.battle.props) this.props.get(prop.id)?.set(prop.lit, prop.kind === 'lamp' && prop.lit && this.swallowed(prop));
+    for (const prop of this.battle.props) this.props.get(prop.id)?.set(prop, prop.kind === 'lamp' && prop.lit && this.swallowed(prop));
   }
 
   private swallowed(lamp: Cell): boolean {
@@ -369,11 +369,16 @@ export class BattleView {
           this.props.set(event.prop.id, view);
           this.root.add(view.root);
         }
-        view.set(event.prop.lit);
-        signals.sound(event.prop.kind !== 'lamp' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
+        const had = this.battle.props.find(({ id }) => id === event.prop.id)?.hp;
+        view.set(event.prop);
+        signals.sound(event.prop.hp === 0 ? 'shatter' : event.prop.kind !== 'lamp' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
         const at = new Vector3(event.prop.x, 0.8, event.prop.y);
         if (event.prop.lit) effects.spark({ at, color: 0xffc866, count: 14, size: 0.16, speed: 0.8, up: 1.2 });
-        else if (event.prop.kind === 'lamp') effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
+        else if (event.prop.hp !== undefined && had !== undefined) {
+          view.shake();
+          effects.spray({ at, color: 0xd9b27a, count: event.prop.hp === 0 ? 26 : 10, size: 0.14, speed: 1.6, up: 1.6 });
+          signals.float(at, `−${had - event.prop.hp}`, 'hurt');
+        } else if (event.prop.kind === 'lamp') effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
         this.battle = { ...this.battle, props: [...this.battle.props.filter(({ id }) => id !== event.prop.id), event.prop] };
         this.relight(this.battle);
         await this.wait(0.22);
@@ -669,7 +674,10 @@ export class BattleView {
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
     const front = this.stage.sideways ? -Math.PI / 2 : 0;
-    for (const { root } of this.props.values()) root.rotation.y = front;
+    for (const { root, update } of this.props.values()) {
+      root.rotation.y = front;
+      update(dt);
+    }
     this.flames.update(this.still ? 1 : time, front);
     this.effects.burn(this.fires, dt);
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);

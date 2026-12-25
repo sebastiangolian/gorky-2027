@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, type Hit } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, flies, heavy, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf, type Hit } from './board';
 import { plan } from './foes';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
@@ -123,12 +123,16 @@ class Turn {
     }
     const near = (cell: Cell): boolean => spread(cell, centre) <= 2;
     for (const unit of [...this.b.units]) if (cellsOf(unit).some(near)) this.hurt(unit, BLAST_DAMAGE);
-    for (const prop of this.b.props.filter(near)) this.strikeProp(prop);
+    for (const prop of this.b.props.filter(near)) this.strikeProp(prop, true, BLAST_DAMAGE);
   }
 
-  private strikeProp(prop: Prop, snuffs = true): void {
+  private strikeProp(prop: Prop, snuffs: boolean, damage: number): void {
     if (!this.b.props.includes(prop)) return;
-    if (prop.kind === 'barrel') {
+    if (prop.hp !== undefined) {
+      if (prop.hp === 0 || damage <= 0) return;
+      prop.hp = Math.max(0, prop.hp - damage);
+      this.say({ t: 'prop', prop });
+    } else if (prop.kind === 'barrel') {
       this.b.props.splice(this.b.props.indexOf(prop), 1);
       this.say({ t: 'gone', id: prop.id });
       this.blast(prop, 2);
@@ -152,7 +156,8 @@ class Turn {
         this.say({ t: 'bump', id: unit.id, dir });
         this.hurt(unit, 1, true);
         if (other) this.hurt(other, 1, true);
-        if (prop) this.strikeProp(prop, unit.side === 'foe');
+        // Something to guard takes no harm from it: it makes a good anvil.
+        if (prop) this.strikeProp(prop, unit.side === 'foe', 0);
         return;
       }
       const from = { x: unit.x, y: unit.y };
@@ -267,7 +272,7 @@ class Turn {
     for (const hit of hits) {
       const prop = blockAt(b, hit);
       // The crew know better than to break their own lamps.
-      if (prop && attack.damage > 0) this.strikeProp(prop, unit.side === 'foe');
+      if (prop && attack.damage > 0) this.strikeProp(prop, unit.side === 'foe', unit.side === 'foe' ? attack.damage : 0);
     }
     if (attack.last) this.die(unit, false, true);
   }
@@ -293,7 +298,7 @@ class Turn {
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
-    if (crew.length === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
+    if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
     else if (won) b.result = 'won';
     if (b.result !== 'playing') this.say({ t: 'end', result: b.result });
   }

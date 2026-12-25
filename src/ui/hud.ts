@@ -1,4 +1,3 @@
-import type { Cell } from '../core/grid';
 import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow } from '../game/battle';
@@ -6,7 +5,7 @@ import { attackOf } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind } from '../game/kinds';
 import type { Feeling } from '../game/missions';
-import type { Battle, Unit } from '../game/state';
+import type { Battle, Prop, Unit } from '../game/state';
 import type { Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
 import { drawn } from './drawn';
@@ -199,7 +198,7 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Cell[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, aiming, focus }: { lit: ReadonlySet<number>; aiming: boolean; focus: boolean }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, aiming, focus }: { lit: ReadonlySet<number>; aiming: boolean; focus: boolean }): void {
     this.labels.classList.toggle('focus', focus);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
@@ -260,6 +259,28 @@ export class Hud {
       }
       const at = stage.over(view.at, figure.top + 0.06, figure.near);
       placed.push({ ...at, high: beside ? 16 : news || plans || dark ? 32 : 12, label });
+    }
+    for (const prop of props) {
+      if (prop.hp === undefined || prop.maxHp === undefined) continue;
+      seen.add(prop.id);
+      let label = this.shown.get(prop.id);
+      if (!label) {
+        label = { root: make('div', 'label ward', this.labels), html: '' };
+        this.shown.set(prop.id, label);
+      }
+      const coming = forecast.get(prop.id);
+      const left = coming && !coming.threat ? Math.max(0, prop.hp - coming.loss) : prop.hp;
+      const kind = coming?.threat ? 'threat' : 'loss';
+      const news = !coming ? '' : coming.dies ? `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`;
+      const html = `<span class="signs">${news}</span><span class="pips">${pips(left, prop.maxHp)}</span>`;
+      if (html !== label.html) {
+        label.root.innerHTML = html;
+        label.html = html;
+      }
+      // It never moves, so its bar has a place of its own: at its foot, where it covers nobody behind it.
+      const foot = stage.toScreen(new Vector3(prop.x, 0, prop.y));
+      label.root.classList.add('beside');
+      below.push({ x: foot.x, y: foot.y + cell * 0.32, high: 0, label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
     const size = Math.min(1, Math.max(0.68, cell / 46));

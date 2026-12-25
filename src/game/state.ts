@@ -1,6 +1,6 @@
 import type { Cell, Dir } from '../core/grid';
 import type { Attack, AttackId } from './attacks';
-import type { CrewKind, FoeKind, Kind } from './kinds';
+import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 
 export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'exit';
 
@@ -36,10 +36,13 @@ export interface Unit {
 
 export interface Prop {
   id: number;
-  kind: 'lamp' | 'barrel' | 'crate';
+  kind: 'lamp' | 'barrel' | 'crate' | WardKind;
   x: number;
   y: number;
   lit: boolean;
+  /** Only things to guard have health. At 0 they stay where they are, broken. */
+  hp?: number;
+  maxHp?: number;
 }
 
 export type Goal =

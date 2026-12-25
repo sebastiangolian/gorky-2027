@@ -5,7 +5,8 @@ import { crewFor, fighter, finish, lampBurns, maxHp, newCampaign, type Campaign,
 import { floodRow } from './game/battle';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
-import { CREW_KINDS, FOES, type CrewKind, type FoeKind } from './game/kinds';
+import { wardOf } from './game/board';
+import { CREW_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, MISSIONS, STORY, missionById, type Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import { createWatch } from './game/watch';
@@ -355,7 +356,10 @@ export class App {
         this.audio.play(after.result);
         this.audio.place(reward ? 'dawn' : 'shore');
         if (reward) this.won(mission, reward, first, after.fallen);
-        else this.screens.lost(after.fallen.includes('tam') ? 'Tam has to be carried home.' : floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
+        else {
+          const ward = wardOf(after);
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : floodRow(after) !== null ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() });
+        }
       },
     });
   }

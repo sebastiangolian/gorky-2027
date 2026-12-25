@@ -1,6 +1,6 @@
 import { DIRS, spread, type Cell } from '../core/grid';
 import { Random } from '../core/random';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, lightOf, reachable, struck, terrain, unitAt } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, lightOf, reachable, struck, terrain, unitAt, wardOf } from './board';
 import { FOES, type FoeKind } from './kinds';
 import type { Aim, Battle, Intent, Unit } from './state';
 
@@ -10,8 +10,12 @@ const aims = (b: Battle, foe: Unit, id: Intent['attack']): Aim[] => {
   const attack = attackOf(foe, id);
   if (attack.shape === 'around' || attack.shape === 'ring') return [{ dir: foe.facing }];
   if (attack.shape !== 'lob') return DIRS.map((dir) => ({ dir }));
-  return b.units.filter((unit) => unit.side === 'crew' && spread(unit, foe) <= attack.range ** 2).map((unit) => ({ dx: unit.x - foe.x, dy: unit.y - foe.y }));
+  const ward = wardOf(b);
+  return [...b.units.filter((unit) => unit.side === 'crew'), ...(ward ? [ward] : [])].filter((one) => spread(one, foe) <= attack.range ** 2).map((one) => ({ dx: one.x - foe.x, dy: one.y - foe.y }));
 };
+
+/** Two creatures of three come for the thing that is guarded. The others go for people, unless it is right in front of them. */
+const besieges = (foe: Unit): boolean => foe.id % 3 !== 0;
 
 /** How good an attack looks, counting what other creatures have already declared. */
 const worth = (b: Battle, foe: Unit, intent: Intent, expected: Map<number, number>): number => {
@@ -33,6 +37,7 @@ const worth = (b: Battle, foe: Unit, intent: Intent, expected: Map<number, numbe
       }
     }
     const prop = blockAt(b, hit);
+    if (prop?.hp) score += Math.min(attack.damage, prop.hp) * (besieges(foe) ? 14 : 6);
     if (prop?.kind === 'lamp' && prop.lit && attack.snuff) score += info.hatesLight ? 24 : 4;
   }
   return score;
@@ -79,10 +84,11 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   if (best.intents.length > 0) return best;
 
   // Nothing to attack yet: come closer.
+  const ward = wardOf(b);
   const others = info.mends ? b.units.filter((unit) => unit.side === 'foe' && unit !== foe && !FOES[unit.kind as FoeKind].mends) : [];
   // Whoever is hurt first, or else anybody it can stay behind.
   const patients = others.some((unit) => unit.hp < unit.maxHp) ? others.filter((unit) => unit.hp < unit.maxHp) : others;
-  const goals = patients.length > 0 ? patients : info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : b.units.filter((unit) => unit.side === 'crew');
+  const goals = patients.length > 0 ? patients : info.hatesLight && b.props.some((prop) => prop.kind === 'lamp' && prop.lit) ? b.props.filter((prop) => prop.kind === 'lamp' && prop.lit) : ward && besieges(foe) ? [ward] : b.units.filter((unit) => unit.side === 'crew');
   const far = distances(b, foe, goals.map(({ x, y }) => ({ x, y })));
   // Nobody can be reached on foot: stand as near as possible.
   if (far[at(b, foe)] === Infinity) for (let i = 0; i < far.length; i++) far[i] = Math.min(...goals.map((goal) => spread(goal, cellOf(b, i))));

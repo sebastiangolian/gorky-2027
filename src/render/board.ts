@@ -61,7 +61,10 @@ export const glowSprite = (color: number, size: number, opacity = 0.7): Sprite =
 export interface PropView {
   root: Group;
   /** Swallowed: it burns, but its light does not get anywhere. */
-  set: (lit: boolean, swallowed?: boolean) => void;
+  set: (prop: Prop, swallowed?: boolean) => void;
+  /** It was hit. */
+  shake: () => void;
+  update: (dt: number) => void;
 }
 
 /** From the ground to the top of a lamp, as tall as it has to be to look right from above. */
@@ -78,17 +81,25 @@ export const release = (root: Object3D): void =>
 export const propView = (prop: Prop): PropView => {
   const { kind } = prop;
   // Creatures walk over chests, so a chest is always behind them.
-  const puppet = new Puppet(kind, THINGS[kind], 1, kind === 'lamp' ? 0.2 : 0.27, 0.16, undefined, kind === 'crate' ? 1.9 : 2);
-  const glow = kind === 'barrel' ? null : glowSprite(kind === 'lamp' ? 0xffa040 : 0xffd98a, 1, 0.2);
+  const puppet = new Puppet(kind, THINGS[kind], prop.hp === undefined ? 1 : 1.35, kind === 'lamp' ? 0.2 : prop.hp === undefined ? 0.27 : 0.36, 0.16, undefined, kind === 'crate' ? 1.9 : 2);
+  const glow = kind === 'barrel' || (prop.hp !== undefined && kind !== 'stove') ? null : glowSprite(kind === 'lamp' || kind === 'stove' ? 0xffa040 : 0xffd98a, 1, 0.2);
   if (glow) {
     glow.position.set(0, kind === 'lamp' ? 1 : 0.4, 0.16);
     puppet.root.add(glow);
   }
   puppet.root.position.set(prop.x, 0, prop.y);
+  let shaken = 0;
   const view: PropView = {
     root: puppet.root,
-    set: (lit, swallowed = false) => {
-      puppet.put(kind === 'lamp' ? (lit ? 'lit' : 'out') : 'whole', 0, 3);
+    shake: () => { shaken = 0.4; },
+    update: (dt) => {
+      if (shaken <= 0) return;
+      shaken = Math.max(0, shaken - dt);
+      puppet.root.position.x = prop.x + Math.sin(shaken * 50) * shaken * 0.16;
+    },
+    set: ({ lit, hp }, swallowed = false) => {
+      puppet.put(kind === 'lamp' ? (lit ? 'lit' : 'out') : hp === 0 ? 'broken' : hp !== undefined && hp * 2 <= (prop.maxHp ?? 0) ? 'cracked' : 'whole', 0, 3);
+      if (glow && kind === 'stove') glow.visible = hp !== 0;
       puppet.show();
       if (kind !== 'lamp' || !glow) return;
       glow.visible = lit;
@@ -96,7 +107,7 @@ export const propView = (prop: Prop): PropView => {
       glow.material.opacity = swallowed ? 1 : 0.6;
     },
   };
-  view.set(prop.lit);
+  view.set(prop);
   return view;
 };
 

@@ -481,6 +481,31 @@ test('an empty turn asks first, and a target out of reach keeps the attack in ha
   await expect(page.getByRole('button', { name: /^Boat hook/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the game does not say that everybody is done while somebody can still get out of the way', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  const now = (moved: boolean): Promise<void> => page.evaluate((all) => {
+    const play = window.app.play!;
+    // Nothing to explain, so that the usual advice shows.
+    const inner = play as unknown as { lesson: string | null; options: object };
+    Object.assign(inner, { lesson: null, options: { ...inner.options, tips: {} } });
+    play.battle = structuredClone(play.battle);
+    for (const one of play.battle.units) if (one.side === 'crew') Object.assign(one, { acted: true, moved: all || one.kind !== 'mara' });
+    const mara = play.battle.units.find((one) => one.kind === 'mara')!;
+    // A creature right behind her that means to hit her.
+    const foe = play.battle.units.find((one) => one.side === 'foe')!;
+    Object.assign(foe, { x: mara.x, y: mara.y - 1, intents: [{ attack: 'pinch', aim: { dir: 2 } }] });
+    play.refresh();
+    play.select(play.battle.units.find((one) => one.kind === 'rook')!.id);
+  }, moved);
+  await now(false);
+  await expect(page.locator('.hint')).toContainText('Mara can still walk out of the way.');
+  await expect(page.locator('.end')).not.toHaveClass(/ready/);
+  await now(true);
+  await expect(page.locator('.hint')).toContainText('Everybody is done. End the turn.');
+  await expect(page.locator('.end')).toHaveClass(/ready/);
+});
+
 test('whoever talks moves, and stops when the line is over or motion is not wanted', async ({ page }) => {
   await open(page, veteran());
   const talk = async () => {

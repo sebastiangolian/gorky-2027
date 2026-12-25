@@ -1,7 +1,7 @@
 import { same, step, type Cell, type Dir } from './core/grid';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, flies, lampsBy, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById } from './game/board';
 import { about, LESSONS, reasons, redCells } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from './game/kinds';
@@ -69,6 +69,8 @@ export class Play {
   private turns: Battle[];
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
+  /** Creatures that what is being aimed brings into the light, where they take full damage. */
+  private lit = new Set<number>();
   /** Where the creatures' turn would throw people. */
   private thrown: Pushed[] = [];
   /** What the creatures' turn would do, step by step. */
@@ -186,6 +188,7 @@ export class Play {
     const { battle, unit } = this;
     const marks: Marks = {};
     this.forecast = new Map();
+    this.lit = new Set();
     if (!this.busy && !this.over) {
       const coming = this.foresee();
       Object.assign(marks, redCells(battle, this.ahead, this.looked));
@@ -236,13 +239,19 @@ export class Play {
   }
 
   private aimAt(command: Command, marks: Marks): void {
-    marks.pushed = pushes(run(this.battle, command).events, this.battle);
     const { battle } = this;
-    const { battle: after } = run(battle, command);
+    const { battle: after, events } = run(battle, command);
+    marks.pushed = pushes(events, battle);
     for (const unit of battle.units) {
       const later = unitById(after, unit.id);
       const change = (later?.hp ?? 0) - unit.hp;
       if (change !== 0) this.forecast.set(unit.id, { loss: Math.max(0, -change), heal: Math.max(0, change), dies: !later, threat: false });
+    }
+    if (command.do !== 'move') {
+      // What gets light from it, and who loses the crust.
+      const [now, then] = [lightOf(battle), lightOf(after)];
+      marks.lit = then.flatMap((light, i) => (light === 1 && now[i] !== 1 && battle.terrain[i] !== 'wall' ? [i] : []));
+      for (const unit of battle.units) if (unit.side === 'foe' && unitById(after, unit.id) && !isLit(battle, unit, now) && isLit(after, unitById(after, unit.id)!, then)) this.lit.add(unit.id);
     }
     if (command.do === 'attack') {
       const unit = unitById(battle, command.id)!;
@@ -289,7 +298,7 @@ export class Play {
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.options.tips?.[battle.turn] && this.battle === this.turns.at(-1)) hint = { title: '', text: this.options.tips[battle.turn]! };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings() };
+    return { battle, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && !this.walkers().some(({ id }) => this.threatened(id)) };
   }
 
   private advice(unit: Unit): string {
@@ -305,7 +314,22 @@ export class Play {
     if (!unit.acted) return 'Choose an attack, or tap a creature in reach.';
     if (!unit.moved) return 'Can still walk.';
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
-    return waiting.length > 0 ? `Done. ${waiting.join(' and ')} can still act.` : 'Everybody is done. End the turn.';
+    if (waiting.length > 0) return `Done. ${waiting.join(' and ')} can still act.`;
+    const walkers = this.walkers();
+    if (walkers.length === 0) return 'Everybody is done. End the turn.';
+    const hit = walkers.filter(({ id }) => this.threatened(id));
+    const names = (hit.length > 0 ? hit : walkers).map(({ kind }) => CREW[kind as CrewKind].name).join(' and ');
+    return hit.length > 0 ? `Done. ${names} can still walk out of the way.` : `Done. ${names} can still walk, or end the turn.`;
+  }
+
+  /** Those who have not walked yet and have somewhere to go. */
+  private walkers(): Unit[] {
+    return this.crew().filter((one) => !one.moved && reachable(this.battle, one).some(({ path }) => path.length > 0));
+  }
+
+  private threatened(id: number): boolean {
+    const coming = this.forecast.get(id);
+    return coming !== undefined && coming.threat && coming.loss > 0;
   }
 
   private describe(command: Command): { title: string; text: string } {
@@ -340,6 +364,7 @@ export class Play {
     }
     const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
     if (small.length > 0) parts.push(small.length > 1 ? `${small.length} ${small[0]}s come out` : `a ${small[0]} comes out`);
+    if (this.lit.size > 0) parts.push(`${this.lit.size === 1 ? FOES[unitById(this.battle, [...this.lit][0]!)!.kind as FoeKind].name : `${this.lit.size} creatures`} in the light`);
     if (events.some((event) => event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit)) parts.push('a lamp goes out');
     if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
@@ -708,7 +733,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked);
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked, this.lit);
   }
 
   /** For tests: the middle of a cell on the screen. */

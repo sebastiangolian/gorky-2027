@@ -34,6 +34,8 @@ export interface HudState {
   canRewind: boolean;
   /** Faces of the crew, by id. */
   feelings: Readonly<Record<number, Feeling>>;
+  /** Nothing is left to do that would matter. */
+  done: boolean;
 }
 
 export interface HudActions {
@@ -152,7 +154,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind, state.feelings]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done]);
     if (key === this.old) return;
     this.old = key;
     this.root.classList.toggle('busy', busy);
@@ -184,10 +186,9 @@ export class Hud {
         <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span></button>`;
     }).join('');
-    const idle = people.filter((unit) => !unit.acted).length;
     this.end.disabled = busy;
     this.end.innerHTML = `${ICONS.end}<span>End turn</span>`;
-    this.end.classList.toggle('ready', idle === 0 && !busy);
+    this.end.classList.toggle('ready', state.done && !busy);
     this.undo.disabled = busy || !state.canUndo;
     this.rewind.innerHTML = `${ICONS.rewind}<em>${state.rewinds}</em>`;
     this.rewind.setAttribute('aria-label', `Take back a turn, ${state.rewinds} left`);
@@ -195,7 +196,7 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Cell[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null): void {
+  label(views: Iterable<UnitView>, props: readonly Cell[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, lit: ReadonlySet<number>): void {
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
     const all = [...views];
@@ -225,7 +226,7 @@ export class Hud {
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan">${damage}</b>`).join('') : '';
-      const dark = unit.side === 'foe' && !view.lit ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
+      const dark = unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
       const html = `<span class="signs">${news}${plans}${dark}</span>${bar}`;
       if (html !== label.html) {
         label.root.innerHTML = html;

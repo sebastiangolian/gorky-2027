@@ -24,7 +24,7 @@ const foesBy = (b: Battle, kind: Terrain): boolean => b.units.some((unit) => uni
 export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Tap a blue cell to walk. Tap a creature in reach to see what an attack would do, and tap again to do it.', when: () => true },
   { id: 'red', text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
-  { id: 'crate', text: 'Walk onto the blue crate to open it. It holds salvage for the camp, and opening every crate earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') },
+  { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and opening every chest earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') },
   { id: 'dark', text: '½ means: in the dark, takes half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.length > 0 },
   { id: 'sea', text: 'That creature stands next to the water. Push or drag it in, and it drowns.', when: (b) => foesBy(b, 'water') },
@@ -76,7 +76,7 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
   if (b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y)) return { title: 'Purple ring.', text: 'Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.' };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
-  if (prop?.kind === 'crate') return { title: 'Crate.', text: b.goal.kind === 'watch' ? 'Walk onto it to open it: 2 health, and one spent use back for every skill.' : 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
+  if (prop?.kind === 'crate') return { title: 'Chest.', text: b.goal.kind === 'watch' ? 'Walk onto it to open it: 2 health, and one spent use back for every skill.' : 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
   if (prop?.kind === 'barrel') return { title: 'Barrel.', text: 'Blows up when it is hit: 2 damage all around, and fire.' };
   if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: 'Lamp.', text: 'It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.' };
   if (prop?.kind === 'lamp') return prop.lit ? { title: 'Lamp.', text: 'Creatures in its light take full damage. They can put it out.' } : { title: 'Dark lamp.', text: 'Stand next to it and tap it to light it.' };

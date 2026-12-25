@@ -70,8 +70,8 @@ export const FOES: Record<FoeKind, FoeInfo> = {
   brood: { name: 'Brood', text: 'Falls apart into two Shucks when it dies. Not if it drowns.', hp: 5, move: 2, attacks: ['pinch'], splits: { kind: 'shuck', count: 2 } },
   tender: { name: 'Tender', text: 'Does not attack. Every turn it gives 2 health back to each creature around it.', hp: 4, move: 3, attacks: [], mends: { reach: 2, amount: 2 } },
   toll: {
-    name: 'The Toll', text: 'Peal hits two cells away. Crush hits whoever is next to it and throws them back, into others too.', hp: 26, move: 2,
-    attacks: ['peal', 'crush'], size: 2, heavy: true, boss: true, calls: { every: 3, kind: 'shuck', most: 4 },
+    name: 'The Toll', text: 'Peal hits two cells away. Crush hits whoever is next to it and throws them back. From half health down it does both.', hp: 32, move: 2,
+    attacks: ['peal', 'crush'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 3, kind: 'shuck', most: 4 },
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },
   undertow: {
@@ -86,7 +86,7 @@ export const FOES: Record<FoeKind, FoeInfo> = {
 /** Things to guard. They cannot step aside, and when one breaks the mission is lost. */
 export type WardKind = 'bell' | 'engine' | 'stove';
 export const WARDS: Record<WardKind, { name: string; hp: number; lost: string }> = {
-  bell: { name: 'The bell', hp: 5, lost: 'The bell is broken.' },
+  bell: { name: 'The bell', hp: 6, lost: 'The bell is broken.' },
   engine: { name: 'The engine', hp: 6, lost: 'The engine is broken.' },
   stove: { name: 'The stove', hp: 6, lost: 'The stove is cold.' },
 };

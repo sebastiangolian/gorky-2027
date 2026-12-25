@@ -457,7 +457,7 @@ export const viewFor = (theme: Theme, { w, terrain, gates }: Pick<Battle, 'w' | 
 };
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 18, mine: 8, tower: 0, ebb: 209, rig: 4, stage: 0 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 8, tower: 0, ebb: 209, rig: 4, stage: 0 };
 
 export const landmarks = (s: Shapes, theme: Theme, battle: Battle): { x: number; y: number }[] =>
   SIGHTS[theme][viewFor(theme, battle)]!(s, { w: battle.w, h: battle.h, mid: (battle.w - 1) / 2 }, Random.for(battle.w, battle.h, 6));

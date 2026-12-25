@@ -308,6 +308,16 @@ describe('something to guard', () => {
     expect(aimed.filter((x) => x < 3)).toHaveLength(4);
     expect(aimed.filter((x) => x > 3)).toHaveLength(2);
   });
+
+  it('draws them on, also with somebody to attack on the way', () => {
+    // Mara can be reached from three sides. The one nearer to the bell counts, although it is a longer walk.
+    const ends = Array.from({ length: 8 }, (_, seed) => {
+      const b = { ...guarded(['W.......', '.....M.s', '........']), random: seed * 7919 };
+      b.units = b.units.map((unit) => (unit.kind === 'shuck' ? { ...unit, id: 31 } : unit));
+      return unitById(play(b, END), 31)!.x;
+    });
+    expect(Math.max(...ends)).toBeLessThanOrEqual(5);
+  });
 });
 
 describe('a Gaff', () => {

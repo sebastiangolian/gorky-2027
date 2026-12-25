@@ -84,7 +84,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'infirmary', name: 'The Infirmary', theme: 'town', goalText: 'Clear the yard', crew: ['mara', 'rook', 'juno'], joins: 'juno', spot: [24, 69],
-    goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['drudge'], 3: ['wheeze', 'shuck'] },
+    goal: { kind: 'clear' }, waves: { 1: ['shuck', 'wheeze'], 2: ['drudge', 'shuck'], 3: ['wheeze', 'shuck'] },
     map: [
       '#J.*..#',
       '#.L..$#',
@@ -110,7 +110,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'boilers', name: 'The Boiler House', theme: 'works', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [43, 61],
-    goal: { kind: 'lamps' }, waves: { 1: ['wickeater'], 2: ['shuck', 'wickeater'], 3: ['drudge'], 4: ['wickeater', 'shuck'], 6: ['wickeater', 'drudge'] },
+    goal: { kind: 'lamps' }, waves: { 1: ['wickeater', 'shuck'], 2: ['shuck', 'wickeater'], 3: ['drudge', 'shuck'], 4: ['wickeater', 'shuck'], 6: ['wickeater', 'drudge'] },
     map: [
       '#l.*.l#',
       '.......',
@@ -132,7 +132,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'toll', name: 'The Drowned Chapel', theme: 'chapel', weather: 'rain', goalText: 'Break The Toll', crew: ['mara', 'rook', 'juno'], spot: [66, 55],
-    goal: { kind: 'hunt', foe: 'toll' }, waves: { 2: ['wheeze'], 4: ['wickeater', 'wheeze'] },
+    goal: { kind: 'hunt', foe: 'toll' }, waves: { 1: ['shuck'], 2: ['wheeze'], 3: ['shuck'], 4: ['wickeater', 'wheeze'] },
     map: [
       '#~~~~~#',
       '~.*.*.~',
@@ -154,7 +154,7 @@ export const MISSIONS: readonly Mission[] = [
   },
   {
     id: 'raking', name: 'The Raking Floors', theme: 'works', goalText: 'Save the engine until dawn', ward: 'engine', crew: ['mara', 'rook', 'juno'], spot: [80, 45],
-    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['drudge', 'burr'], 4: ['angler', 'shuck'], 5: ['shuck', 'shuck', 'drudge'] },
+    goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr', 'shuck'], 3: ['drudge', 'burr', 'shuck'], 4: ['angler', 'shuck', 'shuck'], 5: ['shuck', 'shuck', 'drudge'] },
     map: [
       '*..*..*',
       '...s...',
@@ -395,13 +395,13 @@ export const SIDE_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'rope', name: 'The Bell Rope', theme: 'chapel', goalText: 'Keep the bell whole', ward: 'bell', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
-    goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge'], 3: ['burr', 'shuck'], 4: ['angler', 'wheeze'], 5: ['hullback', 'shuck'], 6: ['shuck', 'shuck', 'drudge'] },
+    goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge', 'shuck'], 3: ['burr', 'shuck', 'shuck'], 4: ['angler', 'wheeze', 'shuck'], 5: ['hullback', 'shuck'], 6: ['shuck', 'shuck', 'drudge'] },
     map: [
       '*.#.#.*',
       '..s.s..',
       '.%.l.%.',
       '*.....*',
-      '..%.%..',
+      '*.%.%.*',
       '$..W..$',
       'o.L...o',
       '.......',

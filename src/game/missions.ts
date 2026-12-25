@@ -9,10 +9,15 @@ export type Speaker = CrewKind | null;
 export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised';
 export type Line = readonly [who: Speaker, text: string, feeling?: Feeling];
 
+/** Places that look different from others of their kind, and that people talk about. */
+export type Spot = 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves';
+
 export interface Mission extends MissionMap {
   id: string;
   name: string;
   theme: Theme;
+  /** What is drawn behind the talks, if it is not the usual place of the theme. */
+  scene?: Spot;
   weather?: Weather;
   /** What the player has to do, in a few words. */
   goalText: string;
@@ -197,7 +202,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Blooms never stop calling. Leave the small ones and go for the source.' },
   },
   {
-    id: 'cottage', name: "The Keeper's Cottage", theme: 'town', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
+    id: 'cottage', name: "The Keeper's Cottage", theme: 'town', scene: 'garden', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['wheeze', 'burr'] },
     map: [
       '#..a..#',
@@ -248,7 +253,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it and tap it), a flare or the mirror.' },
   },
   {
-    id: 'cisterns', name: 'The Cisterns', theme: 'mine', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
+    id: 'cisterns', name: 'The Cisterns', theme: 'mine', scene: 'cistern', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
     goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['drudge', 'shuck'], 4: ['shuck', 'shuck', 'wheeze'], 5: ['burr', 'shuck'] },
     map: [
       '#EEEEE#',
@@ -272,7 +277,7 @@ export const MISSIONS: readonly Mission[] = [
     tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
   },
   {
-    id: 'causeway', name: 'The Causeway', theme: 'pier', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
+    id: 'causeway', name: 'The Causeway', theme: 'pier', scene: 'causeway', weather: 'storm', goalText: 'Leave nothing alive on the way', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
     map: [
       '~~.*.~~',
@@ -327,7 +332,7 @@ export const MISSIONS: readonly Mission[] = [
 /** What the people of the island left behind. Nobody has to go there. */
 export const SIDE_MISSIONS: readonly Mission[] = [
   {
-    id: 'store', name: 'The Lamp Store', theme: 'works', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
+    id: 'store', name: 'The Lamp Store', theme: 'works', scene: 'shelves', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
     goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'shuck'], 3: ['wickeater', 'shuck'], 5: ['drudge'] },
     map: [
       '#$.#.$#',

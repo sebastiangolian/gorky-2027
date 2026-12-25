@@ -41,7 +41,7 @@ export const island = (y: number, light: Parameters<typeof lighthouse>[2], windo
   shape(`M8 ${y}q6-9 16-8q6-7 16-7l8-3h12l6 5q12 0 16 6q8 1 12 7z`, '#2f4f49') + shape(`M20 ${y - 5}q8-5 16-4M62 ${y - 8}q10 0 14 5`, 'none', 'class="thin"') + strokes([22, y - 7, 60, 6], 34, [1.6, -1.5], 'stroke:#0f2723;stroke-opacity:.6;stroke-width:.35', 3) + strokes([24, y - 8, 52, 5], 18, [2, -0.8], 'stroke:#a9d0a4;stroke-opacity:.35;stroke-width:.45', 4) + lighthouse(54, y - 16, light) + house(27, y - 8, '#b06a4c', '#3f6f78', windows) + house(38, y - 13, '#c7a678', '#9c4a3a', windows) + house(68, y - 6, '#7f9a98', '#7a5a78', windows);
 export const eyes = (x: number, y: number, size: number, after: number): string => `<g class="eyes" style="animation-delay:${after}s"><ellipse cx="${x}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><ellipse cx="${x + 3.6 * size}" cy="${y}" rx="${1.1 * size}" ry="${0.8 * size}"/><circle cx="${x + 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/><circle cx="${x + 3.6 * size - 0.2}" cy="${y}" r="${0.35 * size}" fill="#1a1220"/></g>`;
 
-const sheet = (svg: string, x: number, y: number, size: number): string => {
+export const sheet = (svg: string, x: number, y: number, size: number): string => {
   const [w, h] = [11 * size, 17.6 * size];
   return `<image href="data:image/svg+xml,${encodeURIComponent(svg)}" x="${(x - w / 2).toFixed(2)}" y="${(y - h + 0.55 * size).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"/>`;
 };
@@ -59,7 +59,7 @@ const tug = (x: number, y: number, size: number, crew: string): string => `
 
 const arm = (x: number, y: number, side: 1 | -1, after: number): string => `<g class="arm" style="animation-delay:${after}s">${shape(`M${x} ${y}q${6 * side}-14 ${2 * side}-26q${-1 * side}-6 ${5 * side}-7q${-9 * side}-1 ${-10 * side} 8q${1 * side} 12 ${-6 * side} 25z`, '#274653')}${[8, 14, 20].map((up) => `<circle cx="${x + 0.6 * side}" cy="${y - up}" r=".9" fill="#dfe8e6"/>`).join('')}</g>`;
 
-const rig = (x: number, y: number, state: string): string => `<g transform="translate(${x} ${y}) scale(.82)" class="rig ${state}">
+export const rig = (x: number, y: number, state: string): string => `<g transform="translate(${x} ${y}) scale(.82)" class="rig ${state}">
   ${rods('steel', [-14, -5, 5, 14].map((dx) => `M${dx} 0v26M${dx} 2l${dx < 0 ? 8 : -8} 16`).join(''))}
   ${rods('steel', 'M-10 -2l5-27 5 27M-8.500 -9h7M-7.200 -16h4.400M-9-6l6-7M-1-6l-6-7')}<g class="drill">${box(-5.600, -26, 1.2, 40, '#aab6bb')}</g>
   ${box(3, -10, 10, 8, '#b8622f')}${box(3, -7.500, 10, 3, '#e8dcc0')}${box(-17, -2, 34, 3, '#66777f')}<circle cx="-5" cy="-30" r="1.500" class="signal"/></g>`;

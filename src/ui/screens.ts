@@ -58,6 +58,9 @@ export interface Where extends Look {
   dark?: boolean;
 }
 
+/** The place of a mission. */
+export const whereOf = ({ scene, theme, weather }: Mission): Where => ({ theme: scene ?? theme, weather });
+
 /** What a lost battle can go back to. */
 export interface Chance {
   turns: readonly number[];
@@ -161,7 +164,7 @@ export class Screens {
   /** Puts a drawn place behind the pages that follow. */
   private set(where?: Where): void {
     const before = this.root.querySelector<HTMLElement>('.scene');
-    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', ...(where.crew ?? [])].join(' ') : '';
+    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.done ? 'done' : '', ...(where.crew ?? [])].join(' ') : '';
     this.where = where;
     if (before?.dataset.place === key) return;
     before?.remove();
@@ -489,7 +492,7 @@ export class Screens {
         this.talk([...mission.before, ...mission.after], () => {
           this.notes(campaign, actions, feats);
           this.root.querySelector('.page')!.scrollTop = far;
-        }, () => this.notes(campaign, actions, feats), mission);
+        }, () => this.notes(campaign, actions, feats), whereOf(mission));
       },
     });
   }

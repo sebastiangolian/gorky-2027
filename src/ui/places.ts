@@ -1,7 +1,10 @@
 import { Random } from '../core/random';
 import type { Weather } from '../render/weather';
 import type { Theme } from '../render/themes';
-import { cloud, COBBLES, eyes, grit, island, NIGHT, person, sky, stars, viewOf, waves } from './film';
+import type { Spot } from '../game/missions';
+import { salted } from './drawn';
+import { cloud, COBBLES, eyes, grit, island, NIGHT, person, rig, sheet, sky, stars, viewOf, waves } from './film';
+import { townsperson } from './townsfolk';
 import type { CrewKind } from '../game/kinds';
 import { bend, box, rods, SHADE, shape, strokes } from './sketch';
 
@@ -16,7 +19,7 @@ const INK = '#0b1016';
 const big = (d: string, fill: string, shade = ''): string => `<path d="${bend(d).d}" fill="${fill}"/>${shade ? `<path d="${shade}" fill="#0b1024" fill-opacity=".24" class="soft"/>` : ''}`;
 /** The glow of a lamp, and the lamp itself on its post. */
 const glow = (x: number, y: number, r: number): string => `<circle cx="${x}" cy="${y}" r="${r}" class="halo"/><circle cx="${x}" cy="${y}" r="${r * 0.5}" class="halo"/>`;
-const lantern = (x: number, y: number, size = 1): string => glow(x, y, 9 * size) + `<g transform="translate(${x} ${y}) scale(${size})">${box(-1.8, -2.4, 3.6, 4.8, '#ffd45e')}${shape('M-2.600-2.400h5.200L1-5h-2z', '#4c5861')}${box(-2.2, 2.2, 4.4, 1.2, '#4c5861')}<path d="M0-2.400v4.800" class="thin"/></g>`;
+const lantern = (x: number, y: number, size = 1, lit = true): string => (lit ? glow(x, y, 9 * size) : '') + `<g transform="translate(${x} ${y}) scale(${size})">${box(-1.8, -2.4, 3.6, 4.8, lit ? '#ffd45e' : '#25353f')}${shape('M-2.600-2.400h5.200L1-5h-2z', '#4c5861')}${box(-2.2, 2.2, 4.4, 1.2, '#4c5861')}<path d="M0-2.400v4.800" class="thin"/></g>`;
 const post = (x: number, y: number, high: number): string => box(x - 0.7, y - high, 1.4, high, '#4c5861') + lantern(x, y - high - 3);
 const barrel = (x: number, y: number, fill = '#a8483a'): string => shape(`M${x - 3.4} ${y}q-1.600-4.600 0-9.200h6.800q1.600 4.600 0 9.200z`, fill) + `<path class="thin" d="M${x - 4.1} ${y - 2.6}q4.100 1 8.200 0M${x - 4.1} ${y - 6.6}q4.100 1 8.200 0"/>`;
 const crate = (x: number, y: number, size: number, fill = '#9b7448'): string => box(x, y - size, size, size, fill) + `<path class="thin" d="M${x} ${y - size * 0.8}h${size}M${x} ${y - size * 0.2}h${size}M${x + size * 0.15} ${y - size * 0.2}L${x + size * 0.85} ${y - size * 0.8}"/>`;
@@ -35,13 +38,15 @@ const house = (x: number, y: number, w: number, h: number, wall: string, roof: s
 const rain = (weather: Weather): string => (weather === 'calm' ? '' : `<g class="rain">${strokes([-70, -40, 240, 200], weather === 'storm' ? 190 : 110, [-2.6, 9], 'stroke:#cfe6ee;stroke-opacity:.3;stroke-width:.35', 9)}</g>${weather === 'storm' ? '<rect x="-60" y="-20" width="220" height="190" class="flash"/>' : ''}`);
 
 /** Where missions are, and where the crew lives between them. */
-export type Place = Theme | 'camp' | 'cover';
+export type Place = Theme | Spot | 'camp' | 'cover';
 
 /** What a picture may have to show besides the place. */
 export interface Look {
   weather?: Weather | undefined;
   /** After a night that was held until morning. */
   dawn?: boolean;
+  /** What there was to do has been done: the lamps burn, the boy has come down. */
+  done?: boolean;
   /** On the cover: who stands there, and whether the sea has gone. */
   crew?: readonly CrewKind[];
   dry?: boolean;
@@ -62,7 +67,7 @@ const cover = (wide: boolean, { dawn = false, crew = ['mara', 'rook'], dry = fal
     + crew.map((kind, i) => { const x = middle + (i - (crew.length - 1) / 2) * step; return `<ellipse cx="${x - size}" cy="${feet}" rx="${4 * size}" ry="${1.1 * size}" fill="#0b1024" fill-opacity=".35" class="soft"/>${person(kind, x, feet, size)}`; }).join('');
 };
 
-const SCENES: Record<Exclude<Place, 'cover'>, () => string> = {
+const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
   // The boat house: a stove, a bench with tools, and somewhere to sleep.
   camp: () => box(-60, -20, 220, 118, '#5c4434', 'class="soft"') + `<path class="thin" style="opacity:.55" d="${Array.from({ length: 28 }, (_, i) => `M${-58 + i * 8} -20V98`).join('')}"/>` + strokes([-60, -10, 220, 104], 150, [0.3, 7], 'stroke:#2a1a12;stroke-opacity:.4;stroke-width:.4', 3)
     + box(-60, 12, 220, 5, '#7a5a3c') + [-30, 24, 78, 130].map((x) => big(`M${x} 12L${x + 14} -8H${x + 20}L${x + 5} 17z`, '#6b4c32')).join('')
@@ -107,10 +112,52 @@ const SCENES: Record<Exclude<Place, 'cover'>, () => string> = {
     + shape('M47 84V68q6-7 12 0V84z', '#4a3226') + '<path class="thin" d="M51 66v18M55 66v18"/><circle cx="57" cy="76" r=".7" fill="#d9a441"/>' + [44, 12].map((y) => `<rect x="50" y="${y}" width="6" height="8" fill="#e8dcc0"/><rect x="50.800" y="${y + 0.8}" width="4.400" height="6.400" class="window"/>`).join('')
     + [[44, 84, 18], [41, 88, 24], [37, 92.500, 32]].map(([x, y, w]) => box(x!, y!, w!, 4.6, '#8a8fa3')).join('') + rods('steel', 'M80 98V84M92 101V88M104 104V92M80 86Q92 90 116 95', 'stroke:#5d6b75') + rods('steel', 'M62.500 66H67.500V68.500', 'stroke:#5d6b75;stroke-width:.900') + lantern(67.500, 73.500) + salt(28, 96, 1.4) + salt(80, 99, 1.1),
   // Where the sea was.
-  ebb: () => sky('#24405c', '#9a8a86') + cloud(24, 32, 1.2, '#4e5f78') + cloud(76, 24, 1, '#5b6a80', 70) + waves(66, 0.8, '#3d7f8c', 18) + shape('M-60 68q50-4 110-2t110 2v100H-60z', '#b0935e') + grit(70)
+  ebb: () => sky('#24405c', '#9a8a86') + cloud(24, 32, 1.2, '#4e5f78') + cloud(76, 24, 1, '#5b6a80', 70) + waves(66, 0.8, '#3d7f8c', 18) + `<g transform="translate(52 33) scale(.38)">${island(92, 'on', 'on')}</g>` + shape('M-60 68q50-4 110-2t110 2v100H-60z', '#b0935e') + grit(70)
     + `<g>${shape('M10 84Q30 92 66 82L72 88Q40 102 8 92z', '#5f4030')}${rods('steel', 'M16 86Q12 60 22 46M25 88Q21 58 31 40M35 89Q32 56 42 38M45 88Q43 58 53 42M55 86Q54 62 63 48', 'stroke:#7a5138;stroke-width:2.400')}${rods('steel', 'M12 84Q40 95 68 82', 'stroke:#8a5f42;stroke-width:2.600')}</g>`
     + [[84, 88, 1], [-8, 86, 1.1], [104, 84, 0.9], [120, 92, 1.3]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="kelp">${rods('steel', 'M0 0Q-4-9 1-17T-1-32M3 0Q8-8 4-15T8-26M-4 0Q-9-6-6-12', 'stroke:#4f8a4c;stroke-width:1.600')}</g></g>`).join('')
     + shape('M58 100q10-5 24 0q-4 5-13 5q-8 0-11-5z', '#3f8f9c') + '<path class="foam" d="M63 100.500q4-1.400 8 0"/>' + shape('M20 104q-10-9 2-13q2-7 9-4q9 0 8 9q4 5-2 8z', '#3a4a5c') + rods('steel', 'M26 90v-9M26 85l-4-4M26 84l4-5M33 89l2-8M34 85l4-3', 'stroke:#e06a4a;stroke-width:1.500') + shape('M44 101l2.500-5l2 3.600l4.400-.6l-2.800 3.400l1.400 4.200l-4-1.600l-3.600 2.400l.4-4.400z', '#e09a4e'),
+  // The old way in between the banks: four lamps, the great light behind them, and iron legs far out.
+  channel: ({ done = false }) => sky('#142640', '#6a6f86') + stars + cloud(26, 26, 1.1, '#2c3e58') + cloud(84, 40, 0.9, '#46546c', 70) + waves(64, 0.8, '#2c6472', 18)
+    + `<g transform="translate(46 30) scale(.4)">${island(92, 'on', 'on')}</g><g transform="translate(27 56) scale(.42)">${rig(0, 0, 'runs')}</g>` + shape('M-60 67q50-3 110-1t110 1v104H-60z', done ? '#a08a62' : '#7d7258') + grit(70)
+    + '<path d="M50 68Q44 74 52 80Q64 88 46 97Q34 104 30 170H86Q82 112 68 100Q80 86 62 79Q54 74 56 68z" fill="#1d5f70"/><path class="foam" d="M50 76q3-1.200 6 0M54 87q4-1.400 8 0M44 99q5-1.800 10 0M50 108q6-2 12 0"/>'
+    + ([[45, 75, 0.42], [66, 82, 0.6], [34, 92, 0.85], [80, 100, 1.15]] as const).map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${shape('M-5 1Q0-5 5 1z', '#5f6a70')}${box(-0.8, -26, 1.6, 25, '#4c5861')}${lantern(0, -29, 1.25, done)}</g>`).join('') + salt(20, 100, 0.8) + salt(100, 94, 1),
+  // A rock in the middle of the bay, and somebody on it who counts.
+  rock: ({ done = false }) => sky('#24405c', '#9a8a86') + cloud(22, 30, 1.2, '#4e5f78') + cloud(80, 22, 1, '#5b6a80', 70) + waves(64, 0.8, '#3d7f8c', 18) + shape('M-60 67q50-4 110-2t110 2v104H-60z', '#b0935e') + grit(70)
+    + `<g>${shape('M-60 62h34l3 5 8 1v7H-60z', '#7d8488')}<path class="thin" d="M-60 67h34M-50 62v5M-38 62v5M-44 67v6M-30 67v6"/></g>`
+    + shape('M22 95Q24 84 33 79Q32 68 42 64Q48 57 57 60Q66 60 67 70Q77 74 77 84Q84 88 84 95Q54 102 22 95z', '#5d6675') + strokes([34, 66, 38, 26], 26, [1.4, 3], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', 6) + shape('M42 64Q48 57 57 60Q66 60 67 70Q60 66 54 67Q48 65 42 64z', '#7f8a97') + rods('steel', 'M30 90q-3-3-2-7M31 89q1-4 4-6M74 92q3-3 2-8', 'stroke:#e06a4a;stroke-width:1.300')
+    + (done ? '' : person('tam', 55, 63, 0.95)) + '<ellipse cx="14" cy="101" rx="13" ry="2.200" fill="#1d7384"/><ellipse cx="92" cy="86" rx="9" ry="1.600" fill="#1d7384"/><path class="foam" d="M8 101q4-1.400 8 0M89 86q3-1 6 0"/>' + `<path class="thin" style="opacity:.5" d="${Array.from({ length: 9 }, (_, i) => `M${-20 + i * 5} ${78 + i * 2.1}q1-.9 2 0`).join('')}"/>`
+    + shape('M84 101l2.500-5l2 3.600l4.400-.6l-2.800 3.400l1.400 4.200l-4-1.600l-3.600 2.400l.4-4.400z', '#e09a4e') + salt(26, 98, 0.9),
+  // Green, with a white rail.
+  wreck: () => sky('#1b2f4a', '#8a7f8c') + stars + cloud(70, 24, 1.2, '#42526c') + waves(64, 0.8, '#3d7f8c', 18) + shape('M-60 67q50-4 110-2t110 2v104H-60z', '#a48a5a') + grit(70)
+    + `<g transform="rotate(-8 50 84)">${box(56, 26, 1.8, 36, '#6d4a2c')}${rods('steel', 'M57 28L24 62M57 28L84 60', 'stroke:#2b2f36;stroke-width:.500')}${box(30, 42, 22, 20, '#e9e2cf')}${box(28, 39.500, 26, 3, '#2f6b52')}${[32.5, 39, 45.5].map((x) => `<rect x="${x}" y="46" width="4.400" height="5" class="window"/>`).join('')}${box(63, 45, 7, 17, '#c9973f')}${box(62.500, 45, 8, 3.4, '#23282e')}`
+    + `${big('M8 62H90Q93 78 78 94H26Q12 84 8 62z', '#2f7a58', 'M12 74Q50 84 88 76Q84 88 78 94H26Q15 86 12 74z')}<path d="M8.300 64.600H89.800" fill="none" style="stroke:#f0ead8;stroke-width:2.200"/><path class="thin" d="M8 62H90M8.600 66.200H89.600"/>${rods('steel', 'M10 61V55M22 61V55M70 61V55M80 61V55M88 61V55M10 55H28M70 55H88', 'stroke:#f0ead8;stroke-width:.900')}${strokes([16, 68, 66, 20], 34, [3, 0.4], 'stroke:#0b1024;stroke-opacity:.35;stroke-width:.5', 7)}`
+    + `${shape('M44 84q4-7 10-4q6-1 7 6q-3 5-9 5q-7-1-8-7z', '#14202a')}${[18, 78].map((x) => `<circle cx="${x}" cy="72" r="2.200" fill="#16242e"/>`).join('')}<path d="M24 72l3 6M27 70.500l2.400 5" class="thin"/></g>` + shape('M-60 95Q20 88 50 94T160 92V170H-60z', '#b0935e') + grit(97) + salt(24, 96, 1.2) + salt(82, 97, 1.5) + salt(66, 95, 0.6),
+  // Where the night shift sat down to supper.
+  mess: ({ dawn = false, done = false }) => box(-60, -20, 220, 118, '#46525c', 'class="soft"') + `<path class="thin" style="opacity:.55" d="M-60 14H160M-60 58H160M-40-20V98M-8-20V98M24-20V98M76-20V98M108-20V98M140-20V98"/>` + `<g fill="#2b343c">${Array.from({ length: 26 }, (_, i) => `<circle cx="${-56 + i * 8}" cy="17" r=".6"/><circle cx="${-56 + i * 8}" cy="61" r=".6"/>`).join('')}</g>`
+    + rods('steel', 'M-60 6H160M-60 1H160', 'stroke:#8a6a4c;stroke-width:2') + [34, 66].map((x) => `<circle cx="${x}" cy="36" r="8.500" fill="#c9973f"/><circle cx="${x}" cy="36" r="6" fill="${dawn ? '#e8a673' : '#16304a'}"/><path class="foam" d="M${x - 5} 38q2.500-1 5 0t5 0"/>`).join('')
+    + rods('steel', 'M96 66V-20', 'stroke:#3b444c;stroke-width:4') + shape('M85 78q0-6 11-6t11 6l1 20H84z', '#454f58') + glow(96, 86, 14) + box(90, 80, 12, 9, '#1b1f24') + shape('M92 88.500q-1-6 3-7.500q1-3 3-1q4 3 4 8.500z', '#ff9a35')
+    + [10, 28, 46, 64].map((x, i) => sheet(done ? townsperson(i % 2 ? 0 : 2) : salted(townsperson(i % 2 ? 0 : 2)), x, 93, 1.6)).join('') + shape('M-60 96H160V170H-60z', '#333d45') + `<path class="thin" style="opacity:.6" d="M-60 104H160M-60 114H160M0 96l-8 74M50 96v74M100 96l8 74"/>`
+    + box(-12, 82, 90, 4, '#9b7448') + [-8, 72].map((x) => box(x, 86, 4, 16, '#6d4a2c')).join('') + [4, 19, 37, 55, 70].map((x) => box(x, 78.6, 3, 3.4, '#e8dcc0') + rods('steel', `M${x + 3.4} 79.400q1.600.8 0 2`, 'stroke:#e8dcc0;stroke-width:.500')).join('') + '<path class="thin" d="M46-10V22"/>' + lantern(46, 27, 1.1),
+  // The keeper's cottage: beans, a fence, and one lit window.
+  garden: () => sky('#121c30', '#3f4d62') + stars + '<circle cx="22" cy="24" r="6" class="moon"/>' + cloud(66, 22, 1.4, '#2a3850') + shape('M-60 72q40-12 100-8t120 2v100H-60z', '#2d4a3f') + strokes([-60, 70, 220, 30], 130, [0.6, -2.4], 'stroke:#7fb07a;stroke-opacity:.35;stroke-width:.5', 5)
+    + `<g>${box(30, 48, 40, 30, '#d8cdb4')}${strokes([31, 50, 36, 26], 40, [2, 0], 'stroke:#0b1024;stroke-opacity:.25;stroke-width:.4', 2)}${shape('M25 49L35 30H66L75 49z', '#8f3f34')}${strokes([32, 33, 36, 14], 46, [2.2, 0.1], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.4', 3)}${box(58, 24, 6, 12, '#7a5a48')}<circle class="smoke" cx="61" cy="23" r="2.400"/><circle class="smoke" cx="61" cy="23" r="2.400" style="animation-delay:-2.200s"/>${shape('M34 78V60q4-4 9 0v18z', '#2f5a6b')}<circle cx="41" cy="69" r=".7" fill="#d9a441"/><rect x="50" y="57" width="13" height="11" fill="#f0ead8"/>${glow(56.5, 62.5, 9)}<rect x="51" y="58" width="11" height="9" class="window on"/><path class="thin" d="M56.500 58v9M51 62.500h11"/></g>`
+    + shape('M34 78Q30 92 14 104V170H62Q50 100 44 78z', '#8a8467') + [[66, 86], [78, 92], [90, 86], [6, 88], [-8, 94]].map(([x, y]) => rods('steel', `M${x} ${y}V${y! - 14}`, 'stroke:#8a6238;stroke-width:.900') + rods('steel', `M${x} ${y! - 1}q-3-3 0-6t0-6`, 'stroke:#4f8a4c;stroke-width:1.400') + `<circle cx="${x! - 2}" cy="${y! - 7}" r="1.200" fill="#c4553f"/>`).join('')
+    + rods('steel', `M-60 100H8M66 100H160M-60 94H8M66 94H160${[-56, -46, -36, -26, -16, -6, 4, 70, 80, 90, 100, 110, 120, 130, 140, 150].map((x) => `M${x} 105V90`).join('')}`, 'stroke:#e9e2cf;stroke-width:1.600') + post(8, 104, 20) + salt(84, 105, 0.8),
+  // Under the town, where the water is not supposed to rise.
+  cistern: () => box(-60, -20, 220, 190, '#1c2733', 'class="soft"') + [[50, 0.55, '#141d28'], [50, 1, '#2a3a47']].map(([x, k, fill]) => `<path d="M${Number(x) - 30 * Number(k)} 100V${72 - 34 * Number(k)}Q${x} ${72 - 74 * Number(k)} ${Number(x) + 30 * Number(k)} ${72 - 34 * Number(k)}V100z" fill="${fill}"/>`).reverse().join('')
+    + `<path class="thin" style="opacity:.45" d="${Array.from({ length: 23 }, (_, row) => `M-60 ${-16 + row * 5.4}H160${Array.from({ length: 23 }, (__, i) => `M${-58 + i * 10 + (row % 2) * 5} ${-16 + row * 5.4}v5.400`).join('')}`).join('')}"/>`
+    + [-34, 12, 80, 126].map((x) => box(x, 24, 8, 76, '#4d6270') + shape(`M${x - 3} 24h14l-2-6H${x - 1}z`, '#5f7684') + strokes([x + 1, 28, 5, 60], 12, [1.6, 0.2], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', x + 60)).join('') + shape('M-60 18Q-34-8-7 18H-60zM19 18Q50-16 81 18Q50-6 19 18zM107 18Q134-8 160 18z', '#3d4f5c')
+    + [0, 1, 2, 3, 4, 5].map((i) => box(38 + i * 7, 86 - i * 6, 42 - i * 7, 6, i % 2 ? '#6c7f8a' : '#7b8f9b')).join('') + '<path class="thin" d="M50 6v14"/>' + lantern(50, 25, 1.2) + waves(88, 1.6, '#1d5f70', 9) + waves(96, 2.2, '#174f60', 6, 2) + '<g class="flap"><path d="M34 92l6-1.500v3z" fill="#dfe8e6"/></g>' + salt(18, 90, 0.7),
+  // A road of planks with the sea on both sides, and at its end the light that does not burn.
+  causeway: () => sky('#0b1020', '#33405c') + cloud(18, 20, 1.8, '#1a2238', 40) + cloud(72, 26, 1.6, '#222c46', 50) + waves(66, 1.6, '#1b4256', 12) + `<g transform="translate(23 18) scale(.52)">${island(92, 'off', 'off')}</g>` + waves(68, 2.2, '#17384c', 9)
+    + big('M12 170L45 68H55L88 170z', '#7a5a3a', 'M53 68H55L88 170H70z') + `<path class="thin" d="${Array.from({ length: 14 }, (_, i) => { const y = 69.5 + i * i * 0.52; const k = (y - 68) / 102; return `M${(45 - 33 * k).toFixed(1)} ${y.toFixed(1)}L${(55 + 33 * k).toFixed(1)} ${y.toFixed(1)}`; }).join('')}"/>`
+    + [[43.6, 74, 5], [57.4, 74, 5], [40, 86, 8], [61, 86, 8], [33, 105, 13], [68, 105, 13]].map(([x, y, h]) => box(x! - h! * 0.1, y! - h!, h! * 0.22, h! * 1.2, '#4a3626')).join('') + '<path class="thin" d="M43.600 70Q42 80 40 79M40 79Q38 93 33 93M57.400 70Q59 80 61 79M61 79Q63 93 68 93" style="stroke-width:.800"/>'
+    + `<g opacity=".95">${waves(92, 3.4, '#123246', 6, 1).replace('<path d="', '<path style="display:none" d="')}</g>` + shape('M-8 96q8-16 20-12q-8 2-7 9q7-3 12 3z', '#2c6472') + shape('M106 98q-6-18-20-14q8 2 6 10q-7-3-10 4z', '#2c6472') + salt(46, 82, 0.5) + salt(60, 98, 0.8),
+  // Shelves up to the ceiling, and dust on all of it.
+  shelves: () => box(-60, -20, 220, 118, '#54433a', 'class="soft"') + `<path class="thin" style="opacity:.5" d="${Array.from({ length: 28 }, (_, i) => `M${-58 + i * 8} -20V98`).join('')}"/>`
+    + [[-46, 44], [6, 34], [60, 34], [102, 44]].map(([x, w], col) => box(x!, 4, w!, 92, '#6d4a2c') + [8, 30, 52, 74].map((y, row) => `<rect x="${x! + 2}" y="${y}" width="${w! - 4}" height="19" fill="#2c211c"/>` + Array.from({ length: Math.floor(w! / 9) }, (_, i) => { const at = x! + 7 + i * 9; const foot = y + 19; return [
+      () => lantern(at, foot - 3.6, 0.95, (col + row + i) % 7 === 0), () => barrel(at, foot, '#5b86ab'), () => box(at - 2.4, foot - 7, 4.8, 7, '#8fb8a8') + box(at - 1.6, foot - 9, 3.2, 2, '#c9973f'), () => crate(at - 3.6, foot, 7.2), () => shape(`M${at - 2} ${foot}v-5q0-2 1-3v-3h2v3q1 1 1 3v5z`, '#7fae72')][(col * 2 + row * 3 + i) % 5]!(); }).join('')).join('')).join('')
+    + rods('steel', `M42 100L52 2M54 100L60 2${Array.from({ length: 9 }, (_, i) => `M${43.2 + i * 1.02} ${88 - i * 10}L${54.8 + i * 0.6} ${88 - i * 10}`).join('')}`, 'stroke:#9b7448;stroke-width:1.500') + shape('M-60 96H160V170H-60z', '#43362e') + `<path class="thin" style="opacity:.5" d="M-60 104H160M-60 113H160M20 96l-8 74M50 96v74M80 96l8 74"/>` + '<path class="thin" d="M50-20V10"/>' + lantern(50, 15, 1.2) + crate(70, 103, 12, '#5b86ab') + salt(30, 100, 1),
   // On the deck, high over the water.
   rig: () => sky('#14202e', '#4a5a66') + cloud(20, 30, 1.6, '#2a3946', 46) + cloud(80, 22, 1.3, '#33434f', 60) + waves(76, 1.6, '#1b4653', 10) + waves(84, 2, '#163c49', 7, 1)
     + rods('steel', 'M34 92L47 6L60 92M37.500 70H56.500M40.300 50H53.700M43 32H51M37.500 70L53.700 50M56.500 70L40.300 50M40.300 50L51 32M53.700 50L43 32M36 82L56.500 70M58 82L37.500 70', 'stroke:#b0603a;stroke-width:1.700') + box(43, 1, 8, 6, '#2b3942') + '<circle cx="47" cy="-2" r="1.500" class="signal"/>' + `<g class="drill">${box(46, 8, 2, 78, '#aab6bb')}</g>`
@@ -125,6 +172,6 @@ const SCENES: Record<Exclude<Place, 'cover'>, () => string> = {
 /** The place of a mission. After a night that was held until morning it is already light. */
 export const place = (theme: Place, wide: boolean, look: Look = {}): string => {
   const { weather = 'calm', dawn = false } = look;
-  const picture = theme === 'cover' ? cover(wide, look) : `${SCENES[theme]()}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}`;
+  const picture = theme === 'cover' ? cover(wide, look) : `${SCENES[theme](look)}${rain(dawn ? 'calm' : weather)}${dawn ? '<rect x="-60" y="-20" width="220" height="190" class="morning"/>' : ''}`;
   return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SHADE}${picture}</svg>`;
 };

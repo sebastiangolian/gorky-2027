@@ -58,7 +58,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
     tips: { 1: 'A Brood that dies on dry ground leaves two Shucks behind. Push it into a pool, and it leaves none.' },
   },
   {
-    id: 'channel', name: 'The Channel Lights', theme: 'ebb', goalText: 'Light all four channel lamps', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [30, 55],
+    id: 'channel', name: 'The Channel Lights', theme: 'ebb', scene: 'channel', goalText: 'Light all four channel lamps', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [30, 55],
     goal: { kind: 'lamps' }, waves: { 1: ['shuck', 'burr'], 2: ['wickeater', 'shuck'], 3: ['shuck', 'angler'], 4: ['wickeater', 'gaff'], 6: ['drudge', 'wickeater'] },
     map: [
       '#l...l#',
@@ -168,7 +168,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
 /** Off the way, on the ground where the sea was. Nobody has to go there. */
 export const EBB_ASIDE: readonly Mission[] = [
   {
-    id: 'boy', name: 'The Boy Who Counted', theme: 'ebb', goalText: 'Bring Tam back', crew: ['rook', 'juno', 'edda', 'tam'], spot: [67, 87], opens: 'wrecks',
+    id: 'boy', name: 'The Boy Who Counted', theme: 'ebb', scene: 'rock', goalText: 'Bring Tam back', crew: ['rook', 'juno', 'edda', 'tam'], spot: [67, 87], opens: 'wrecks',
     goal: { kind: 'exit' }, waves: { 2: ['shuck'], 3: ['shuck'], 5: ['burr', 'shuck'] },
     map: [
       '#..B..#',
@@ -197,7 +197,7 @@ export const EBB_ASIDE: readonly Mission[] = [
     tips: { 1: 'Tam cannot fight much, but he is quick. If he falls, it is over. Come and meet him halfway.' },
   },
   {
-    id: 'constance', name: 'The Constance', theme: 'ebb', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [13, 69], opens: 'channel', par: 8,
+    id: 'constance', name: 'The Constance', theme: 'ebb', scene: 'wreck', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [13, 69], opens: 'channel', par: 8,
     goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['murk'], 5: ['shuck', 'brood'] },
     map: [
       '#$...$#',
@@ -224,7 +224,7 @@ export const EBB_ASIDE: readonly Mission[] = [
     tips: { 1: 'You win when every chest is open. Fire, flares and the mirror work where a Murk drinks the lamps.' },
   },
   {
-    id: 'shift', name: 'The Night Shift', theme: 'rig', goalText: 'Keep the stove burning', ward: 'stove', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [83, 57], opens: 'tide',
+    id: 'shift', name: 'The Night Shift', theme: 'rig', scene: 'mess', goalText: 'Keep the stove burning', ward: 'stove', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [83, 57], opens: 'tide',
     goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood', 'shuck'], 3: ['burr', 'burr', 'shuck'], 4: ['drudge', 'brood', 'shuck'], 5: ['hullback', 'shuck', 'shuck', 'burr'] },
     map: [
       '#*...*#',

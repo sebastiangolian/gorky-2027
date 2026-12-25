@@ -88,3 +88,44 @@ test('Tam waits off the way, and when he falls it is over', async ({ page }) => 
   await expect(page.locator('.screens')).toContainText('Tam has to be carried home.');
   expect(errors).toEqual([]);
 });
+
+test('the chart and the camp say who goes, and a talk goes on wherever it is tapped', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, ashore(1));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.getByRole('img', { name: 'Goes: Mara, Rook, Hessel, Edda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Camp' }).tap();
+  await expect(page.locator('.health')).toContainText('goes next');
+  await page.getByRole('button', { name: 'Juno' }).tap();
+  await expect(page.locator('.health')).toContainText('stays at home next');
+  await page.getByRole('button', { name: 'Back to the chart' }).tap();
+  await page.getByRole('button', { name: /^Go$/ }).tap();
+  const line = await page.locator('.say .text').textContent();
+  await page.touchscreen.tap(60, 260);
+  await expect(page.locator('.say .text')).not.toHaveText(line!);
+  await skip(page);
+  await settled(page);
+  await expect(page.locator('.goal')).toContainText('4 left, more to come');
+  expect(errors).toEqual([]);
+});
+
+test('a creature right behind somebody is not covered by a label', async ({ page }) => {
+  await open(page, ashore(1));
+  await go(page, "The Ships' Graveyard");
+  /** Is there a label under the feet of Rook? */
+  const under = () => page.evaluate(() => {
+    const play = window.app.play!;
+    const feet = play.view.screen(play.battle.units.find(({ kind }) => kind === 'rook')!);
+    return [...document.querySelectorAll('.label.crew')].some((one) => { const box = one.getBoundingClientRect(); return Math.abs(box.left + box.width / 2 - feet.x) < 12 && box.top > feet.y - 6; });
+  });
+  expect(await under()).toBe(false);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const { x, y } = play.battle.units.find(({ kind }) => kind === 'rook')!;
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one === shuck ? { ...shuck, x, y: y - 1 } : one)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect.poll(under).toBe(true);
+});

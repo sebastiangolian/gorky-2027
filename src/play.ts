@@ -268,7 +268,7 @@ export class Play {
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${info.move > 0 ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
+      hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${foe.intents.length > 1 ? ` This turn: ${foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(', then ')}.` : ''}${info.move > 0 ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
     } else if (this.read) hint = this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: attackOf(unit, this.attack).text };
     else if (this.lesson) hint = { title: '', text: this.lesson };
@@ -323,7 +323,10 @@ export class Play {
       const text = `${who} is ${event.drag ? 'dragged' : 'pushed'}`;
       if (who && !parts.includes(text)) parts.push(text);
     }
-    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here' : 'a new lamp here');
+    const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
+    if (small.length > 0) parts.push(small.length > 1 ? `${small.length} ${small[0]}s come out` : `a ${small[0]} comes out`);
+    if (events.some((event) => event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit)) parts.push('a lamp goes out');
+    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
     const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
     return { title: `${instead}${name}:`, text: `${parts.slice(0, 3).join(', ')}${parts.length > 3 ? ` and ${parts.length - 3} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
   }

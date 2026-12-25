@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow } from '../game/battle';
 import { attackOf } from '../game/board';
-import { CREW, type CrewKind } from '../game/kinds';
+import { CREW, FOES, type CrewKind } from '../game/kinds';
 import type { Battle, Unit } from '../game/state';
 import { portrait } from '../render/portraits';
 import type { Stage } from '../render/stage';
@@ -62,6 +62,24 @@ interface Label {
 const tideText = (b: Battle): string => {
   const left = floodIn(b);
   return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : left === 0 ? ' · tide after this turn' : ` · tide in ${left}`;
+};
+
+/** How far the goal is. */
+const goalText = (b: Battle): string => {
+  const { goal, props, units } = b;
+  if (goal.kind === 'gather') return ` · ${props.filter(({ kind }) => kind === 'crate').length} left`;
+  if (goal.kind === 'lamps') {
+    const lamps = props.filter(({ kind }) => kind === 'lamp');
+    return ` · ${lamps.filter(({ lit }) => lit).length} of ${lamps.length} lit`;
+  }
+  if (goal.kind === 'hunt') {
+    const left = units.filter(({ kind }) => kind === goal.foe).length;
+    return left > 1 || FOES[goal.foe].boss !== true ? ` · ${left} left` : '';
+  }
+  if (goal.kind !== 'clear') return '';
+  const left = units.filter(({ side }) => side === 'foe').length;
+  const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
+  return ` · ${left} left${more ? ', more to come' : ''}`;
 };
 
 export class Hud {
@@ -127,15 +145,13 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), battle.goal, selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, state.canUndo, state.rewinds, state.canRewind]);
     if (key === this.old) return;
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}${tideText(battle)}`;
-    const crates = battle.props.filter(({ kind }) => kind === 'crate').length;
-    if (goal.kind === 'gather') this.turn.textContent += ` · ${crates} left`;
-    else if (battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
+    this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}${tideText(battle)}${goalText(battle)}`;
+    if (goal.kind !== 'gather' && goal.kind !== 'clear' && battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
 
     this.hint.innerHTML = hint
       ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
@@ -172,9 +188,12 @@ export class Hud {
   label(views: Iterable<UnitView>, stage: Stage, forecast: Map<number, Forecast>, marked: number | null): void {
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
+    const all = [...views];
+    const feet = all.map((view) => ({ view, ...stage.toScreen(view.at.clone()) }));
+    const below: { x: number; y: number; label: Label }[] = [];
     const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
-    for (const view of views) {
+    for (const view of all) {
       const { unit, figure } = view;
       seen.add(unit.id);
       let label = this.shown.get(unit.id);
@@ -183,7 +202,8 @@ export class Hud {
         this.shown.set(unit.id, label);
       }
       const coming = forecast.get(unit.id);
-      const hits = unit.intents.reduce((most, intent) => Math.max(most, attackOf(unit, intent.attack).damage), 0);
+      // One sign for every attack that is coming.
+      const hits = unit.intents.map((intent) => attackOf(unit, intent.attack).damage).filter((damage) => damage > 0);
       const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss) : unit.hp;
       const bar = unit.maxHp > 9
         ? `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`
@@ -193,7 +213,7 @@ export class Hud {
       if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
-      const plans = unit.side === 'foe' && hits > 0 && (!news || coming?.threat) ? `<b class="plan">${hits}</b>` : '';
+      const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan">${damage}</b>`).join('') : '';
       const dark = unit.side === 'foe' && !view.lit ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
       const html = `<span class="signs">${news}${plans}${dark}</span>${bar}`;
       if (html !== label.html) {
@@ -201,15 +221,25 @@ export class Hud {
         label.html = html;
       }
       label.root.classList.toggle('marked', marked === unit.id);
+      const foot = feet.find((one) => one.view === view)!;
+      const column = feet.filter((one) => one.view !== view && Math.abs(one.x - foot.x) < cell * 0.45);
+      // Somebody with a creature right behind them carries the label under the feet, or it would lie on the creature.
+      const under = unit.side === 'crew' && column.some((one) => one.view.unit.side === 'foe' && foot.y - one.y > 0 && foot.y - one.y < cell * 1.4) && !column.some((one) => one.y > foot.y && one.y - foot.y < cell * 2.2);
+      label.root.classList.toggle('under', under);
+      if (under) {
+        below.push({ x: foot.x, y: foot.y + cell * 0.3, label });
+        continue;
+      }
       const at = stage.toScreen(view.at.clone().setY(figure.top + 0.06));
       placed.push({ ...at, high: news || plans || dark ? 32 : 12, label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
     const size = Math.min(1, Math.max(0.68, cell / 46));
+    for (const { x, y, label } of below) label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, 0)`;
     placed.sort((one, two) => two.y - one.y);
     placed.forEach((one, i) => {
-      const below = placed.slice(0, i).find((other) => Math.abs(one.x - other.x) < cell * 0.4 && one.y > other.y - other.high * size);
-      if (below) one.y = Math.max(one.y - 16, below.y - below.high * size - 1);
+      const lower = placed.slice(0, i).find((other) => Math.abs(one.x - other.x) < cell * 0.4 && one.y > other.y - other.high * size);
+      if (lower) one.y = Math.max(one.y - 16, lower.y - lower.high * size - 1);
       one.label.root.style.transform = `translate(${one.x.toFixed(1)}px, ${one.y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, -100%)`;
     });
     for (const [id, label] of this.shown) {

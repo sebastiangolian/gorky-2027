@@ -13,7 +13,7 @@ const pool = (x: number, y: number, w: number, h: number): string => `<ellipse c
 const ripples = (x: number, y: number): string => `<path class="ripple" d="M${x} ${y}q3-1.500 6 0t6 0M${x + 3} ${y + 2.6}q3-1.500 6 0"/>`;
 
 const PLACES: Record<string, string> = {
-  boy: shape('M82 121q1-7 5-9t6 1 5 8z', '#4d5560') + shape('M88.600 111.500v-4.600h3.200v4.600z', '#e8e0cc') + '<path class="thin" d="M88.600 108.600h3.200M88.600 110.200h3.200"/><circle cx="90.200" cy="105.600" r="1.500" fill="#f0c3a0"/>' + shape('M88.300 104.900q1.900-2.200 3.800 0z', '#22384a'),
+  boy: '<g transform="translate(-34 12)">' + shape('M82 121q1-7 5-9t6 1 5 8z', '#4d5560') + shape('M88.600 111.500v-4.600h3.200v4.600z', '#e8e0cc') + '<path class="thin" d="M88.600 108.600h3.200M88.600 110.200h3.200"/><circle cx="90.200" cy="105.600" r="1.500" fill="#f0c3a0"/>' + shape('M88.300 104.900q1.900-2.200 3.800 0z', '#22384a') + '</g>',
   constance: shape('M-1 92q9 4 17-1l3-7-22 1z', '#3f7a5a') + shape('M-3 85.300l22-1.300-.7 2-21 1.300z', '#f0e9d8', 'class="soft"') + '<path class="rib" d="M7 85l3-15M9 74l7 4"/>',
   shift: box(83.500, 71.500, 14, 7.5, '#b8622f') + box(82.500, 70, 16, 2, '#4a5359') + [85.500, 89, 92.500].map((x) => `<rect x="${x}" y="74" width="2.200" height="2.400" class="window on"/>`).join(''),
   ebb: shape('M12 150l1.200-15h4.600l1.200 15z', '#f0e9d8') + shape('M12.700 141.500h5.600l.35 4h-6.300z', '#c0412f', 'class="soft"') + box(12.700, 131, 5.6, 4, '#2b3942') + '<rect x="13.900" y="131.800" width="3.200" height="2.400" class="lit"/>' + shape('M11.700 131h7.600l-3.800-4.200z', '#c0412f'),

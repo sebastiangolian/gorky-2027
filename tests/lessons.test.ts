@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { LESSONS, reasons } from '../src/lessons';
+import { about, LESSONS, reasons } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -33,4 +33,12 @@ describe('what somebody is about to lose', () => {
     b.marks = [{ x: 0, y: 0, foe: 'shuck' }];
     expect(why(b)).toBe('fire 1, ring 1');
   });
+});
+
+it('a lamp whose light is swallowed still burns, and says so', () => {
+  const b = scene(['L.m..L', 'M.....']);
+  expect(about(b, { x: 0, y: 0 })!.text).toContain('take full damage');
+  const near = scene(['Lm...L', 'M.....']);
+  expect(about(near, { x: 0, y: 0 })!.text).toContain('Murk swallows its light');
+  expect(about(near, { x: 5, y: 0 })!.text).toContain('take full damage');
 });

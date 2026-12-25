@@ -1,4 +1,5 @@
-import { step, DIRS, type Cell } from './core/grid';
+import { step, spread, DIRS, type Cell } from './core/grid';
+import { FOES, type FoeKind } from './game/kinds';
 import { at, blockAt, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain } from './game/board';
 import { floodIn } from './game/battle';
 import type { Battle, Event, Terrain } from './game/state';
@@ -77,6 +78,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
   if (prop?.kind === 'crate') return { title: 'Crate.', text: b.goal.kind === 'watch' ? 'Walk onto it to open it: 2 health, and one spent use back for every skill.' : 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
   if (prop?.kind === 'barrel') return { title: 'Barrel.', text: 'Blows up when it is hit: 2 damage all around, and fire.' };
+  if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: 'Lamp.', text: 'It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.' };
   if (prop?.kind === 'lamp') return prop.lit ? { title: 'Lamp.', text: 'Creatures in its light take full damage. They can put it out.' } : { title: 'Dark lamp.', text: 'Stand next to it and tap it to light it.' };
   if (b.fire[at(b, cell)]! > 0) return { title: 'Fire.', text: 'Whoever is in it when the turn ends loses 1 health, unless they fly.' };
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {

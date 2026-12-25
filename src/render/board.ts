@@ -58,7 +58,8 @@ export const glowSprite = (color: number, size: number, opacity = 0.7): Sprite =
 
 export interface PropView {
   root: Group;
-  set: (lit: boolean) => void;
+  /** Swallowed: it burns, but its light does not get anywhere. */
+  set: (lit: boolean, swallowed?: boolean) => void;
 }
 
 const lampView = (): PropView => {
@@ -76,8 +77,10 @@ const lampView = (): PropView => {
   root.add(mesh, glass, glow);
   return {
     root,
-    set: (lit) => {
+    set: (lit, swallowed = false) => {
       glow.visible = lit;
+      glow.scale.setScalar(swallowed ? 0.85 : 1.9);
+      glow.material.opacity = swallowed ? 1 : 0.6;
       (glass.material as MeshBasicMaterial).color.set(lit ? 0xffd890 : 0x26363c);
     },
   };

@@ -154,7 +154,8 @@ export class Screens {
     const describe = (mission: Mission): void => {
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every crate'}</small><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span></div>
+      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.goalText} · nobody falls · ${mission.par ? `within ${mission.par} turns` : 'every crate'}</small><span class="line"><span class="stars" role="img" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+        <span class="goes" role="img" aria-label="Goes: ${mission.crew.map((kind) => CREW[kind].name).join(', ')}">${mission.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span></span></div>
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? 'Go' : 'Again'}</button>`;
     };
     // On the other chart: the next mission there, or the last one that can be played.
@@ -181,6 +182,10 @@ export class Screens {
         skip: done, back,
       });
       if (who) this.speak(who, text);
+      // A tap beside the words goes on too, as in the films.
+      this.root.firstElementChild!.addEventListener('click', (event) => {
+        if (!(event.target as HTMLElement).closest('button')) this.root.querySelector<HTMLElement>('.say')?.click();
+      });
     };
     if (lines.length === 0) done();
     else draw();
@@ -226,13 +231,15 @@ export class Screens {
     const most = maxHp(campaign, who);
     const hp = Math.min(one.hp, most);
     const list = UPGRADES.filter((upgrade) => upgrade.who === who);
+    // The mission chosen on the chart, or else the next one.
+    const ahead = (this.picked === null ? undefined : missionById(this.picked)) ?? nextMission(campaign);
     this.show('camp', `
       <header><button type="button" class="round" data-go="back" aria-label="Back to the chart">${ICONS.undo}</button><h2>Camp</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
       <nav class="people">${people.map((kind) => {
         const own = campaign.crew[kind]!;
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(Math.min(own.hp, maxHp(campaign, kind)) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
-      <div class="card health"><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${hp} of ${most} health</small></div>
+      <div class="card health"><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${hp} of ${most} health${ahead ? (ahead.crew.includes(who) ? ' · goes next' : ' · stays at home next') : ''}</small></div>
         <button type="button" class="yes" data-go="treat" ${hp >= most || campaign.salvage < TREAT_COST ? 'disabled' : ''}>${hp >= most ? 'Healthy' : `Treat ${ICONS.salvage}${TREAT_COST}`}</button></div>
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);

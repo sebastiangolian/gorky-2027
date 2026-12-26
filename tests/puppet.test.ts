@@ -35,7 +35,7 @@ describe('drawn figures', () => {
 
   it.each(people)('%s has a picture for everything they do, from both sides', (kind) => {
     for (const back of [false, true]) {
-      for (const action of ['idle', 'strike', 'shoot', 'throw', 'raise', 'hurt'] as Action[]) {
+      for (const action of ['idle', 'strike', 'shoot', 'throw', 'raise', 'hurt', 'spin'] as Action[]) {
         for (const k of [0, 0.2, 0.5, 1]) expect(crewPicture(kind, { action, k, walk: k, stride: k, turn: k * 3, time: k * 7 }, back)).not.toMatch(/NaN|undefined/);
       }
     }

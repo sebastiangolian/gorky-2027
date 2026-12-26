@@ -10,7 +10,7 @@ import { Arrows } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
 import { Flames } from './fire';
-import type { Action, Figure } from './figures/figure';
+import { spun, type Action, type Figure } from './figures/figure';
 import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
 import { shared } from './materials';
@@ -57,8 +57,26 @@ const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel
 
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
-  harpoon: 'shoot', rivet: 'shoot', arc: 'shoot', spit: 'shoot', quill: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
+  anchor: 'spin', harpoon: 'shoot', rivet: 'shoot', arc: 'shoot', spit: 'shoot', quill: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
   flare: 'throw', oil: 'throw', weight: 'throw', rope: 'shoot', patch: 'raise', worklamp: 'raise', keg: 'raise', burst: 'burst',
+};
+
+/**
+ * What happens to several of them at the same moment, from this event on: one list of event numbers for each.
+ * A blow, a blast or a fire hits all of them at once, but what it does to one of them comes in order.
+ */
+export const together = (events: readonly Event[], from: number): number[][] => {
+  const chains = new Map<number, number[]>();
+  let whose: number | null = null;
+  for (let i = from; i < events.length; i++) {
+    const event = events[i]!;
+    if (event.t !== 'hurt' && event.t !== 'push' && event.t !== 'bump' && event.t !== 'splash' && event.t !== 'die') break;
+    // Somebody thrown against somebody else hurts both, and that has to wait for the crash.
+    const first = event.t === 'push' || (event.t === 'hurt' && (event.cause === undefined || event.cause === 'explosion' || event.cause === 'fire' || event.cause === 'crystal'));
+    if (whose === null || first) whose = event.id;
+    chains.set(whose, [...(chains.get(whose) ?? []), i]);
+  }
+  return [...chains.values()];
 };
 
 export class BattleView {
@@ -298,6 +316,19 @@ export class BattleView {
           await Promise.all(walks.values());
           walks.clear();
         }
+        const chains = together(events, i);
+        if (chains.length > 1) {
+          await Promise.all(chains.map(async (chain, n) => {
+            // A moment between them, so that a crowd does not look like one body.
+            await this.wait(n * 0.05);
+            for (const [at, one] of chain.entries()) {
+              await this.one(events[one]!, events[chain[at + 1]!]);
+              past?.(one);
+            }
+          }));
+          i = Math.max(...chains.flat());
+          continue;
+        }
         await this.one(event, events[i + 1]);
         past?.(i);
       }
@@ -535,7 +566,7 @@ export class BattleView {
     else if ('dx' in event.aim && (event.aim.dx || event.aim.dy)) view.turnGoal = Math.atan2(event.aim.dx, event.aim.dy);
     else if ('who' in event.aim && last) view.turnGoal = Math.atan2(last.x - view.at.x, last.y - view.at.z);
     const action = MOTION[event.attack] ?? 'strike';
-    const length = view.unit.size === 2 ? 0.75 : 0.5;
+    const length = view.unit.size === 2 ? 0.75 : action === 'spin' ? 0.62 : 0.5;
     this.stage.look(last ?? { x: view.at.x, y: view.at.z });
     this.act(view, action, length);
     view.using = event.attack;
@@ -732,7 +763,7 @@ export class BattleView {
     figure.skin.own.uCrust.value = view.crust;
     figure.skin.own.uOurs.value = unit.side === 'crew' ? 1 : 0;
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front, fall: view.fall, sunk: view.sunk });
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front + (view.action === 'spin' && !this.still ? spun(k) * Math.PI * 2 : 0), fall: view.fall, sunk: view.sunk });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);

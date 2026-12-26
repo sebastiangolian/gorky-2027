@@ -134,7 +134,7 @@ const others: Partial<Record<CrewKind, Part>> = {
 
 /** Tools that are only in the hand while they are used. */
 export const OWN_TOOLS: Partial<Record<CrewKind, Parts>> = {
-  mara: { hook: { box: [-56, -24, 180, 48], draw: s('M-52 -4H78V4H-52z', WOOD, 2.8) + f('M-52 0H78V4H-52z', '#5f3d22') + s('M72 -7H88V7H72z', BRASS, 2.2) + s('M86 -4L116 -3L108 4L98 4Q104 18 90 20Q80 20 78 12L85 10Q90 14 92 10Q94 5 86 4z', STEEL, 2.6) } },
+  mara: { hook: { box: [-56, -24, 180, 48], draw: s('M-52 -4H78V4H-52z', WOOD, 2.8) + f('M-52 0H78V4H-52z', '#5f3d22') + s('M72 -7H88V7H72z', BRASS, 2.2) + s('M86 -4L116 -3L108 4L98 4Q104 18 90 20Q80 20 78 12L85 10Q90 14 92 10Q94 5 86 4z', STEEL, 2.6) }, anchor: { box: [-14, -46, 172, 92], draw: l('M0 0Q30 14 58 2T100 0', 5, INK) + l('M0 0Q30 14 58 2T100 0', 2.4, '#d8c08a') + s('M98 -5H140V5H98z', STEEL, 2.6) + s('M104 -16H112V16H104z', '#7f6a4a', 2.4) + s('M136 -38Q160 -20 154 0Q160 20 136 38L128 28Q142 14 141 0Q142 -14 128 -28z', STEEL, 2.8) } },
   rook: { arc: { box: [-20, -30, 104, 52], draw: s('M-8 -4L6 -4L3 18L-12 16z', '#5b4631', 2.8) + s('M-12 -12H34L44 -6V2H-12z', '#5b8296', 3) + f('M-10 -4H44V2H-10z', '#41616f') + s('M42 -9H58V-1H42z', BRASS, 2.4) + s('M58 -12L82 -5L58 3Q64 -4 58 -12z', '#dff4ff', 2) + l('M-12 -6Q-20 4 -10 16', 3, '#2a2420') } },
 };
 

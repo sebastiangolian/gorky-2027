@@ -187,10 +187,24 @@ export class Play {
     if (this.looked === null) this.teach();
   }
 
+  private scene(): { threatened: boolean; canRewind: boolean } {
+    return { threatened: this.anybodyHit(), canRewind: this.rewinds > 0 && this.battle !== this.turns[0] };
+  }
+
+  /** The board is another one now. What was explained may not be on it, and comes back when it is. */
+  private recheck(): void {
+    const told = LESSONS.find(({ text }) => this.lesson === t(text));
+    if (!told) return;
+    this.meant = told.who?.(this.battle)?.id ?? null;
+    if (told.when(this.battle, this.scene())) return;
+    this.lesson = null;
+    const at = this.options.learned.indexOf(told.id);
+    if (at >= 0) this.options.learned.splice(at, 1);
+  }
+
   /** Picks the next thing to explain, if there is one on the board. */
   private teach(): void {
-    const coming = this.foresee();
-    const scene = { threatened: this.crew().some(({ id }) => coming.has(id)), canRewind: this.rewinds > 0 && this.battle !== this.turns[0] };
+    const scene = this.scene();
     // The mission itself comes first, and more than two new things in one turn nobody remembers.
     const waits = this.tip !== null && this.options.learned.includes('walk');
     const next = LESSONS.find((lesson) => (lesson.urgent || (this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
@@ -393,8 +407,11 @@ export class Play {
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.tip !== null) hint = { title: '', text: this.tip };
-    // The last sentence of a turn is about everybody, not about whoever happens to be chosen.
-    else if (unit) hint = { title: this.done ? '' : `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
+    else if (unit) {
+      const text = this.advice(unit);
+      // This is about everybody, not about whoever happens to be chosen.
+      hint = { title: text === t('Everybody is done. End the turn.') ? '' : `${CREW[unit.kind as CrewKind].name}.`, text };
+    }
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
     const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
@@ -420,7 +437,7 @@ export class Play {
       return lamp ? t('Tap a blue cell to move, choose an attack, or tap the lamp to light it.') : t('Tap a blue cell to move, or choose an attack.');
     }
     if (!unit.acted) return lamp ? t('Choose an attack, or tap the lamp to light it.') : t('Choose an attack, or tap a creature in reach.');
-    if (!unit.moved) return this.battle.grim ? t('Can still walk 1 cell.') : t('Can still walk.');
+    if (this.walkers().some(({ id }) => id === unit.id)) return this.battle.grim ? t('Can still walk 1 cell.') : t('Can still walk.');
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
     if (waiting.length > 0) return t('Done. {names} can still act.', { names: listed(waiting) });
     const walkers = this.walkers();
@@ -498,13 +515,15 @@ export class Play {
       if (dies) ends.add(parts.at(-1)!);
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
-    // Nobody is hurt, but somebody ends up elsewhere.
+    // Nobody is hurt, but somebody ends up elsewhere. A push over two cells is still one push.
+    const elsewhere = new Set<number>();
     for (const event of events) {
-      if (event.t !== 'push' || this.forecast.has(event.id)) continue;
+      if (event.t !== 'push' || this.forecast.has(event.id) || elsewhere.has(event.id)) continue;
+      elsewhere.add(event.id);
       const other = unitById(this.battle, event.id);
       const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
       const text = event.drag ? t('{name} is dragged', { name: who }) : t('{name} is pushed', { name: who });
-      if (who && !parts.includes(text)) parts.push(text);
+      if (who) parts.push(text);
     }
     const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
     if (small.length > 0) parts.push(small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: small[0]! }) : t('a {name} comes out', { name: small[0]! }));
@@ -519,7 +538,7 @@ export class Play {
     if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push(t('the lamp has to be lit by hand'));
     // "Shuck falls ×3" instead of the same words three times.
     const grouped = [...new Set(parts)].map((text) => ({ text, times: parts.filter((one) => one === text).length }));
-    const most = Math.max(3, [...this.forecast.keys()].filter(mine).length);
+    const most = Math.max(3, [...this.forecast.keys()].filter(mine).length + (parts[0] === goes ? 1 : 0));
     // What there is no room for. The board shows all of it, but nobody should wonder what a bare number counts.
     const rest = grouped.slice(most);
     const fall = rest.reduce((sum, { text, times }) => sum + (ends.has(text) ? times : 0), 0);
@@ -671,6 +690,7 @@ export class Play {
   private restore(battle: Battle): void {
     this.battle = battle;
     this.fates = this.fates.filter(({ kind }) => battle.fallen.includes(kind));
+    this.recheck();
     this.options.onChange(battle, this.rewinds, this.turns);
     this.view.show(battle);
     this.settle();

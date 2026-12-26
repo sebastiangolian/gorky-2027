@@ -244,7 +244,7 @@ export class Screens {
     // Tonight's place, as it will be there.
     this.set({ theme: tonight.place.theme });
     this.show('choice watches', `
-      <h2>${t('Night watch')}</h2>${known ? '' : `<p class="lead">${t('Creatures keep coming, all night. How many turns can you hold?')}</p>`}
+      <div class="intro"><h2>${t('Night watch')}</h2>${known ? '' : `<p class="lead">${t('Creatures keep coming, all night. How many turns can you hold?')}</p>`}</div>
       <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date[0]!.toUpperCase()}${date.slice(1)}. ${t('Every player has the same place and the same tools tonight.')}</small>
         <ul>${tonight.gifts.map(({ who, name, text }) => `<li><img src="${portrait(who)}" alt=""><span><b>${CREW[who].name}</b> ${name}<small>${text}</small></span></li>`).join('')}</ul>
         ${marks.length > 0 ? `<p class="marks">${marks.join(' · ')}</p>` : ''}

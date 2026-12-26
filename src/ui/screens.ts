@@ -9,6 +9,8 @@ import { drawn } from './drawn';
 import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
+import { furnish, hasHome, THINGS, type Thing } from '../game/home';
+import { thing } from './home';
 import { attackIcon, ICONS } from './icons';
 import { sign } from './signs';
 import { island } from './island';
@@ -182,13 +184,15 @@ export class Screens {
   /** Puts a drawn place behind the pages that follow. */
   private set(where?: Where): void {
     const before = this.root.querySelector<HTMLElement>('.scene');
-    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.done ? 'done' : '', ...(where.crew ?? [])].join(' ') : '';
+    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.done ? 'done' : '', ...(where.crew ?? []), ...(where.things ?? [])].join(' ') : '';
     this.where = where;
     if (before?.dataset.place === key) return;
+    // The same room with one more thing in it does not open anew.
+    const same = where !== undefined && before?.dataset.place?.split(' ')[0] === where.theme && where.theme === 'camp';
     before?.remove();
     if (!where) return;
     const scene = document.createElement('div');
-    scene.className = `scene${where.dawn ? ' dawn' : ''}${where.dark ? ' dark' : ''}`;
+    scene.className = `scene${where.dawn ? ' dawn' : ''}${where.dark ? ' dark' : ''}${same ? ' same' : ''}`;
     scene.dataset.place = key;
     this.wide = window.innerWidth > window.innerHeight;
     scene.innerHTML = place(where.theme, this.wide, where);
@@ -470,7 +474,7 @@ export class Screens {
   }
 
   /** Whatever was got during this visit can be given back until somebody leaves the camp. */
-  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, who: CrewKind = 'mara', glad = false, got: readonly string[] = []): void {
+  camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void; home: () => void }, who: CrewKind = 'mara', glad = false, got: readonly string[] = []): void {
     const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     const one = campaign.crew[who]!;
     const most = maxHp(campaign, who);
@@ -482,7 +486,7 @@ export class Screens {
     const list = own.filter((upgrade) => !owned.includes(upgrade)).sort((a, b) => rank(a) - rank(b));
     // The mission chosen on the chart, or else the next one.
     const ahead = (this.picked === null ? undefined : missionById(this.picked)) ?? nextMission(campaign);
-    this.set({ theme: 'camp' });
+    this.set({ theme: 'camp', things: campaign.home });
     this.show('camp', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Camp')}</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
       <nav class="people">${people.map((kind) => {
@@ -495,8 +499,8 @@ export class Screens {
         const icon = upgrade.learns ?? upgrade.mod?.[0];
         return `<div class="card">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. ${t('Needs {name}', { name: UPGRADES.find(({ id }) => id === upgrade.needs)!.name })}` : ''}</small></div>
           ${has ? `<button type="button" class="yes giveback" data-go="undo" data-value="${upgrade.id}" aria-label="${t('Give {name} back', { name: upgrade.name })}">${t('Undo')}</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${t('Get {name} for {cost}', { name: upgrade.name, cost: upgrade.cost })}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${ICONS.salvage}${upgrade.cost}</button></div>`}`;
-      }).join('')}${owned.length > 0 ? `<ul class="owned" aria-label="${t('{name} has', { name: CREW[who].name })}">${owned.map((upgrade) => `<li><details name="owned"><summary>${upgrade.learns || upgrade.mod ? attackIcon(upgrade.learns ?? upgrade.mod![0]) : upgrade.hp ? ICONS.patch : ICONS.star}${upgrade.name}</summary>${upgrade.text}</details></li>`).join('')}</ul>` : ''}</div>`, {
-      back: actions.back,
+      }).join('')}${owned.length > 0 ? `<ul class="owned" aria-label="${t('{name} has', { name: CREW[who].name })}">${owned.map((upgrade) => `<li><details name="owned"><summary>${upgrade.learns || upgrade.mod ? attackIcon(upgrade.learns ?? upgrade.mod![0]) : upgrade.hp ? ICONS.patch : ICONS.star}${upgrade.name}</summary>${upgrade.text}</details></li>`).join('')}</ul>` : ''}${hasHome(campaign) ? `<button type="button" class="wide" data-go="home">${t('The boat house')}<small>${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}</small></button>` : ''}</div>`, {
+      back: actions.back, home: actions.home,
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind, false, got),
       treat: () => {
         const after = treat(campaign, who);
@@ -557,6 +561,28 @@ export class Screens {
   /** The chart will open on this mission. */
   point(id: string): void {
     this.picked = id;
+  }
+
+  /** Where the crew lives. Salvage that is left over makes it a home. */
+  home(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, last?: Thing): void {
+    this.set({ theme: 'camp', things: campaign.home });
+    const whole = campaign.home.length === THINGS.length;
+    this.show('home', `
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('The boat house')}</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
+      <section class="slip shelf">${last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
+      <div class="things">${THINGS.map((one) => {
+        const has = campaign.home.includes(one.id);
+        return `<button type="button" class="${has ? 'has' : ''} ${last === one ? 'last' : ''}" data-go="${has ? 'say' : 'furnish'}" data-value="${one.id}" ${!has && campaign.salvage < one.cost ? 'disabled' : ''}>${thing(one.id)}<b>${one.name}</b><small>${has ? ICONS.check : `${ICONS.salvage}${one.cost}`}</small></button>`;
+      }).join('')}</div></section>`, {
+      back: actions.back,
+      say: (id: string) => this.home(campaign, actions, THINGS.find((one) => one.id === id)),
+      furnish: (id: string) => {
+        const after = furnish(campaign, id);
+        this.sound('buy');
+        actions.change(after);
+        this.home(after, actions, THINGS.find((one) => one.id === id));
+      },
+    });
   }
 
   won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void }, where?: Where): void {

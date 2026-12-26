@@ -330,7 +330,11 @@ export class App {
   }
 
   private camp(): void {
-    this.screens.camp(this.campaign!, { change: (campaign) => this.keep(campaign), back: () => this.chart() });
+    this.screens.camp(this.campaign!, { change: (campaign) => this.keep(campaign), back: () => this.chart(), home: () => this.home() });
+  }
+
+  private home(): void {
+    this.screens.home(this.campaign!, { change: (campaign) => this.keep(campaign), back: () => this.camp() });
   }
 
   private brief(mission: Mission): void {

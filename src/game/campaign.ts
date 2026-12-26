@@ -74,13 +74,15 @@ export interface Campaign {
   met: FoeKind[];
   /** Explanations that have been shown. */
   learned: string[];
+  /** What has been put into the boat house. */
+  home: string[];
 }
 
 const CALM_HP = 3;
 /** Somebody new, in full health. */
 const member = (kind: CrewKind, difficulty: Difficulty): Member => ({ hp: CREW[kind].hp + (difficulty === 'calm' ? CALM_HP : 0), upgrades: [] });
 
-export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara', difficulty), rook: member('rook', difficulty) }, grim: [], watch: 0, met: [], learned: [] });
+export const newCampaign = (difficulty: Difficulty): Campaign => ({ difficulty, salvage: 0, stars: {}, crew: { mara: member('mara', difficulty), rook: member('rook', difficulty) }, grim: [], watch: 0, met: [], learned: [], home: [] });
 
 export const upgradesOf = (campaign: Campaign, kind: CrewKind): Upgrade[] => UPGRADES.filter(({ id }) => campaign.crew[kind]?.upgrades.includes(id));
 

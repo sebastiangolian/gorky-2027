@@ -3,6 +3,7 @@ import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
 import { FEATS, type FeatId } from './game/feats';
+import { THINGS } from './game/home';
 import type { Battle } from './game/state';
 
 export interface Settings {
@@ -50,7 +51,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   if (!crew.mara || !crew.rook) return null;
   // The level could not be changed before the missions won on Grim were written down: there every star was won on it.
   const stars = Object.fromEntries(Object.entries(value.stars).filter((entry): entry is [string, number] => count(entry[1]) && entry[1] <= 3));
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [] };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [], home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)) };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {

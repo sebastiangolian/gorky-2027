@@ -547,4 +547,18 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'I lost count!': 'Pomyliłem się w liczeniu!',
   'Do that again!': 'Jeszcze raz!',
   'Four hundred and nine!': 'Czterysta dziewięć!',
+
+  // The boat house
+  'A rug': 'Dywan',
+  'It hides the worst of the floor. Do not lift it.': 'Zasłania najgorszą część podłogi. Proszę nie podnosić.',
+  'Paper lanterns': 'Lampiony',
+  'Six lamps, and nobody has to fight for them!': 'Sześć lamp i nikt nie musi o nie walczyć!',
+  'A photograph': 'Fotografia',
+  'Everybody in it came home. That is why it hangs here.': 'Wszyscy z tego zdjęcia wrócili do domu. Dlatego tu wisi.',
+  'An armchair': 'Fotel',
+  'Forty years on a stool. And nobody told me.': 'Czterdzieści lat na stołku. I nikt mi nie powiedział.',
+  'A gramophone': 'Gramofon',
+  'It knows one song. By Friday so will you.': 'Zna jedną piosenkę. Do piątku wy też będziecie ją znać.',
+  Biscuits: 'Herbatniki',
+  'I wrote down biscuits. Nobody said anything about a cat.': 'Zapisałam herbatniki. O kocie nie było mowy.',
 };

@@ -6,6 +6,7 @@ import { ATTACKS } from '../src/game/attacks';
 import { UPGRADES } from '../src/game/campaign';
 import { FEATS } from '../src/game/feats';
 import { GIFTS } from '../src/game/gifts';
+import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { NOTES } from '../src/game/notes';
@@ -26,6 +27,7 @@ const TABLES: Record<string, string[]> = {
   films: (['opening', 'ebb', 'bell', 'voices', 'dawn', 'home'] satisfies FilmId[]).flatMap((id) => film(id).map(({ text }) => text)),
   meetings: (['toll', 'choir', 'undertow', 'auger'] as const).map((kind) => meetingOf(kind)!.text),
   missions: ALL_MISSIONS.flatMap(({ name, goalText, before, after, tips = {} }) => [name, goalText, ...[...before, ...after].map(([, text]) => text), ...Object.values(tips).map((tip) => tip!)]),
+  home: THINGS.flatMap(({ name, says }) => [name, says]),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };
 const holes = (text: string): string[] => [...text.matchAll(/\{[\w/]+\}/g)].map(([hole]) => hole).sort();

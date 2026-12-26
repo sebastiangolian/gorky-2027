@@ -508,8 +508,8 @@ export class App {
   }
 
   private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
-    // Nobody needs to rest at the end of the story.
-    const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? t('Everybody rests until they are well.') : t('Everybody rests: 2 health back, and nobody starts with less than half.');
+    // Nobody needs to rest at the end of the story, nor when nobody was hurt.
+    const rest = mission === STORY.at(-1) || !reward.rested ? null : this.campaign!.difficulty === 'calm' ? t('Everybody rests until they are well.') : t('Everybody rests: 2 health back, and nobody starts with less than half.');
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && endsChapter(mission);
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };

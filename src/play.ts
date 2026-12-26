@@ -6,7 +6,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutTilt, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews, type Fate } from './lessons';
+import { about, aboutTilt, blasts, carried, fates, forgotten, growthNews, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews, type Fate } from './lessons';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
@@ -114,6 +114,8 @@ const slides = (events: readonly Event[]): Track[] => {
 /** One mission as the player sees it: taps go in, commands go to the rules, events go to the view. */
 /** How many turns can be gone back to after a defeat. */
 const KEPT = 5;
+/** So many turns at least lie between two reminders that somebody has done nothing. */
+const REMIND = 3;
 
 export class Play {
   readonly view: BattleView;
@@ -186,6 +188,8 @@ export class Play {
   private theirs = false;
   /** Blows are falling, of one side or the other. */
   private blows = false;
+  /** The turn in which it was last said that somebody has done nothing. */
+  private warned = -Infinity;
   /** An attack that was swapped for one that reaches. */
   private swapped: { command: Command; from: AttackId } | null = null;
   /** The screen the board was last fitted to, where the panel began, and how many rows are seen. */
@@ -527,7 +531,7 @@ export class Play {
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     // The text of a riddle stays until there is nothing left to do.
-    else if (this.tip !== null && !(this.options.riddle && this.done)) hint = { title: '', text: this.tip };
+    else if (this.tip !== null && !(this.options.riddle && this.done) && !this.grave) hint = { title: '', text: this.tip };
     else if (unit) {
       const text = this.advice(unit);
       // This is about everybody, not about whoever happens to be chosen.
@@ -551,6 +555,11 @@ export class Play {
   /** Nobody would be hit, and the action would be gone. */
   private get vain(): boolean {
     return this.pending !== null && inVain(this.battle, this.pending);
+  }
+
+  /** Somebody would fall. The news of the watch can wait until that is settled. */
+  private get grave(): boolean {
+    return this.battle.goal.kind === 'watch' && this.crew().some(({ id }) => this.forecast.get(id)?.dies);
   }
 
   private get done(): boolean {
@@ -637,7 +646,7 @@ export class Play {
       const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
       const ward = wardOf(this.battle);
       if (ward && this.forecast.get(ward.id)?.dies) return { title: t('{name} will break.', { name: WARDS[ward.kind].name }), text: t('End the turn anyway? The mission would be lost.') };
-      return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : t('Nobody has done anything yet.'), text: t('End the turn anyway?') };
+      return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : this.idle || !this.unit ? t('Nobody has done anything yet.') : t('{name} has not done anything yet.', { name: CREW[this.unit.kind as CrewKind].name }), text: t('End the turn anyway?') };
     }
     if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. It takes the action of this turn.') };
     if (command.do !== 'attack') return { title: '', text: '' };
@@ -772,25 +781,42 @@ export class Play {
     this.refresh();
   }
 
-  /** Ends the turn, but asks first when that would cost a life, or when nobody has done anything: that is a slip of the finger. */
+  /** Ends the turn, but asks first when that would cost a life, or when nobody has done anything, or one person has not: that is a slip of the finger. */
   private end(): void {
     if (this.over || this.waits(() => this.end())) return;
+    if (this.pending?.do === 'end') {
+      void this.confirm();
+      return;
+    }
     // Worked out again: while an attack is being aimed, the numbers on the board are about that attack.
     const asks = this.idle || this.anybodyFalls();
-    if (asks && this.pending?.do !== 'end') {
-      this.options.sound('tap');
-      this.settle();
-      this.pending = { do: 'end' };
-      this.refresh();
-    } else void this.send({ do: 'end' });
+    const left = asks ? null : this.overlooked();
+    if (!asks && !left) {
+      void this.send({ do: 'end' });
+      return;
+    }
+    this.options.sound('tap');
+    this.settle();
+    this.pending = { do: 'end' };
+    if (left) {
+      // Whoever says no has them in hand.
+      this.selected = left.id;
+      this.warned = this.battle.turn;
+    }
+    this.refresh();
   }
 
-  /** Nobody has moved or acted in this turn. */
+  /** Somebody who was forgotten, but not every time: a person may be left alone on purpose. */
+  private overlooked(): Unit | null {
+    return this.options.riddle || this.battle.turn - this.warned < REMIND ? null : forgotten(this.battle);
+  }
+
   /** An explanation is on the screen, and nothing else is being done or read. */
   private get explaining(): boolean {
     return this.lesson !== null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
   }
 
+  /** Nobody has moved or acted in this turn. */
   private get idle(): boolean {
     return this.crew().every((unit) => (!unit.moved || unit.held !== undefined) && !unit.acted);
   }
@@ -821,6 +847,8 @@ export class Play {
       this.rewind();
       return;
     }
+    // Whoever ends the turn all the same has left them alone on purpose, and is not asked again in this battle.
+    if (this.pending?.do === 'end' && this.warned === this.battle.turn && !this.idle && !this.anybodyFalls()) this.warned = Infinity;
     if (this.pending) await this.send(this.pending);
   }
 
@@ -851,7 +879,7 @@ export class Play {
   /** What there is to say about this turn. Whoever has tried a riddle twice hears a little more. */
   private told(battle: Battle): string | null {
     const { riddle, tips } = this.options;
-    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[battle.turn] ?? roughNews(battle);
+    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[battle.turn] ?? roughNews(battle) ?? growthNews(battle);
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */

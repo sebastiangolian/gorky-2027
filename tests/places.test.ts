@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_MISSIONS } from '../src/game/missions';
+import { ALL_MISSIONS, missionById } from '../src/game/missions';
+import { createWatch } from '../src/game/watch';
 import { foePicture } from '../src/render/figures/foes';
 import { place } from '../src/ui/places';
+import { whereOf } from '../src/ui/screens';
 
 const THEMES = [...new Set(ALL_MISSIONS.flatMap(({ theme, scene }) => (scene ? [theme, scene] : [theme]))), 'camp' as const];
 
@@ -21,7 +23,7 @@ describe('places behind the pages', () => {
   });
 
   it('shows what has been done there', () => {
-    for (const theme of ['channel', 'rock', 'mess', 'gallery', 'belfry', 'office', 'causeway', 'lightship', 'sinking'] as const) for (const wide of [false, true]) expect(place(theme, wide, { done: true })).not.toBe(place(theme, wide));
+    for (const theme of ['channel', 'rock', 'mess', 'gallery', 'belfry', 'office', 'causeway', 'lightship', 'sinking', 'works'] as const) for (const wide of [false, true]) expect(place(theme, wide, { done: true })).not.toBe(place(theme, wide));
     // Four lamps are dark until they are lit. The great light burns all the time.
     expect(place('channel', false, { done: true }).match(/#ffd45e/g)?.length).toBe(4);
     expect(place('channel', false)).not.toContain('#ffd45e');
@@ -59,13 +61,24 @@ describe('places behind the pages', () => {
   });
 
   it('is morning after the nights that end with one', () => {
-    for (const theme of ['tower', 'top', 'rig', 'chapel'] as const) {
+    for (const theme of ['tower', 'top', 'rig', 'chapel', 'pans'] as const) {
       expect(place(theme, false)).not.toContain('class="sun"');
       expect(place(theme, false, { dawn: true, done: true })).toContain('class="sun"');
     }
     // Nothing holds the lens any more.
     expect(place('top', false)).toContain('<image');
     expect(place('top', true, { dawn: true, done: true })).not.toContain('<image');
+  });
+
+  it('shows the salt pans under the sky, not the boiler house', () => {
+    const after = whereOf(missionById('raking')!);
+    expect(after.theme).toBe('pans');
+    // A watch is held out there as well, never between the boilers.
+    const watches = Array.from({ length: 60 }, (_, seed) => createWatch(seed, ['mara', 'rook']).theme);
+    expect(watches).toContain('pans');
+    expect(watches).not.toContain('works');
+    expect(place('pans', false)).toContain('class="star"');
+    expect(place('works', false)).not.toContain('class="star"');
   });
 
   it('gives every kind of place its own picture', () => {

@@ -18,7 +18,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
     ],
     before: [
       [null, 'Three nights after the lamp was lit, the sea went out. In the morning it had still not come back.'],
-      ['hessel', 'Forty years I have kept this light, and I have never seen the bottom of the bay. It lies there like a bath after the plug was pulled.'],
+      ['hessel', 'Forty years I have kept this light, and I have never seen the bottom of the bay. It lies there like a bath after the plug was pulled.', 'surprised'],
       ['edda', 'Edda Marsh. I kept the store, until I was a pillar of salt for a week. I have had worse weeks. The sales in January, for one.'],
       ['edda', 'This is the ledger of the company. They paid for nine pumps. You found eight. I count everything twice.', 'stern'],
       ['rook', 'The ninth stands out there on iron legs. I can hear it from here. It is still feeding the brine.', 'stern'],
@@ -98,8 +98,8 @@ export const EBB_MISSIONS: readonly Mission[] = [
       '#MRJD.#',
     ],
     before: [
-      ['rook', 'Twelve legs, every one as thick as a chapel. They could build when they wanted to. They never wanted to for us.'],
-      ['juno', 'Those thin ones do not fight. They are looking after the others. Watch the hands.'],
+      ['rook', 'Twelve legs, every one as thick as a chapel. They could build when they wanted to. They never wanted to for us.', 'stern'],
+      ['juno', 'Those thin ones do not fight. They are looking after the others. Watch the hands.', 'worried'],
       ['edda', 'When I was ill with the rest of the town, something sat at my bed all night. I thought it was my sister.', 'worried'],
       ['mara', 'Edda.', 'worried'],
       ['edda', 'I am all right, dear. Let us get it done.', 'worried'],

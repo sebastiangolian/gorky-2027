@@ -44,7 +44,7 @@ export const waveFor = (turn: number, random: Random, sea = false): FoeKind[] =>
   return wave;
 };
 
-const THEMES: readonly Theme[] = ['pier', 'town', 'works', 'chapel', 'mine', 'tower', 'ebb', 'rig'];
+const THEMES: readonly Theme[] = ['pier', 'town', 'pans', 'chapel', 'mine', 'tower', 'ebb', 'rig'];
 const START: Record<CrewKind, string> = { mara: 'M', rook: 'R', juno: 'J', hessel: 'H', edda: 'D', tam: 'B' };
 const W = 7;
 const H = 9;

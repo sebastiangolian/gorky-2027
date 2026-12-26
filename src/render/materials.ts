@@ -122,18 +122,14 @@ vec2 paved(int kind, vec2 at) {
     return vec2(stroke(edge, 0.002) * seen * 0.5, mix(patches, mix((stone - 0.4) * 0.8 + 0.2, -0.7, joint), seen));
   }
   if (kind == 9) {
-    // Square tiles, some with a corner gone, an oil stain, and salt that somebody raked.
-    float wave = at.y + 0.12 * sin(at.x * 1.7 + 1.0);
-    float salt = vnoise(at * vec2(0.62, 0.8) + 21.0) - 0.57;
-    float raked = max(stroke(salt, 0.0) * 0.5, stroke(fract(wave * 9.0) / 9.0 - 0.055, 0.002) * step(0.025, salt) * 0.45);
-    vec2 tile = floor(at * 2.0), q = fract(at * 2.0) * 0.5;
-    vec2 near = min(q, 0.5 - q);
-    float one = hash21(tile + 7.0);
-    float chip = one < 0.16 ? q.x + q.y - 0.13 - 0.05 * vnoise(at * 14.0) : 1.0;
-    float oil = vnoise(at * 1.1 + 57.0) - 0.8;
-    float joints = max(stroke(min(near.x, near.y), 0.003) * step(0.0, chip), stroke(chip, 0.002) * step(max(q.x, q.y), 0.2)) * 0.6;
-    if (salt > 0.0) return vec2(raked, 1.1);
-    return vec2(joints, chip < 0.0 ? -0.7 : oil > 0.0 ? -0.75 : (mod(tile.x + tile.y, 2.0) - 0.5) * 0.35 + (one - 0.5) * 0.35);
+    // Bricks laid flat, but only some of them are drawn: soot and feet have made the rest one even ground.
+    float row = floor(at.y * 6.0);
+    float along = at.x * 3.0 + 0.5 * mod(row, 2.0);
+    vec2 q = vec2(fract(along), fract(at.y * 6.0));
+    float seen = smoothstep(0.6, 0.64, vnoise(at * vec2(0.9, 1.3) + 21.0));
+    float joint = max(stroke(min(q.x, 1.0 - q.x) / 3.0, 0.002), stroke(min(q.y, 1.0 - q.y) / 6.0, 0.002));
+    float soot = smoothstep(0.7, 0.73, vnoise(at * 0.8 + 57.0));
+    return vec2(joint * seen * 0.4, patches * 0.6 + (hash21(vec2(floor(along), row)) - 0.5) * 0.7 * seen - soot * 0.55);
   }
   if (kind == 10) {
     // Rock that was cut with a pick: every cell a step of its own, with short strokes along two of its edges.
@@ -199,6 +195,12 @@ vec2 paved(int kind, vec2 at) {
     float seam = stroke(c.x + (lot - 0.72), 0.003, fine.x) * (1.0 - has) * 0.5;
     float studs = stroke(length(vec2(abs(c.x - 0.08) - 0.18, abs(c.y + 0.04) - 0.12)), 0.01, max(fine.x, fine.y)) * has;
     return vec2(max(max(bolts, studs), max(stroke(mend, 0.003, max(fine.x, fine.y)) * has, seam)) * 0.7, mend < 0.0 && has > 0.5 ? 0.35 : rust);
+  }
+  if (kind == 14) {
+    // Clay, trodden smooth. The rakes went over it in long bows and left a little salt behind, in some places and without a line of ink.
+    float bow = at.y + 0.25 * sin(at.x * 0.8 + 1.0);
+    float salt = smoothstep(0.52, 0.55, vnoise(at * vec2(0.55, 0.75) + 21.0));
+    return vec2(0.0, patches * 0.7 + salt * (0.4 + 0.8 * smoothstep(0.3, 0.36, abs(fract(bow * 4.0) - 0.5))));
   }
   // Grass around the town: patches, and tufts of three blades.
   vec2 g = floor(at * 2.2), r = fract(at * 2.2) - 0.5;

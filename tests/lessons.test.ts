@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { about, blasts, carried, fates, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
+import { about, blasts, carried, fates, forgotten, growthNews, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
+import { FOES } from '../src/game/kinds';
 import { PL } from '../src/lang/pl';
 import { declare, find, scene } from './helpers';
 
@@ -144,14 +145,18 @@ describe('how somebody fell', () => {
   it('names the attack, the turn, and the sea only when it was the sea', () => {
     const b = declare(scene(['s....', 'M....', '.....', '.....'], { flood: 5 }), 'shuck', 'pinch', { dir: 2 });
     find(b, 'mara').hp = 1;
-    expect(fates(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck 1', sea: false }]);
+    expect(fates(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck, 1 damage', sea: false }]);
+    // More than one blow: the sum first, and then whose they were.
+    const two = declare(declare(scene(['.s...', '.Md..', '.....']), 'shuck', 'pinch', { dir: 2 }), 'drudge', 'slam', { dir: 3 });
+    find(two, 'mara').hp = 4;
+    expect(fates(two, run(two, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: '4 damage (Shuck 2, Drudge 2)' }]);
     const low = scene(['s....', '.....', '.....', 'M....'], { flood: 1 });
     find(low, 'mara').hp = 1;
     expect(fates(low, run(low, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: true }]);
     // Washed onto a chest: opening it does not hide what took them.
     const chest = scene(['s....', '.....', '..$..', '..M..'], { flood: 1 });
     find(chest, 'mara').hp = 1;
-    expect(fates(chest, run(chest, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: 'sea 1', sea: true }]);
+    expect(fates(chest, run(chest, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: 'sea, 1 damage', sea: true }]);
     // Thrown into the water by a creature, long before the sea rises.
     const thrown = declare(scene(['.......', '~.M..h.', '.......'], { flood: 9 }), 'hullback', 'ram', { dir: 3 });
     find(thrown, 'mara').hp = 4;
@@ -210,4 +215,79 @@ it('tells nobody to stand on a ring in the water', () => {
   expect(about({ ...b, marks: [{ x: 3, y: 0, foe: 'shuck' }] }, { x: 3, y: 0 })?.text).toContain('Stand on it');
   const ring = LESSONS.find(({ id }) => id === 'ring')!;
   expect(ring.when(b, { threatened: false, canRewind: false })).toBe(false);
+});
+
+describe('news of the watch', () => {
+  const at = (turn: number, goal: 'watch' | 'clear' = 'watch') => growthNews({ ...scene(['M....']), goal: { kind: goal }, turn });
+
+  it('says once for every step that stronger creatures come up, and how much stronger they are', () => {
+    const turns = Array.from({ length: 24 }, (_, i) => i + 1).filter((turn) => at(turn) !== null);
+    // Nothing comes up in turn 20, so it is said in the one after.
+    expect(turns).toEqual([4, 8, 12, 16, 21, 24]);
+    expect(at(4)).toContain('+1 health.');
+    expect(at(8)).toContain('+2 health, +1 damage.');
+    expect(at(4, 'clear')).toBeNull();
+  });
+
+  it('says it of the creatures that are there a turn later', () => {
+    for (const turn of [3, 4, 8]) {
+      const b = { ...scene(['M....', '.....']), goal: { kind: 'watch' as const }, turn, marks: [{ x: 4, y: 1, foe: 'shuck' as const }] };
+      const shuck = find(run(b, { do: 'end' }).battle, 'shuck');
+      expect(shuck.maxHp - FOES.shuck.hp).toBe(Math.floor(turn / 4));
+    }
+  });
+});
+
+describe('somebody who was forgotten', () => {
+  /** Rook has had his turn. */
+  const waiting = (map: string[]) => {
+    const b = scene(map);
+    Object.assign(find(b, 'rook'), { moved: true, acted: true });
+    return b;
+  };
+
+  it('has done nothing while the others were busy, and could hit something', () => {
+    expect(forgotten(waiting(['.s...', '.....', 'M...R']))?.kind).toBe('mara');
+    // Everybody has done something, or nobody has.
+    const b = waiting(['.s...', '.....', 'M...R']);
+    find(b, 'mara').moved = true;
+    expect(forgotten(b)).toBeNull();
+    expect(forgotten(scene(['.s...', '.....', 'M...R']))).toBeNull();
+    // Two who wait are a plan, not a slip.
+    expect(forgotten(waiting(['.s...', '.....', 'MJ..R']))).toBeNull();
+  });
+
+  it('is not somebody with nothing to do, in good hands or in a good place', () => {
+    // Nothing within reach.
+    expect(forgotten(waiting(['......s', '.......', '.......', '.......', '.......', '.......', '.......', 'MR.....']))).toBeNull();
+    // Held, which counts as having walked.
+    const held = waiting(['.s...', '.....', 'M...R']);
+    Object.assign(find(held, 'mara'), { held: [find(held, 'shuck').id], moved: true });
+    expect(forgotten(held)).toBeNull();
+    // On a ring that stays shut only for as long as somebody stands there.
+    const ring = waiting(['.s...', '.....', 'M...R']);
+    ring.marks = [{ x: 0, y: 2, foe: 'shuck' }];
+    expect(forgotten(ring)).toBeNull();
+    // At the way out.
+    const out = waiting(['.....', '..s..', 'M...R']);
+    expect(forgotten(out)?.kind).toBe('mara');
+    out.terrain[10] = 'exit';
+    expect(forgotten(out)).toBeNull();
+  });
+
+  it('is not somebody who would pay for it', () => {
+    const map = ['#s###', '#.#..', '#M#.R'];
+    expect(forgotten(waiting(map))?.kind).toBe('mara');
+    const b = waiting(map);
+    // She is safe where she is, and in the red cell as soon as she is near enough.
+    find(b, 'shuck').hp = find(b, 'shuck').maxHp = 9;
+    declare(b, 'shuck', 'pinch', { dir: 2 });
+    find(b, 'mara').attacks = ['anchor'];
+    find(b, 'mara').mods = { anchor: { push: 0 } };
+    expect(forgotten(b)).toBeNull();
+  });
+
+  it('is also somebody who could open a chest', () => {
+    expect(forgotten(waiting(['.$...', '.....', 'M...R']))?.kind).toBe('mara');
+  });
 });

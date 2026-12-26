@@ -771,13 +771,18 @@ export const floodRow = (b: Battle): number | null => {
 /** How much more health creatures have on Grim, and how much harder they hit. */
 export const GRIM = { hp: 1, boss: 4, damage: 1 } as const;
 
+/** The longer the watch, the thicker the crust and the harder the blow of whatever comes up: so much more than at first. */
+export const growth = ({ goal, turn }: Pick<Battle, 'goal' | 'turn'>): { hp: number; damage: number } => {
+  const step = goal.kind === 'watch' ? Math.max(0, Math.floor(turn / 4)) : 0;
+  return { hp: step, damage: Math.max(0, step - 1) };
+};
+
 export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
   const info = FOES[kind];
-  // The longer the watch, the thicker the crust and the harder the blow.
-  const late = b.goal.kind === 'watch' ? Math.floor(b.turn / 4) : 0;
-  const hp = info.hp + (b.grim ? (info.boss ? GRIM.boss : GRIM.hp) : 0) + late;
+  const more = growth(b);
+  const hp = info.hp + (b.grim ? (info.boss ? GRIM.boss : GRIM.hp) : 0) + more.hp;
   const mods: Unit['mods'] = {};
-  const harder = Math.max(0, late - 1) + (b.grim ? GRIM.damage : 0);
+  const harder = more.damage + (b.grim ? GRIM.damage : 0);
   if (harder > 0) for (const id of info.attacks) mods[id] = { damage: ATTACKS[id].damage + harder };
   return {
     id: b.nextId++, side: 'foe', kind, x, y, size: info.size ?? 1, hp, maxHp: hp, move: info.move, attacks: [...info.attacks],

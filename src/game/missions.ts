@@ -144,7 +144,7 @@ export const MISSIONS: readonly Mission[] = ([
     before: [
       ['rook', 'Four lamps on one line. Light them all together and the pressure holds. Then the doors open.'],
       ['juno', 'The flying ones put them out. I watched one hang there like a jellyfish and drink a lamp dry.', 'surprised'],
-      ['rook', 'And there is brine on the floor. If I put the welder in that, everybody standing in it feels it. Everybody.'],
+      ['rook', 'And there is brine on the floor. If I put the welder in that, everybody standing in it feels it. Everybody.', 'stern'],
     ],
     after: [['rook', 'Listen to that. Ninety pounds of steam and not a leak. I missed that sound.', 'glad'], ['mara', 'I hear something else. Is that a church bell?', 'surprised']],
     tips: { 1: 'All four lamps have to burn at the same time. Keep the flying ones away from them.' },
@@ -172,7 +172,7 @@ export const MISSIONS: readonly Mission[] = ([
     tips: { 1: 'Its peal hits everything exactly two cells away. Next to it you are safe from that, but not from its claws.' },
   },
   {
-    id: 'raking', name: 'The Raking Floors', theme: 'works', goalText: 'Save the engine until dawn', ward: 'engine', crew: ['mara', 'rook', 'juno'], spot: [80, 45],
+    id: 'raking', name: 'The Raking Floors', theme: 'pans', goalText: 'Save the engine until dawn', ward: 'engine', crew: ['mara', 'rook', 'juno'], spot: [80, 45],
     goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr', 'shuck'], 3: ['drudge', 'burr', 'shuck'], 4: ['angler', 'shuck', 'shuck'], 5: ['shuck', 'shuck', 'drudge'] },
     map: [
       '*..*..*',
@@ -188,7 +188,7 @@ export const MISSIONS: readonly Mission[] = ([
     before: [
       ['juno', 'The winding engine only starts at first light. The company did not trust the night shift with it.'],
       ['mara', 'Then we wait here with our backs to the water. How long?', 'stern'],
-      ['juno', 'Long enough to wish we had gone another way.'],
+      ['juno', 'Long enough to wish we had gone another way.', 'worried'],
     ],
     after: [['rook', 'Sun is up. They went down through the salt like water through a sieve.'], ['mara', 'Then we follow them. That is where the lift goes, is it not?', 'stern']],
     tips: { 1: 'Most creatures come for the engine. It cannot step aside: push, drag or strike whoever aims at it.', 3: 'Burrs blow up when they die. Shoot them while they stand among their own.' },
@@ -209,7 +209,7 @@ export const MISSIONS: readonly Mission[] = ([
     ],
     before: [
       ['rook', 'They have grown into the gears. Three of them, like cauliflowers with a pulse.', 'surprised'],
-      ['juno', 'Every one of those crabs came out of something like this.'],
+      ['juno', 'Every one of those crabs came out of something like this.', 'worried'],
       ['mara', 'Good. Then we only have to win once.', 'stern'],
     ],
     after: [['juno', 'Somebody has been here before us. Lamp oil on the rungs. Fresh.', 'surprised'], ['mara', 'The keeper.', 'surprised']],
@@ -239,7 +239,7 @@ export const MISSIONS: readonly Mission[] = ([
       ['hessel', 'The company changed the oil. Cheap stuff, pumped up from below. Every night I burned it, and every night something under the rock turned towards the light and grew.', 'worried'],
       ['hessel', 'So I put it out. And then there was nothing at all to hold it down.', 'worried'],
       ['rook', 'Clean oil and a clean flame, then. That can be done.', 'glad'],
-      ['hessel', 'I hid three barrels. They are past the choir.'],
+      ['hessel', 'I hid three barrels. They are past the choir.', 'worried'],
     ],
     tips: { 1: "Hessel's mirror goes through everything in a line and lights its path.", 2: 'Anglers drag people. Stand behind something solid.' },
   },
@@ -263,7 +263,7 @@ export const MISSIONS: readonly Mission[] = ([
       ['juno', 'Can they hear us?', 'worried'],
       ['hessel', 'I hope not. In the dark they mend. Give them light, and be quick, and be kind.', 'worried'],
     ],
-    after: [['hessel', 'Goodnight, Anna. Goodnight, Per. Goodnight, Little Per.', 'worried'], ['mara', 'Take your time, Keeper.'], ['hessel', 'No. They would tell me to hurry up.', 'worried']],
+    after: [['hessel', 'Goodnight, Anna. Goodnight, Per. Goodnight, Little Per.', 'worried'], ['mara', 'Take your time, Keeper.', 'worried'], ['hessel', 'No. They would tell me to hurry up.', 'worried']],
     tips: { 1: 'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it and tap it), a flare or the mirror.' },
   },
   {
@@ -364,7 +364,7 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
       ['rook', 'If there is anything useful left on this rock, it is in here.'],
       ['mara', 'Four chests. In, out, and nobody stops to admire the shelves.', 'stern'],
     ],
-    after: [['juno', 'E is Edda. She ran the store and she counted everything twice. If she wrote that it smelled wrong, it smelled wrong.']],
+    after: [['juno', 'E is Edda. She ran the store and she counted everything twice. If she wrote that it smelled wrong, it smelled wrong.', 'worried']],
     tips: { 1: 'You win when every chest is open. The good oil is in the barrels: one hit clears an aisle, whoever stands in it.' },
   },
   {
@@ -387,7 +387,7 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
       ['rook', 'Would you have stayed away, Captain?', 'worried'],
       ['mara', 'No. But I would have packed more rope.', 'stern'],
     ],
-    after: [['mara', 'Take the book as well. Somebody will want to know that he tried.']],
+    after: [['mara', 'Take the book as well. Somebody will want to know that he tried.', 'worried']],
     tips: { 1: 'Anglers drag people into the water, and you can do the same to them.' },
   },
   {
@@ -407,7 +407,7 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
     before: [
       ['juno', 'On Sundays they let the children in here with candles. You held yours up and the whole ceiling answered.', 'glad'],
       ['rook', 'It is a lot of sharp edges for a children\'s outing.', 'stern'],
-      ['juno', 'Nobody ever got hurt. We were told the salt liked us.'],
+      ['juno', 'Nobody ever got hurt. We were told the salt liked us.', 'worried'],
     ],
     after: [['juno', 'There. That is how it looked. I wanted you to see it once the way it was.', 'glad']],
     tips: { 1: 'A lamp makes the crystals near it shine, and those pass it on. Creatures next to a crystal lose 1 when it begins to shine.' },

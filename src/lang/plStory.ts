@@ -290,7 +290,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   // Notes about the creatures
   "Weighs nothing. One good shove and it is somebody else's problem, or the sea's.": 'Nic nie waży. Jedno dobre pchnięcie i to już cudzy kłopot. Albo morza.',
   'It needs a straight line. Stand behind a lamp, a wall or a friend it likes less than you.': 'Potrzebuje linii prostej. Stań za lampą, za ścianą albo za kimś, kogo lubi mniej niż ciebie.',
-  'Three cells wide and slow to change its mind. Walk round it. Or turn it round, and let it tidy up its own.': 'Szeroki na trzy pola i nieskory do zmiany zdania. Obejdź go. Albo obróć i niech posprząta swoich.',
+  'Three cells wide and slow to change its mind. Walk round it. Or push it to where it tidies up its own.': 'Szeroki na trzy pola i nieskory do zmiany zdania. Obejdź go. Albo popchnij go tak, żeby posprzątał swoich.',
   'It drinks lamps. Leave one burning where you want it to go, and be there first.': 'Wypija lampy. Zostaw jedną tam, gdzie chcesz go mieć, i bądź tam przed nim.',
   'It wants to reel you in, so stand where the way to it goes through a wall. My harpoon does the same thing better.': 'Chce cię ściągnąć jak rybę na żyłce, więc stań tak, żeby droga do niego szła przez ścianę. Mój harpun robi to samo, tylko lepiej.',
   'You cannot outrun it, but it is not picky: it hits whatever gets in between. So let one of its friends stand in between.': 'Nie da się mu uciec, ale wybredny nie jest: trafia to, co stoi pośrodku. Niech więc pośrodku stoi któryś z jego kolegów.',
@@ -367,7 +367,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Quiet. First quiet since we landed.': 'Cisza. Pierwsza, odkąd tu przybiliśmy.',
   'It was only guarding the road. Things that guard a road work for somebody.': 'To tylko pilnowało drogi. A jak coś pilnuje drogi, to dla kogoś pracuje.',
   'Its peal hits everything exactly two cells away. Next to it you are safe from that, but not from its claws.': 'Bicie trafia wszystko dokładnie dwa pola dalej. Tuż obok nie grozi ci dzwon, tylko szczypce.',
-  'The Raking Floors': 'Klepiska solne',
+  'The Raking Floors': 'Panwie solne',
   'Save the engine until dawn': 'Ochrońcie silnik do świtu',
   'The winding engine only starts at first light. The company did not trust the night shift with it.': 'Silnik wyciągu rusza dopiero o świcie. Spółka nie powierzała go nocnej zmianie.',
   'Then we wait here with our backs to the water. How long?': 'To czekamy tutaj, plecami do wody. Jak długo?',

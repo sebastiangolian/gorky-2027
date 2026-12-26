@@ -100,6 +100,18 @@ test('the way out of a long page is always in sight', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
 });
 
+test('nobody writes into the notebook, or is counted in the plural, before it is time', async ({ page }) => {
+  const { crew } = veteran();
+  await open(page, veteran({ met: ['shuck', 'wheeze'], stars: { landfall: 3, road: 3 }, crew: { mara: crew.mara!, rook: crew.rook! } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  // There is one chest in the yard of the infirmary.
+  await expect(page.locator('.about')).toContainText('nobody falls · the chest');
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await expect(page.locator('.paper ul:not(.tricks) li b')).toHaveText(['Shuck', 'Wheeze']);
+  // Juno knows something about the second one, but nobody has met her.
+  await expect(page.locator('.paper cite')).toHaveText(['Rook']);
+});
+
 test('the notebook knows the creatures that were met, and what was said', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await open(page, veteran({ met: ['shuck', 'toll'] }));

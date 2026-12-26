@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { riddleOf } from '../src/game/today';
 import { go, open, settled, tapCell, veteran } from './helpers';
 
 /** Every page, in the order a player opens them. */
@@ -418,6 +419,10 @@ test('a riddle can be tried as often as one likes, and stays solved', async ({ p
   await page.getByRole('button', { name: 'All riddles' }).tap();
   await expect(page.locator('.riddles .has')).toHaveCount(1);
   await page.reload();
+  // The one for today comes first.
+  await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('One for today');
+  await page.evaluate(() => { const now = new Date(); localStorage.setItem('saltlight-today', JSON.stringify({ day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, best: 1, streak: 1, record: 1 })); });
+  await page.reload();
   await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('1 of 18 solved');
   // Nothing of it is a battle to go on with.
   await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
@@ -451,4 +456,37 @@ test('the riddle in which a friend has to be pushed can be solved with a finger'
   await strike(/^Life line/, 2, 1);
   await expect(page.locator('.lead')).toContainText('Solved');
   expect(errors).toEqual([]);
+});
+
+test('the riddle of the day counts tries and days, and can be told about', async ({ page }) => {
+  await open(page, veteran());
+  const day = await page.evaluate(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; });
+  const yesterday = new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  await page.evaluate((last) => localStorage.setItem('saltlight-today', JSON.stringify({ day: last, best: 2, streak: 4, record: 5 })), yesterday);
+  await page.reload();
+  await page.getByRole('button', { name: /^Riddles/ }).tap();
+  await expect(page.locator('.today')).toContainText('4 days in a row');
+  await page.locator('.today').tap();
+  await settled(page);
+  await page.evaluate(() => window.app.play!.send({ do: 'end' }));
+  // Leaving does not make it the first try again.
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.locator('.today').tap();
+  await settled(page);
+  await page.evaluate(async (steps) => {
+    for (const step of steps) {
+      const { battle } = window.app.play!;
+      const [who, what, where = ''] = step.split(' ');
+      const [x, y] = where.split(',').map(Number);
+      const id = battle.units.find(({ kind }) => kind === who)?.id;
+      await window.app.play!.send((step === 'end' ? { do: 'end' } : what === 'to' ? { do: 'move', id, to: { x, y } } : { do: 'attack', id, attack: what, at: { x, y } }) as never);
+    }
+  }, riddleOf(day).way.split('; '));
+  await expect(page.locator('.lead')).toHaveText('Solved after 2 tries. 5 days in a row.');
+  await expect(page.getByRole('button', { name: 'Tell somebody' })).toBeVisible();
+  await page.getByRole('button', { name: 'All riddles' }).tap();
+  await expect(page.locator('.today em')).toBeVisible();
+  // None of the eighteen was solved with it.
+  await expect(page.locator('.riddles ol .has')).toHaveCount(0);
 });

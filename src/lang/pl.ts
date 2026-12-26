@@ -308,6 +308,12 @@ export const PL = {
   'After “{name}”': 'Po misji „{name}”',
   'Solved. {some} of {all}.': 'Rozwiązana. {some} z {all}.',
   'Solved, and that was the last one.': 'Rozwiązana, i to była ostatnia.',
+  'The riddle of the day': 'Zagadka dnia',
+  'One for today': 'Czeka zagadka dnia',
+  'The same riddle for everybody today. Nobody may fall.': 'Dziś wszyscy mają tę samą zagadkę. Nikt nie może paść.',
+  '{name} can begin: {attack}.': 'Zacząć może {name}: {attack}.',
+  'There is a new one tomorrow. Mondays are easy, Sundays are not.': 'Jutro będzie nowa. W poniedziałki są łatwe, w niedziele już nie.',
+  'Saltlight, the riddle of {date}: solved {tries}. Can you do it?': 'Saltlight, zagadka dnia, {date}: rozwiązana {tries}. Dasz radę?',
   'Next riddle': 'Następna zagadka',
   'All riddles': 'Wszystkie zagadki',
   'Try again': 'Spróbuj jeszcze raz',
@@ -380,6 +386,9 @@ export const PL = {
 
 /** Sentences with a number in them: for 1, for 2 to 4, and for 5 and more. The key is the English one for more. */
 export const MANY_PL = {
+  'after {n} tries': ['za pierwszym razem', 'po {n} próbach', 'po {n} próbach'],
+  'Solved after {n} tries.': ['Rozwiązana za pierwszym razem.', 'Rozwiązana po {n} próbach.', 'Rozwiązana po {n} próbach.'],
+  '{n} days in a row': ['{n} dzień z rzędu', '{n} dni z rzędu', '{n} dni z rzędu'],
   'tide in {n} turns': ['przypływ za turę', 'przypływ za {n} tury', 'przypływ za {n} tur'],
   '{n} more fall': ['ginie jeszcze 1', 'giną jeszcze {n}', 'ginie jeszcze {n}'],
   '{n} left.': ['Można to zrobić raz.', 'Zostało: {n}.', 'Zostało: {n}.'],

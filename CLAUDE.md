@@ -8,7 +8,7 @@ Turn-based tactics in the browser, phones first. Read `README.md` for how it is 
 - `src/game` must not import from `src/render` or `src/ui`, except types. Rules never change a battle they were given: `run()` copies first.
 - A rule that the player must know about has to be visible before the turn ends (red cells, numbers, rings). No hidden dice.
 - New or changed missions: letters are explained in `src/game/setup.ts`. New ones go to the end of `ALL_MISSIONS`, because the place in that list decides which creatures come up where. Boards are 7 wide and at most 11 high. Run `scripts/measure.ts` before and after.
-- After a change of the rules `tests/riddles.test.ts` says which riddles are broken. `scripts/riddles.ts` finds every way to solve one: it should have few. A riddle may use only what the player has met by the mission in `after`.
+- After a change of the rules `tests/riddles.test.ts` says which riddles are broken. `scripts/riddles.ts` finds every way to solve one: it should have few. A riddle may use only what the player has met by the mission in `after`. The riddles of the day are in `src/game/days.ts`; `tests/today.test.ts` plays all of them, and any change of a list changes which board a date gets.
 - A new creature needs a line in `NOTES`, a figure in `src/render/figures/foes.ts` and a sound. A new person needs a look, a letter in `setup.ts` and `watch.ts`, and a lantern (`LANTERNS` in `materials.ts`). The compiler finds most of it.
 - The style is a drawn film: ink lines, few flat tones, clear faces. People face the player between orders. Places are in `scenery.ts`, charts and films are SVG.
 - Buttons are at least 44 px high. Check 320×568, 390×844 and 740×360.

@@ -153,17 +153,17 @@ export const readDaily = (value: unknown): DailyRecord | null => {
 };
 
 /** Days in a row belong to the player, not to one campaign, so they have a place of their own. */
-export const loadDaily = (storage: Pick<Storage, 'getItem'> = kept()): DailyRecord | null => {
+export const loadDaily = (storage: Pick<Storage, 'getItem'> = kept(), key = DAILY_KEY): DailyRecord | null => {
   try {
-    return readDaily(JSON.parse(storage.getItem(DAILY_KEY) ?? 'null'));
+    return readDaily(JSON.parse(storage.getItem(key) ?? 'null'));
   } catch {
     return null;
   }
 };
 
-export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = kept()): void => {
+export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = kept(), key = DAILY_KEY): void => {
   try {
-    storage.setItem(DAILY_KEY, JSON.stringify(record));
+    storage.setItem(key, JSON.stringify(record));
   } catch {
     // The watch still counts until the page is closed.
   }
@@ -180,6 +180,11 @@ export const loadFeats = (storage: Pick<Storage, 'getItem'> = kept()): FeatId[] 
     return [];
   }
 };
+
+const TODAY_KEY = 'saltlight-today';
+/** The last riddle of the day that was solved. Best is the number of tries it took. */
+export const loadToday = (storage: Pick<Storage, 'getItem'> = kept()): DailyRecord | null => loadDaily(storage, TODAY_KEY);
+export const saveToday = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = kept()): void => saveDaily(record, storage, TODAY_KEY);
 
 const RIDDLES_KEY = 'saltlight-riddles';
 export const readRiddles = (value: unknown): string[] => (Array.isArray(value) ? RIDDLES.map(({ id }) => id).filter((id) => value.includes(id)) : []);

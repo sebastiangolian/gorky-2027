@@ -37,7 +37,8 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 
 Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
 the first boss there is an endless night watch, with something to choose after every fifth turn, and every day a watch that is the same for everybody. Eighteen riddles
-are small boards where nothing may be left standing after a single turn. A notebook keeps what is
+are small boards where nothing may be left standing after a single turn. Every day there is one more, the same for everybody,
+easy on Mondays and hard on Sundays. A notebook keeps what is
 known about the creatures, every talk and film to see again, and twelve tricks to try. Salvage that is left in the second chapter makes the boat house a home. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
 code that carries it to another device, without any server.
 
@@ -78,6 +79,7 @@ npm run e2e      # needs the build and `npx playwright install chromium`
 E2E_BROWSER=webkit npm run e2e   # the same in the engine of the iPhone
 npx vite-node scripts/measure.ts 5 choir   # how players of different care do in a mission
 npx vite-node scripts/riddles.ts bath      # every way to solve a riddle, and among how many tries
+npx vite-node scripts/days.ts 1 60 days.txt   # looks for new boards for the riddle of the day
 ```
 
 A pull request runs all tests. A merge to `main` publishes the game to GitHub Pages.

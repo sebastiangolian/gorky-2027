@@ -392,7 +392,14 @@ svg { width: 24px; height: 24px; flex: none; }
 .riddles li button { min-height: 72px; padding: 8px 10px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
 .riddles li i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #0d2128; font-style: normal; font-weight: 700; font-size: 15px; }
 .riddles li i svg { width: 18px; height: 18px; }
-.riddles li em { margin-left: auto; width: 20px; height: 20px; color: var(--amber); }
+.riddles .today { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px 14px 8px 10px; text-align: left; border-color: var(--amber); }
+.riddles .today b { font-size: 17px; }
+.riddles .today small::first-letter { text-transform: uppercase; }
+.riddles .today small { font-size: 14px; }
+.riddles .faces { display: flex; }
+.riddles .faces img { width: 44px; height: 44px; border-radius: 10px; background: #12303a; }
+.riddles .faces img + img { margin-left: -12px; }
+.riddles li em, .riddles .today em { margin-left: auto; width: 20px; height: 20px; color: var(--amber); }
 .riddles .lead { text-shadow: 0 0 4px #07131a, 0 0 10px #07131a, 0 0 18px #07131a; }
 .riddles li span { min-width: 0; }
 .riddles li b { display: block; font-size: 15px; line-height: 1.2; }

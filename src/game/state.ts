@@ -1,5 +1,6 @@
 import type { Cell, Dir } from '../core/grid';
 import type { Attack, AttackId } from './attacks';
+import type { Dared } from './dares';
 import type { GiftId } from './gifts';
 import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 
@@ -108,6 +109,8 @@ export interface Battle {
   gifts?: GiftId[];
   taken?: GiftId[];
   beaten?: number;
+  /** What the crew has dared to do in this mission, and how it stands. */
+  dare?: Dared;
 }
 
 /** What else than an attack costs health. */

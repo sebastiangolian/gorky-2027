@@ -273,7 +273,7 @@ test('after the last film the game says what is left to do', async ({ page }) =>
   while ((await page.getByRole('heading', { name: 'The light is burning' }).count()) === 0) {
     await page.getByRole('button', { name: 'Skip' }).tap({ timeout: 2000 }).catch(() => undefined);
   }
-  await expect(page.locator('.left .stack button')).toHaveCount(6);
+  await expect(page.locator('.left .stack button')).toHaveCount(7);
   await expect(page.getByRole('button', { name: /^Won on Grim/ })).toContainText('1 of ');
   await page.getByRole('button', { name: /places nobody has been to/ }).tap();
   // It leads to one of them, not to the last mission again.

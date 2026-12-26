@@ -7,6 +7,7 @@ import { allowed, floodIn, floodRow, heelIn, puller, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, aboutTilt, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews, type Fate } from './lessons';
+import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -17,7 +18,7 @@ import type { Stage } from './render/stage';
 import type { Theme } from './render/themes';
 import { BattleView } from './render/view';
 import type { Weather } from './render/weather';
-import { Hud, type Forecast, type HudState } from './ui/hud';
+import { Hud, standing, type Forecast, type HudState } from './ui/hud';
 
 /** What helps with a riddle after two tries, and how often it did not work out. That is counted here. */
 export interface Tried {
@@ -169,7 +170,9 @@ export class Play {
   /** The creature the explanation is about. */
   private meant: number | null = null;
   /** Something on the board that was tapped to read about it. */
-  private read: { title: string; text: string } | 'tilt' | null = null;
+  private read: { title: string; text: string } | 'tilt' | 'dare' | null = null;
+  /** The dare as it is shown at the top. */
+  private dare: Dared | undefined;
   /** The clock was tapped and waits for a yes. */
   private asking = false;
   /** The creatures are having their turn. */
@@ -196,7 +199,8 @@ export class Play {
       rewind: () => this.askRewind(),
       end: () => this.end(),
       pause: options.onPause,
-      tilt: () => this.tilt(),
+      tilt: () => this.consult('tilt'),
+      dare: () => this.consult('dare'),
     });
     this.hud.goalText = options.goalText;
     this.view = new BattleView(stage, this.battle, options.theme, {
@@ -494,6 +498,9 @@ export class Play {
     const { unit, battle } = this;
     let hint: HudState['hint'] = null;
     let confirm: string | null = null;
+    const risk = this.risks;
+    // What becomes of the dare is not given away before the blow has been seen.
+    if (!this.busy || !this.dare) this.dare = battle.dare;
     if (this.asking) {
       const to = this.battle === this.turns.at(-1) ? this.battle.turn - 1 : this.battle.turn;
       hint = { title: t('Back to the start of turn {turn}?', { turn: to }), text: many(this.rewinds, 'This can be done once.', '{n} left.') };
@@ -502,12 +509,14 @@ export class Play {
     else if (this.busy) hint = { title: '', text: this.theirs ? t('Tap the board to go faster.') : '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
+      if (risk) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
       confirm = { kindle: t('Light|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
       hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${why ? ` ${why}` : info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
-    } else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
+    } else if (this.read === 'dare') hint = battle.dare ? { title: `${taskOf(battle.dare)}.`, text: standing(battle.dare, battle.turn, risk) } : null;
+    else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     // The text of a riddle stays until there is nothing left to do.
@@ -518,12 +527,18 @@ export class Play {
       hint = { title: text === t('Everybody is done. End the turn.') ? '' : `${CREW[unit.kind as CrewKind].name}.`, text };
     }
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
-    return { battle, harm: this.harms, vain: this.vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** What is being aimed hurts friends, or what they guard. */
   private get harms(): boolean {
     return this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
+  }
+
+  /** What is being aimed would lose the dare, or else the end of the turn as everybody stands now. */
+  private get risks(): boolean {
+    const { battle } = this;
+    return battle.dare?.state === 'open' && !this.busy && !this.over && run(battle, this.pending ?? { do: 'end' }).battle.dare?.state === 'failed';
   }
 
   /** Nobody would be hit, and the action would be gone. */
@@ -729,13 +744,13 @@ export class Play {
     this.refresh();
   }
 
-  /** The little ship at the top was tapped: when the deck tilts, where to, and what happens then. */
-  private tilt(): void {
-    if (this.over || this.waits(() => this.tilt())) return;
+  /** Something at the top was tapped. The little ship: when the deck tilts, where to, and what happens then. The flag: how the dare stands. */
+  private consult(what: 'tilt' | 'dare'): void {
+    if (this.over || this.waits(() => this.consult(what))) return;
     this.options.sound('tap');
-    const again = this.read === 'tilt';
+    const again = this.read === what;
     this.settle();
-    if (!again) this.read = 'tilt';
+    if (!again) this.read = what;
     this.refresh();
   }
 

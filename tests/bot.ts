@@ -15,13 +15,38 @@ export interface Player {
   random: Random;
   /** Also strikes first and walks out of danger afterwards, which people soon learn. */
   leaves?: boolean;
+  /** Has not been told about the dare. What it wins all the same is not much of a dare. */
+  blind?: boolean;
 }
 
+/** What a dare is worth to somebody who means it: more than the mission, so nobody wins without it. */
+const daring = (b: Battle): number => {
+  const { dare, units, goal } = b;
+  if (!dare) return 0;
+  if (dare.state === 'failed') return -1500;
+  if (dare.kind === 'hurt') return -dare.count * 12;
+  const foes = units.filter((unit) => unit.side === 'foe');
+  if (dare.kind === 'drown') {
+    if (dare.count >= dare.n) return dare.n * 60;
+    // Whoever stands at the edge is as good as in.
+    const sea = b.terrain.flatMap((kind, i): Cell[] => (kind === 'water' ? [cellOf(b, i)] : []));
+    const loose = foes.filter(({ kind }) => !FOES[kind as FoeKind].heavy && !FOES[kind as FoeKind].flies && !FOES[kind as FoeKind].swims);
+    return dare.count * 60 + loose.reduce((sum, one) => sum + 12 - Math.min(6, ...sea.map((cell) => walk(cell, one))) * 1.5, 0);
+  }
+  if (dare.kind !== 'last') return 0;
+  // Whoever it is about stays near the last one.
+  const wanted = foes.filter(({ kind }) => goal.kind !== 'hunt' || kind === goal.foe);
+  const who = units.find((unit) => unit.kind === dare.who);
+  return !who ? -1500 : wanted.length > 2 ? 0 : -Math.min(...wanted.map((one) => walk(who, one)), 9) * 3;
+};
+
 const value = (b: Battle, player: Player, caution: number): number => {
-  if (b.result === 'won') return 10_000;
+  if (b.result === 'won') return b.dare?.state === 'failed' && !player.blind ? -1000 : 10_000;
   if (b.result === 'lost') return -10_000;
   const people = b.units.filter((unit) => unit.side === 'crew');
-  let score = b.salvage * 5 - b.fallen.length * 60;
+  let score = b.salvage * 5 - b.fallen.length * 60 + (player.blind ? 0 : daring(b));
+  // Those that are to drown are not beaten first.
+  const spares = !player.blind && b.dare?.kind === 'drown' && b.dare.count < b.dare.n;
   for (const unit of b.units) {
     if (unit.side === 'crew') score += unit.hp * 3;
     else {
@@ -29,7 +54,7 @@ const value = (b: Battle, player: Player, caution: number): number => {
       const wanted = b.goal.kind === 'hunt' && b.goal.foe === unit.kind ? 2.5 : b.goal.kind === 'exit' ? 0.35 : b.goal.kind === 'hunt' ? 0.6 : 1;
       // What is still inside counts too, or nobody would ever finish off a brood.
       const inside = info.splits ? info.splits.count * (FOES[info.splits.kind].hp * 4 + 7) : 0;
-      score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted;
+      score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted * (spares ? 0.4 : 1);
       if (b.goal.kind !== 'exit') score -= Math.min(...people.map((one) => walk(one, unit))) * 0.35 * wanted;
     }
   }
@@ -53,6 +78,7 @@ const value = (b: Battle, player: Player, caution: number): number => {
   }
   // Walk out of red cells and off the row the sea takes next.
   const after = run(b, { do: 'end' }).battle;
+  if (!player.blind) score += (daring(after) - daring(b)) * caution;
   for (const one of people) {
     const later = unitById(after, one.id);
     score -= (one.hp - (later?.hp ?? -8)) * 6 * caution;
@@ -140,7 +166,8 @@ export interface Outcome {
 export const playBattle = (start: Battle, player: Player, most = 25): Outcome => {
   let b = start;
   const health = (battle: Battle): number => battle.units.filter((unit) => unit.side === 'crew').reduce((sum, unit) => sum + unit.hp, 0);
-  while (b.result === 'playing' && b.turn <= most) {
+  // A dare that has failed is all there was to find out.
+  while (b.result === 'playing' && b.turn <= most && b.dare?.state !== 'failed') {
     b = playTurn(b, player);
     if (b.result === 'playing') b = run(b, { do: 'end' }).battle;
   }

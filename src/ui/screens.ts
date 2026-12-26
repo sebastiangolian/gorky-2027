@@ -1,6 +1,7 @@
-import { buy, giveBack, canSpend, healthOf, isBegun, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
+import { buy, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
+import { DARE_COUNT, DARES, taskOf } from '../game/dares';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, WAY_MISSIONS, missionById, type Feeling, type Line, type Mission } from '../game/missions';
 import { NOTES } from '../game/notes';
@@ -37,7 +38,7 @@ export interface Moving {
 
 const PLACES: Record<Theme, string> = { pier: t('The old pier'), town: t('The empty street'), works: t('The salt works'), chapel: t('The chapel yard'), mine: t('The lower gallery'), tower: t('The foot of the tower'), ebb: t('The sea bed'), rig: t('The iron deck'), stage: t('The landing stage'), deck: t('The deck of the Petrel'), lightship: t('The lightship') };
 /** What salvage was paid for. */
-const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests'), stars: t('stars'), 'great creature': t('great creature'), Grim: t('Grim|paid') };
+const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests'), stars: t('stars'), 'great creature': t('great creature'), Grim: t('Grim|paid'), dare: t('dare') };
 
 /** Words in the middle of a sentence that are printed in bold. */
 const BOLD = { b: '<b>', '/b': '</b>' };
@@ -163,6 +164,8 @@ export class Screens {
   private redraw: ((wide: boolean) => string) | null = null;
   /** The mission that was chosen on the chart, until something is won. */
   private picked: string | null = null;
+  /** The dare that was taken there, for as long as that mission is on the card. */
+  private dared: string | null = null;
 
   constructor(parent: HTMLElement, private readonly sound: (name: string) => void) {
     this.root = document.createElement('div');
@@ -363,12 +366,13 @@ export class Screens {
       <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Good night')}</button>
       ${unseen > 0 ? line('side', many(unseen, '{n} place nobody has been to', '{n} places nobody has been to'), t('Show me')) : ''}
       ${total < ALL_MISSIONS.length * 3 ? line('chart', t('{some} of {all} stars', { some: total, all: ALL_MISSIONS.length * 3 }), t('Chart')) : ''}
+      ${(campaign.dares ?? []).length < DARE_COUNT ? line('chart', t('{some} of {all} dares', { some: (campaign.dares ?? []).length, all: DARE_COUNT }), t('Chart')) : ''}
       ${tricks < FEAT_IDS.length ? line('notes', t('{some} of {all} tricks', { some: tricks, all: FEAT_IDS.length }), t('Notes')) : ''}
       ${cold < ALL_MISSIONS.length ? line('grim', t('Won on Grim: {some} of {all}', { some: cold, all: ALL_MISSIONS.length }), t('Begin')) : ''}
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, turned?: number): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: () => void; notes: () => void; back: () => void }, turned?: number): void {
     this.cover(campaign);
     const next = nextMission(campaign);
     const picked = this.picked === null ? undefined : missionById(this.picked);
@@ -376,6 +380,10 @@ export class Screens {
     const start = picked && isOpen(campaign, picked) ? picked : next ?? ALL_MISSIONS.find(({ id }) => campaign.stars[id] === undefined) ?? STORY.at(-1)!;
     const cold = (id: string): string => (campaign.grim.includes(id) ? `, ${t('won on Grim')}` : '');
     const shine = (id: string): string => (cold(id) ? ' class="cold"' : '');
+    // A flag for every dare that has been won there.
+    const won = (id: string): number => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).length;
+    const flags = (id: string): string => (won(id) > 0 ? `<em>${ICONS.flag.repeat(won(id))}</em>` : '');
+    const waving = (id: string): string => (won(id) > 0 ? `, ${t('dares won: {n}', { n: won(id) })}` : '');
     // Three charts: the island, what the sea left behind, and the way home.
     const sheets = [
       { name: 'Varn Skerry', leaf: t('Island'), draw: island, missions: MISSIONS, aside: SIDE_MISSIONS },
@@ -396,11 +404,11 @@ export class Screens {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
           const number = STORY.indexOf(mission) + 1;
-          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}` : open ? '' : `, ${t('closed')}`}"><span>${number}</span>${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : open ? '' : `, ${t('closed')}`}"><span>${number}</span>${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${extras.filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
-          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}` : ''}"><span></span>${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
+          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : ''}"><span></span>${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${sheets.length > 1 ? `<button type="button" class="leaf" data-go="leaf">${sheets[after]!.leaf}</button>` : ''}
       </div></div>
@@ -415,7 +423,23 @@ export class Screens {
         this.picked = id;
         describe(missionById(id)!);
       },
-      play: (id: string) => actions.play(missionById(id)!),
+      play: (id: string) => actions.play(missionById(id)!, this.dared ?? undefined),
+      // The card turns over, and shows what the crew can be dared to do there.
+      dares: (id: string) => {
+        const mission = missionById(id)!;
+        about.innerHTML = `<div class="dares"><p><b>${t('Dares')}</b><small>${t('One that fails costs nothing.')}</small></p><button type="button" class="round" data-go="pick" data-value="${id}" aria-label="${t('Back')}">${ICONS.close}</button>
+          ${daresOf(campaign, mission).map((dare) => (hasDared(campaign, dare)
+            ? `<button type="button" disabled>${ICONS.flag}<span>${taskOf(dare)}</span><em aria-label="${t('won')}">${ICONS.check}</em></button>`
+            : `<button type="button" data-go="dare" data-value="${dare.id}" aria-pressed="${dare.id === this.dared}">${ICONS.flag}<span>${taskOf(dare)}</span><em aria-label="${t('+{n} salvage', { n: dare.pays })}">${ICONS.salvage}${dare.pays}</em></button>`)).join('')}</div>`;
+        about.querySelector<HTMLElement>('[data-go=dare]')?.focus({ preventScroll: true });
+        this.retreat = () => describe(mission);
+      },
+      // A second tap takes it back.
+      dare: (id: string) => {
+        this.dared = this.dared === id ? null : id;
+        describe(ALL_MISSIONS.find((mission) => daresOf(campaign, mission).some((dare) => dare.id === id))!);
+        about.querySelector<HTMLElement>('.dared')?.focus({ preventScroll: true });
+      },
     });
     // How much narrower things have to be drawn to keep their shape on a chart that is wider than its paper.
     const isle = page.querySelector<HTMLElement>('.isle')!;
@@ -432,13 +456,17 @@ export class Screens {
       return own ? `<i class="${own.hp * 2 <= own.most ? 'low' : ''}"><b style="width:${Math.round((own.hp / own.most) * 100)}%"></b></i>` : '';
     };
     const describe = (mission: Mission): void => {
+      this.retreat = actions.back;
+      const offered = daresOf(campaign, mission);
+      const dare = offered.find((one) => one.id === this.dared && !hasDared(campaign, one));
+      if (!dare) this.dared = null;
       const hurt = mission.crew.filter((kind) => health(kind) && health(kind)!.hp * 2 <= health(kind)!.most);
       page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? t('{n} are hurt', { n: hurt.length }) : hurt[0] ? t('{name} is hurt', { name: CREW[hurt[0]].name }) : canSpend(campaign) ? t('Salvage to spend') : '';
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: mission.map.join('').split('$').length + 3 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${mission.goalText} · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : t('every chest')}</small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+      about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: mission.map.join('').split('$').length + 3 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : t('every chest')}</span></small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
         <span class="goes" role="img" aria-label="${t('Goes: {names}', { names: mission.crew.map((kind) => CREW[kind].name).join(', ') })}${hurt.length > 0 ? `. ${t('Hurt: {who}', { who: hurt.map((kind) => `${CREW[kind].name}, ${t('{hp} of {most} health', health(kind)!)}`).join('; ') })}` : ''}">${mission.crew.map((kind) => `<span><img src="${portrait(kind)}" alt="">${bar(kind)}</span>`).join('')}</span></span></div>
-        <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>`;
+        <div class="start"><button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>${offered.length > 0 ? `<button type="button" class="dared" data-go="dares" data-value="${mission.id}" aria-pressed="${dare !== undefined}">${ICONS.flag}${t('Dare')}</button>` : ''}</div>`;
     };
     // On the other chart: the next mission there, or the last one that can be played.
     describe(home === here ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
@@ -603,6 +631,7 @@ export class Screens {
       const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage + harder}`).join(', ');
       return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}</p><q>${told(note)}</q> <cite>${CREW[who].name}</cite></div></li>`;
     };
+    const dares = ALL_MISSIONS.flatMap(({ id, name }) => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).map((dare) => ({ name, dare })));
     const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
     const page = this.show('notes', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: FOE_KINDS.length })}</span></header>
@@ -610,6 +639,7 @@ export class Screens {
       ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : `<p>${t('Nothing yet. That will change.')}</p>`}
       ${known.length < FOE_KINDS.length ? `<p class="blank">${many(FOE_KINDS.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
       <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${FEAT_IDS.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
+      ${dares.length > 0 ? `<h3>${t('Dares')}</h3><p class="blank">${t('{some} of {all} won', { some: dares.length, all: DARE_COUNT })}</p><ul class="tricks">${dares.map(({ name, dare }) => `<li class="has">${ICONS.flag}<div><b>${name}</b><small>${taskOf(dare)}</small></div></li>`).join('')}</ul>` : ''}
       ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
       ...actions,
       tell: (id: string) => {
@@ -660,9 +690,9 @@ export class Screens {
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
-      ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
+      ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
-      <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}</ul>
+      <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? '' : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
@@ -772,6 +802,7 @@ export class Screens {
         <div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.')}</dd></div>
         <div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>
         <div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>
+        <div><dt>${sign('dare')}${t('Dares')}</dt><dd>${t('From the fifth mission on, or when you play one again, the chart offers a harder way to win, for more salvage. The flag at the top of the board says how it stands: tap it to read more. A dare that fails costs nothing.')}</dd></div>
         <div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? Settings, How dark is the night. It counts from the next mission on, and nothing is lost.')}</dd></div>
         <div><dt>${sign('watch')}${t('Night watch')}</dt><dd>${t('It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.')}</dd></div>
       </dl>

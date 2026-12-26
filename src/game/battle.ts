@@ -2,6 +2,7 @@ import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
+import { judge } from './dares';
 import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
@@ -798,9 +799,7 @@ export const allowed = (b: Battle, command: Command): boolean => {
   return targets(b, unit, command.attack).some((cell) => same(cell, command.at));
 };
 
-/** Runs one command. The battle that comes in stays as it was. */
-export const run = (before: Battle, command: Command): { battle: Battle; events: Event[] } => {
-  if (!allowed(before, command)) return { battle: before, events: [] };
+const carryOut = (before: Battle, command: Command): { battle: Battle; events: Event[] } => {
   const battle = copy(before);
   const turn = new Turn(battle);
   if (command.do === 'end') {
@@ -828,6 +827,14 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
   turn.loosen();
   turn.check();
   return { battle, events: turn.events };
+};
+
+/** Runs one command. The battle that comes in stays as it was. */
+export const run = (before: Battle, command: Command): { battle: Battle; events: Event[] } => {
+  if (!allowed(before, command)) return { battle: before, events: [] };
+  const done = carryOut(before, command);
+  if (before.dare) done.battle.dare = judge(before.dare, before, command, done.events, done.battle);
+  return done;
 };
 
 /** Lets the creatures declare their first attacks. */

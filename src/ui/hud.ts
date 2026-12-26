@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
-import { floodIn, floodRow } from '../game/battle';
+import { floodIn, floodRow, heelIn } from '../game/battle';
 import { attackOf, goalLamps } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind } from '../game/kinds';
@@ -81,6 +81,12 @@ interface Label {
 const tideText = (b: Battle): string => {
   const left = floodIn(b);
   return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : ` · ${left === 0 ? t('tide after this turn') : many(left, 'tide in 1 turn', 'tide in {n} turns')}`;
+};
+
+/** On a ship: when the deck tilts next. */
+const heelText = (b: Battle): string => {
+  const { turns } = heelIn(b);
+  return turns > 9 ? '' : ` · ${turns === 0 ? t('deck tilts after this turn') : many(turns, 'deck tilts in 1 turn', 'deck tilts in {n} turns')}`;
 };
 
 /** How far the goal is. */
@@ -178,7 +184,7 @@ export class Hud {
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
+    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${heelText(battle)}${goalText(battle)}`;
     if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${t('{n} salvage', { n: battle.salvage })}`;
 
     if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ${t('★ until {n}', { n: state.par })}`;

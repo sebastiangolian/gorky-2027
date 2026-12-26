@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Battle } from '../src/game/state';
 import { endTurn, go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
+import { LESSONS } from '../src/lessons';
 
 test('a turn is played with one finger', async ({ page }) => {
   const errors = watch(page);
@@ -1140,4 +1141,34 @@ test('while the dark is explained, the creatures in it are marked', async ({ pag
   // They are grey, and after the next order that has to be enough.
   await walk('rook');
   await expect(page.locator('.labels .dark')).toHaveCount(0);
+});
+
+test('on a deck that tilts, the arrows show who will slide, and then the picture agrees with the rules', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'burr'], learned: LESSONS.map(({ id }) => id).filter((id) => id !== 'heel') }));
+  await go(page, 'Landfall');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const crew = play.battle.units.filter(({ side }) => side === 'crew');
+    play.battle = { ...play.battle, heel: { every: 2, to: 1 }, marks: [], units: play.battle.units.filter(({ side }) => side === 'foe').map((unit) => ({ ...unit, intents: [], asleep: true })).concat(crew as never) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect(page.locator('.hud')).toContainText('tilts in 1 turn');
+  await page.evaluate(() => window.app.play!.send({ do: 'end' }));
+  await settled(page);
+  await expect(page.locator('.hud')).toContainText('tilts after this turn');
+  await expect(page.locator('.hint')).toContainText('The deck tilts');
+  const places = () => page.evaluate(() => window.app.play!.battle.units.filter(({ side }) => side === 'crew').map(({ id, x, y }) => ({ id, x, y })));
+  const before = await places();
+  await page.evaluate(() => window.app.play!.send({ do: 'end' }));
+  await settled(page);
+  const after = await places();
+  expect(after.some(({ x }, i) => x === before[i]!.x + 1)).toBe(true);
+  expect(after.every(({ x, y }, i) => y === before[i]!.y && x - before[i]!.x >= 0 && x - before[i]!.x <= 1)).toBe(true);
+  // Up again, with a hint of the side that comes next.
+  const leans = await page.evaluate(() => window.app['stage'].leans);
+  expect(leans).toBeLessThan(0);
+  expect(leans).toBeGreaterThan(-0.05);
+  expect(errors).toEqual([]);
 });

@@ -2,7 +2,7 @@ import { t, type Phrase } from './core/lang';
 import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
-import { floodIn, floodRow, run } from './game/battle';
+import { floodIn, floodRow, heelIn, run } from './game/battle';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
@@ -44,6 +44,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
+  { id: 'heel', urgent: true, text: 'The deck tilts when this turn ends. Everybody slides one cell, as the arrows show, creatures and barrels too. Whoever has something solid beside them stays. The sea is open where the rail is missing.', when: (b) => heelIn(b).turns === 0 },
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 
@@ -110,7 +111,7 @@ export const idle = (b: Battle, events: readonly Event[]): Set<number> => {
   for (const event of events) {
     if (event.t === 'attack') who = event.id;
     // After the attacks come the fire, the sea and the rings.
-    else if (['intents', 'marks', 'phase'].includes(event.t)) who = null;
+    else if (['intents', 'marks', 'phase', 'heel'].includes(event.t)) who = null;
     else if (event.t === 'fire' && who === null) break;
     // Whoever blows up falls also when nobody is near, and that was all.
     else if (event.t === 'die' && event.id === who) who = null;

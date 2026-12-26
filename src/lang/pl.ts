@@ -67,6 +67,9 @@ export const PL = {
   'Tap a dark lamp next to you to light it. It takes the action of this turn.': 'Dotknij zgaszonej lampy obok, żeby ją zapalić. Zużywa to akcję w tej turze.',
   'Red barrels blow up when they are hit, with everything around them.': 'Trafione czerwone beczki wybuchają razem ze wszystkim dookoła.',
   'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.': 'Kolce soli: 2 obrażenia dla każdego, kogo na nie wepchniesz, na przykład stwora w bursztynowej ramce.',
+  'The deck tilts when this turn ends. Everybody slides one cell, as the arrows show, creatures and barrels too. Whoever has something solid beside them stays. The sea is open where the rail is missing.': 'Na koniec tej tury pokład się przechyli. Wszyscy zjadą o jedno pole, tak jak pokazują strzałki. Stwory i beczki też. Kto ma obok siebie coś stałego, zostaje. Gdzie nie ma relingu, tam jest morze.',
+  'deck tilts after this turn': 'przechył po tej turze',
+  'deck tilts in 1 turn': 'przechył za turę',
   'Only one person is left. From now on the sea takes a row at the end of every turn.': 'Została jedna osoba. Od teraz morze zabiera rząd na koniec każdej tury.',
   'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.': 'Idzie przypływ. Rząd z falami zaraz zniknie pod wodą, a z nim każdy stwór, który tam stoi. Odejdźcie w porę.',
   'Green brine carries the arc welder to everyone in the pool, friends too.': 'Zielona solanka przewodzi prąd ze spawarki do każdego, kto w niej stoi, także do swoich.',
@@ -185,6 +188,7 @@ export const PL = {
   'The foot of the tower': 'U stóp latarni',
   'The sea bed': 'Dno morza',
   'The iron deck': 'Żelazny pokład',
+  'The deck of the Petrel': 'Pokład „Petrela”',
   'The landing stage': 'Pomost',
   'No turn is left to take back.': 'Nie ma już tury do cofnięcia.',
   'Take back': 'Cofnij',
@@ -386,6 +390,7 @@ export const PL = {
 
 /** Sentences with a number in them: for 1, for 2 to 4, and for 5 and more. The key is the English one for more. */
 export const MANY_PL = {
+  'deck tilts in {n} turns': ['przechył za turę', 'przechył za {n} tury', 'przechył za {n} tur'],
   'after {n} tries': ['za pierwszym razem', 'po {n} próbach', 'po {n} próbach'],
   'Solved after {n} tries.': ['Rozwiązana za pierwszym razem.', 'Rozwiązana po {n} próbach.', 'Rozwiązana po {n} próbach.'],
   '{n} days in a row': ['{n} dzień z rzędu', '{n} dni z rzędu', '{n} dni z rzędu'],

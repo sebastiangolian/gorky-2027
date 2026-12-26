@@ -9,6 +9,7 @@ import { isIron, PALETTES, type Theme } from './themes';
 /** What the places are made of: ground, houses, machines, and everything that lies around the board. */
 
 const BRASS = 0xc9973f;
+const LAMPLIT = 0xffc66a;
 const CORAL = [0xd9705a, 0xe09a4e, 0xb65a86] as const;
 
 /** Branches of coral that grew where nobody saw them. */
@@ -26,6 +27,12 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
   if (theme === 'pier') {
     for (let i = 0; i < 4; i++) s.box(color, 0.98, 0.09, 0.225, { at: [x + random.range(-0.012, 0.012), top - 0.045 + random.range(-0.012, 0), y - 0.375 + i * 0.25], shade: 0.5, drawn: 'grain' });
     s.box(0x3a2d23, 0.12, 0.7, 0.12, { at: [x - 0.36, -0.42, y] });
+    return;
+  }
+  if (theme === 'deck') {
+    // Narrow planks from bow to stern, tarred between, on a red hull.
+    for (let i = 0; i < 5; i++) s.box(color, 0.186, 0.09, 1, { at: [x - 0.4 + i * 0.2, top - 0.045 + random.range(-0.008, 0), y], shade: 0.4, drawn: 'grain' });
+    s.box(0x7e2a24, 1, 0.5, 1, { at: [x, -0.36, y], shade: 0.5 });
     return;
   }
   if (theme === 'town' || theme === 'chapel') {
@@ -105,6 +112,17 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     else s.tube(trim, 0.2, 0.24, 0.14, 8, { at: [x, 0.53, y] });
     return;
   }
+  if (theme === 'deck') {
+    // A hatch where somebody has to be seen behind it, a cabin where not.
+    if (front || hides) {
+      s.box(color, 0.92, 0.24, 0.92, { at: [x, 0.12, y], shade: 0.35 }).box(0x2f6b74, 0.98, 0.07, 0.98, { at: [x, 0.27, y], drawn: 'boards' });
+      for (const dx of [-0.3, 0.3]) s.box(0xc9a25a, 0.05, 0.03, 0.9, { at: [x + dx, 0.32, y], shade: 0 });
+      return;
+    }
+    s.box(color, 0.98, 0.62, 0.94, { at: [x, 0.31, y], shade: 0.3, drawn: 'boards' }).box(0x2f6b74, 1.04, 0.08, 1.02, { at: [x, 0.66, y] });
+    s.tube(0xc9973f, 0.17, 0.17, 0.05, 12, { at: [x, 0.36, y + 0.48], turn: [Math.PI / 2, 0, 0] }).tube(LAMPLIT, 0.12, 0.12, 0.06, 12, { at: [x, 0.36, y + 0.485], turn: [Math.PI / 2, 0, 0], shade: 0, glow: random.chance(0.6) ? 1.9 : 0.4 });
+    return;
+  }
   if (theme === 'mine') {
     const high = h + (hides && !front ? 0.1 : 0.25);
     boulders(s, color, x, y, high, random);
@@ -154,6 +172,12 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
     }
     return;
   }
+  if (theme === 'deck') {
+    // Boxes under a net, made fast to the deck.
+    s.box(rubble, 0.86, 0.3, 0.62, { at: [x, 0.15, y + 0.02], drawn: 'boards' }).box(0xb98d58, 0.46, 0.26, 0.42, { at: [x - 0.12, 0.43, y - 0.04], turn: [0, 0.14, 0], drawn: 'boards' });
+    for (const [dx, high] of [[-0.12, 0.57], [0.29, 0.31]] as const) s.box(0xf0e3bd, 0.085, 0.03, 0.64, { at: [x + dx, high, y], shade: 0 }).box(0xf0e3bd, 0.085, high, 0.03, { at: [x + dx, high / 2, y + 0.335], shade: 0 });
+    return;
+  }
   if (theme === 'pier') {
     s.ring(0xa58a5c, 0.24, 0.07, { at: [x, 0.07, y], turn: [Math.PI / 2, 0, 0] }).ring(0x94794c, 0.22, 0.07, { at: [x, 0.17, y], turn: [Math.PI / 2, 0, 0] }).box(rubble, 0.2, 0.4, 0.2, { at: [x, 0.2, y] });
     return;
@@ -185,7 +209,7 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
 /** A low rail where the board ends at the open sea: nobody can be pushed over it. Where the water is part of the board there is none. */
 export const rail = (s: Shapes, battle: Battle, theme: Theme, x: number, y: number): void => {
   if (PALETTES[theme].around !== 'sea' || terrain(battle, { x, y }) === 'wall') return;
-  const [beam, post] = isIron(theme) ? [0xc7952f, 0x5b4a3c] : theme === 'tower' || theme === 'chapel' ? [0x8a8fa3, 0x5f6478] : [0x6d4a2c, 0x4a321e];
+  const [beam, post] = theme === 'deck' ? [0xb23a2c, 0xece2cb] : isIron(theme) ? [0xc7952f, 0x5b4a3c] : theme === 'tower' || theme === 'chapel' ? [0x8a8fa3, 0x5f6478] : [0x6d4a2c, 0x4a321e];
   for (const [dx, dy, over] of [[-1, 0, x === 0], [1, 0, x === battle.w - 1], [0, -1, y === 0], [0, 1, y === battle.h - 1]] as const) {
     if (!over) continue;
     const [px, py] = [x + dx * 0.53, y + dy * 0.53];
@@ -213,11 +237,11 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
           else if (free) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);
         // Nothing tall in front of the board, or it would cover the first row.
         } else if (gap > 1 && y < battle.h && random.chance(0.22) && free) wall(tall, theme, x, y, random, battle);
-      } else if (gap > 1 && random.chance(0.13)) {
+      } else if (gap > 1 && theme !== 'deck' && random.chance(0.13)) {
         if (!free) continue;
         tall.ball(0x39464a, 0.42, 1, { at: [x, -0.4, y], size: [1.1, 0.7, 1], rough: 0.08 });
         if (random.chance(0.5)) tall.crystals(0xb9cfd0, 4, 0.2, 0.4, [x, -0.2, y]);
-      } else if (gap === 1 && y > -2 && y < battle.h && (x === -1 || x === battle.w) && y % 3 === 1) {
+      } else if (theme !== 'deck' && gap === 1 && y > -2 && y < battle.h && (x === -1 || x === battle.w) && y % 3 === 1) {
         tall.tube(isIron(theme) ? 0x8f4a2c : 0x4a3a2c, 0.09, 0.1, 0.95, 7, { at: [x + (x < 0 ? 0.35 : -0.35), -0.1, y] }).tube(0xdfe8e6, 0.1, 0.1, 0.06, 7, { at: [x + (x < 0 ? 0.35 : -0.35), 0.38, y] });
       }
     }

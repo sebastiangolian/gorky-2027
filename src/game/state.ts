@@ -67,6 +67,11 @@ export interface Mark extends Cell {
   foe: FoeKind;
 }
 
+export interface Heel {
+  every: number;
+  to: 1 | 3;
+}
+
 export interface Battle {
   w: number;
   h: number;
@@ -82,6 +87,8 @@ export interface Battle {
   goal: Goal;
   /** The first turn after which the lowest row goes under water, one row each turn. */
   flood: number | null;
+  /** On a ship: after every so many turns the deck tilts, first to this side (1 right, 3 left), then to the other. */
+  heel?: Heel;
   turn: number;
   result: 'playing' | 'won' | 'lost';
   salvage: number;
@@ -110,6 +117,10 @@ export type Event =
   | { t: 'push'; id: number; to: Cell; drag: boolean }
   | { t: 'bump'; id: number; dir: Dir; /** Whom it was knocked into. */ into?: number }
   | { t: 'splash'; id: number; at: Cell }
+  /** The deck tilts. Everything loose slides. */
+  | { t: 'heel'; dir: 1 | 3 }
+  /** A barrel has rolled. */
+  | { t: 'roll'; id: number; to: Cell }
   | { t: 'die'; id: number; drowned: boolean }
   | { t: 'boom'; at: Cell }
   | { t: 'prop'; prop: Prop }

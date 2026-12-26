@@ -1,4 +1,4 @@
-export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage';
+export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck';
 
 interface Palette {
   floor: readonly number[];
@@ -20,6 +20,8 @@ export const PALETTES: Record<Theme, Palette> = {
   tower: { floor: [0xa89070, 0xb39b7a, 0x998366], wall: 0xb0412f, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },
   ebb: { floor: [0xb8956a, 0xc3a074, 0xab8a62], wall: 0x4d5560, trim: 0xe4ece6, rubble: 0x6e4c33, around: 'land', ground: 0x75674c, water: 0x145a68 },
   rig: { floor: [0x66777f, 0x6f8189, 0x5e6e76], wall: 0x4f8088, trim: 0xe0b045, rubble: 0x7d6a55, around: 'sea', ground: 0x4a4b4c, water: 0x0d3a48 },
+  // On board of the Petrel.
+  deck: { floor: [0xb58a58, 0xbf9461, 0xa97f50], wall: 0xece2cb, trim: 0xb23a2c, rubble: 0x9b7448, around: 'sea', ground: 0x3b4a4c, water: 0x0e3f50 },
   // The same iron while the sea is away.
   stage: { floor: [0x66777f, 0x6f8189, 0x5e6e76], wall: 0x4f8088, trim: 0xe0b045, rubble: 0x7d6a55, around: 'land', ground: 0x75674c, water: 0x0d3a48 },
 };

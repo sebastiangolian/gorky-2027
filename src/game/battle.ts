@@ -420,6 +420,7 @@ class Turn {
         this.say({ t: 'intents', id, intents: [] });
       }
     }
+    this.lean();
     this.burn();
     this.rise(due);
     this.check();
@@ -456,6 +457,34 @@ class Turn {
     }
     b.glows = b.glows.map((glow) => ({ ...glow, turns: glow.turns - 1 })).filter(({ turns }) => turns > 0);
     this.relight();
+  }
+
+  /** The deck tilts, and whatever is loose slides one cell. Whoever has something solid beside them stays where they are. */
+  private lean(): void {
+    const { b } = this;
+    const { turns, dir } = heelIn(b);
+    if (turns !== 0) return;
+    this.say({ t: 'heel', dir });
+    // The lowest first, so that a row slides together.
+    const down = (thing: Cell): number => (dir === 1 ? -thing.x : thing.x);
+    const loose = [...b.units.filter((unit) => !flies(unit) && !heavy(unit)), ...b.props.filter(({ kind }) => kind === 'barrel')].sort((one, two) => down(one) - down(two));
+    for (const thing of loose) {
+      const to = step(thing, dir);
+      if (['wall', 'rubble'].includes(terrain(b, to)) || unitAt(b, to) || blockAt(b, to)) continue;
+      if ('side' in thing) {
+        if (thing.hp > 0) this.push(thing, dir, 1);
+        continue;
+      }
+      // It may have gone off by now.
+      if (!b.props.includes(thing)) continue;
+      thing.x = to.x;
+      thing.y = to.y;
+      this.say({ t: 'roll', id: thing.id, to: { x: to.x, y: to.y } });
+      if (terrain(b, to) === 'water') {
+        b.props.splice(b.props.indexOf(thing), 1);
+        this.say({ t: 'gone', id: thing.id });
+      } else if (b.fire[at(b, to)]! > 0) this.strikeProp(thing, true, 0);
+    }
   }
 
   /** The sea takes the lowest dry row. */
@@ -587,6 +616,14 @@ class Turn {
     this.call();
   }
 }
+
+/** Turns left until the deck tilts, 0 at the end of this one, and to which side. Never, except on a ship. */
+export const heelIn = ({ heel, turn }: Pick<Battle, 'heel' | 'turn'>): { turns: number; dir: 1 | 3 } => {
+  if (!heel) return { turns: Infinity, dir: 1 };
+  const turns = (heel.every - (turn % heel.every)) % heel.every;
+  const first = Math.round((turn + turns) / heel.every) % 2 === 1;
+  return { turns, dir: first ? heel.to : heel.to === 1 ? 3 : 1 };
+};
 
 /** Turns left until the sea takes the next row: 0 means at the end of this one. */
 export const floodIn = (b: Battle): number => {

@@ -2,6 +2,7 @@ import { t } from '../core/lang';
 import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
+import { heelIn } from '../game/battle';
 import { attackOf, cellsOf, goalLamps, isLit, lightOf, shining, terrain, wardOf } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
@@ -70,9 +71,9 @@ export const together = (events: readonly Event[], from: number): number[][] => 
   let whose: number | null = null;
   for (let i = from; i < events.length; i++) {
     const event = events[i]!;
-    if (event.t !== 'hurt' && event.t !== 'push' && event.t !== 'bump' && event.t !== 'splash' && event.t !== 'die') break;
+    if (event.t !== 'hurt' && event.t !== 'push' && event.t !== 'bump' && event.t !== 'splash' && event.t !== 'die' && event.t !== 'roll') break;
     // Somebody thrown against somebody else hurts both, and that has to wait for the crash.
-    const first = event.t === 'push' || event.t === 'splash' || (event.t === 'hurt' && (event.cause === undefined || event.cause === 'explosion' || event.cause === 'fire' || event.cause === 'crystal'));
+    const first = event.t === 'push' || event.t === 'splash' || event.t === 'roll' || (event.t === 'hurt' && (event.cause === undefined || event.cause === 'explosion' || event.cause === 'fire' || event.cause === 'crystal'));
     if (whose === null || first) whose = event.id;
     chains.set(whose, [...(chains.get(whose) ?? []), i]);
   }
@@ -125,6 +126,7 @@ export class BattleView {
     this.weather.dispose();
     this.arrows.set([]);
     this.stage.lightning = 0;
+    this.stage.leans = 0;
     this.field.dispose();
     for (const lantern of shared.uLantern.value) lantern.w = 0;
   }
@@ -155,13 +157,21 @@ export class BattleView {
         this.props.set(prop.id, view);
         this.root.add(view.root);
       }
+      view.root.position.set(prop.x, 0, prop.y);
       view.set(prop);
     }
+    this.lean();
     for (const at of this.shift?.set(battle) ?? []) {
       this.effects.spray({ at, color: 0xf2f6f3, count: 12, size: 0.09 });
       this.signals.sound('thaw');
     }
     this.relight(battle);
+  }
+
+  /** Before the deck tilts one feels to which side. */
+  private lean(): void {
+    const { turns, dir } = heelIn(this.battle);
+    this.stage.leans = this.still || turns > 9 ? 0 : (dir === 1 ? 1 : -1) * (turns === 0 ? 0.035 : 0.008);
   }
 
   private relight(battle: Pick<Battle, 'props' | 'glows' | 'fire' | 'w'>): void {
@@ -463,6 +473,33 @@ export class BattleView {
         this.battle = { ...this.battle, props: [...this.battle.props.filter(({ id }) => id !== event.prop.id), event.prop] };
         this.relight(this.battle);
         await this.wait(0.22);
+        break;
+      }
+      case 'heel':
+        signals.sound('heel');
+        if (!this.still) this.stage.leans = event.dir === 1 ? 0.11 : -0.11;
+        effects.shake = Math.max(effects.shake, 0.12);
+        await this.wait(0.45);
+        // By then the next turn may have begun, with a list of its own.
+        void this.wait(0.7).then(() => { if (Math.abs(this.stage.leans) > 0.1) this.stage.leans = 0; });
+        break;
+      case 'roll': {
+        const view = this.props.get(event.id);
+        if (!view) return;
+        const from = view.root.position.clone();
+        const to = new Vector3(event.to.x, 0, event.to.y);
+        signals.sound('bump');
+        let k = 0;
+        while (k < 1 && !this.stopped) {
+          await this.wait(0);
+          k = Math.min(1, k + this.lastStep / 0.24);
+          view.root.position.lerpVectors(from, to, k * k * (3 - 2 * k));
+        }
+        if (terrain(this.battle, event.to) === 'water') {
+          effects.splash(to);
+          signals.sound('splash');
+        }
+        this.battle = { ...this.battle, props: this.battle.props.map((prop) => (prop.id === event.id ? { ...prop, x: event.to.x, y: event.to.y } : prop)) };
         break;
       }
       case 'gone': {

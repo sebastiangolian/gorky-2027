@@ -52,6 +52,8 @@ export interface Attack {
   keg?: boolean;
   /** Breaks the crust, so the dark does not halve it. */
   blunt?: boolean;
+  /** Does not let go: whoever is hit cannot walk while the attacker is next to them. */
+  hold?: boolean;
   /** The attacker does not survive it. */
   last?: boolean;
 }
@@ -90,6 +92,8 @@ const attacks = {
   lure: { name: 'Lure', text: 'Drags the first target in a line.', shape: 'line', range: 4, damage: 1, pull: true },
   quill: { name: 'Quill', text: 'Goes after one person, in any direction, until something is in the way.', shape: 'hunt', range: 5, damage: 2 },
   burst: { name: 'Burst', text: 'Blows itself up over every cell around it.', shape: 'around', range: 1, damage: 2, last: true },
+  coil: { name: 'Coil', text: 'Hits the next cell and holds on.', shape: 'touch', range: 1, damage: 1, hold: true },
+  thud: { name: 'Thud', text: 'Hits the next cell.', shape: 'touch', range: 1, damage: 2 },
   ram: { name: 'Ram', text: 'Runs in a straight line and pushes what it hits.', shape: 'charge', range: 6, damage: 3, push: 2 },
   // The Toll
   peal: { name: 'Peal', text: 'A ring of sound two cells away.', shape: 'ring', range: 2, damage: 2 },

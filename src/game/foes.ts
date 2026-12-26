@@ -83,7 +83,9 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
     // They like the dark, keep out of fire and do not walk farther than they need to.
     const dark = cellsOf(foe).every((own) => light[at(b, own)] === 0) ? 3 : 0;
     const burning = b.fire[at(b, cell)]! > 0 && !info.flies ? -8 : 0;
-    const score = chosen.reduce((sum, one) => sum + one.score, 0) + nearer(cell) + dark + burning - cell.path.length * 0.4 + random.range(0, 2.5);
+    // From the water it can bite and not be followed.
+    const afloat = info.swims && terrain(b, cell) === 'water' ? 2 : 0;
+    const score = chosen.reduce((sum, one) => sum + one.score, 0) + nearer(cell) + dark + burning + afloat - cell.path.length * 0.4 + random.range(0, 2.5);
     if (score > best.score) best = { score, path: cell.path, intents: chosen.map(({ intent }) => intent) };
   }
   foe.x = home.x;

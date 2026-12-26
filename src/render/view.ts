@@ -3,7 +3,7 @@ import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
 import { heelIn } from '../game/battle';
-import { attackOf, cellsOf, goalLamps, isLit, lightOf, shining, terrain, wardOf } from '../game/board';
+import { attackOf, cellsOf, goalLamps, isLit, lightOf, shining, swims, terrain, wardOf } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
@@ -44,6 +44,8 @@ export interface UnitView {
   fall: number;
   /** 0 to 1: how far it has gone under. */
   sunk: number;
+  /** How deep it is in the water while it swims. */
+  afloat: number;
   lit: boolean;
 }
 
@@ -212,7 +214,7 @@ export class BattleView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
-      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, lit: true,
+      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, afloat: 0, lit: true,
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -412,10 +414,33 @@ export class BattleView {
         await this.wait(0.5);
         break;
       }
+      case 'held': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        view.unit = { ...view.unit, held: event.by ?? undefined };
+        signals.float(this.chest(view), event.by === null ? t('Free!') : t('Held!'), event.by === null ? 'good' : 'hurt');
+        if (event.by === null) return;
+        signals.sound('bump');
+        await this.wait(0.25);
+        break;
+      }
       case 'push': {
         const view = this.units.get(event.id);
         if (!view) return;
         const half = (view.unit.size - 1) / 2;
+        if (view.unit.side === 'foe' && FOES[view.unit.kind as FoeKind].rolls) {
+          signals.sound('rolling');
+          const from = view.at.clone();
+          const to = new Vector3(event.to.x, 0, event.to.y);
+          view.turnGoal = Math.atan2(to.x - from.x, to.z - from.z);
+          for (let k = 0; k < 1 && !this.stopped;) {
+            await this.wait(0);
+            k = Math.min(1, k + this.lastStep / 0.14);
+            view.at.lerpVectors(from, to, k);
+            view.stride += this.lastStep / 0.14 * 0.45;
+          }
+          break;
+        }
         await this.glide(view, new Vector3(event.to.x + half, 0, event.to.y + half), 0.13, event.drag ? 0.05 : 0.12);
         if (this.carriesDark(view)) this.shadow();
         if (terrain(this.battle, event.to) !== 'water') effects.puff(view.at.clone().setY(0), event.drag ? 3 : 4, 0.34);
@@ -800,8 +825,12 @@ export class BattleView {
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     figure.skin.own.uOurs.value = unit.side === 'crew' ? 1 : 0;
+    if (swims(unit)) {
+      view.afloat += ((terrain(this.battle, { x: Math.round(view.at.x), y: Math.round(view.at.z) }) === 'water' ? 0.24 : 0) - view.afloat) * Math.min(1, dt * 12);
+      figure.skin.own.uSunk.value = view.sunk > 0 || view.afloat > 0.02 ? 1 : 0;
+    }
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front + (view.action === 'spin' && !this.still ? spun(k) * Math.PI * 2 : 0), fall: view.fall, sunk: view.sunk });
+    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front + (view.action === 'spin' && !this.still ? spun(k) * Math.PI * 2 : 0), fall: view.fall, sunk: Math.max(view.sunk, view.afloat) });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);

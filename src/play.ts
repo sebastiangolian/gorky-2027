@@ -82,12 +82,13 @@ const pushes = (events: readonly Event[], b: Battle): Pushed[] => {
 const slides = (events: readonly Event[]): Pushed[] => {
   const [first] = events;
   if (first?.t !== 'heel') return [];
-  const done = new Set<number>();
-  return events.flatMap((event) => {
-    if ((event.t !== 'push' && event.t !== 'roll') || done.has(event.id)) return [];
-    done.add(event.id);
-    return [{ from: step(event.to, first.dir, -1), to: event.to, crash: false }];
-  });
+  const ways = new Map<number, Pushed>();
+  for (const event of events) {
+    if ((event.t !== 'push' || event.drag) && event.t !== 'roll') continue;
+    // Something that rolls goes on in the same direction.
+    ways.set(event.id, { from: ways.get(event.id)?.from ?? step(event.to, first.dir, -1), to: event.to, crash: false });
+  }
+  return [...ways.values()];
 };
 
 /** One mission as the player sees it: taps go in, commands go to the rules, events go to the view. */
@@ -462,6 +463,8 @@ export class Play {
 
   private next(unit: Unit): string {
     const lamp = !unit.acted && lampsBy(this.battle, unit).length > 0;
+    const holder = unit.held === undefined ? undefined : unitById(this.battle, unit.held);
+    if (holder && !unit.acted) return t('{foe} holds on: no walking. Kill it or push it away.', { foe: FOES[holder.kind as FoeKind].name });
     if (!unit.moved && !unit.acted) {
       if (!this.walkers().some(({ id }) => id === unit.id)) return lamp ? t('No way out from here. Choose an attack, or tap the lamp.') : t('No way out from here. Choose an attack.');
       return lamp ? t('Tap a blue cell to move, choose an attack, or tap the lamp to light it.') : t('Tap a blue cell to move, or choose an attack.');

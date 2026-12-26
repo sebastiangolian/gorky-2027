@@ -37,6 +37,7 @@ export const blockAt = (b: Battle, cell: Cell): Prop | undefined => b.props.find
 export const wardOf = (b: Battle): Ward | undefined => b.props.find((prop): prop is Ward => prop.hp !== undefined);
 
 export const flies = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].flies);
+export const swims = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].swims);
 export const heavy = (unit: Unit): boolean => unit.side === 'foe' && Boolean(FOES[unit.kind as FoeKind].heavy);
 
 export const attackOf = (unit: Unit, id: AttackId): Attack => ({ ...ATTACKS[id], ...unit.mods[id] });
@@ -47,7 +48,7 @@ const solid = (kind: Terrain): boolean => kind === 'wall' || kind === 'rubble';
 export const walkable = (b: Battle, unit: Unit, cell: Cell): boolean => {
   const kind = terrain(b, cell);
   if (solid(kind) || blockAt(b, cell)) return false;
-  return flies(unit) || (kind !== 'water' && !sharp(kind));
+  return flies(unit) || (kind === 'water' ? swims(unit) : !sharp(kind));
 };
 
 const fits = (b: Battle, unit: Unit, cell: Cell): boolean =>

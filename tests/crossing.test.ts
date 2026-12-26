@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { reachable } from '../src/game/board';
+import { createFoe, run } from '../src/game/battle';
+import type { Battle, Heel } from '../src/game/state';
+import { attack, declare, find, has, play, scene } from './helpers';
+
+const END = { do: 'end' } as const;
+const HEEL: Heel = { every: 2, to: 1 };
+const deck = (map: string[], turn = 2): Battle => ({ ...scene(map, { heel: HEEL }), turn });
+
+describe('the Eel', () => {
+  it('swims, and cannot be drowned', () => {
+    const b = scene(['M.~~~', '....~', '.....']);
+    b.units.push({ ...createFoe(b, 'eel', { x: 1, y: 0 }), intents: [] });
+    expect(reachable(b, find(b, 'eel')).some(({ x, y }) => x === 3 && y === 0)).toBe(true);
+    const after = attack(b, 'mara', 'hook', { x: 1, y: 0 });
+    expect(find(after, 'eel')).toMatchObject({ x: 2, y: 0 });
+    expect(after.events.some(({ t }) => t === 'splash')).toBe(false);
+  });
+
+  it('holds on to whoever it bites, who cannot walk but can strike', () => {
+    const b = play(declare(scene(['.....', '.Me..', '.....']), 'eel', 'coil', { dir: 3 }), END);
+    const mara = find(b, 'mara');
+    expect(mara.hp).toBe(mara.maxHp - 1);
+    expect(mara.held).toBe(find(b, 'eel').id);
+    expect(mara.moved).toBe(true);
+    expect(run(b, { do: 'move', id: mara.id, to: { x: 0, y: 1 } }).events).toEqual([]);
+    // It does not walk away either.
+    expect(find(b, 'eel')).toMatchObject({ x: 2, y: 1 });
+    // One push, and she can walk in the same turn.
+    const free = attack(b, 'mara', 'hook', { x: 2, y: 1 });
+    expect(free.events).toContainEqual({ t: 'held', id: mara.id, by: null });
+    expect(find(free, 'mara')).toMatchObject({ moved: false });
+    expect(find(free, 'mara').held).toBeUndefined();
+    expect(play(free, { do: 'move', id: mara.id, to: { x: 0, y: 1 } }).units).toBeTruthy();
+  });
+
+  it('lets go when a friend kills it, and keeps holding while it lives', () => {
+    const start = declare(scene(['.....', '.Me.R', '.....']), 'eel', 'coil', { dir: 3 });
+    find(start, 'eel').hp = 2;
+    const b = play(start, END);
+    const twice = play(b, END);
+    expect(find(twice, 'mara').held).toBe(find(twice, 'eel').id);
+    const free = attack(b, 'rook', 'rivet', { x: 2, y: 1 });
+    expect(has(free, 'eel')).toBe(false);
+    expect(find(free, 'mara').moved).toBe(false);
+    expect(find(free, 'mara').held).toBeUndefined();
+  });
+
+  it('comes up in the water, where nobody else can', () => {
+    const at = (kind: 'eel' | 'shuck') => {
+      const b = scene(['M...+', '.....'], { waves: { 2: [kind] } });
+      return play(b, END).marks;
+    };
+    expect(at('eel')).toEqual([{ x: 4, y: 0, foe: 'eel' }]);
+    expect(at('shuck')[0]).not.toMatchObject({ x: 4, y: 0 });
+    const b = play(play(scene(['M...+', '.....'], { waves: { 2: ['eel'] } }), END), END);
+    expect(has(b, 'eel')).toBe(true);
+  });
+});
+
+describe('the Ballast', () => {
+  it('is too heavy for a push, but rolls when the deck tilts, and hits what stops it', () => {
+    const b = deck(['.q....#', 'M....J.']);
+    expect(find(attack({ ...b, units: b.units.map((unit) => (unit.kind === 'mara' ? { ...unit, x: 0, y: 0 } : unit)) }, 'mara', 'hook', { x: 1, y: 0 }), 'ballast')).toMatchObject({ x: 1, y: 0 });
+    expect(find(play(b, END), 'ballast').x).toBeGreaterThan(3);
+    const row = deck(['q...J.']);
+    const after = play(row, END);
+    // Juno slides first, up to the rail, and it comes after.
+    expect(find(after, 'juno')).toMatchObject({ x: 5, hp: find(row, 'juno').hp - 2 });
+    expect(after.events).toContainEqual(expect.objectContaining({ t: 'hurt', cause: 'roll', amount: 2 }));
+  });
+
+  it('goes over the side where the rail is missing', () => {
+    expect(has(play(deck(['M.q..~']), END), 'ballast')).toBe(false);
+    expect(has(play(deck(['M.q..~'], 1), END), 'ballast')).toBe(true);
+  });
+
+  it('sets off a barrel, and does not hurt the wall', () => {
+    const b = play(deck(['q..o.#', 'M.....']), END);
+    expect(b.events.some(({ t }) => t === 'boom')).toBe(true);
+    expect(find(play(deck(['q..#', 'M...']), END), 'ballast')).toMatchObject({ hp: 6 });
+  });
+});

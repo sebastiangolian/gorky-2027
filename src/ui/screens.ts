@@ -583,6 +583,7 @@ export class Screens {
   notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
     this.cover(campaign);
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
+    const pages = FOE_KINDS.filter((kind) => known.includes(kind) || !FOES[kind].later);
     const card = (kind: FoeKind): string => {
       const { name, text, hp, move, attacks, boss } = FOES[kind];
       // On Grim they are stronger, and these pages have to agree with the board.
@@ -593,10 +594,10 @@ export class Screens {
     };
     const seen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] !== undefined);
     const page = this.show('notes', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: FOE_KINDS.length })}</span></header>
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: pages.length })}</span></header>
       <div class="paper"><h3>${t('What comes up at night')}</h3>
       ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : `<p>${t('Nothing yet. That will change.')}</p>`}
-      ${known.length < FOE_KINDS.length ? `<p class="blank">${many(FOE_KINDS.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
+      ${known.length < pages.length ? `<p class="blank">${many(pages.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
       <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${FEAT_IDS.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
       ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
       ...actions,

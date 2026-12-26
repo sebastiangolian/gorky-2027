@@ -187,6 +187,35 @@ const CREATURES: Record<FoeKind, Creature> = {
       pen.put('arm', 0, 148, -0.1 + sin(time * 5) * 0.18);
     },
   },
+  eel: {
+    height: 232, wide: 0.34, pose: (pen, { time, walk, stride, tense, hit, wind, hurt }) => {
+      const sway = sin(time * 1.7) * 0.06 + sin(stride * 9) * 0.1 * walk;
+      pen.base(-12 - hurt * 20 + hit * 30 - wind * 12, 0, hurt * 0.12, 0.92);
+      pen.put('coil', -6, 34, 0, 1, 1 + sin(time * 1.7) * 0.02 - hit * 0.08, 1 + hit * 0.06);
+      // It strikes like a snake: back, and then all of its length forward.
+      const bow = sway * 0.6 + tense * 0.06 + wind * 0.3 - hit * 0.95 - hurt * 0.2;
+      const [x, y] = [-4, 66];
+      pen.put('neck', x, y, bow);
+      const [nx, ny] = [22, 140];
+      const at = [x + nx * cos(bow) - ny * sin(bow), y + nx * sin(bow) + ny * cos(bow)] as const;
+      const look = -0.1 + sway * 0.5 + bow * 0.25 + hit * 0.1;
+      const open = 0.12 + tense * (0.14 + sin(time * 5) * 0.04) + wind * 0.5 + (hit > 0.7 ? 0 : hit * 0.6);
+      pen.put('jaw', at[0], at[1] - 4, look - open);
+      pen.put('head', at[0], at[1], look + open * 0.4);
+    },
+  },
+  ballast: {
+    height: 184, wide: 0.4, pose: (pen, mood) => {
+      const { time, stride, tense, hit, wind, hurt } = mood;
+      pen.base(hit * 34 - wind * 16 - hurt * 10, 0, 0, 0.92);
+      legs(pen, [-46, 44], 30, mood, FAR);
+      const turn = -stride * 4 + hit * -0.3 + wind * 0.3 + sin(time * 1.1) * 0.03;
+      const y = 92 + abs(sin(time * 1.4)) * 1.5;
+      pen.put('ball', 0, y, turn);
+      pen.put('face', 8 + hit * 8, y - 14 + tense * sin(time * 15) * 0.8, sin(time * 0.9) * 0.05 - hit * 0.15);
+      legs(pen, [-62, 60], 24, mood);
+    },
+  },
   toll: {
     height: 440, wide: 0.86, pose: (pen, mood) => {
       const { time, tense, action, k, hit, wind, hurt } = mood;

@@ -5,9 +5,9 @@ import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds
 import type { Battle, Goal, Heel, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
-const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit' };
+const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit', '+': 'water' };
 export const FOE_LETTERS: Record<string, FoeKind> = {
-  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger',
+  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger', e: 'eel', q: 'ballast',
 };
 const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda', B: 'tam' };
 
@@ -52,7 +52,8 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
     if (row.length !== w) throw new Error(`Row ${y} is ${row.length} cells wide instead of ${w}`);
     [...row].forEach((letter, x) => {
       battle.terrain.push(GROUND[letter] ?? 'floor');
-      if (letter === '*') battle.gates.push({ x, y });
+      // A plus is a gate in the water, for those that swim.
+      if (letter === '*' || letter === '+') battle.gates.push({ x, y });
       if (letter === 'L' || letter === 'l') battle.props.push({ id: battle.nextId++, kind: 'lamp', x, y, lit: letter === 'L' });
       if (letter === 'o') battle.props.push({ id: battle.nextId++, kind: 'barrel', x, y, lit: false });
       if (letter === '$') battle.props.push({ id: battle.nextId++, kind: 'crate', x, y, lit: false });

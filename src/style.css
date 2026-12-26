@@ -529,6 +529,8 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 }
 
 /* Who fell to what, and the turns a lost battle can go back to. */
+/* The name of the page stands in front of the lanterns, so it is a little darker there. */
+.home .scene::after { content: ''; position: absolute; inset: 0 0 auto; height: calc(92px + env(safe-area-inset-top)); background: linear-gradient(#07131a, #07131ac0 55%, transparent); }
 .shelf { margin-top: auto; }
 /* The room ends where the list begins, or the cat would lie under it. */
 @media (orientation: portrait) { .home .scene { bottom: calc(292px + env(safe-area-inset-bottom)); } }

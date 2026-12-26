@@ -16,6 +16,7 @@ Gra jest też po polsku.
 | ![The cover, with the crew on the pier](docs/pictures/cover.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
 | ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Creatures around the bell that has to be guarded](docs/pictures/guard.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
 | ![The first sight of The Undertow, over the shoulders of the crew](docs/pictures/meeting.jpg) | ![A film: the salt comes off the choir](docs/pictures/film.jpg) | ![The chart of the sea bed](docs/pictures/seabed.jpg) |
+| ![A riddle: five creatures, one turn](docs/pictures/riddle.jpg) | ![The list of riddles, with the one for today](docs/pictures/riddles.jpg) | ![The boat house, almost a home](docs/pictures/home.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
 

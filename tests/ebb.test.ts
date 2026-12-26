@@ -184,3 +184,16 @@ it('on Grim more of them come, and later, but only there', () => {
     expect(steady).toBe(Object.values(mission.waves!).flat().length);
   }
 });
+
+it('on the landing stage the sea comes back in the third turn, one row after the other', () => {
+  // People who can stand it, or the battle would be over before that.
+  let battle = createBattle(missionById('legs')!, veterans().map((one) => ({ ...one, hp: 99, maxHp: 99 })), 1);
+  const wet = () => battle.terrain.filter((kind) => kind === 'water').length;
+  const seen = Array.from({ length: 5 }, () => {
+    battle = run(battle, { do: 'end' }).battle;
+    return wet();
+  });
+  expect(seen.slice(0, 2)).toEqual([0, 0]);
+  expect(seen[2]).toBeGreaterThan(0);
+  expect(seen[4]).toBeGreaterThan(seen[3]!);
+});

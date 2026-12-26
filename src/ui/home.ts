@@ -1,4 +1,5 @@
 import type { Thing } from '../game/home';
+import type { CrewKind } from '../game/kinds';
 import { person } from './film';
 import { box, shape } from './sketch';
 
@@ -21,7 +22,8 @@ const DRAWN: Record<Id, (wide: boolean) => string> = {
   photo: (wide) => {
     const y = wide ? 58.5 : 33;
     const heads = [['#2d4d6e', '#d99a72', 21], ['#39424a', '#8a5a3c', 24.2], ['#d9582e', '#eab38f', 27.4], ['#4a6a80', '#e6c2a4', 30.6], ['#cfd6d8', '#e2b698', 33.8]] as const;
-    return `<g transform="translate(${wide ? 14 : 1.5} 0)">` + box(17, y, 20.6, 13, '#b98a3c') + box(18.7, y + 1.7, 17.2, 9.6, '#e8dcc0') + `<g stroke-width=".450">${heads.map(([hat, skin, x], i) => `<path d="M${x - 1.7} ${y + 11.3}q0-3.400 1.700-3.400t1.700 3.400z" fill="${['#f0b429', '#2f8a8f', '#d9582e', '#3a5a9a', '#4f8a5a'][i]}"/><circle cx="${x}" cy="${y + 6.6}" r="1.500" fill="${skin}"/><path d="M${x - 1.6} ${y + 6.4}q0-2.200 1.600-2.200t1.600 2.200z" fill="${hat}"/>`).join('')}</g></g>`;
+    // Between the pipe of the stove and the frame of the window.
+    return `<g transform="translate(${wide ? 14 : -1.7} 0)">` + box(17, y, 20.6, 13, '#b98a3c') + box(18.7, y + 1.7, 17.2, 9.6, '#e8dcc0') + `<g stroke-width=".450">${heads.map(([hat, skin, x], i) => `<path d="M${x - 1.7} ${y + 11.3}q0-3.400 1.700-3.400t1.700 3.400z" fill="${['#f0b429', '#2f8a8f', '#d9582e', '#3a5a9a', '#4f8a5a'][i]}"/><circle cx="${x}" cy="${y + 6.6}" r="1.500" fill="${skin}"/><path d="M${x - 1.6} ${y + 6.4}q0-2.200 1.600-2.200t1.600 2.200z" fill="${hat}"/>`).join('')}</g></g>`;
   },
   chair: () => CHAIR + shape('M24 101V90.500q0-3 3-3t3 3V94h12v-3.500q0-3 3-3t3 3V101z', '#a85a6c') + line('M30 94h12') + box(25, 101, 2.6, 2, '#4a3220') + box(44.4, 101, 2.6, 2, '#4a3220'),
   gramophone: () => '<g transform="translate(-12.500 0)">' + box(79.5, 69.5, 12, 6.5, '#8a5a34') + line('M81 73h9') + '<ellipse cx="85.500" cy="69.300" rx="5.200" ry="1.300" fill="#25282c"/>' + shape('M88 69q2-7-3-10.500L74.500 51q-4.500 7-1.500 12.500 5.500 3 12 1.500z', '#e0b04a') + '<ellipse cx="73.300" cy="57.300" rx="2.600" ry="6.900" transform="rotate(-10 73.300 57.300)" fill="#a8752c"/>' + [0, 1, 2].map((i) => `<g class="note" style="animation-delay:${-i * 1.3}s"><path d="M${66 - i * 3} ${50 + i * 2}v-6l3.600-1v6" fill="none" stroke-width=".900"/><circle cx="${65 - i * 3}" cy="${50 + i * 2}" r="1.300" fill="#0b1016"/><circle cx="${68.6 - i * 3}" cy="${49 + i * 2}" r="1.300" fill="#0b1016"/></g>`).join('') + '</g>',
@@ -32,18 +34,19 @@ const DRAWN: Record<Id, (wide: boolean) => string> = {
 const PLACE: Partial<Record<Id, readonly [Parameters<typeof person>[0], number, number]>> = { photo: ['mara', 22, 103], lanterns: ['juno', 67, 101], gramophone: ['rook', 78, 103], cat: ['edda', 56, 102.5] };
 const SIZE = 1.6;
 
-export const furniture = (things: readonly string[], wide: boolean): string => {
+/** Whoever is talking in front of the picture is not in it. */
+export const furniture = (things: readonly string[], wide: boolean, talking: readonly CrewKind[] = []): string => {
   const has = (id: Id): boolean => things.includes(id);
   const draw = (ids: readonly Id[]): string => ids.filter(has).map((id) => DRAWN[id](wide)).join('');
-  const people = (Object.keys(PLACE) as Id[]).filter(has).map((id) => person(...PLACE[id]!, SIZE)).join('');
-  return draw(['lanterns', 'photo', 'gramophone', 'rug']) + (has('chair') ? CHAIR + person('hessel', 36, 104.5, SIZE) + DRAWN.chair(wide).slice(CHAIR.length) : '') + people + draw(['cat']);
+  const people = (Object.keys(PLACE) as Id[]).filter((id) => has(id) && !talking.includes(PLACE[id]![0] as CrewKind)).map((id) => person(...PLACE[id]!, SIZE)).join('');
+  return draw(['lanterns', 'photo', 'gramophone', 'rug']) + (has('chair') ? CHAIR + (talking.includes('hessel') ? '' : person('hessel', 36, 104.5, SIZE)) + DRAWN.chair(wide).slice(CHAIR.length) : '') + people + draw(['cat']);
 };
 
 const TIN = shape('M43 98h22v8.500H43z', '#c4553f') + shape('M42 94.500h24v4H42z', '#e0b04a') + line('M47 102.500h14') + '<circle cx="54" cy="93.500" r="1.300" fill="#e0b04a"/>';
 
 /** One thing by itself, for the list. Nobody is told what comes with the biscuits. */
 export const thing = (id: Id, has: boolean): string => {
-  const views: Record<Id, string> = { rug: '10 92 80 29', lanterns: '6 14 42 24', photo: '14 30 27 19', chair: '20 72 32 33', gramophone: '53 47 28 31', cat: '51 99 17 9' };
+  const views: Record<Id, string> = { rug: '10 92 80 29', lanterns: '6 14 42 24', photo: '12 30 27 19', chair: '20 72 32 33', gramophone: '53 47 28 31', cat: '51 99 17 9' };
   if (id === 'cat' && !has) return `<svg class="thing" viewBox="38 90 32 18" stroke="#0b1016" stroke-width="1.100" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${TIN}</svg>`;
   return `<svg class="thing" viewBox="${views[id]}" stroke="#0b1016" stroke-width="1.100" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${DRAWN[id](false).replace(/<circle[^>]*class="halo"\/>/g, '').replace(/<g class="note".*?<\/g>/g, '')}</svg>`;
 };

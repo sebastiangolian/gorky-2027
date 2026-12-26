@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
+import { fallsIn, seaWon } from '../src/game/falls';
+import type { Battle, Event } from '../src/game/state';
 import { about, blasts, carried, fates, forgotten, growthNews, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
 import { FOES } from '../src/game/kinds';
 import { PL } from '../src/lang/pl';
@@ -49,6 +51,32 @@ describe('explanations', () => {
       expect(fits('sea', [`M..${letter}~`])).toBe(false);
       expect(fits('spikes', [`M..${letter}^`])).toBe(false);
     }
+  });
+});
+
+describe('explanations of what only some can do', () => {
+  const told = (id: string, b: Battle): boolean => LESSONS.find((lesson) => lesson.id === id)!.when(b, { threatened: false, canRewind: false });
+
+  it('wait for somebody who still can: the welder has to have a charge', () => {
+    const b = scene(['R....', '.....', '....s']);
+    b.terrain[14] = 'brine';
+    expect(told('brine', b)).toBe(true);
+    find(b, 'rook').charges.arc = 0;
+    expect(told('brine', b)).toBe(false);
+    find(b, 'rook').charges.arc = 1;
+    find(b, 'rook').acted = true;
+    expect(told('brine', b)).toBe(false);
+  });
+
+  it.each([['sea', '~'], ['spikes', '^']])('and nobody hears of a push onto %s who cannot push', (id, ground) => {
+    expect(told(id, scene([`M..s${ground}`]))).toBe(true);
+    const b = scene([`R..s${ground}`]);
+    expect(told(id, b)).toBe(false);
+    // Edda drags with her line, as long as there is some of it.
+    const line = scene([`D..s${ground}`]);
+    expect(told(id, line)).toBe(true);
+    Object.assign(find(line, 'edda').charges, { rope: 0 });
+    expect(told(id, line)).toBe(false);
   });
 });
 
@@ -142,25 +170,57 @@ describe('what somebody is about to lose', () => {
 });
 
 describe('how somebody fell', () => {
+  /** Said as on the page after a defeat. */
+  const fell = (b: Battle, events: readonly Event[]) => {
+    const falls = fallsIn(b, events);
+    return fates({ fallen: falls.map(({ kind }) => kind), falls }).map((fate, i) => ({ ...fate, sea: falls[i]!.sea }));
+  };
+
   it('names the attack, the turn, and the sea only when it was the sea', () => {
     const b = declare(scene(['s....', 'M....', '.....', '.....'], { flood: 5 }), 'shuck', 'pinch', { dir: 2 });
     find(b, 'mara').hp = 1;
-    expect(fates(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck, 1 damage', sea: false }]);
+    expect(fell(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck, 1 damage', sea: false }]);
     // More than one blow: the sum first, and then whose they were.
     const two = declare(declare(scene(['.s...', '.Md..', '.....']), 'shuck', 'pinch', { dir: 2 }), 'drudge', 'slam', { dir: 3 });
     find(two, 'mara').hp = 4;
-    expect(fates(two, run(two, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: '4 damage (Shuck 2, Drudge 2)' }]);
+    expect(fell(two, run(two, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: '4 damage (Shuck 2, Drudge 2)' }]);
     const low = scene(['s....', '.....', '.....', 'M....'], { flood: 1 });
     find(low, 'mara').hp = 1;
-    expect(fates(low, run(low, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: true }]);
+    expect(fell(low, run(low, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: true }]);
     // Washed onto a chest: opening it does not hide what took them.
     const chest = scene(['s....', '.....', '..$..', '..M..'], { flood: 1 });
     find(chest, 'mara').hp = 1;
-    expect(fates(chest, run(chest, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: 'sea, 1 damage', sea: true }]);
+    expect(fell(chest, run(chest, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', how: 'sea, 1 damage', sea: true }]);
     // Thrown into the water by a creature, long before the sea rises.
     const thrown = declare(scene(['.......', '~.M..h.', '.......'], { flood: 9 }), 'hullback', 'ram', { dir: 3 });
     find(thrown, 'mara').hp = 4;
-    expect(fates(thrown, run(thrown, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: false }]);
+    expect(fell(thrown, run(thrown, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: false }]);
+  });
+
+  it('is kept in the battle, turn after turn, also through a break, and a turn that is taken back never happened', () => {
+    const b = declare(scene(['s....', 'M...J', '....s']), 'shuck', 'pinch', { dir: 2 });
+    for (const kind of ['mara', 'juno'] as const) find(b, kind).hp = 1;
+    const first = JSON.parse(JSON.stringify(run(b, { do: 'end' }).battle)) as Battle;
+    expect(b.falls).toBeUndefined();
+    expect(fates(first)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck, 1 damage' }]);
+    for (const foe of first.units.filter(({ side }) => side === 'foe')) foe.intents = [];
+    first.marks = [{ x: find(first, 'juno').x, y: find(first, 'juno').y, foe: 'shuck' }];
+    const second = run(first, { do: 'end' }).battle;
+    expect(fates(second)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck, 1 damage' }, { kind: 'juno', turn: 2, how: 'ring, 1 damage' }]);
+    // A battle from an older version knows only who fell before.
+    expect(fates({ fallen: ['rook', 'juno'], falls: second.falls!.slice(1) })).toEqual([{ kind: 'rook', how: '' }, { kind: 'juno', turn: 2, how: 'ring, 1 damage' }]);
+  });
+
+  it('is blamed on the sea only when it did most of it, or took the last one by itself', () => {
+    const ended = (b: Battle): boolean => seaWon(b, run(b, { do: 'end' }).events);
+    // A blow of 2 and the sea with 2 more: half is not most.
+    const both = declare(scene(['.....', '.....', '.....', 'sM...'], { flood: 1 }), 'shuck', 'pinch', { dir: 1 });
+    find(both, 'mara').hp = 4;
+    expect(run(both, { do: 'end' }).battle.falls).toMatchObject([{ kind: 'mara', sea: false }]);
+    expect(ended(both)).toBe(false);
+    find(both, 'shuck').intents = [];
+    find(both, 'mara').hp = 2;
+    expect(ended(both)).toBe(true);
   });
 });
 

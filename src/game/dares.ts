@@ -26,6 +26,8 @@ export type DareKind =
   /** What is guarded takes no harm. */
   | 'ward';
 
+export const DARE_KINDS: Record<DareKind, true> = { swift: true, hurt: true, dark: true, lamps: true, last: true, drown: true, own: true, each: true, many: true, few: true, ward: true };
+
 /** A stranger way to win a mission. Nobody has to, and one that fails costs nothing. */
 export interface Dare {
   /** The mission and the kind. It is written down when the dare has been won. */
@@ -92,6 +94,8 @@ export const dareById = (id: string | undefined): Dare | undefined => Object.val
 /** What has to be reached. It can be done long before the mission is won, and then nothing takes it away. */
 const REACHED: ReadonlySet<DareKind> = new Set(['drown', 'own', 'each', 'many']);
 export const counts = ({ kind }: Dare): boolean => REACHED.has(kind);
+/** Some of them look for a person or a thing, and mean nothing without one. */
+export const isWhole = ({ kind, who, guards }: Pick<Dare, 'kind' | 'who' | 'guards'>): boolean => (kind === 'last' || kind === 'few' ? who !== undefined : kind !== 'ward' || guards !== undefined);
 /** Nothing but the mission itself is left to win. */
 export const isMet = (dare: Dared): boolean => counts(dare) && dare.count >= dare.n && dare.state !== 'failed';
 
@@ -122,14 +126,15 @@ export const tipsWith = (tips: Partial<Record<number, string>> = {}, dare?: Dare
 
 export const taken = (dare: Dare): Dared => ({ ...dare, count: 0, state: 'open' });
 
-/** Creatures that fell to an attack of another one, and to whatever that attack set off. Fires, the sea and a tilting deck are nobody's work. */
-const byTheirOwn = (events: readonly Event[]): number => {
+/** Creatures that fell to an attack of another one in their turn, and to whatever that attack set off. Fires, rings, the sea and a tilting deck are nobody's work, and one that blows itself up has nobody to thank. */
+export const byTheirOwn = (before: Battle, events: readonly Event[]): number => {
+  const crew = (id: number): boolean => before.units.some((unit) => unit.id === id && unit.side === 'crew');
   let striker: number | null = null;
   let sum = 0;
   for (const event of events) {
     if (event.t === 'attack') striker = event.id;
-    else if (event.t === 'intents' || event.t === 'heel' || (event.t === 'hurt' && event.cause === 'fire') || (event.t === 'terrain' && event.terrain === 'water')) striker = null;
-    else if (event.t === 'die' && striker !== null && event.id !== striker) sum += 1;
+    else if (event.t === 'intents' || event.t === 'heel' || (event.t === 'hurt' && event.cause !== undefined && ['fire', 'ring', 'sea', 'roll'].includes(event.cause)) || (event.t === 'terrain' && event.terrain === 'water')) striker = null;
+    else if (event.t === 'die' && striker !== null && event.id !== striker && !crew(event.id)) sum += 1;
   }
   return sum;
 };
@@ -153,7 +158,7 @@ export const judge = (dare: Dared, before: Battle, command: Command, events: rea
     if (kind === 'ward' && prop.hp !== undefined) broken = true;
   }
   if (kind === 'drown') count += fallen.filter((event) => event.t === 'die' && event.drowned).length;
-  if (kind === 'own' && command.do === 'end') count += byTheirOwn(events.filter((event) => event.t !== 'die' || !crew(event.id)));
+  if (kind === 'own' && command.do === 'end') count += byTheirOwn(before, events);
   // Only what somebody does counts for them, not what burns or drowns afterwards.
   if (kind === 'many' && actor) count = Math.max(count, fallen.length);
   if (kind === 'each') {

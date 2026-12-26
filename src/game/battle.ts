@@ -3,6 +3,7 @@ import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
 import { judge } from './dares';
+import { fallsIn } from './falls';
 import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
@@ -839,6 +840,7 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
   if (!allowed(before, command)) return { battle: before, events: [] };
   const done = carryOut(before, command);
   if (before.dare) done.battle.dare = judge(before.dare, before, command, done.events, done.battle);
+  if (done.battle.fallen.length > before.fallen.length) done.battle.falls = [...(before.falls ?? []), ...fallsIn(before, done.events)];
   return done;
 };
 

@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { daresOf, finish, newCampaign, UPGRADES, type Campaign } from '../src/game/campaign';
 import { DARE_COUNT, dareById, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
+import { witness } from '../src/game/deeds';
+import { remember } from '../src/game/feats';
 import { THINGS } from '../src/game/home';
+import type { CrewKind } from '../src/game/kinds';
 import { ALL_MISSIONS, missionById, STORY } from '../src/game/missions';
 import type { Battle } from '../src/game/state';
+import { PL } from '../src/lang/pl';
+import { fates } from '../src/lessons';
 import { loadBattle, readCampaign, saveBattle } from '../src/store';
 import { pack, unpack } from '../src/travel';
 import { standing } from '../src/ui/hud';
@@ -235,6 +240,51 @@ describe('what is kept', () => {
     expect(back.turns![0]!.dare).toMatchObject({ count: 0 });
   });
 
+  it('one that has changed or gone since it was taken ends as it began', () => {
+    const load = (battle: Battle): Battle => loadBattle('mission', { getItem: () => JSON.stringify({ version: 1, mission: 'toll', theme: 'chapel', battle, rewinds: 1, turns: [battle] }) })!.battle;
+    // It allowed 2 when it was taken. Now it is 0.
+    expect(dareById('constance-hurt')!.n).toBe(0);
+    const hurt = load({ ...scene(['.....', '.M...', '....s']), dare: { id: 'constance-hurt', kind: 'hurt', n: 2, pays: 1, count: 1, state: 'open' } });
+    expect(hurt.dare).toMatchObject({ n: 2, count: 1, state: 'open' });
+    expect(run(hurt, { do: 'move', id: find(hurt, 'mara').id, to: { x: 1, y: 0 } }).battle.dare!.state).toBe('open');
+    // There is no such dare any more, but Juno is still in the camp.
+    expect(dareById('causeway-few')).toBeUndefined();
+    const start = before('causeway');
+    start.crew.juno!.hp = 6;
+    const few = load({ ...scene(['.....', '.MRH.', '....s']), dare: { id: 'causeway-few', kind: 'few', n: 0, who: 'juno', pays: 1, count: 0, state: 'open' } });
+    expect(few.dare).toMatchObject({ kind: 'few', who: 'juno', pays: 1 });
+    const { campaign, reward } = finish(start, missionById('causeway')!, { ...few, result: 'won' });
+    // Whoever is at home rests.
+    expect(campaign.crew.juno!.hp).toBe(8);
+    expect(reward.dare).toMatchObject({ home: 'juno' });
+    // Even without it nobody takes Juno for fallen.
+    expect(finish(start, missionById('causeway')!, { ...few, dare: undefined, result: 'won' } as unknown as Battle).campaign.crew.juno!.hp).toBe(8);
+  });
+
+  it('damaged deeds, falls and tallies stop no battle', () => {
+    const { deeds, ...whole } = scene(['.....', '.Ms..', '.....']);
+    const good = { done: [{ what: 'fell', to: 'mara' }], opened: ['rook'], struck: [], hurt: true };
+    const load = (rest: object): Battle => loadBattle('mission', { getItem: () => JSON.stringify({ version: 1, mission: 'toll', theme: 'chapel', battle: { ...whole, ...rest }, rewinds: 1, turns: [] }) })!.battle;
+    expect(load({ deeds: good }).deeds).toEqual(good);
+    for (const bad of [{}, 5, 'x', [], null, { done: 'x' }, { done: [null, { what: 'nonsense' }, { what: 'fell', to: 'ghost' }], opened: [], struck: [], hurt: false }]) {
+      const back = load({ deeds: bad, falls: bad, tally: bad, fallen: ['rook'] });
+      const { battle: next, events } = run(back, { do: 'end' });
+      expect(events.length).toBeGreaterThan(0);
+      expect(witness(back, { do: 'end' }, events, next).done.every((deed) => deed.what !== 'fell')).toBe(true);
+      expect(remember(back, { do: 'end' }, events)).toMatchObject({ lamps: 0 });
+      expect(fates(back)).toEqual([{ kind: 'rook', how: '' }]);
+    }
+  });
+
+  it('says who is still missing, one or more, and that only felling counts', () => {
+    const b = dares(scene(['M.R.J']), { kind: 'each', n: 3 });
+    const says = (did: CrewKind[]): string => standing({ ...b.dare!, did, count: did.length }, b, null);
+    expect(says(['mara'])).toBe('Still to come: Rook and Juno. Only their own blows count.');
+    expect(says(['mara', 'juno'])).toBe('Still to come: Rook. Only their own blow counts.');
+    expect(PL['Still to come: {name}. Only their own blow counts.']).toContain('Jeszcze czeka: ');
+    expect(standing(dares(b, { kind: 'own', n: 2 }).dare!, b, null)).toContain('when one creature fells another');
+  });
+
   it('puts a damaged dare right, or goes on without it', () => {
     const read = (dare: unknown) => {
       const battle = { ...scene(['.....', '.Ms..', '.....']), dare };
@@ -243,8 +293,8 @@ describe('what is kept', () => {
       expect(back.turns![0]!.dare).toEqual(back.battle.dare);
       return back.battle;
     };
-    // What it pays and asks is in the game, whatever the file says.
-    expect(read({ ...dareById('toll-last')!, pays: '5', who: 'rook', count: 'x', state: 'won' }).dare).toEqual({ ...taken(dareById('toll-last')!), state: 'won' });
+    // What it pays is in the game, whatever the file says.
+    expect(read({ ...dareById('toll-last')!, pays: '5', who: 'ghost', count: 'x', state: 'won' }).dare).toEqual({ ...taken(dareById('toll-last')!), state: 'won' });
     const forged = finish(before('toll'), missionById('toll')!, { ...read({ id: 'toll-last', pays: '5', state: 'won' }), result: 'won' });
     expect(typeof forged.campaign.salvage).toBe('number');
     for (const wrong of [{}, 'x', 5, null, { id: 'engine-bare', kind: 'bare', state: 'won', pays: 9 }]) expect('dare' in read(wrong)).toBe(false);

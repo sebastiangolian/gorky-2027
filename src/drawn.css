@@ -7,10 +7,10 @@
   --sheet: linear-gradient(101deg, rgb(255 255 255 / 5%) 0 7px, transparent 7.5px);
 }
 
-.round, .no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .people button, .yes, .card, .say, .slip {
+.round, .no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house, .people button, .yes, .card, .say, .slip {
   border: 2.5px solid var(--pen); border-radius: var(--corners); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(190 230 232 / 16%);
 }
-.no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf { background: var(--shade) var(--plank); }
+.no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house { background: var(--shade) var(--plank); }
 /* Two shapes side by side should not have the same corners. */
 .stack button:nth-child(even), .attacks button:nth-child(even), .people button:nth-child(even), .wide:nth-child(even), .card:nth-child(even) { border-radius: 10px 16px 11px 15px / 15px 10px 16px 11px; }
 .round { background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 10%) 0 34%, transparent 35%) var(--plank); border-radius: 50% 47% 51% 48% / 48% 51% 47% 50%; }

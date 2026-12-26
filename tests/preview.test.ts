@@ -10,7 +10,7 @@ import { declare, find, scene } from './helpers';
 
 /** What these tests look at. */
 interface Inside {
-  battle: Battle; pending: Command | null; cursor: { x: number; y: number } | null; selected: number | null; asking: boolean;
+  battle: Battle; pending: Command | null; posed: { at: number }; cursor: { x: number; y: number } | null; selected: number | null; asking: boolean;
   marks: Marks; signs: { doomed: ReadonlySet<number>; wet: ReadonlySet<number> }; log: string[];
   choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: null) => void; key: (key: string) => void;
   options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { hint: { title: string; text: string } | null };
@@ -25,7 +25,7 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, swapped: null, undos: [], turns: [battle], rewinds: 1,
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
     stage: { sideways: false }, picked: false, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
@@ -35,6 +35,8 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   play.refresh();
   return play;
 };
+/** Long enough for somebody to have read what is asked. */
+const read = (play: Inside): void => void (play.posed.at -= 1000);
 const arrows = ({ marks }: Inside): string[] => (marks.pushed ?? []).map(({ from, to, slides }: Pushed) => `${from.x},${from.y} ${slides ?? 'pushed'} ${to.x},${to.y}`).sort();
 /** The deck tilts to the right at the end of this turn. */
 const deck = (map: string[], turn = 2): Battle => ({ ...scene(map, { heel: { every: 2, to: 1 } }), turn });
@@ -358,6 +360,27 @@ it('on a crowded deck the arrows of the others step back as soon as somebody is 
   expect(faint(play)).toEqual(['1,0']);
 });
 
+it('a double tap does not say yes to a warning about the dare, but to an attack without one', () => {
+  const aimed = (dared: boolean): Inside => {
+    const b = scene(['.....', '..s..', '..R..']);
+    find(b, 'shuck').hp = 1;
+    b.goal = { kind: 'clear' };
+    b.waves = {};
+    if (dared) b.dare = { id: 'toll-last', kind: 'last', n: 0, who: 'mara', pays: 1, count: 0, state: 'open' };
+    const play = table(b, 'rook');
+    play.choose('rivet');
+    play.point({ x: 2, y: 1 }, null);
+    play.point({ x: 2, y: 1 }, null);
+    return play;
+  };
+  expect(aimed(false).log).toEqual(['attack']);
+  const play = aimed(true);
+  expect(play.log).toEqual([]);
+  read(play);
+  play.point({ x: 2, y: 1 }, null);
+  expect(play.log).toEqual(['attack']);
+});
+
 describe('the end of a turn', () => {
   /** Rook has had his turn, Mara has not, and there is something for her to hit. */
   const ending = (turn = 1, riddle = false) => {
@@ -373,6 +396,11 @@ describe('the end of a turn', () => {
     expect(play.log).toEqual([]);
     expect(play.selected).toBe(find(play.battle, 'mara').id);
     expect(play.shown.hint!.title).toBe('Mara has not done anything yet.');
+    // Two quick taps are one. Nobody has read the question yet.
+    play.end();
+    play.key('Enter');
+    expect(play.log).toEqual([]);
+    read(play);
     play.end();
     expect(play.log).toEqual(['end']);
   });
@@ -389,6 +417,7 @@ describe('the end of a turn', () => {
     expect(next(4)).toBe(true);
     expect([next(4), next(5), next(6)]).toEqual([false, false, false]);
     expect(next(7)).toBe(true);
+    read(play);
     play.end();
     expect(play.log).toEqual(['end']);
     expect(next(12)).toBe(false);

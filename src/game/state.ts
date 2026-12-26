@@ -2,6 +2,8 @@ import type { Cell, Dir } from '../core/grid';
 import type { Attack, AttackId } from './attacks';
 import type { Dared } from './dares';
 import type { Deeds } from './deeds';
+import type { Fall } from './falls';
+import type { Tally } from './feats';
 import type { GiftId } from './gifts';
 import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 
@@ -114,6 +116,10 @@ export interface Battle {
   dare?: Dared;
   /** What people did for each other so far. The rules do not look at it. */
   deeds?: Deeds;
+  /** How everybody in `fallen` fell. Battles from older versions do not know it. */
+  falls?: Fall[];
+  /** What tricks that take more than one command have to remember. The rules do not look at it either. */
+  tally?: Tally;
 }
 
 /** What else than an attack costs health. */

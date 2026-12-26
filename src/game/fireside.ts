@@ -3,7 +3,7 @@ import type { AttackId } from './attacks';
 import type { Campaign } from './campaign';
 import type { Deed, DeedKind } from './deeds';
 import type { CrewKind } from './kinds';
-import type { Line } from './missions';
+import type { Line, Mission } from './missions';
 import type { Battle } from './state';
 
 /** Two people by the fire after a mission. They talk about what has just happened to them, or past it. */
@@ -11,8 +11,12 @@ export interface Talk {
   id: string;
   /** What it is called in the notebook. */
   name: string;
-  /** Any of these has happened between the two, or to one of them. */
+  /** Any of these has happened between the two, or to one of them. With nothing here it is about the place. */
   when: readonly DeedKind[];
+  /** Only on the evening after this mission, which was won for the first time, or lost. Whoever goes there again later has talked about it. */
+  at?: string;
+  /** It is said after a defeat, and never after anything else. */
+  lost?: true;
   /** Who did it, and to whom, if the words say so. */
   by?: CrewKind;
   to?: CrewKind;
@@ -25,16 +29,20 @@ export interface Talk {
   lines: readonly (readonly [who: CrewKind, ...Line extends readonly [unknown, ...infer Rest] ? Rest : never])[];
 }
 
+type Bond = number | readonly string[];
 /** What is left of all that in the campaign. */
 export interface Fireside {
-  /** The talk that can be heard in the camp now. */
+  /** The talk that can be heard in the camp now, and the mission it comes from. */
   waits?: string;
+  of?: string;
   /** Those that have been, in that order. */
   heard: string[];
+  /** Missions that were lost before they were won for the first time. Nobody talks about the second defeat there. */
+  lost?: string[];
   /** Somebody listened after the last mission. Then it takes something special for the next one to end by the fire as well. */
   rests?: true;
-  /** In how many missions two people have done something for each other. */
-  bonds: Record<string, number>;
+  /** The missions in which two people have done something for each other. When there are enough of them, only how many. */
+  bonds: Record<string, Bond>;
 }
 
 /** Things that happen between two people. */
@@ -275,14 +283,85 @@ export const TALKS: readonly Talk[] = ([
     ['edda', 'Then why did you come?', 'surprised'],
     ['hessel', 'It was Friday.', 'tired'],
   ] },
+
+  // Out on the ground where the sea was
+  { id: 'sand', name: 'The bottom of the sea', when: [], at: 'ebb', lines: [
+    ['juno', 'I have half the bottom of the sea in my boots.', 'surprised'],
+    ['edda', 'Not in here, dear. I have just swept.', 'stern'],
+    ['juno', 'And where am I to put it?', 'worried'],
+    ['edda', 'Outside. It knows the way.', 'glad'],
+  ] },
+  { id: 'ships', name: 'By their lights', when: [], at: 'wrecks', lines: [
+    ['hessel', 'Eleven ships. Somebody ought to say their names out loud, one after the other.', 'tired'],
+    ['rook', 'Do they come to mind, all of them?', 'surprised'],
+    ['hessel', 'All of them. I knew them by their lights.'],
+    ['rook', 'Then begin. I have time.'],
+  ] },
+  { id: 'above', name: 'Something else', when: [], at: 'legs', lines: [
+    ['rook', 'Twelve legs, and not one of them out of true. I should have liked to build that.', 'tired'],
+    ['edda', 'And what would you have put on top?'],
+    ['rook', 'Something else.', 'worried'],
+  ] },
+  { id: 'noise', name: 'It is back', when: [], at: 'tide', lines: [
+    ['hessel', 'Do you hear it? The sea is back.', 'glad'],
+    ['mara', 'Can one sleep with that noise?'],
+    ['hessel', 'For forty years. It was the quiet that kept me awake.', 'tired'],
+  ] },
+
+  // After a defeat
+  { id: 'plan', name: 'The plan', when: ['all', 'broken'], lost: true, lines: [
+    ['mara', 'Whose plan was that?', 'tired'],
+    ['rook', 'Yours, Captain.'],
+    ['mara', 'It was a bad one.', 'worried'],
+    ['rook', 'I have seen worse. We are all sitting here.', 'glad'],
+  ] },
+  { id: 'pencil', name: 'In pencil', when: ['all', 'broken'], lost: true, lines: [
+    ['juno', 'We lost.', 'worried'],
+    ['edda', 'We did. I have written it down.'],
+    ['juno', 'You write that down too?', 'surprised'],
+    ['edda', 'In pencil.', 'glad'],
+  ] },
+  { id: 'after', name: 'What came after', when: ['first'], to: 'mara', lost: true, lines: [
+    ['mara', 'What did you do when I was down?', 'tired'],
+    ['rook', 'What you would have done, Captain.'],
+    ['mara', 'And?'],
+    ['rook', 'Then we were down as well.', 'worried'],
+  ] },
+  { id: 'night', name: 'One night', when: ['broken'], at: 'raking', lost: true, lines: [
+    ['juno', 'Can the engine be mended?', 'worried'],
+    ['rook', 'Everything can be mended.'],
+    ['juno', 'That one too?', 'surprised'],
+    ['rook', 'Give me one night.', 'tired'],
+  ] },
+  { id: 'half', name: 'The other half', when: ['out'], lost: true, lines: [
+    ['rook', 'The lamp went out, and after that it all went very fast.', 'worried'],
+    ['hessel', 'It always does. That is why one looks after them.', 'tired'],
+    ['rook', 'And tomorrow?'],
+    ['hessel', 'Tomorrow we light it again. That is the other half of the job.'],
+  ] },
+  { id: 'faster', name: 'More practice', when: ['sea'], lost: true, lines: [
+    ['mara', 'The sea was faster.', 'tired'],
+    ['juno', 'It has had more practice.'],
+    ['mara', 'And next time?'],
+    ['juno', 'Next time we do not wait for it.', 'glad'],
+  ] },
 ] satisfies Talk[]).map((talk) => ({ ...talk, name: told(talk.name), lines: talk.lines.map(([who, text, ...rest]) => [who, told(text), ...rest]) }) as Talk);
 
 /** The two who talk. */
 export const speakers = ({ lines }: Pick<Talk, 'lines'>): CrewKind[] => [...new Set(lines.map(([who]) => who))];
 const pairOf = (two: readonly (CrewKind | undefined)[]): string => [...two].sort().join('+');
 
+const together = (bond: Bond = []): number => (typeof bond === 'number' ? bond : bond.length);
+/** The same mission once more, for another star or a dare, is not another night. */
+const closer = (bond: Bond = [], id: string): Bond => {
+  const more = typeof bond === 'number' ? bond : bond.includes(id) ? bond : [...bond, id];
+  return together(more) >= NIGHTS ? NIGHTS : typeof more === 'number' ? more + 1 : more;
+};
+
 /** What is more worth talking about comes first. */
-const WEIGHT: Record<DeedKind, number> = { fell: 6, saved: 5, great: 4, line: 4, swim: 4, shove: 3, patch: 3, mishap: 3, cover: 3, lamp: 2, chests: 2, own: 1, whole: 1 };
+const WEIGHT: Record<DeedKind, number> = { fell: 6, saved: 5, great: 4, line: 4, swim: 4, shove: 3, patch: 3, mishap: 3, cover: 3, lamp: 2, chests: 2, own: 1, whole: 1, sea: 6, broken: 6, first: 5, out: 5, all: 4 };
+/** A place that nobody has been to before is worth more than an ordinary good deed, but it is nothing special. */
+const PLACE = 3.5;
 
 const fits = (talk: Talk, deed: Deed): boolean => {
   const two = speakers(talk);
@@ -293,21 +372,51 @@ const fits = (talk: Talk, deed: Deed): boolean => {
 const talkById = (id: string | undefined): Talk | undefined => TALKS.find((talk) => talk.id === id);
 const fresh = (): Fireside => ({ heard: [], bonds: {} });
 
-/** After a mission that was won: who sits down by the fire, if there is anything to say. What nobody listened to last time may come up again some day. */
-export const gather = (campaign: Campaign, battle: Battle): Campaign => {
-  const { heard, bonds: old, rests } = campaign.fire ?? fresh();
-  const done = battle.deeds?.done ?? [];
-  const told = done.filter(({ what }) => !rests || WEIGHT[what] >= SPECIAL);
-  const were = (who: CrewKind): boolean => campaign.crew[who] !== undefined && (battle.fallen.includes(who) || battle.units.some(({ kind }) => kind === who));
-  const bonds = { ...old };
-  for (const pair of new Set(done.filter(({ by, to }) => by && to).map(({ by, to }) => pairOf([by, to])))) bonds[pair] = (bonds[pair] ?? 0) + 1;
+interface Chosen {
+  talk: Talk;
+  weight: number;
+}
+/** The best there is to say about this, among people who were there. */
+const choose = (campaign: Campaign, { fallen, units }: Battle, { heard, bonds }: Fireside, told: readonly Deed[], place: string | undefined, lost: boolean): Chosen | undefined => {
+  const were = (who: CrewKind): boolean => campaign.crew[who] !== undefined && (fallen.includes(who) || units.some(({ kind }) => kind === who));
   const sat = (talk: Talk): number => heard.filter((id) => pairOf(speakers(talkById(id)!)) === pairOf(speakers(talk))).length;
-  const open = TALKS.filter((talk) => !heard.includes(talk.id) && speakers(talk).every(were)
+  const open = TALKS.filter((talk) => (talk.lost ?? false) === lost && (!talk.at || talk.at === place) && !heard.includes(talk.id) && speakers(talk).every(were)
     && (!talk.from || campaign.stars[talk.from] !== undefined) && (!talk.till || campaign.stars[talk.till] === undefined)
-    && (!talk.close || (sat(talk) > 0 && (bonds[pairOf(speakers(talk))] ?? 0) >= NIGHTS)));
-  const weigh = (talk: Talk): number => Math.max(0, ...told.filter((deed) => fits(talk, deed)).map(({ what }) => WEIGHT[what])) * 10 + (talk.close ? 5 : 0) - Math.min(4, sat(talk));
-  const [best] = open.filter((talk) => told.some((deed) => fits(talk, deed))).sort((one, two) => weigh(two) - weigh(one));
-  return { ...campaign, fire: { ...(best ? { waits: best.id } : {}), heard, bonds } };
+    && (!talk.close || (sat(talk) > 0 && together(bonds[pairOf(speakers(talk))]) >= NIGHTS)));
+  // Whoever carried somebody home, or sat with them, was still standing in the end.
+  const about = (talk: Talk): Deed[] => told.filter((deed) => fits(talk, deed) && (deed.what !== 'fell' || speakers(talk).every((who) => who === deed.to || !fallen.includes(who))));
+  const weigh = (talk: Talk, weight: number): number => weight * 10 + (talk.close || (talk.at && talk.lost) ? 5 : 0) - Math.min(4, sat(talk));
+  return open.map((talk) => ({ talk, weight: Math.max(talk.when.length === 0 ? PLACE : 0, ...about(talk).map(({ what }) => WEIGHT[what])) })).filter(({ weight }) => weight > 0)
+    .sort((one, two) => weigh(two.talk, two.weight) - weigh(one.talk, one.weight))[0];
+};
+
+/**
+ * After a mission that was won: who sits down by the fire, if there is anything to say. What nobody listened to last
+ * time may come up again some day. Only whoever has just won the same mission and tried again at once finds the two still
+ * sitting there, unless something greater has happened since.
+ */
+export const gather = (campaign: Campaign, { id }: Pick<Mission, 'id'>, battle: Battle, first = true): Campaign => {
+  const { waits, of, rests, lost, ...fire } = campaign.fire ?? fresh();
+  const done = battle.deeds?.done ?? [];
+  const bonds = { ...fire.bonds };
+  for (const pair of new Set(done.filter(({ by, to }) => by && to).map(({ by, to }) => pairOf([by, to])))) bonds[pair] = closer(bonds[pair], id);
+  const best = choose(campaign, battle, { ...fire, bonds }, done.filter(({ what }) => !rests || WEIGHT[what] >= SPECIAL), rests || !first ? undefined : id, false);
+  const old = of === id ? talkById(waits) : undefined;
+  const stays = old && !old.lost && (best?.weight ?? 0) <= Math.max(PLACE, ...old.when.map((what) => WEIGHT[what]));
+  const next = stays ? old : best?.talk;
+  // Whoever has won there needs no comfort any more.
+  const defeats = lost?.filter((one) => one !== id) ?? [];
+  return { ...campaign, fire: { ...fire, ...(next ? { waits: next.id, of: id } : {}), ...(defeats.length > 0 ? { lost: defeats } : {}), bonds } };
+};
+
+/** After a mission that was lost. The first defeat there is worth a talk even if the last evening ended with one, but not if that one was about a defeat too. */
+export const mourn = (campaign: Campaign, { id }: Pick<Mission, 'id'>, battle: Battle): Campaign => {
+  const { waits, of, ...fire } = campaign.fire ?? fresh();
+  if (campaign.stars[id] !== undefined || fire.lost?.includes(id)) return campaign;
+  const again = fire.rests && talkById(fire.heard.at(-1))?.lost;
+  const best = again ? undefined : choose(campaign, battle, fire, battle.deeds?.done ?? [], id, true);
+  const talk = best ? { waits: best.talk.id, of: id } : { ...(waits ? { waits } : {}), ...(of ? { of } : {}) };
+  return { ...campaign, fire: { ...fire, ...talk, lost: [...(fire.lost ?? []), id] } };
 };
 
 /** The talk that can be heard now. */
@@ -317,20 +426,28 @@ export const waiting = ({ fire }: Campaign): Talk | undefined => talkById(fire?.
 export const listen = (campaign: Campaign): Campaign => {
   const talk = waiting(campaign);
   if (!talk) return campaign;
-  const { heard, bonds } = campaign.fire!;
-  return { ...campaign, fire: { heard: [...heard, talk.id], rests: true, bonds } };
+  const { waits: _, of: __, ...fire } = campaign.fire!;
+  return { ...campaign, fire: { ...fire, heard: [...fire.heard, talk.id], rests: true } };
 };
 
 export const heard = ({ fire }: Campaign): Talk[] => (fire?.heard ?? []).flatMap((id) => talkById(id) ?? []);
 
-/** Out of a saved game, which can be old or damaged. */
+/** Two letters for a talk. A test sees to it that no two talks have the same ones. */
+export const letters = (id: string): string => ([...id].reduce((sum, letter) => (sum * 37 + letter.charCodeAt(0)) % 1296, 0)).toString(36).padStart(2, '0');
+/** The same in less room, for the line of text in which a game travels. */
+export const packed = ({ heard, ...fire }: Fireside): Omit<Fireside, 'heard'> & { heard: string } => ({ ...fire, heard: heard.map(letters).join('') });
+
+/** Out of a saved game, which can be old, packed or damaged. */
 export const readFire = (value: unknown): Fireside | undefined => {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { waits, heard: told, rests, bonds } = value as Partial<Record<keyof Fireside, unknown>>;
+  const { waits, of, heard: told, rests, bonds, lost } = value as Partial<Record<keyof Fireside, unknown>>;
   const known = (id: unknown): id is string => typeof id === 'string' && talkById(id) !== undefined;
-  const list = Array.isArray(told) ? [...new Set(told.filter(known))] : [];
+  const ids = typeof told === 'string' ? (told.match(/../g) ?? []).map((two) => TALKS.find(({ id }) => letters(id) === two)?.id) : Array.isArray(told) ? told : [];
+  const list = [...new Set(ids.filter(known))];
+  const nights = (bond: unknown): Bond | undefined => (Number.isInteger(bond) && (bond as number) > 0 ? Math.min(NIGHTS, bond as number) : Array.isArray(bond) ? bond.filter((id) => typeof id === 'string').slice(0, NIGHTS) : undefined);
   return {
-    ...(known(waits) && !list.includes(waits) ? { waits } : {}), heard: list, ...(rests === true ? { rests } : {}),
-    bonds: Object.fromEntries(Object.entries(typeof bonds === 'object' && bonds !== null ? bonds : {}).filter((entry): entry is [string, number] => Number.isInteger(entry[1]) && (entry[1] as number) > 0)),
+    ...(known(waits) && !list.includes(waits) ? { waits, ...(typeof of === 'string' ? { of } : {}) } : {}), heard: list, ...(rests === true ? { rests } : {}),
+    ...(Array.isArray(lost) ? { lost: [...new Set(lost.filter((id): id is string => typeof id === 'string'))].slice(0, 200) } : {}),
+    bonds: Object.fromEntries(Object.entries(typeof bonds === 'object' && bonds !== null ? bonds : {}).flatMap(([pair, bond]) => { const good = nights(bond); return good === undefined ? [] : [[pair, good]]; })),
   };
 };

@@ -144,6 +144,8 @@ export const nextMission = (campaign: Campaign): Mission | undefined => STORY.fi
 /** The next mission of the story that somebody takes part in, after the one that is about to begin. What is on no chart yet is not given away. */
 export const nextFor = (campaign: Campaign, kind: CrewKind, ahead?: Mission): Mission | undefined =>
   STORY.find((mission) => mission !== ahead && campaign.stars[mission.id] === undefined && mission.crew.includes(kind) && (!EBB_MISSIONS.includes(mission) || lampBurns(campaign)) && (!WAY_MISSIONS.includes(mission) || campaign.stars.nine !== undefined));
+/** Between the first chapter and the night in which it comes home there is only sand around the island. */
+export const seaIsOut = ({ stars }: Campaign): boolean => stars.lamp !== undefined && stars.tide === undefined;
 /** The first chapter is over. From here on it is light on the island. */
 export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;
 
@@ -206,14 +208,14 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
   let rested = false;
-  for (const kind of mission.crew) {
-    if (CREW[kind].guest) continue;
-    const unit = battle.units.find((one) => one.kind === kind);
+  for (const kind of CREW_KINDS) {
+    const one = after.crew[kind];
+    if (!one) continue;
     const most = maxHp(after, kind);
     // Everyone rests a little, also whoever stayed in the camp. Whoever fell comes back with half their health.
-    const hp = dare?.kind === 'few' && dare.who === kind ? after.crew[kind]!.hp : unit?.hp;
-    after.crew[kind]!.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
-    if (after.crew[kind]!.hp > (hp ?? 0)) rested = true;
+    const hp = battle.fallen.includes(kind) ? 0 : battle.units.find((unit) => unit.kind === kind)?.hp ?? one.hp;
+    one.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
+    if (one.hp > hp) rested = true;
   }
   return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
@@ -261,11 +263,12 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
 
 export const lose = (campaign: Campaign, mission: Mission): Campaign => ({ ...campaign, lost: mission.id, clean: 0 });
 
-/** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row. */
-export const unlose = (campaign: Campaign, { lost, clean }: Campaign): Campaign => {
+/** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row, and what there was to talk about. */
+export const unlose = (campaign: Campaign, { lost, clean, fire }: Campaign): Campaign => {
   const after = { ...campaign, clean: clean ?? 0 };
   delete after.lost;
-  return lost === undefined ? after : { ...after, lost };
+  delete after.fire;
+  return { ...after, ...(lost === undefined ? {} : { lost }), ...(fire ? { fire } : {}) };
 };
 
 /** The level to offer to somebody who has just lost the same mission for the second time in a row. */

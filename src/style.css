@@ -406,6 +406,10 @@ svg { width: 24px; height: 24px; flex: none; }
 dl { margin: 0; }
 dt { font: 600 17px/1.2 var(--serif); color: var(--amber); margin-top: 10px; }
 dd { margin: 2px 0 0; color: #d5e2e0; }
+/* A small drawing beside every rule. */
+.help dl > div { position: relative; padding-left: 66px; min-height: 58px; margin-top: 12px; }
+.help dt { margin-top: 0; }
+.help .sign { position: absolute; left: 0; top: 2px; width: 54px; height: 54px; }
 
 @media (orientation: landscape) and (max-height: 620px) {
   .title .page, .talk .page { max-width: none; margin: 0; }
@@ -431,6 +435,9 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .choice .page { justify-content: flex-start; }
   .levels .page { max-width: 860px; }
   .watches .page { max-width: 860px; }
+  .help .page { max-width: 860px; }
+  .help dl { columns: 2; column-gap: 24px; }
+  .help dl > div { break-inside: avoid; margin-top: 0; padding-bottom: 12px; }
   .watches .stack { display: grid; grid-template-columns: 2fr 1fr; }
   .gifts .slip { display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: center; }
   .gifts .folk { grid-column: 2; grid-row: 1 / 3; }

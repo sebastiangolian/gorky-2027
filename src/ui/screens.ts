@@ -10,6 +10,7 @@ import type { Theme } from '../render/themes';
 import type { Interrupted, Settings } from '../store';
 import { film, frame, viewOf, type FilmId } from './film';
 import { attackIcon, ICONS } from './icons';
+import { sign } from './signs';
 import { island } from './island';
 import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
@@ -663,22 +664,22 @@ export class Screens {
     this.show('choice help', `
       <h2>${t('How to play')}</h2>
       <dl>
-        <dt>${t('Each turn')}</dt><dd>${t('Everyone can move once and act once, in any order. Then the creatures do what they showed.')}</dd>
-        <dt>${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey, crossed out number will hit nobody. Move away, or push the creature.', MARKS)}</dd>
-        <dt>${t('Red crosses')}</dt><dd>${t('A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.')}</dd>
-        <dt>${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd>
-        <dt>${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd>
-        <dt>${t('Taking back')}</dt><dd>${t('The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.')}</dd>
-        <dt>${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd>
-        <dt>${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people and throws them where the arrow points.')}</dd>
-        <dt>${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd>
-        <dt>${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd>
-        <dt>${t('Creatures')}</dt><dd>${t('Tap one that is out of reach to read about it and to see how far it can walk.')}</dd>
-        <dt class="keys">${t('Keyboard')}</dt><dd class="keys">${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.')}</dd>
-        <dt>${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd>
-        <dt>${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd>
-        <dt>${t('Level')}</dt><dd>${t('Too easy or too hard? Settings, How dark is the night. It counts from the next mission on, and nothing is lost.')}</dd>
-        <dt>${t('Night watch')}</dt><dd>${t('It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.')}</dd>
+        <div><dt>${sign('turn')}${t('Each turn')}</dt><dd>${t('Everyone can move once and act once, in any order. Then the creatures do what they showed.')}</dd></div>
+        <div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey, crossed out number will hit nobody. Move away, or push the creature.', MARKS)}</dd></div>
+        <div><dt>${sign('cross')}${t('Red crosses')}</dt><dd>${t('A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.')}</dd></div>
+        <div><dt>${sign('guard')}${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd></div>
+        <div><dt>${sign('face')}${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd></div>
+        <div><dt>${sign('back')}${t('Taking back')}</dt><dd>${t('The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.')}</dd></div>
+        <div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>
+        <div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people and throws them where the arrow points.')}</dd></div>
+        <div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>
+        <div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>
+        <div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach to read about it and to see how far it can walk.')}</dd></div>
+        <div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.')}</dd></div>
+        <div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>
+        <div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>
+        <div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? Settings, How dark is the night. It counts from the next mission on, and nothing is lost.')}</dd></div>
+        <div><dt>${sign('watch')}${t('Night watch')}</dt><dd>${t('It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.')}</dd></div>
       </dl>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Got it')}</button></div>`, { back });
   }

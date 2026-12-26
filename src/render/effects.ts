@@ -1,5 +1,6 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, NormalBlending, Points, RingGeometry, ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, DoubleSide, type Material } from 'three';
-import { release } from './board';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Group, NormalBlending, Points, ShaderMaterial, Vector3 } from 'three';
+import { INK } from '../ui/drawn';
+import { Cels, celSkin, paint } from './cels';
 import { shared } from './materials';
 import { Strip, type Band } from './shots';
 
@@ -36,18 +37,31 @@ class Grains {
       transparent: true, depthWrite: false, blending: glow ? AdditiveBlending : NormalBlending,
       uniforms: { uTime: shared.uTime, uScale: Grains.scale },
       vertexShader: /* glsl */ `
-        attribute vec4 speed, look; attribute vec2 born; uniform float uTime, uScale; varying vec4 vC;
+        attribute vec4 speed, look; attribute vec2 born; uniform float uTime, uScale; varying vec4 vC; varying float vTurn;
         void main() {
           float age = uTime - born.x, k = age / born.y;
           vec3 p = position + speed.xyz * age * (1.0 - 0.35 * k) + vec3(0.0, -0.5 * speed.w * age * age, 0.0);
           p.y = max(p.y, 0.03 * step(0.001, speed.w) + p.y * step(speed.w, 0.001));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           float on = step(0.0, k) * step(k, 1.0);
+          vTurn = position.x * 40.0 + age * speed.x * 5.0;
           vC = vec4(look.rgb, on * (1.0 - k * k));
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = on * look.a * uScale * (1.0 - 0.5 * k) / -mv.z;
+          gl_PointSize = on * look.a * uScale * ${glow ? '(1.0 - 0.5 * k)' : '1.3 * (1.0 - 0.4 * k)'} / -mv.z;
         }`,
-      fragmentShader: /* glsl */ `varying vec4 vC; void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vC.rgb, vC.a * ${glow ? '(1.0 - d * 2.0)' : '1.0'}); }`,
+      fragmentShader: glow
+        ? /* glsl */ `varying vec4 vC; void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vC.rgb, vC.a * (1.0 - d * 2.0)); }`
+        : /* glsl */ `
+        varying vec4 vC; varying float vTurn;
+        void main() {
+          // A crumb with corners and a line around it, each turned another way.
+          vec2 p = mat2(cos(vTurn), sin(vTurn), -sin(vTurn), cos(vTurn)) * (gl_PointCoord - 0.5);
+          float d = max(abs(p.x) * 0.9 + abs(p.y) * 0.62, abs(p.y) * 1.15) - 0.4, soft = fwidth(d);
+          if (d > 0.0 || vC.a < 0.02) discard;
+          vec3 color = p.x + p.y > 0.08 ? vC.rgb * 0.6 : vC.rgb;
+          gl_FragColor = vec4(mix(color, ${paint(INK)}, smoothstep(-0.1 - soft, -0.1, d)), min(1.0, vC.a * 4.0) * smoothstep(0.0, -soft, d));
+          #include <colorspace_fragment>
+        }`,
     });
     this.points = new Points(geometry, material);
     this.points.frustumCulled = false;
@@ -73,70 +87,24 @@ class Grains {
   }
 }
 
-/** Drawn once, with an ink line, and used for every blow and every puff of dust. */
-const drawn = new Map<string, CanvasTexture>();
-const drawing = (name: string, outline: (pen: CanvasRenderingContext2D) => void): CanvasTexture => {
-  let texture = drawn.get(name);
-  if (!texture) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const pen = canvas.getContext('2d')!;
-    pen.translate(64, 64);
-    pen.lineJoin = 'round';
-    pen.beginPath();
-    outline(pen);
-    pen.closePath();
-    pen.fillStyle = '#fff';
-    pen.strokeStyle = '#0b0d14';
-    pen.lineWidth = 8;
-    pen.stroke();
-    pen.fill();
-    texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    drawn.set(name, texture);
-  }
-  return texture;
-};
-const star = (pen: CanvasRenderingContext2D): void => {
-  for (let i = 0; i < 18; i++) {
-    const far = i % 2 ? 25 : [56, 44, 52][(i / 2) % 3]!;
-    pen.lineTo(Math.cos((i / 18) * Math.PI * 2) * far, Math.sin((i / 18) * Math.PI * 2) * far);
-  }
-};
-/** The kind that is drawn next to somebody who is glad. */
-const wish = (pen: CanvasRenderingContext2D): void => {
-  for (let i = 0; i < 10; i++) {
-    const far = i % 2 ? 24 : 54;
-    const way = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    pen.lineTo(Math.cos(way) * far, Math.sin(way) * far);
-  }
-};
-/** Pieces of a crust of salt, each a little different. */
-const shard = (which: number) => (pen: CanvasRenderingContext2D): void => {
-  const points = [[-40, 10, -14, -38, 30, -22, 38, 20, -4, 40], [-30, -30, 34, -36, 16, 38], [-42, -8, 4, -30, 44, 2, 10, 30, -24, 26]][which]!;
-  for (let i = 0; i < points.length; i += 2) pen.lineTo(points[i]!, points[i + 1]!);
-};
-const bubble = (pen: CanvasRenderingContext2D): void => {
-  pen.arc(0, 0, 40, 0, Math.PI * 2);
-};
-const cloud = (pen: CanvasRenderingContext2D): void => {
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
-    pen.arc(Math.cos(a) * 29, Math.sin(a) * 25, 22, a - 1.05, a + 1.05);
-  }
-};
-
 interface Timed {
-  mesh: Mesh | Sprite;
+  strip: Strip;
   age: number;
   life: number;
-  step: (k: number) => void;
 }
+
+/** How fast drops and splinters fall. */
+const PULL = 10;
+const some = (from: number, to: number): number => from + Math.random() * (to - from);
 
 export class Effects {
   readonly root = new Group();
   private readonly dust = new Grains(false);
   private readonly sparks = new Grains(true);
+  private readonly skin = celSkin();
+  /** Behind people and creatures: smoke, the far side of a splash, rings on the ground. Nobody is hidden by it. */
+  private readonly behind = new Cels(this.skin, 1.7);
+  private readonly front = new Cels(this.skin, 4.5);
   private readonly timed: Timed[] = [];
   private flash = 0;
   private flashFade = 6;
@@ -145,7 +113,13 @@ export class Effects {
   private air = 0;
 
   constructor() {
-    this.root.add(this.dust.points, this.sparks.points);
+    this.root.add(this.dust.points, this.sparks.points, this.behind.mesh, this.front.mesh);
+  }
+
+  /** To the right on the screen. Where the board lies on its side, that is another way on the board. */
+  private readonly right = new Vector3(1, 0, 0);
+  set turned(front: number) {
+    this.right.set(Math.cos(front), 0, -Math.sin(front));
   }
 
   set scale(value: number) {
@@ -174,29 +148,18 @@ export class Effects {
 
   /** The star of a cartoon where something is hit. */
   pow(at: Vector3, color: number, size: number): void {
-    const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('star', star), color, transparent: true, depthTest: false, depthWrite: false, rotation: Math.random() * 6 });
-    const sprite = new Sprite(material);
-    sprite.position.copy(at);
-    this.add(sprite, 0.3, (k) => {
-      sprite.scale.setScalar(size * (k < 0.25 ? 0.4 + k * 3 : 1.15 - (k - 0.25) * 0.45));
-      material.opacity = k < 0.6 ? 1 : (1 - k) / 0.4;
-    });
-    sprite.renderOrder = 6;
+    this.front.add('star', { at, size: size * 0.52, life: 0.32, color, extra: 9 });
+  }
+
+  private aside(far: number, up: number): [number, number, number] {
+    return [this.right.x * far, up, this.right.z * far];
   }
 
   /** Small stars that jump up on both sides of a head, and leave the face alone. */
   stars(at: Vector3, count: number): void {
     for (let i = 0; i < count; i++) {
-      const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('wish', wish), color: [0xffd45e, 0xfff3da, 0xffb347][i % 3]!, transparent: true, depthWrite: false });
-      const sprite = new Sprite(material);
       const side = i % 2 ? 1 : -1;
-      const [far, up, own] = [0.36 + Math.random() * 0.28, 0.5 + Math.random() * 0.5, 0.17 + Math.random() * 0.1];
-      this.add(sprite, 0.8 + Math.random() * 0.3, (k) => {
-        const out = 1 - (1 - k) ** 2;
-        sprite.position.set(at.x + side * (0.34 + far * out), at.y + up * Math.sin(k * 2.4), at.z);
-        material.rotation = side * k * 2.2;
-        sprite.scale.setScalar(own * Math.min(1, k * 6, (1 - k) * 5));
-      });
+      this.front.add('star', { at: at.clone().addScaledVector(this.right, side * 0.34), size: some(0.1, 0.15), life: some(0.8, 1.1), color: [0xffd45e, 0xfff3da, 0xffb347][i % 3]!, go: this.aside(side * some(0.4, 0.75), some(1.3, 2.1)), gravity: 3, extra: 5 });
     }
   }
 
@@ -204,86 +167,90 @@ export class Effects {
   puff(at: Vector3, count: number, size = 0.42, color = 0xcfd6d2): void {
     const turn = Math.random() * 6;
     for (let i = 0; i < count; i++) {
-      const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('cloud', cloud), color, transparent: true, depthWrite: false, rotation: Math.random() * 6 });
-      const sprite = new Sprite(material);
       const way = turn + (i / count) * Math.PI * 2;
-      const own = size * (0.75 + Math.random() * 0.5);
-      this.add(sprite, 0.42 + Math.random() * 0.14, (k) => {
-        const far = 0.14 + 0.42 * (1 - (1 - k) ** 2);
-        sprite.position.set(at.x + Math.cos(way) * far, at.y + 0.12 + k * 0.22, at.z + Math.sin(way) * far);
-        sprite.scale.setScalar(own * (k < 0.3 ? 0.4 + k * 2 : 1 - (k - 0.3) * 0.9));
-        material.opacity = k < 0.5 ? 0.95 : (1 - k) * 1.9;
-      });
+      const [x, z] = [Math.cos(way), Math.sin(way)];
+      // What is on the far side stays behind whoever stands in it.
+      const near = z * this.right.x - x * this.right.z > -0.2;
+      (near ? this.front : this.behind).add('cloud', { at: new Vector3(at.x + x * 0.14, at.y + 0.12, at.z + z * 0.14), size: size * some(0.38, 0.62), life: some(0.45, 0.62), color, go: [x * 0.42, 0.22, z * 0.42] });
     }
   }
 
   /** One bubble that rises and bursts. */
   bubble(at: Vector3): void {
-    const sprite = new Sprite(new SpriteMaterial({ toneMapped: false, fog: false, map: drawing('bubble', bubble), color: 0xc9f1f4, transparent: true, depthWrite: false }));
-    const size = 0.14 + Math.random() * 0.12;
-    this.add(sprite, 0.6 + Math.random() * 0.3, (k) => {
-      sprite.position.set(at.x + Math.sin(k * 9) * 0.03, at.y + k * 0.5, at.z);
-      sprite.scale.setScalar(size * (k < 0.85 ? 0.5 + k * 0.6 : 1.3));
-      sprite.material.opacity = k < 0.85 ? 0.95 : (1 - k) * 6;
-    });
+    this.front.add('bubble', { at, size: some(0.07, 0.13), life: some(0.6, 0.9), color: 0xc9f1f4, go: [some(-0.05, 0.05), 0.5, 0] });
   }
 
   /** Pieces that fly up, tumble and drop to the ground. */
-  shards(at: Vector3, count: number, size: number, far = 1): void {
+  shards(at: Vector3, count: number, size: number, far = 1, colors: readonly number[] = [0xeef3ea, 0xb3c6c8, 0xd8e4e0], from = 0): void {
     for (let i = 0; i < count; i++) {
-      const which = i % 3;
-      const material = new SpriteMaterial({ toneMapped: false, fog: false, map: drawing(`shard${which}`, shard(which)), color: [0xeef3ea, 0xb3c6c8, 0xd8e4e0][which]!, transparent: true, depthWrite: false });
-      const sprite = new Sprite(material);
       const way = (i / count) * Math.PI * 2 + Math.random() * 0.7;
-      const [fast, up, own, spin] = [far * (0.5 + Math.random() * 0.6), 1.7 + Math.random() * 1.3, size * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * 14];
-      this.add(sprite, 0.75 + Math.random() * 0.25, (k) => {
-        const t = k * 0.85;
-        sprite.position.set(at.x + Math.cos(way) * fast * k, Math.max(0.08, at.y + up * t - 5 * t * t), at.z + Math.sin(way) * fast * k * 0.7);
-        material.rotation = spin * Math.min(k, 0.7);
-        sprite.scale.setScalar(own * (k > 0.75 ? (1 - k) * 4 : 1));
-      });
+      const fast = far * some(0.6, 1.3);
+      this.front.add('shard', { at: new Vector3(at.x + Math.cos(way) * from, at.y, at.z + Math.sin(way) * from), size: size * some(0.4, 0.7), life: some(0.75, 1), wait: from * 0.15, color: colors[i % colors.length]!, go: [Math.cos(way) * fast, some(1.7, 3), Math.sin(way) * fast * 0.7], gravity: PULL, extra: 0.08 });
     }
   }
 
-  private add(mesh: Mesh | Sprite, life: number, step: (k: number) => void): void {
-    mesh.renderOrder = 4;
-    this.root.add(mesh);
-    this.timed.push({ mesh, age: 0, life, step });
-    step(0);
-  }
-
-  ring(at: Vector3, color: number, from: number, to: number, life = 0.45): void {
-    const material = new MeshBasicMaterial({ color, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
-    const mesh = new Mesh(new RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), material);
-    mesh.position.copy(at);
-    this.add(mesh, life, (k) => {
-      mesh.scale.setScalar(from + (to - from) * (1 - (1 - k) ** 2));
-      material.opacity = (1 - k) * 0.9;
-    });
+  /** A ring that runs over the ground and breaks up. */
+  ring(at: Vector3, color: number, size: number, life = 0.45): void {
+    this.behind.add('ripple', { at, size, life, color });
   }
 
   /** A band between two points that gets thinner until it is gone. */
   strip(band: Band, from: Vector3, to: Vector3, color: number, wide: number, life = 0.35): void {
     if (from.distanceTo(to) < 0.01) return;
     const strip = new Strip(band, color, wide).place(from, to);
-    this.add(strip.mesh, life, (k) => strip.thin(k < 0.12 ? 0.5 + k * 4 : 1 - ((k - 0.12) / 0.88) ** 2));
-    strip.mesh.renderOrder = 4;
+    strip.thin(0.5);
+    this.root.add(strip.mesh);
+    this.timed.push({ strip, age: 0, life });
   }
 
+  /** A flash, a ball of fire, and smoke that rises from it and breaks up. */
   boom(at: Vector3): void {
     this.light(at.clone().setY(0.8), 0xffa050, 3.2, 3.5);
-    this.pow(at.clone().setY(0.5), 0xffb03a, 2.4);
-    this.puff(at, 7, 0.8, 0x8f8a86);
     this.shake = Math.max(this.shake, 0.32);
-    this.ring(at.clone().setY(0.15), 0xffb060, 0.2, 2, 0.5);
-    this.sparks.add({ at: at.clone().setY(0.4), color: 0xffb347, count: 40, speed: 3.6, up: 4, size: 0.24, life: 0.8, gravity: 5, spread: 0.3 });
-    this.sparks.add({ at: at.clone().setY(0.4), color: 0xff5a1f, count: 26, speed: 1.6, up: 2.4, size: 0.62, life: 0.6, gravity: 0, spread: 0.5 });
-    this.dust.add({ at: at.clone().setY(0.4), color: 0x2a2624, count: 22, speed: 2.6, up: 4, size: 0.14, life: 1.1 });
+    const [ground, heart] = [at.clone().setY(0.04), at.clone().setY(0.42)];
+    this.behind.add('ripple', { at: ground, size: 1.7, life: 0.42, wait: 0.04, color: 0xffe9b0 });
+    const turn = Math.random() * 6;
+    for (let i = 0; i < 5; i++) {
+      const way = turn + (i / 5) * Math.PI * 2;
+      const [x, z] = [Math.cos(way), Math.sin(way)];
+      this.behind.add('cloud', { at: new Vector3(at.x + x * 0.3, 0.4, at.z + z * 0.3), size: some(0.36, 0.52), life: some(0.7, 0.95), wait: 0.12 + i * 0.035, color: 0xa59da0, go: [x * 0.8, some(0.7, 1.1), z * 0.8], extra: 1 });
+    }
+    this.front.add('ball', { at: heart, size: 1.05, life: 0.4, wait: 0.05, go: [0, 0.2, 0] });
+    // Two small ones in front come late and not together, or the ball would have eyes.
+    for (const [side, late] of [[-1, 0.36], [0.8, 0.46]] as const) this.front.add('cloud', { at: at.clone().setY(0.1 + late * 0.3).addScaledVector(this.right, side * 0.34), size: 0.5 - late * 0.5, life: some(0.4, 0.55), wait: late, color: 0xa59da0, go: this.aside(side * 0.4, 0.3), extra: 1 });
+    for (let i = 0; i < 7; i++) {
+      const way = turn + (i / 7) * Math.PI * 2;
+      const fast = some(1.5, 2.8);
+      // They come out of the ball, they do not lie on it.
+      this.front.add('drop', { at: new Vector3(at.x + Math.cos(way) * 0.5, 0.5, at.z + Math.sin(way) * 0.4), size: some(0.07, 0.12), life: some(0.5, 0.75), wait: 0.08, color: i % 2 ? 0xffb43c : 0xff7a32, go: [Math.cos(way) * fast, some(2.6, 4), Math.sin(way) * fast], gravity: PULL });
+    }
+    this.shards(heart, 5, 0.26, 2, [0x9a4a30, 0x6a4a34], 0.45);
+    this.front.add('star', { at: heart, size: 1.25, life: 0.12, color: 0xffd45e, extra: 11 });
   }
 
-  splash(at: Vector3): void {
-    this.ring(at.clone().setY(-0.25), 0x9fe0e6, 0.15, 1.1, 0.7);
-    this.dust.add({ at: at.clone().setY(-0.2), color: 0xbfe9ee, count: 30, speed: 1.3, up: 3.6, size: 0.1, life: 0.9, spread: 0.3 });
+  /** A crown of water around whatever falls in, drops, and rings that run over the surface. The place says how high the water stands. */
+  splash(at: Vector3, size = 1, wait = 0): void {
+    for (const [i, wide] of [0.8, 1.15].entries()) this.behind.add('ripple', { at, size: wide * size, life: 0.75, wait: wait + 0.05 + i * 0.17, color: 0xbfe9ee });
+    this.behind.add('rim', { at, size: 0.72 * size, life: 0.46, wait });
+    this.front.add('crown', { at, size: 0.72 * size, life: 0.46, wait });
+    const turn = Math.random() * 6;
+    for (let i = 0; i < 7; i++) {
+      const way = turn + (i / 7) * Math.PI * 2;
+      const [x, z] = [Math.cos(way) * some(0.5, 1.2) * size, Math.sin(way) * some(0.4, 0.9) * size];
+      const up = some(2.6, 4) * Math.sqrt(size);
+      const life = (2 * up) / PULL;
+      this.front.add('drop', { at: new Vector3(at.x + x * 0.3, at.y, at.z + z * 0.3), size: some(0.06, 0.12) * size, life, wait: wait + i * 0.015, color: 0xbfe9ee, go: [x, up, z], gravity: PULL });
+      if (i % 2) this.behind.add('ripple', { at: new Vector3(at.x + x * (life + 0.3), at.y, at.z + z * (life + 0.3)), size: 0.24, life: 0.4, wait: wait + i * 0.015 + life, color: 0xbfe9ee });
+    }
+  }
+
+  /** Somebody wet has come out of the water. */
+  drip(at: Vector3): void {
+    for (let i = 0; i < 6; i++) {
+      const side = i % 2 ? 1 : -1;
+      this.front.add('drop', { at: at.clone().setY(0.75 - i * 0.07).addScaledVector(this.right, side * 0.2), size: some(0.05, 0.08), life: some(0.32, 0.42), wait: i * 0.06, color: 0xbfe9ee, go: this.aside(side * some(0.3, 0.9), some(0.3, 1.1)), gravity: PULL });
+    }
+    this.behind.add('ripple', { at: at.clone().setY(0.04), size: 0.42, life: 0.6, wait: 0.25, color: 0x8fd0da });
   }
 
   /** Sparks over burning cells. The flames are drawn, see fire.ts. */
@@ -310,20 +277,27 @@ export class Effects {
     this.flash = Math.max(0, this.flash - dt * this.flashFade);
     shared.uFlash.value.w = this.flash;
     this.shake = Math.max(0, this.shake - dt * 0.9);
-    for (const one of [...this.timed]) {
+    const now = (this.skin.uniforms.uNow!.value += dt) as number;
+    this.behind.update(now);
+    this.front.update(now);
+    for (let i = this.timed.length - 1; i >= 0; i--) {
+      const one = this.timed[i]!;
       one.age += dt;
-      if (one.age >= one.life) {
-        this.root.remove(one.mesh);
-        // All sprites share one shape that belongs to Three.js.
-        if (one.mesh instanceof Mesh) one.mesh.geometry.dispose();
-        (one.mesh.material as Material).dispose();
-        this.timed.splice(this.timed.indexOf(one), 1);
-      } else one.step(one.age / one.life);
+      const k = one.age / one.life;
+      if (k < 1) one.strip.thin(k < 0.12 ? 0.5 + k * 4 : 1 - ((k - 0.12) / 0.88) ** 2);
+      else {
+        this.root.remove(one.strip.mesh);
+        one.strip.dispose();
+        this.timed.splice(i, 1);
+      }
     }
   }
 
   dispose(): void {
-    for (const { mesh } of this.timed) release(mesh);
+    for (const { strip } of this.timed) strip.dispose();
+    this.behind.dispose();
+    this.front.dispose();
+    this.skin.dispose();
     for (const { points } of [this.dust, this.sparks]) {
       points.geometry.dispose();
       (points.material as ShaderMaterial).dispose();

@@ -28,6 +28,8 @@ export const ICONS = {
   check: svg('<path d="m4 12 6 6L20 6"/>'),
   skull: svg('<path d="M5 11a7 7 0 0 1 14 0c0 3-2 4-2 6H7c0-2-2-3-2-6zM10 17v4M14 17v4"/><circle cx="9.500" cy="11.500" r="1"/><circle cx="14.500" cy="11.500" r="1"/>'),
   burst: svg('<path d="m12 2 2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/>'),
+  sea: svg('<path d="M2 9c2.500-3 4.500-3 7 0s4.500 3 7 0 4-3 6-1M2 16c2.500-3 4.500-3 7 0s4.500 3 7 0 4-3 6-1"/>'),
+  grip: svg('<path d="M8 3h7v9l5 3v4H6V9z"/><path d="M6 19v2.500M10 19v2.500M14 19v2.500M18 19v2.500M12 6h3M12 9h3"/>'),
   salvage: svg('<path d="M4 8h16v11H4zM4 8l3-4h10l3 4M9 12h6"/>'),
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.700 7.300.800-5.400 5 1.500 7.200L12 18l-6.400 3.700 1.500-7.200-5.400-5 7.300-.8z"/></svg>',

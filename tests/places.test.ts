@@ -14,6 +14,12 @@ describe('places behind the pages', () => {
     }
   });
 
+  it('has no drill on the deck any more once Mara has cut the ropes', () => {
+    const steel = (look: { dawn?: boolean }) => place('deck', false, look).includes('rotate(-8)');
+    expect(steel({})).toBe(true);
+    expect(steel({ dawn: true })).toBe(false);
+  });
+
   it('shows what has been done there', () => {
     for (const theme of ['channel', 'rock', 'mess', 'gallery', 'belfry', 'office', 'causeway', 'lightship', 'sinking'] as const) for (const wide of [false, true]) expect(place(theme, wide, { done: true })).not.toBe(place(theme, wide));
     // Four lamps are dark until they are lit. The great light burns all the time.

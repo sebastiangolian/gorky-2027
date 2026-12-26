@@ -76,6 +76,10 @@ export interface Campaign {
   learned: string[];
   /** What has been put into the boat house. */
   home: string[];
+  /** The mission that was lost last, until one is won. */
+  lost?: string;
+  /** New missions won in a row at the first try and with every star. */
+  clean?: number;
 }
 
 const CALM_HP = 3;
@@ -150,6 +154,8 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   ] as const).filter(([, amount]) => amount > 0);
   const salvage = parts.reduce((sum, [, amount]) => sum + amount, 0);
   after.stars[mission.id] = Math.max(before, stars);
+  if (first) after.clean = stars === 3 && campaign.lost !== mission.id ? (campaign.clean ?? 0) + 1 : 0;
+  delete after.lost;
   if (battle.grim && !after.grim.includes(mission.id)) after.grim.push(mission.id);
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
@@ -196,12 +202,26 @@ export const giveBack = (campaign: Campaign, id: string): Campaign => {
 
 /** Another level for the missions from now on. What has been won and bought stays. */
 export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaign => {
-  const after = { ...structuredClone(campaign), difficulty };
+  const after = { ...structuredClone(campaign), difficulty, clean: 0 };
+  delete after.lost;
   for (const kind of CREW_KINDS) {
     const one = after.crew[kind];
     if (one) one.hp = Math.min(one.hp, maxHp(after, kind));
   }
   return after;
+};
+
+export const lose = (campaign: Campaign, mission: Mission): Campaign => ({ ...campaign, lost: mission.id, clean: 0 });
+
+/** The level to offer to somebody who has just lost the same mission for the second time in a row. */
+export const easier = ({ lost, difficulty }: Campaign, mission: Mission): Difficulty | null =>
+  lost !== mission.id || difficulty === 'calm' ? null : difficulty === 'grim' ? 'steady' : 'calm';
+
+const CLEAN = 3;
+/** The level to offer to somebody who wins everything. Whoever has said no is not asked again. */
+export const harder = ({ clean = 0, difficulty, learned }: Campaign): Difficulty | null => {
+  const next = difficulty === 'calm' ? 'steady' : 'grim';
+  return clean < CLEAN || difficulty === 'grim' || learned.includes(`level-${next}`) ? null : next;
 };
 
 export const TREAT_COST = 1;

@@ -142,6 +142,8 @@ export const PL = {
   '{name} in the light': '{name} w świetle',
   'nobody is hit, and the action is gone': 'nikt nie oberwie, a akcja przepadnie',
   'nobody is hit': 'nikt nie oberwie',
+  'a barrel here. When the deck tilts, it rolls into The Wake: −8': 'tu stanie beczka. Przy przechyle stoczy się na Kilwatera: −8',
+  'a barrel here. An attack sets it off before the deck tilts': 'tu stanie beczka. Cios stwora wysadzi ją przed przechyłem',
   'a barrel here. When it is hit: 2 damage all around, and fire': 'tu stanie beczka. Trafiona: 2 obrażenia dookoła i ogień',
   'a new lamp here': 'tu stanie nowa lampa',
   'the lamp has to be lit by hand': 'lampę trzeba zapalić ręcznie',

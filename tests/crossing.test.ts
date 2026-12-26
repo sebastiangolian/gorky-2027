@@ -128,6 +128,16 @@ describe('the Wake', () => {
     expect(find(after, 'wake').hp).toBe(44 - 8);
     expect(after.props.some(({ kind }) => kind === 'barrel')).toBe(false);
   });
+
+  it('pays for every barrel in its rows, also when one sets off the other', () => {
+    for (const [one, two] of [[{ x: 2, y: 1 }, { x: 2, y: 2 }], [{ x: 2, y: 1 }, { x: 3, y: 1 }]]) {
+      const b = ship();
+      b.props.push({ id: 80, kind: 'barrel', ...one!, lit: false }, { id: 81, kind: 'barrel', ...two!, lit: false });
+      const after = play(b, END);
+      expect(find(after, 'wake').hp).toBe(44 - 16);
+      expect(after.props).toEqual([]);
+    }
+  });
 });
 
 it('sells sea legs only to those who are about to sail', () => {

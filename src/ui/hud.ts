@@ -226,7 +226,7 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks, turn }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[]; turn: number }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks, turn, doomed }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
@@ -302,18 +302,27 @@ export class Hud {
       placed.push({ ...at, high: beside ? 16 : news || plans || dark ? 32 : 12, label });
     }
     for (const prop of props) {
-      if (prop.hp === undefined || prop.maxHp === undefined) continue;
+      const goes = doomed.has(prop.id);
+      if (!goes && (prop.hp === undefined || prop.maxHp === undefined)) continue;
       seen.add(prop.id);
       let label = this.shown.get(prop.id);
       if (!label) {
         label = { root: make('div', 'label ward', this.labels), html: '' };
         this.shown.set(prop.id, label);
       }
+      if (goes) {
+        // It blows up before it can roll.
+        const html = `<span class="signs"><b class="threat">${ICONS.burst}</b></span>`;
+        if (html !== label.html) label.root.innerHTML = label.html = html;
+        const above = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
+        below.push({ x: above.x, y: above.y, high: 100, label });
+        continue;
+      }
       const coming = forecast.get(prop.id);
-      const left = coming && !coming.threat ? Math.max(0, prop.hp - coming.loss) : prop.hp;
+      const left = coming && !coming.threat ? Math.max(0, prop.hp! - coming.loss) : prop.hp!;
       const kind = coming?.threat ? 'threat' : 'friend';
       const news = !coming ? '' : coming.dies ? `<b class="${kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`;
-      const html = `<span class="signs">${news}</span><span class="pips">${pips(left, prop.maxHp)}</span>`;
+      const html = `<span class="signs">${news}</span><span class="pips">${pips(left, prop.maxHp!)}</span>`;
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;
@@ -367,6 +376,15 @@ export class Hud {
     element.addEventListener('animationend', () => element.remove());
     // Animations never end on a hidden page.
     setTimeout(() => element.remove(), 2000);
+  }
+
+  /** Something waits for the button itself. */
+  nudge(): void {
+    const button = this.hint.querySelector<HTMLElement>('.yes');
+    if (!button) return;
+    button.classList.remove('nudge');
+    void button.offsetWidth;
+    button.classList.add('nudge');
   }
 
   hush(): void {

@@ -496,6 +496,8 @@ class Turn {
     // The lowest first, so that a row slides together.
     const down = (thing: Cell): number => (dir === 1 ? -thing.x : thing.x);
     const loose = [...b.units.filter((unit) => !unit.grip && !flies(unit) && (!heavy(unit) || FOES[unit.kind as FoeKind].rolls) && !(swims(unit) && terrain(b, unit) === 'water')), ...b.props.filter(({ kind }) => kind === 'barrel')].sort((one, two) => down(one) - down(two));
+    /** Barrels that lie against what hangs on the side of the ship. They go off together, when everything has come to rest. */
+    const primed: Prop[] = [];
     for (const thing of loose) {
       if ('side' in thing && thing.side === 'foe' && FOES[thing.kind as FoeKind].rolls) {
         if (thing.hp > 0) this.roll(thing, dir);
@@ -503,24 +505,31 @@ class Turn {
       }
       if (!('side' in thing)) {
         // It may have gone off by now.
-        if (b.props.includes(thing)) this.trundle(thing, dir);
+        if (b.props.includes(thing)) this.trundle(thing, dir, primed);
         continue;
       }
       const to = step(thing, dir);
       if (['wall', 'rubble'].includes(terrain(b, to)) || unitAt(b, to) || blockAt(b, to)) continue;
       if (thing.hp > 0) this.push(thing, dir, 1);
     }
+    for (const barrel of primed) {
+      const weight = puller(b);
+      if (!weight) return;
+      this.strikeProp(barrel, true, 0);
+      // One that lies behind another counts as much, although its own blast does not get that far.
+      const near = cellsOf(weight).some((cell) => spread(cell, barrel) <= 2);
+      this.hurt(weight, JAM_DAMAGE + (near ? 0 : BLAST_DAMAGE), true, 'explosion');
+    }
   }
 
   /** A barrel rolls until it lies against something. Fire sets it off, and so does whatever hangs on the side of the ship. */
-  private trundle(barrel: Prop, dir: Dir): void {
+  private trundle(barrel: Prop, dir: Dir, primed: Prop[]): void {
     const { b } = this;
     for (;;) {
       const to = step(barrel, dir);
       const other = unitAt(b, to);
-      if (other?.side === 'foe' && FOES[other.kind as FoeKind].pulls) {
-        this.strikeProp(barrel, true, 0);
-        this.hurt(other, JAM_DAMAGE, true, 'explosion');
+      if ((other?.side === 'foe' && FOES[other.kind as FoeKind].pulls) || primed.some((prop) => same(prop, to))) {
+        primed.push(barrel);
         return;
       }
       // A chest stops it too, or nobody could open that.
@@ -714,7 +723,7 @@ class Turn {
 }
 
 /** What hangs on to the side of the ship, if anything does. */
-const puller = ({ units = [] }: Partial<Pick<Battle, 'units'>>): Unit | undefined => units.find(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].pulls);
+export const puller = ({ units = [] }: Partial<Pick<Battle, 'units'>>): Unit | undefined => units.find(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].pulls);
 
 /** Turns left until the deck tilts, 0 at the end of this one, and to which side. Never, except on a ship. */
 export const heelIn = (b: Pick<Battle, 'heel' | 'turn'> & Partial<Pick<Battle, 'units' | 'w'>>): { turns: number; dir: 1 | 3 } => {

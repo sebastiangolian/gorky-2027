@@ -24,6 +24,7 @@ export const PL = {
 
   // What a tap on something says
   'Purple ring.': 'Fioletowy krąg.',
+  'When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.': 'Na koniec tury wyjdzie tu {name}. Stań na kręgu, a zostanie na dole. Kosztuje to 1 zdrowia.',
   'Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.': 'Na koniec tury coś tu wyjdzie. Stań na kręgu, a zostanie na dole. Kosztuje to 1 zdrowia.',
   '{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.': 'Zostało {hp} zdrowia. Jeśli się rozpadnie, misja przegrana. Wasze ataki mu nie szkodzą, wybuchy tak.',
   'Chest.': 'Skrzynia.',
@@ -323,7 +324,7 @@ export const PL = {
   'Each turn': 'W każdej turze',
   'Everyone can move once and act once, in any order. Then the creatures do what they showed.': 'Każdy może raz się ruszyć i raz coś zrobić, w dowolnej kolejności. Potem stwory robią to, co zapowiedziały.',
   'Red, hatched cells': 'Czerwone, zakreskowane pola',
-  'These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey, crossed out number will hit nobody. Move away, or push the creature.': 'W te pola uderzą stwory, gdy zakończysz turę. {red} nad stworem to siła jego ciosu, {white} nad człowiekiem to jego strata, {green} to stwór trafiony przez swoich. Szara, przekreślona liczba nikogo nie trafi. Odejdź albo odepchnij stwora.',
+  'These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey cross will hit nobody. Move away, or push the creature.': 'W te pola uderzą stwory, gdy zakończysz turę. {red} nad stworem to siła jego ciosu, {white} nad człowiekiem to jego strata, {green} to stwór trafiony przez swoich. Szary krzyżyk nikogo nie trafi. Odejdź albo odepchnij stwora.',
   'Red crosses': 'Czerwone krzyżyki',
   'A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.': 'Oścień celuje w jedną osobę. Na niebieskich polach z krzyżykiem nadal ją trafi. Odejdź dość daleko albo schowaj się za czymś.',
   'Something to guard': 'Coś do pilnowania',

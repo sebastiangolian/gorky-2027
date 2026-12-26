@@ -149,7 +149,8 @@ export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
 
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
-  if (b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y)) return { title: t('Purple ring.'), text: t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.') };
+  const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
+  if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
   if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') };

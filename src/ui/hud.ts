@@ -6,7 +6,8 @@ import { attackOf, goalLamps } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind } from '../game/kinds';
 import type { Feeling } from '../game/missions';
-import type { Battle, Prop, Unit } from '../game/state';
+import type { Battle, Mark, Prop, Unit } from '../game/state';
+import { portrait } from '../render/portraits';
 import type { Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
 import { drawn } from './drawn';
@@ -217,7 +218,7 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[] }): void {
     this.labels.classList.toggle('focus', focus);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
@@ -257,7 +258,7 @@ export class Hud {
       if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
-      const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${damage}</b>`).join('') : '';
+      const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
       // It matters when somebody aims. At other times the creature is grey, and that says enough.
       const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
       const html = `<span class="signs">${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
@@ -311,6 +312,20 @@ export class Hud {
       label.root.classList.toggle('under', !front);
       label.root.classList.toggle('across', front);
       below.push({ ...within(foot, front), label });
+    }
+    // The shadow of what is under a ring. It lies on the ground, so whoever stands there stands in front of it.
+    for (const { x, y, foe } of marks) {
+      const id = -1 - (x + y * 100);
+      seen.add(id);
+      let label = this.shown.get(id);
+      if (!label) {
+        label = { root: make('div', 'label under', this.labels), html: '' };
+        this.shown.set(id, label);
+      }
+      const html = all.some(({ unit }) => unit.x === x && unit.y === y) ? '' : `<img class="shade" src="${portrait(foe)}" alt="">`;
+      if (html !== label.html) label.root.innerHTML = label.html = html;
+      const foot = stage.toScreen(new Vector3(x, 0, y));
+      below.push({ x: foot.x, y: foot.y, high: 50, label });
     }
     // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
     const size = Math.min(1, Math.max(0.68, cell / 46));

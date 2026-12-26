@@ -321,6 +321,9 @@ export class Play {
     return coming;
   }
 
+  /** The rows that are shown since this turn began. */
+  private seen = 0;
+
   /** Nobody was left to fight, so the crew did the rest by themselves. */
   alone = false;
 
@@ -517,13 +520,17 @@ export class Play {
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
     // Nobody is hurt, but somebody ends up elsewhere. A push over two cells is still one push.
     const elsewhere = new Set<number>();
+    let friends = [...this.forecast.keys()].filter(mine).length;
     for (const event of events) {
       if (event.t !== 'push' || this.forecast.has(event.id) || elsewhere.has(event.id)) continue;
       elsewhere.add(event.id);
       const other = unitById(this.battle, event.id);
       const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
       const text = event.drag ? t('{name} is dragged', { name: who }) : t('{name} is pushed', { name: who });
-      if (who) parts.push(text);
+      if (!who) continue;
+      // Friends before creatures here as well.
+      if (other!.side === 'crew') parts.splice(friends++, 0, red(text));
+      else parts.push(text);
     }
     const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
     if (small.length > 0) parts.push(small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: small[0]! }) : t('a {name} comes out', { name: small[0]! }));
@@ -538,7 +545,7 @@ export class Play {
     if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push(t('the lamp has to be lit by hand'));
     // "Shuck falls ×3" instead of the same words three times.
     const grouped = [...new Set(parts)].map((text) => ({ text, times: parts.filter((one) => one === text).length }));
-    const most = Math.max(3, [...this.forecast.keys()].filter(mine).length + (parts[0] === goes ? 1 : 0));
+    const most = Math.max(3, friends + (parts[0] === goes ? 1 : 0));
     // What there is no room for. The board shows all of it, but nobody should wonder what a bare number counts.
     const rest = grouped.slice(most);
     const fall = rest.reduce((sum, { text, times }) => sum + (ends.has(text) ? times : 0), 0);
@@ -691,6 +698,7 @@ export class Play {
     this.battle = battle;
     this.fates = this.fates.filter(({ kind }) => battle.fallen.includes(kind));
     this.recheck();
+    this.seen = 0;
     this.options.onChange(battle, this.rewinds, this.turns);
     this.view.show(battle);
     this.settle();
@@ -944,6 +952,7 @@ export class Play {
       this.hud.announce(t('Turn {turn}', { turn: battle.turn }), 'ours');
       this.selected = this.crew()[0]?.id ?? null;
       this.taught = 0;
+      this.seen = 0;
       this.tip = this.options.tips?.[battle.turn] ?? this.tip;
       this.tipping = false;
       this.introduce();
@@ -1061,20 +1070,22 @@ export class Play {
     // The bar of a browser that comes and goes does not turn the board. Turning the phone may.
     const known = fitted.w > 0 && fitted.w > fitted.h === w > h;
     this.fitted = { w, h, top: free.top, bottom: free.bottom, rows };
-    this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known });
+    this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known, turns: this.battle.goal.kind === 'watch' });
   }
 
   /** The rows that are still above the water, or have somebody in them. */
   private rows(): number {
     const { battle } = this;
     if (battle.flood === null) return battle.h;
-    return Math.max(3, (floodRow(battle) ?? 0) + 1, ...battle.units.map(({ y, size }) => y + size));
+    // In the middle of a turn the camera may go back, if somebody is thrown there, but not come nearer: nobody plans on a board that moves.
+    this.seen = Math.max(this.seen, 3, (floodRow(battle) ?? 0) + 1, ...battle.units.map(({ y, size }) => y + size));
+    return this.seen;
   }
 
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks });
   }
 
   /** For tests: the middle of a cell on the screen. */

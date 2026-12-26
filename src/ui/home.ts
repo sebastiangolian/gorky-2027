@@ -39,8 +39,11 @@ export const furniture = (things: readonly string[], wide: boolean): string => {
   return draw(['lanterns', 'photo', 'gramophone', 'rug']) + (has('chair') ? CHAIR + person('hessel', 36, 104.5, SIZE) + DRAWN.chair(wide).slice(CHAIR.length) : '') + people + draw(['cat']);
 };
 
-/** One thing by itself, for the list. */
-export const thing = (id: Id): string => {
+const TIN = shape('M43 98h22v8.500H43z', '#c4553f') + shape('M42 94.500h24v4H42z', '#e0b04a') + line('M47 102.500h14') + '<circle cx="54" cy="93.500" r="1.300" fill="#e0b04a"/>';
+
+/** One thing by itself, for the list. Nobody is told what comes with the biscuits. */
+export const thing = (id: Id, has: boolean): string => {
   const views: Record<Id, string> = { rug: '10 92 80 29', lanterns: '6 14 42 24', photo: '14 30 27 19', chair: '20 72 32 33', gramophone: '53 47 28 31', cat: '51 99 17 9' };
+  if (id === 'cat' && !has) return `<svg class="thing" viewBox="38 90 32 18" stroke="#0b1016" stroke-width="1.100" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${TIN}</svg>`;
   return `<svg class="thing" viewBox="${views[id]}" stroke="#0b1016" stroke-width="1.100" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${DRAWN[id](false).replace(/<circle[^>]*class="halo"\/>/g, '').replace(/<g class="note".*?<\/g>/g, '')}</svg>`;
 };

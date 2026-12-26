@@ -194,8 +194,8 @@ export class Play {
     const coming = this.foresee();
     const scene = { threatened: this.crew().some(({ id }) => coming.has(id)), canRewind: this.rewinds > 0 && this.battle !== this.turns[0] };
     // The mission itself comes first, and more than two new things in one turn nobody remembers.
-    const next = this.tip !== null && this.options.learned.includes('walk') ? undefined
-      : LESSONS.find((lesson) => (lesson.urgent || this.taught < 2) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
+    const waits = this.tip !== null && this.options.learned.includes('walk');
+    const next = LESSONS.find((lesson) => (lesson.urgent || (this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
     this.lesson = next?.text ?? null;
     this.meant = next?.who?.(this.battle)?.id ?? null;
     if (next) {
@@ -383,7 +383,7 @@ export class Play {
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.tip !== null) hint = { title: '', text: this.tip };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
-    this.tipping = this.tip !== null && hint?.text === this.tip;
+    if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
     const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
     return { battle, harm, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
@@ -473,7 +473,7 @@ export class Play {
       const crash = events.some((event) => event.t === 'bump' && event.id === id);
       const spikes = events.some((event) => event.t === 'push' && event.id === id && sharp(terrain(this.battle, event.to)) && !flies(other));
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
-      const how = spikes ? ' on the spikes' : crash ? ' with the crash' : moved ? (moved.drag ? ' and dragged' : ' and pushed') : '';
+      const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? ' on the crystals' : ' on the spikes') : crash ? ' with the crash' : moved ? (moved.drag ? ' and dragged' : ' and pushed') : '';
       const text = drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`;
       parts.push(other.side === 'crew' && heal === 0 ? red(text) : text);
     }
@@ -613,6 +613,8 @@ export class Play {
     this.rewinds -= 1;
     this.undos.length = 0;
     this.options.sound('undo');
+    this.tip = this.options.tips?.[this.turns.at(-1)!.turn] ?? null;
+    this.tipping = false;
     this.restore(this.turns.at(-1)!);
     this.hud.announce('Turn taken back', 'calm');
   }
@@ -816,7 +818,9 @@ export class Play {
 
   async send(command: Command): Promise<void> {
     if (this.busy || this.over || !allowed(this.battle, command)) return;
+    // It has been on the panel. What is being aimed may stand there now.
     if (this.tipping) this.tip = null;
+    this.tipping = false;
     const before = this.battle;
     const { battle, events } = run(before, command);
     if (command.do === 'move') this.undos.push(before);
@@ -885,6 +889,7 @@ export class Play {
       this.selected = this.crew()[0]?.id ?? null;
       this.taught = 0;
       this.tip = this.options.tips?.[battle.turn] ?? this.tip;
+      this.tipping = false;
       this.introduce();
       if (this.anybodyFalls()) this.options.sound('heart');
     } else if (this.unit?.acted ?? true) {
@@ -894,7 +899,7 @@ export class Play {
     // One explanation at a time, and none on top of a new creature.
     if (this.looked === null) this.teach();
     this.refresh();
-    if (words && command.do !== 'end' && this.looked === null) void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2);
+    if (words && command.do !== 'end' && this.looked === null) void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2, events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew'));
     const { later } = this;
     this.later = null;
     later?.();
@@ -913,7 +918,7 @@ export class Play {
   }
 
   /** After an order of the player: when the number above the chest has gone, and only if nobody has touched anything since. */
-  private async afterwards(words: Remark, pause: number): Promise<void> {
+  private async afterwards(words: Remark, pause: number, needed: boolean): Promise<void> {
     const { battle } = this;
     let touched = false;
     const touch = (): void => void (touched = true);
@@ -922,7 +927,7 @@ export class Play {
     await this.view.wait(pause);
     window.removeEventListener('pointerdown', touch, true);
     window.removeEventListener('keydown', touch, true);
-    if (!touched && !this.busy && this.battle === battle) this.bark(words, false);
+    if (!touched && !this.busy && this.battle === battle) this.bark(words, needed);
   }
 
   private bark({ id, text }: Remark, needed = true): boolean {
@@ -944,13 +949,15 @@ export class Play {
     }
     const free = this.hud.free(stage.size.w, stage.size.h);
     const head = stage.toScreen(speaker.at.clone().setY(1.45));
-    this.hud.bark(text, {
+    const heard = this.hud.bark(text, {
       head: { x: head.x, y: head.y - (this.forecast.has(id) && !this.busy ? 34 : 0) },
       feet: stage.toScreen(speaker.at.clone().setY(-0.1)),
       room: { left: 6, right: free.right - 2, top: free.top - 26, bottom: free.bottom + 4 },
       others, needed,
     });
-    return true;
+    // What was left out for want of room can be said another time.
+    if (!heard) this.options.said.delete(text);
+    return heard;
   }
 
   key(key: string): void {
@@ -982,14 +989,21 @@ export class Play {
   private steer(arrow: number): void {
     const from = this.cursor ?? this.unit ?? { x: 3, y: 4 };
     const to = step(from, ((arrow + (this.stage.sideways ? 1 : 0)) % 4) as Dir);
-    this.cursor = to.x >= 0 && to.y >= 0 && to.x < this.battle.w && to.y < this.battle.h ? to : { x: from.x, y: from.y };
+    this.cursor = to.x >= 0 && to.y >= 0 && to.x < this.battle.w && to.y < this.rows() ? to : { x: from.x, y: from.y };
     this.refresh();
   }
 
   resize(w: number, h: number, travel = false): void {
     const free = this.hud.free(w, h);
     const rows = this.rows();
-    const known = this.fitted.w === w && this.fitted.h === h;
+    const { fitted } = this;
+    if (fitted.w === w && fitted.h === h) {
+      // Room for the longest text so far, or every longer one would move the board a little.
+      free.top = Math.max(free.top, fitted.top);
+      free.bottom = Math.min(free.bottom, fitted.bottom);
+    }
+    // The bar of a browser that comes and goes does not turn the board. Turning the phone may.
+    const known = fitted.w > 0 && fitted.w > fitted.h === w > h;
     this.fitted = { w, h, top: free.top, bottom: free.bottom, rows };
     this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known });
   }
@@ -997,8 +1011,8 @@ export class Play {
   /** The rows that are still above the water, or have somebody in them. */
   private rows(): number {
     const { battle } = this;
-    const last = floodRow(battle);
-    return last === null ? battle.h : Math.max(3, last + 1, ...battle.units.map(({ y, size }) => y + size));
+    if (battle.flood === null) return battle.h;
+    return Math.max(3, (floodRow(battle) ?? 0) + 1, ...battle.units.map(({ y, size }) => y + size));
   }
 
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */

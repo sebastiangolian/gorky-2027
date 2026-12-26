@@ -347,7 +347,7 @@ export class Hud {
   }
 
   /** What somebody says, in a balloon near their head. It is gone with the next tap. If it may be left out, it hides nobody. */
-  bark(text: string, { head, feet, room, others, needed }: { head: { x: number; y: number }; feet: { x: number; y: number }; room: Box; others: readonly Seen[]; needed: boolean }): void {
+  bark(text: string, { head, feet, room, others, needed }: { head: { x: number; y: number }; feet: { x: number; y: number }; room: Box; others: readonly Seen[]; needed: boolean }): boolean {
     this.hush();
     const element = make('div', 'bark', this.root);
     element.textContent = text;
@@ -360,7 +360,7 @@ export class Hud {
     const { x, y, tail, under, hides } = spot({ w: element.offsetWidth, h: element.offsetHeight }, head, feet, room, others);
     if (hides > 0.6 && !needed) {
       element.remove();
-      return;
+      return false;
     }
     element.classList.toggle('below', under);
     element.style.left = `${x}px`;
@@ -373,6 +373,7 @@ export class Hud {
     };
     window.addEventListener('pointerdown', away, true);
     setTimeout(away, 2600);
+    return true;
   }
 
   announce(text: string, kind: string): void {

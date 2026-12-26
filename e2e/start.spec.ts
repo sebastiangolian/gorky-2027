@@ -1001,3 +1001,60 @@ test('what is special about a mission is said after a new creature was introduce
   });
   await expect(hint).toContainText('Tap a blue cell to move, choose an attack, or tap the lamp to light it.');
 });
+
+test('the tip of a mission goes with the first attack as well, and comes back with the turn', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 1 }, met: ['shuck', 'wheeze', 'drudge', 'burr'] }));
+  await go(page, 'The Salt Road');
+  const hint = page.locator('.hint');
+  await expect(hint).toContainText('You win when everyone stands on a green cell');
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const foe = play.battle.units.find(({ side }) => side === 'foe')!;
+    play.battle = { ...play.battle, units: play.battle.units.map((unit) => (unit === foe ? { ...unit, x: mara.x, y: mara.y - 1, hp: 9, maxHp: 9 } : unit)) };
+    play.view.show(play.battle);
+    // First the attack stands on the panel, and only then it is sent.
+    const command = { do: 'attack' as const, id: mara.id, attack: 'hook' as const, at: { x: mara.x, y: mara.y - 1 } };
+    (play as unknown as { pending: unknown }).pending = command;
+    play.refresh();
+    await play.send(command);
+  });
+  await settled(page);
+  await expect(hint).not.toContainText('green cell');
+  await page.evaluate(() => window.app.play!.rewind());
+  await expect(hint).toContainText('You win when everyone stands on a green cell');
+});
+
+test('with one dry row left the camera stays near, a bar of the browser does not turn the board, and arrows stay on it', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck'] }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  const flood = (rows: number) => page.evaluate(async (dry) => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const units = battle.units.filter(({ side }) => side === 'crew').map((unit, i) => ({ ...unit, x: i, y: 0 }));
+    play.battle = { ...battle, units, props: [], marks: [], terrain: battle.terrain.map((_, i) => (i >= dry * battle.w ? 'water' as const : 'floor' as const)) };
+    play.view.show(play.battle);
+    play.refresh();
+    while (play.stage.travels) await new Promise((done) => setTimeout(done, 50));
+    const [a, b] = [play.screen({ x: 2, y: 0 }), play.screen({ x: 3, y: 0 })];
+    return { cell: Math.hypot(b.x - a.x, b.y - a.y), sideways: play.stage.sideways };
+  }, rows);
+  const two = await flood(2);
+  const one = await flood(1);
+  expect(two.sideways).toBe(true);
+  expect(one.cell).toBeGreaterThanOrEqual(two.cell - 1);
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: height - 60 });
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.app.play!.stage.sideways)).toBe(true);
+  await flood(4);
+  const row = await page.evaluate(() => {
+    const play = window.app.play!;
+    // On its side, the arrow to the right leads to the water.
+    for (let i = 0; i < 9; i++) play.key(play.stage.sideways ? 'ArrowRight' : 'ArrowDown');
+    return (play as unknown as { cursor: { y: number } }).cursor.y;
+  });
+  expect(row).toBe(3);
+});

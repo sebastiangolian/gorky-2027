@@ -379,7 +379,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .slip { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: none; }
 /* Everybody who was there, shoulder to shoulder. */
 .cast { display: flex; justify-content: center; margin: 0 0 -4px; flex: none; }
-.cast img { width: clamp(84px, 34%, 150px); height: auto; aspect-ratio: 1; margin: 0 -14px; animation: cast 0.5s ease-out both; }
+.cast img { flex: 0 1 auto; min-width: 0; width: clamp(84px, 34%, 150px); height: auto; aspect-ratio: 1; margin: 0 -14px; animation: cast 0.5s ease-out both; }
 .cast img:nth-child(2) { animation-delay: 0.08s; }
 .cast img:nth-child(3) { animation-delay: 0.16s; }
 .cast img:nth-child(4) { animation-delay: 0.24s; }

@@ -20,6 +20,12 @@ describe('the watch of the day', () => {
     }
   });
 
+  it('hands out the same tools as when the watch was new, whatever is sold in the camp by now', () => {
+    const tools = (day: string) => createDaily(day).gifts.map(({ id }) => id);
+    expect(tools('2026-12-26')).toEqual(['mara-anchor', 'rook-life', 'juno-flare']);
+    expect(tools('2026-12-27')).toEqual(['mara-life', 'rook-rivet', 'juno-fins']);
+  });
+
   it('counts days in a row, over the end of a month and a year', () => {
     let kept = keepDaily(null, '2026-12-31', 5);
     kept = keepDaily(kept, '2027-01-01', 9);

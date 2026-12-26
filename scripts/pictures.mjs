@@ -42,6 +42,17 @@ await Promise.all([
     await start(page, 'cottage', 1);
   }),
   picture('boss', (page) => start(page, 'nine', 1)),
+  picture('deck', (page) => start(page, 'cargo', 1)),
+  picture('ship', async (page) => {
+    await page.evaluate(() => window.app.screens.talk([['hessel', 'She has never been dark. There are three men on her, and one of them is afraid of it.', 'worried']], () => {}, undefined, { theme: 'lightship' }));
+  }),
+  picture('homeward', async (page) => {
+    await page.evaluate(async () => {
+      const { STORY } = await import('/src/game/missions.ts');
+      window.app.campaign.stars = Object.fromEntries(STORY.slice(0, 21).map(({ id }, i) => [id, 1 + ((i * 7) % 3)]));
+      window.app.chart();
+    });
+  }),
   picture('guard', (page) => start(page, 'rope', 2)),
   picture('chart', async (page) => {
     await page.getByRole('button', { name: /^Continue/ }).tap();

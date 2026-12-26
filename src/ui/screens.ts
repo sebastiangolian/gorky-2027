@@ -547,7 +547,7 @@ export class Screens {
     const most = maxHp(campaign, who);
     const hp = healthOf(campaign, who);
     // What can be had now comes first. What they have already takes one line at the end.
-    const own = UPGRADES.filter((upgrade) => upgrade.who === who);
+    const own = UPGRADES.filter(({ id, who: whose, after }) => whose === who && (!after || campaign.stars[after] !== undefined || one.upgrades.includes(id)));
     const owned = own.filter(({ id }) => one.upgrades.includes(id) && !got.includes(id));
     const rank = (upgrade: Upgrade): number => (got.includes(upgrade.id) || isOffered(campaign, upgrade) ? 0 : 1);
     const list = own.filter((upgrade) => !owned.includes(upgrade)).sort((a, b) => rank(a) - rank(b));

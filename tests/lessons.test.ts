@@ -169,3 +169,11 @@ describe('an attack in vain', () => {
     expect(at(['J...'], 'juno', 'flare', 3, 0)).toBe(false);
   });
 });
+
+it('tells nobody to stand on a ring in the water', () => {
+  const b = { ...scene(['M...~']), marks: [{ x: 4, y: 0, foe: 'eel' as const }] };
+  expect(about(b, { x: 4, y: 0 })?.text).toContain('Nobody can stand on the water');
+  expect(about({ ...b, marks: [{ x: 3, y: 0, foe: 'shuck' }] }, { x: 3, y: 0 })?.text).toContain('Stand on it');
+  const ring = LESSONS.find(({ id }) => id === 'ring')!;
+  expect(ring.when(b, { threatened: false, canRewind: false })).toBe(false);
+});

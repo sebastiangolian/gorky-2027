@@ -34,7 +34,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'gaff', urgent: true, text: 'A Gaff goes after one person, wherever they walk. On the cells with a red cross it still hits them. The others are far enough away or behind something.', when: (b) => b.units.some((foe) => foe.intents.some(({ aim }) => 'who' in aim)) },
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and opening every chest earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
-  { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.length > 0 },
+  { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
   { id: 'sea', text: 'The creature with the amber frame stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', urgent: true, text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
@@ -153,6 +153,7 @@ export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
   const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
+  if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
   if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };

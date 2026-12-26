@@ -23,7 +23,7 @@ describe('the Eel', () => {
     const b = play(declare(scene(['.....', '.Me..', '.....']), 'eel', 'coil', { dir: 3 }), END);
     const mara = find(b, 'mara');
     expect(mara.hp).toBe(mara.maxHp - 1);
-    expect(mara.held).toBe(find(b, 'eel').id);
+    expect(mara.held).toEqual([find(b, 'eel').id]);
     expect(mara.moved).toBe(true);
     expect(run(b, { do: 'move', id: mara.id, to: { x: 0, y: 1 } }).events).toEqual([]);
     // It does not walk away either.
@@ -41,11 +41,24 @@ describe('the Eel', () => {
     find(start, 'eel').hp = 2;
     const b = play(start, END);
     const twice = play(b, END);
-    expect(find(twice, 'mara').held).toBe(find(twice, 'eel').id);
+    expect(find(twice, 'mara').held).toEqual([find(twice, 'eel').id]);
     const free = attack(b, 'rook', 'rivet', { x: 2, y: 1 });
     expect(has(free, 'eel')).toBe(false);
     expect(find(free, 'mara').moved).toBe(false);
     expect(find(free, 'mara').held).toBeUndefined();
+  });
+
+  it('counts when there are two: somebody is free when both have let go', () => {
+    const start = scene(['.....', 'eM..R', '.e...']);
+    start.units.filter(({ kind }) => kind === 'eel').forEach((eel) => Object.assign(eel, { hp: 1, intents: [{ attack: 'coil', aim: { dir: eel.y === 1 ? 1 : 0 } }] }));
+    const b = play(start, END);
+    const mara = find(b, 'mara');
+    expect(mara.held).toHaveLength(2);
+    expect(b.events.filter(({ t }) => t === 'held')).toHaveLength(1);
+    const once = attack(b, 'mara', 'hook', { x: 1, y: 2 });
+    expect(find(once, 'mara')).toMatchObject({ moved: true, held: [b.units.find(({ kind, y }) => kind === 'eel' && y === 1)!.id] });
+    const both = { ...once, units: once.units.map((unit) => (unit.kind === 'mara' ? { ...unit, acted: false } : unit)) };
+    expect(find(attack(both, 'mara', 'hook', { x: 0, y: 1 }), 'mara').held).toBeUndefined();
   });
 
   it('comes up in the water, where nobody else can', () => {
@@ -75,6 +88,11 @@ describe('the Ballast', () => {
   it('goes over the side where the rail is missing', () => {
     expect(has(play(deck(['M.q..~']), END), 'ballast')).toBe(false);
     expect(has(play(deck(['M.q..~'], 1), END), 'ballast')).toBe(true);
+  });
+
+  it('shares the deck with barrels, which stop at a chest', () => {
+    const b = play(deck(['o..$..', 'M.....']), END);
+    expect(b.props.find(({ kind }) => kind === 'barrel')).toMatchObject({ x: 2, y: 0 });
   });
 
   it('sets off a barrel, and does not hurt the wall', () => {

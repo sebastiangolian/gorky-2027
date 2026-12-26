@@ -188,6 +188,8 @@ export class Hud {
     if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${t('{n} salvage', { n: battle.salvage })}`;
 
     if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ${t('★ until {n}', { n: state.par })}`;
+    // A number stays with its word.
+    this.turn.textContent = this.turn.textContent!.replace(/: (?=\d)/g, ':\u00a0').replace(/(★ [^·]*?) (?=\d)/g, '$1\u00a0');
 
     // On a phone that lies there is room for whoever it is about.
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));

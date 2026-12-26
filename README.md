@@ -16,6 +16,7 @@ Gra jest też po polsku.
 | ![The cover, with the crew on the pier](docs/pictures/cover.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
 | ![A fight in the garden of the keeper](docs/pictures/battle.jpg) | ![Creatures around the bell that has to be guarded](docs/pictures/guard.jpg) | ![Number Nine, the pump that walks](docs/pictures/boss.jpg) |
 | ![The first sight of The Undertow, over the shoulders of the crew](docs/pictures/meeting.jpg) | ![A film: the salt comes off the choir](docs/pictures/film.jpg) | ![The chart of the sea bed](docs/pictures/seabed.jpg) |
+| ![The deck of the Petrel tilts, and arrows show who will slide](docs/pictures/deck.jpg) | ![The lightship, dark for the first time in fifty years](docs/pictures/ship.jpg) | ![The chart of the way home](docs/pictures/homeward.jpg) |
 | ![A riddle: five creatures, one turn](docs/pictures/riddle.jpg) | ![The list of riddles, with the one for today](docs/pictures/riddles.jpg) | ![The boat house, almost a home](docs/pictures/home.jpg) |
 
 An original game: its world, story, characters, creatures, pictures, sounds and music were made for it.
@@ -31,12 +32,14 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 - **A Gaff** goes after one person and not after a cell. A red cross marks the cells on which it would still hit them: hide behind something, a creature will do.
 - **Something to guard**, such as a bell or a stove, cannot step aside. In three missions most creatures come for it.
 - **Brine** carries the arc welder to everyone in the pool. Barrels explode in chains.
+- **On a ship the deck tilts** every few turns. Everybody slides one cell, and whatever is round rolls on. Where the rail is missing, the sea is open.
+- **An Eel** holds on to whoever it bites. They cannot walk until it is dead or pushed away.
 - **Purple rings** show where something comes up. Stand there to keep it down, for 1 health.
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
 - Moves can be undone. One whole turn in a mission can be taken back. After a defeat one can choose which of the last five.
 - **How dark the night is** (Calm, Steady, Grim) can be changed in the settings at any time. Stars won on Grim shine cold.
 
-Two chapters with eighteen missions and seven side missions, five people and a boy, four bosses, 28 upgrades and three difficulties. After
+Three chapters with twenty-three missions and seven side missions, five people and a boy, five bosses, 33 upgrades and three difficulties. After
 the first boss there is an endless night watch, with something to choose after every fifth turn, and every day a watch that is the same for everybody. Eighteen riddles
 are small boards where nothing may be left standing after a single turn. Every day there is one more, the same for everybody,
 easy on Mondays and hard on Sundays. A notebook keeps what is

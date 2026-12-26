@@ -1188,10 +1188,15 @@ test('whoever an eel holds cannot walk, and can again once it is gone', async ({
   });
   await page.evaluate(() => window.app.play!.send({ do: 'end' }));
   await settled(page);
-  expect(await page.evaluate(() => window.app.play!.battle.units.filter(({ held }) => held === 90).map(({ kind }) => kind))).toEqual(['mara']);
+  expect(await page.evaluate(() => window.app.play!.battle.units.filter(({ held }) => held?.includes(90)).map(({ kind }) => kind))).toEqual(['mara']);
   await page.getByRole('button', { name: /^Mara/ }).tap();
   await expect(page.locator('.hint')).toContainText('Eel holds on');
   await expect(page.locator('.signs .held')).toHaveCount(1);
+  // Nobody has done anything in this turn, so the game asks before it ends.
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.getByRole('button', { name: 'End', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).tap();
+  await page.getByRole('button', { name: /^Mara/ }).tap();
   const [x, y] = await page.evaluate(() => { const eel = window.app.play!.battle.units.find(({ id }) => id === 90)!; return [eel.x, eel.y]; });
   await tapCell(page, x!, y!);
   await tapCell(page, x!, y!);
@@ -1199,4 +1204,28 @@ test('whoever an eel holds cannot walk, and can again once it is gone', async ({
   await expect(page.locator('.signs .held')).toHaveCount(0);
   await expect(page.locator('.hint')).toContainText('Can still walk');
   expect(errors).toEqual([]);
+});
+
+test('when the deck tilts and the sea rises in the same turn, the arrow ends where somebody really ends up', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship'.split(' ');
+  await open(page, veteran({ stars: Object.fromEntries(story.map((id) => [id, 2])), crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } } }));
+  await go(page, 'Good Night, Patience');
+  const [arrow, end, leans] = await page.evaluate(() => {
+    const play = window.app.play!;
+    const rook = play.battle.units.find(({ kind }) => kind === 'rook')!;
+    // The second turn, with Rook in the row that goes next.
+    play.battle = { ...play.battle, turn: 2, marks: [], units: [{ ...rook, x: 3, y: 10, hp: 8 }] };
+    play.view.show(play.battle);
+    play.refresh();
+    const own = play as unknown as { thrown: { from: { x: number; y: number }; to: { x: number; y: number } }[] };
+    const track = own.thrown.filter(({ from }) => from.x === 3 && from.y === 10).map(({ to }) => to);
+    void play.send({ do: 'end' });
+    const { x, y } = play.battle.units.find(({ kind }) => kind === 'rook')!;
+    return [track, { x, y }, window.app['stage'].leans] as const;
+  });
+  expect(arrow).toEqual([end]);
+  expect(end.y).toBe(9);
+  // Who asked for less motion has a picture that stands still.
+  expect(leans).toBe(0);
 });

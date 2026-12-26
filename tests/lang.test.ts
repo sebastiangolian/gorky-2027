@@ -1,6 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LINES } from '../src/barks';
-import { form } from '../src/core/lang';
+import { bound, form } from '../src/core/lang';
 import { ATTACKS } from '../src/game/attacks';
 import { UPGRADES } from '../src/game/campaign';
 import { FEATS } from '../src/game/feats';
@@ -60,5 +61,19 @@ describe('the game in Polish', () => {
   it('counts as one does in Polish', () => {
     expect([1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 112, 122].map(form)).toEqual([0, 1, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1]);
     expect(form(0)).toBe(2);
+  });
+
+  it('leaves no short word and no number alone at the end of a line', () => {
+    expect(bound('W turze i w nocy').replaceAll('\u00a0', '_')).toBe('W_turze i_w_nocy');
+    expect(bound('Tak, a w 3 tury albo za {n} tur').replaceAll('\u00a0', '_')).toBe('Tak, a_w_3_tury albo za {n}_tur');
+    expect(bound('słów i wsi było').replaceAll('\u00a0', '_')).toBe('słów i_wsi było');
+  });
+});
+
+describe('older phones', () => {
+  it('find no expression that looks behind, which iOS before 16.4 cannot even read', () => {
+    const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts'));
+    expect(files.length).toBeGreaterThan(40);
+    expect(files.filter((name) => /\(\?<[=!]/.test(readFileSync(`src/${name}`, 'utf8')))).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import type { Language } from './core/lang';
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
@@ -64,6 +65,15 @@ export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = localStor
     storage.setItem(KEY, JSON.stringify(saved));
   } catch {
     // Private windows may refuse. The game goes on without saving.
+  }
+};
+
+/** Kept apart from the settings: index.html reads it before the game is there. */
+export const saveLanguage = (language: Language, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+  try {
+    storage.setItem('saltlight-language', language);
+  } catch {
+    // Then the phone decides again.
   }
 };
 

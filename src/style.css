@@ -36,7 +36,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .round em { position: absolute; right: -2px; bottom: -2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--amber); color: #2a1a04; font: 700 12px/20px system-ui; }
 .round:disabled { opacity: 0.45; }
 .goal { flex: 1; min-width: 0; text-align: center; text-shadow: 0 1px 4px #000; }
-.goal strong { display: block; font: 600 17px/1.2 var(--serif); letter-spacing: 0.01em; }
+.goal strong { display: block; text-wrap: balance; font: 600 17px/1.2 var(--serif); letter-spacing: 0.01em; }
 .goal span { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .panel {
@@ -83,7 +83,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .side { display: flex; gap: 6px; }
 .undo, .end { height: 68px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; }
 .undo { width: 48px; }
-.end { width: 62px; grid-template-rows: 1fr auto; padding: 9px 0 8px; font-size: 12px; font-weight: 600; justify-items: center; white-space: nowrap; }
+.end { width: 62px; grid-template-rows: 1fr auto; padding: 9px 0 8px; font-size: 12px; font-weight: 600; justify-items: center; line-height: 1.05; text-align: center; }
 .undo:disabled, .end:disabled { opacity: 0.4; }
 .end.ready { background: var(--amber); color: #2a1a04; border-color: var(--amber); animation: beat 1.4s infinite; }
 @keyframes beat { 50% { box-shadow: 0 0 0 5px rgb(255 190 92 / 25%); } }
@@ -178,7 +178,8 @@ svg { width: 24px; height: 24px; flex: none; }
   .attacks span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
   .row .crew button { height: 52px; }
   .undo, .end { height: 52px; }
-  .end { padding: 5px 0 4px; font-size: 11px; }
+  .end { padding: 4px 0 3px; font-size: 11px; line-height: 1; }
+  .end svg { width: 19px; height: 19px; }
 }
 @media (max-width: 350px) {
   .page { gap: 9px; padding-inline: 12px; }
@@ -202,6 +203,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .page h2 { font: 600 28px/1.1 var(--serif); margin: 0; text-shadow: 0 1px 8px #000; }
 .lead { font: 18px/1.35 var(--serif); margin: 0; color: #cfdedd; text-shadow: 0 1px 6px #000; }
 .title .stack { margin-top: auto; }
+/* The other language, in the corner where nothing else is. */
+.tongue { position: absolute; top: calc(6px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); min-height: 44px; padding: 0 12px; border: 0; background: none; color: #fff3da; font-weight: 600; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 1px 6px #000, 0 0 3px #000; }
 .screens.open.dawn { background: linear-gradient(rgb(5 15 21 / 35%), transparent 30%, transparent 60%, rgb(5 15 21 / 55%)); }
 .stack { display: flex; flex-direction: column; gap: 9px; }
 .stack button, .wide { min-height: 50px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); padding: 8px 18px; font-weight: 600; font-size: 17px; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; }

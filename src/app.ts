@@ -2,7 +2,7 @@ import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
 import { changeLevel, crewFor, fighter, finish, lampBurns, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
-import { t } from './core/lang';
+import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
@@ -18,7 +18,7 @@ import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, loadSaid, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { load, loadBattle, loadFeats, loadDaily, loadSaid, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -214,13 +214,20 @@ export class App {
       }),
       watch: () => this.watches(),
       settings: () => this.options(),
+      language: () => this.translate(),
     });
+  }
+
+  /** The game speaks the other language from its next start, which is now. */
+  private translate(): void {
+    saveLanguage(OTHER.id);
+    location.reload();
   }
 
   private options(): void {
     const { campaign } = this;
     this.screens.settings(this.settings, {
-      change: (settings) => this.change(settings), back: () => this.title(), luggage: this.luggage(),
+      change: (settings) => this.change(settings), back: () => this.title(), language: () => this.translate(), luggage: this.luggage(),
       ...(campaign ? { level: { now: campaign.difficulty, open: () => this.level(() => this.options()) } } : {}),
     });
   }

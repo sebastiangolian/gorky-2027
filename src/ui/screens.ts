@@ -1,4 +1,4 @@
-import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Reward } from '../game/campaign';
+import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
@@ -14,7 +14,7 @@ import { island } from './island';
 import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
 import { seabed } from './seabed';
-import { LOCALE, many, t, told } from '../core/lang';
+import { LOCALE, many, OTHER, t, told } from '../core/lang';
 import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
 import { forgetful } from '../travel';
@@ -31,6 +31,8 @@ export interface Moving {
 }
 
 const PLACES: Record<Theme, string> = { pier: t('The old pier'), town: t('The empty street'), works: t('The salt works'), chapel: t('The chapel yard'), mine: t('The lower gallery'), tower: t('The foot of the tower'), ebb: t('The sea bed'), rig: t('The iron deck'), stage: t('The landing stage') };
+/** What salvage was paid for. */
+const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests'), stars: t('stars'), 'great creature': t('great creature'), Grim: t('Grim|paid') };
 
 /** Words in the middle of a sentence that are printed in bold. */
 const BOLD = { b: '<b>', '/b': '</b>' };
@@ -212,7 +214,7 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void }): void {
+  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null }, actions: { go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, ${t('turn {turn}', { turn: kept.mission.battle.turn })}` : next ? next.name : t('{some} of {all} stars', { some: Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0), all: ALL_MISSIONS.length * 3 });
     const lit = lampBurns(campaign);
@@ -227,7 +229,8 @@ export class Screens {
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">${t('New game')}</button>
         ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">${t('Night watch')}<small>${kept.watch ? t('Go on, turn {turn}', { turn: kept.watch.battle.turn }) : kept.today !== null ? many(kept.today, 'Tonight: {n} turn', 'Tonight: {n} turns') : t('A new place every night')}</small></button>` : ''}
         <button type="button" data-go="settings">${t('Settings')}</button>
-      </div>`, actions);
+      </div>
+      <button type="button" class="tongue" data-go="language" lang="${OTHER.id}">${OTHER.name}</button>`, actions);
   }
 
   /** The watch of the day, and the one with a random place. */
@@ -239,7 +242,7 @@ export class Screens {
     this.set({ theme: tonight.place.theme });
     this.show('choice watches', `
       <h2>${t('Night watch')}</h2>
-      <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date}. ${t('The same place and the same tools for everybody.')}</small>
+      <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date[0]!.toUpperCase()}${date.slice(1)}. ${t('The same place and the same tools for everybody.')}</small>
         <ul>${tonight.gifts.map(({ who, name, text }) => `<li><img src="${portrait(who)}" alt=""><span><b>${CREW[who].name}</b> ${name}<small>${text}</small></span></li>`).join('')}</ul>
         ${marks.length > 0 ? `<p class="marks">${marks.join(' · ')}</p>` : ''}
         <button type="button" class="yes" data-go="tonight" data-first>${kept ? t('Go on, turn {turn}', { turn: kept.battle.turn }) : today !== null ? t('Again') : t('Take the watch')}</button></section>
@@ -561,7 +564,7 @@ export class Screens {
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}</ul>
-      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name} ${amount}`).join(' · ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
+      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0${amount}`).join('\u00a0· ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button></div></div>`, actions);
   }
 
@@ -605,10 +608,10 @@ export class Screens {
     }, actions.go);
   }
 
-  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
+  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; language: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
     this.show('choice menu', `
       <h2>${t('Settings')}</h2>
-      <div class="stack">${this.switches(settings)}${actions.level ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="move">${t('Move the game')}<small>${t('To another device')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, {
+      <div class="stack">${this.switches(settings)}<button type="button" data-go="language">${t('Language')}<small>${t('English')}</small></button>${actions.level ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="move">${t('Move the game')}<small>${t('To another device')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, {
       ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), level: actions.level?.open, move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),
     });
   }

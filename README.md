@@ -8,6 +8,9 @@ Bring light, and it breaks.
 
 **Play: https://sebastiangolian.github.io/gorky-2027/** (on a phone, add it to the home screen)
 
+In English and in Polish: the game follows the language of the phone, and the title page and the settings change it.
+Gra jest też po polsku.
+
 | | | |
 | --- | --- | --- |
 | ![The cover, with the crew on the pier](docs/pictures/cover.jpg) | ![A talk before a mission](docs/pictures/talk.jpg) | ![The chart of the island](docs/pictures/chart.jpg) |
@@ -52,6 +55,7 @@ TypeScript and [Three.js](https://threejs.org/), without a game engine, download
 | `src/core` | Cells, directions, seeded random numbers |
 | `src/game` | The rules, missions and campaign. No screen, no Three.js |
 | `src/render` | The scene, drawn like an animated film: clear ink lines and a few flat tones. People and creatures are cut-out figures (`figures/`): SVG drawings of heads, arms and claws that turn around their joints. Houses and rocks are solid, with lines, bricks and tiles drawn on them |
+| `src/lang` | The game in Polish. The English sentences in the code are the keys |
 | `src/audio` | Synthesiser: effects and music that writes itself |
 | `src/ui` | Display, pages and icons in HTML and CSS, the charts and the films in SVG |
 | `src/play.ts` | Turns taps into commands, and events into animations |

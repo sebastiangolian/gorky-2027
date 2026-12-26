@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#07131a" />
     <meta name="description" content="Tactical survival horror for the phone. The lighthouse on Varn Skerry has gone out, and something is coming up from the salt." />
     <title>Saltlight</title>
+    <script>
+      // The language the player has chosen, or else the first one of the phone that the game speaks.
+      (function () {
+        var wanted = [].concat(navigator.languages || navigator.language || []);
+        try { wanted.unshift(localStorage.getItem('saltlight-language') || ''); } catch (blocked) { /* The phone decides. */ }
+        for (var i = 0; i < wanted.length; i++) {
+          var known = /^(pl|en)(-|$)/i.exec(wanted[i]);
+          if (known) { document.documentElement.lang = known[1].toLowerCase(); return; }
+        }
+      })();
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sebastiangolian.github.io/gorky-2027/" />
     <meta property="og:title" content="Saltlight" />
@@ -49,20 +60,22 @@
       <p>The light is on its way.</p>
     </div>
     <script>
+      var polish = document.documentElement.lang === 'pl';
+      if (polish) document.querySelector('#boot p').textContent = 'Światło jest już w drodze.';
       // A network that breaks off must not leave a picture that waits for ever.
       addEventListener('error', function (event) {
         var from = event.target;
         if (!from || from.tagName !== 'SCRIPT') return;
         var boot = document.getElementById('boot');
         if (!boot) return;
-        boot.querySelector('p').textContent = 'The game did not arrive. Check the connection and try again.';
+        boot.querySelector('p').textContent = polish ? 'Gra nie dotarła. Sprawdź połączenie i spróbuj jeszcze raz.' : 'The game did not arrive. Check the connection and try again.';
         var again = document.createElement('button');
-        again.textContent = 'Try again';
+        again.textContent = polish ? 'Spróbuj jeszcze raz' : 'Try again';
         again.onclick = function () { location.reload(); };
         boot.append(again);
       }, true);
     </script>
-    <noscript>Saltlight is a game and needs JavaScript.</noscript>
+    <noscript>Saltlight is a game and needs JavaScript. <span lang="pl">Saltlight to gra i potrzebuje JavaScriptu.</span></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

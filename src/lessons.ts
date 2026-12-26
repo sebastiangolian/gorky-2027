@@ -1,5 +1,7 @@
 import { many, t, type Phrase } from './core/lang';
 import { same, step, spread, DIRS, type Cell } from './core/grid';
+import { ATTACKS, type Attack } from './game/attacks';
+import { blowsOn, type Blow } from './game/falls';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
 import { floodIn, floodRow, growth, heelIn, rougher, run } from './game/battle';
@@ -28,6 +30,12 @@ const dangerous = (b: Battle): Cell[] =>
 /** Creatures next to such ground that can be pushed onto it, and would mind. */
 const foeBy = (b: Battle, kind: Terrain): Unit | undefined => b.units.find((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && !(kind === 'water' && swims(unit)) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
 
+/** Somebody can still do that in this turn: with an attack like this, and at least one use of it left. */
+const canDo = (b: Battle, like: (attack: Attack) => boolean): boolean =>
+  b.units.some((unit) => unit.side === 'crew' && !unit.acted && unit.attacks.some((id) => unit.charges[id] !== 0 && like(attackOf(unit, id))));
+/** Not everybody can move a creature: without Mara it takes something that is bought, or used up. */
+const canShove = (b: Battle): boolean => canDo(b, ({ push = 0, pull }) => push > 0 || pull === true);
+
 /** Whom the tilting deck itself throws into the sea: not a blow before it, and not the sea that rises after it. */
 const tipped = (events: readonly Event[]): number[] => {
   const tilt = events.findIndex(({ t }) => t === 'heel');
@@ -43,13 +51,13 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
-  { id: 'sea', text: 'The creature with the amber frame stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined },
+  { id: 'sea', text: 'The creature with the amber frame stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', urgent: true, text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
   { id: 'ward', urgent: true, text: 'What you guard stands on a red cell. It cannot step aside: push, drag or strike whoever aims at it.', when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
   { id: 'lamp', text: 'Tap a dark lamp next to you to light it. It takes the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
-  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined },
+  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
   { id: 'ship', urgent: true, text: 'The little ship at the top says in how many turns the deck tilts, and to which side. Then everybody slides. Tap it to read more.', when: (b) => b.goal.kind === 'watch' && b.heel !== undefined && heelIn(b).turns > 0 },
@@ -58,7 +66,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'brace', text: 'Whoever has something solid beside them does not slide when the deck tilts: a wall, cargo under a net, a lamp or somebody who stands firm.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) },
   { id: 'together', urgent: true, text: 'Wait here for the others. You win when everybody stands in the marked cells at the same time.', when: (b) => { const crew = b.units.filter(({ side }) => side === 'crew'); return b.goal.kind === 'exit' && crew.length > 1 && crew.some((unit) => terrain(b, unit) === 'exit'); } },
   { id: 'held', urgent: true, text: 'An Eel has got hold of somebody. They cannot walk, but they can strike. Kill it or push it away, and they are free at once.', when: (b) => b.units.some(({ held }) => held !== undefined) },
-  { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
+  { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => canDo(b, ({ shock }) => shock === true) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 
 /** Of these cells, the ones where a creature that goes after this person would still hit them. */
@@ -89,22 +97,13 @@ export const redCells = (b: Battle, events: readonly Event[], only: number | nul
 /** What else than an attack costs health. */
 const CAUSES: Record<Cause, string> = { fire: t('fire'), ring: t('ring'), explosion: t('explosion'), water: t('water'), sea: t('sea'), spikes: t('spikes'), crystal: t('crystal'), crash: t('knocked into something'), roll: FOES.ballast.name };
 
-/** Everything that costs somebody health, one after the other. With the names of the creatures, or else with those of their attacks. */
-const blows = (b: Battle, events: readonly Event[], id: number, creatures: boolean): { what: string; amount: number }[] => {
-  const parts: { what: string; amount: number }[] = [];
-  let attack = '';
-  for (const event of events) {
-    if (event.t === 'attack') {
-      const unit = b.units.find((one) => one.id === event.id);
-      attack = !unit ? '' : creatures && unit.side === 'foe' ? FOES[unit.kind as FoeKind].name : attackOf(unit, event.attack).name;
-    } else if (event.t === 'hurt' && event.id === id) parts.push({ what: event.cause ? CAUSES[event.cause] : attack, amount: event.amount });
-  }
-  return parts;
-};
+/** Everything that costs somebody health, in words. With the names of the creatures, or else with those of their attacks. */
+const worded = (blows: readonly Blow[], creatures: boolean): { what: string; amount: number }[] =>
+  blows.map(({ amount, by, with: attack, cause }) => ({ amount, what: cause ? CAUSES[cause] : creatures && by !== undefined && by in FOES ? FOES[by as FoeKind].name : attack ? ATTACKS[attack].name : '' }));
 const summed = (parts: readonly { what: string; amount: number }[]): string => parts.map(({ what, amount }) => `${what} ${amount}`.trim()).join(', ');
 
 /** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1". */
-export const reasons = (b: Battle, events: readonly Event[], id: number): string => summed(blows(b, events, id, false));
+export const reasons = (b: Battle, events: readonly Event[], id: number): string => summed(worded(blowsOn(b, events, id), false));
 
 /** The same afterwards, in words that need no board beside them: "Shuck, 5 damage", or "5 damage (Shuck 2, Drudge 3)". */
 const cause = (parts: readonly { what: string; amount: number }[]): string => {
@@ -155,22 +154,16 @@ export const inVain = (b: Battle, command: Command): boolean => {
 /** How somebody fell, for the page after a lost battle. */
 export interface Fate {
   kind: CrewKind;
-  turn: number;
+  /** Nothing in a battle from an older version. */
+  turn?: number;
   /** "Shuck, 5 damage", or nothing when it is not known. */
   how: string;
-  /** The rising water took them. */
-  sea: boolean;
 }
 
-export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
-  events.flatMap((event) => {
-    const unit = event.t === 'die' ? b.units.find((one) => one.id === event.id) : undefined;
-    if (event.t !== 'die' || unit?.side !== 'crew') return [];
-    const how = cause(blows(b, events, unit.id, true));
-    const last = events.flatMap((one) => (one.t === 'hurt' && one.id === unit.id ? [one] : [])).at(-1);
-    const sea = event.drowned || last?.cause === 'sea';
-    return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? t('the sea') : ''), sea }];
-  });
+export const fates = ({ fallen, falls = [] }: Pick<Battle, 'fallen' | 'falls'>): Fate[] => [
+  ...fallen.filter((kind) => !falls.some((fall) => fall.kind === kind)).map((kind) => ({ kind, how: '' })),
+  ...falls.map(({ kind, turn, blows, sea }) => ({ kind, turn, how: cause(worded(blows, true)) || (sea ? t('the sea') : '') })),
+];
 
 /** What a tap on the little ship at the top says. On a board that lies on its side, its right is the top of the screen. */
 export const aboutTilt = (b: Battle, sideways: boolean): { title: string; text: string } => {

@@ -1,10 +1,12 @@
 import type { Language } from './core/lang';
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
-import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
-import { dareById, taken, type Dared } from './game/dares';
+import { CREW, CREW_KINDS, FOES, WARDS, type FoeKind, type WardKind } from './game/kinds';
+import { DARE_KINDS, dareById, isWhole, taken, type Dared, type DareKind } from './game/dares';
+import { readDeeds } from './game/deeds';
+import { readFalls } from './game/falls';
 import { readFire } from './game/fireside';
-import { FEATS, type FeatId } from './game/feats';
+import { FEATS, readTally, type FeatId } from './game/feats';
 import { RIDDLES } from './game/riddles';
 import { THINGS } from './game/home';
 import type { Battle } from './game/state';
@@ -38,20 +40,32 @@ export const DEFAULTS: Settings = { sound: true, music: true, quality: 'high' };
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+const DARE_ID = /^[a-z]{1,20}-[a-z]{1,20}$/;
 /** The dares of the game change now and then. What somebody has won stays written down, also when nobody can be dared to do it any more: it may come back. */
-const readDares = (value: readonly unknown[]): string[] => [...new Set(value.filter((id): id is string => typeof id === 'string' && /^[a-z]{1,20}-[a-z]{1,20}$/.test(id)))].slice(0, 200);
+const readDares = (value: readonly unknown[]): string[] => [...new Set(value.filter((id): id is string => typeof id === 'string' && DARE_ID.test(id)))].slice(0, 200);
 
-/** What a dare asks and pays stands in the game, not in what was kept. One that does not exist any more is forgotten, and the battle goes on without it. */
+/**
+ * A dare that is under way asks what it asked when it was taken, also when the game has changed or dropped it since then:
+ * nobody fails in the middle of a battle, and whoever stayed in the camp for it is still there. What it pays stands in the
+ * game, as long as it is there. One that makes no sense is forgotten, and the battle goes on without it.
+ */
 const readDared = (value: unknown): Dared | undefined => {
-  const dare = isRecord(value) && typeof value.id === 'string' ? dareById(value.id) : undefined;
-  if (!dare || !isRecord(value)) return undefined;
-  const did = Array.isArray(value.did) ? CREW_KINDS.filter((kind) => (value.did as unknown[]).includes(kind)) : [];
-  const { state } = value;
-  return { ...taken(dare), count: dare.kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(did.length > 0 ? { did } : {}) };
+  if (!isRecord(value) || typeof value.id !== 'string' || !DARE_ID.test(value.id)) return undefined;
+  const { id, state } = value;
+  const now = dareById(id);
+  const kind = now?.kind ?? (Object.hasOwn(DARE_KINDS, value.kind as string) ? (value.kind as DareKind) : undefined);
+  if (!kind) return undefined;
+  const who = CREW_KINDS.find((one) => one === value.who) ?? now?.who;
+  const guards = now?.guards ?? (Object.hasOwn(WARDS, value.guards as string) ? (value.guards as WardKind) : undefined);
+  const dare = { id, kind, n: count(value.n) ? Math.floor(value.n) : now?.n ?? NaN, ...(who ? { who } : {}), ...(guards ? { guards } : {}), pays: now?.pays ?? (value.pays === 2 ? 2 : 1) };
+  if (Number.isNaN(dare.n) || !isWhole(dare)) return undefined;
+  const did = Array.isArray(value.did) ? CREW_KINDS.filter((one) => (value.did as unknown[]).includes(one)) : [];
+  return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(did.length > 0 ? { did } : {}) };
 };
-const mended = ({ dare, ...battle }: Battle): Battle => {
-  const good = readDared(dare);
-  return good ? { ...battle, dare: good } : battle;
+/** What the rules do not need can be missing or damaged. A battle must not stop over it. */
+const mended = ({ dare, deeds, falls, tally, ...battle }: Battle): Battle => {
+  const [goodDare, goodDeeds, goodFalls, goodTally] = [readDared(dare), readDeeds(deeds), readFalls(falls), readTally(tally)];
+  return { ...battle, ...(goodDare ? { dare: goodDare } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}) };
 };
 
 /** Saved games can be old, cut short or edited by hand. Anything that does not fit is left out. */

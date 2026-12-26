@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { FEAT_IDS, feats, newTally, type FeatId } from '../src/game/feats';
+import { FEAT_IDS, feats, remember, tallyOf, type FeatId, type Tally } from '../src/game/feats';
 import type { Battle, Command } from '../src/game/state';
 import { readFeats } from '../src/store';
 import { declare, find, scene } from './helpers';
 
 /** Plays commands one after another and says which feats came of it. */
-const done = (start: Battle, commands: readonly ((b: Battle) => Command)[], tally = newTally(start)): FeatId[] => {
-  let b = start;
+const done = (start: Battle, commands: readonly ((b: Battle) => Command)[], tally: Partial<Tally> = {}): FeatId[] => {
+  let b: Battle = { ...start, tally: { ...tallyOf(start), ...tally } };
   return commands.flatMap((next) => {
     const command = next(b);
     const { battle, events } = run(b, command);
-    const fresh = feats(tally, b, command, events, battle);
-    b = battle;
+    const fresh = feats(b, command, events, battle);
+    battle.tally = remember(b, command, events);
+    // The page is closed and opened again after every command.
+    b = JSON.parse(JSON.stringify(battle)) as Battle;
     return fresh;
   });
 };
@@ -26,18 +28,17 @@ describe('feats', () => {
     const both = { ...b, units: b.units };
     const { battle, events } = run(both, swing(both));
     const drowned = events.filter((event) => event.t === 'die' && event.drowned).length;
-    expect(feats({ ...newTally(both), drowned: 2 - drowned }, both, swing(both), events, battle)).toContain('drown');
+    expect(feats({ ...both, tally: { ...tallyOf(both), drowned: 2 - drowned } }, swing(both), events, battle)).toContain('drown');
     expect(done(both, [end, end])).not.toContain('drown');
   });
 
   it('three lamps, and three rings kept shut', () => {
     const b = scene(['lMl', '.l.', '...']);
     const kindle = (at: Battle): Command => ({ do: 'kindle', id: find(at, 'mara').id, lamp: at.props.find((prop) => !prop.lit)!.id });
-    const tally = { ...newTally(b), lamps: 2 };
-    expect(done(b, [kindle], tally)).toEqual(['lamps']);
+    expect(done(b, [kindle], { lamps: 2 })).toEqual(['lamps']);
     expect(done(b, [kindle])).toEqual([]);
     const ring = { ...scene(['M..']), marks: [{ x: 0, y: 0, foe: 'shuck' as const }] };
-    expect(done(ring, [end], { ...newTally(ring), rings: 2 })).toContain('rings');
+    expect(done(ring, [end], { rings: 2 })).toContain('rings');
   });
 
   it('a friend dragged out of harm, but not out of nothing', () => {
@@ -54,6 +55,23 @@ describe('feats', () => {
     expect(done(b, [walk])).toEqual(['unhurt']);
     expect(done({ ...b, turn: 3 }, [walk])).toEqual([]);
     expect(done({ ...b, fallen: ['rook'] }, [walk])).toEqual(['unhurt', 'alone']);
+  });
+
+  it('are not forgotten when the page is closed, and a battle from an older version tells what it knows', () => {
+    const b = { ...scene(['M.E']), goal: { kind: 'exit' as const }, units: scene(['M.E']).units.filter(({ kind }) => kind === 'mara') };
+    const walk = (at: Battle): Command => ({ do: 'move', id: find(at, 'mara').id, to: { x: at.units[0]!.x + 1, y: 0 } });
+    expect(done(b, [end, walk, end, walk])).toEqual(['unhurt']);
+    // The version before kept no tally, but it knew whether anybody had been hurt.
+    const old = (hurt: boolean): Battle => ({ ...b, turn: 3, deeds: { done: [], opened: [], struck: [], hurt } });
+    const last = (at: Battle): Command => ({ do: 'move', id: find(at, 'mara').id, to: { x: 2, y: 0 } });
+    expect(done(old(false), [last])).toEqual(['unhurt']);
+    expect(done(old(true), [last])).toEqual([]);
+    // Two that drown in the same turn, with a break between them.
+    const wet = scene(['.....', '~sM..', '.....', '~sH..', '.....']);
+    const hook = (at: Battle): Command => ({ do: 'attack', id: find(at, 'mara').id, attack: 'hook', at: { x: 1, y: 1 } });
+    const horn = (at: Battle): Command => ({ do: 'attack', id: find(at, 'hessel').id, attack: 'foghorn', at: { x: 1, y: 3 } });
+    expect(done(wet, [hook, horn])).toEqual(['drown']);
+    expect(done(wet, [hook, end])).not.toContain('drown');
   });
 
   it('what was saved is read with care', () => {

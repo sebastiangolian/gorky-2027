@@ -137,10 +137,25 @@ describe('the campaign', () => {
   it('brings new people in and lets the wounded come back with half their health', () => {
     const { mission, battle } = won('infirmary');
     battle.units = battle.units.filter((unit) => unit.kind !== 'mara');
+    battle.fallen = ['mara'];
     const { campaign, reward } = finish(newCampaign('steady'), mission, battle);
     expect(reward.joined).toBe('juno');
     expect(campaign.crew.juno).toBeDefined();
     expect(campaign.crew.mara!.hp).toBe(4);
+  });
+
+  it('lets everybody rest, also those who are not in the mission at all', () => {
+    const { mission, battle } = won('infirmary');
+    const start = newCampaign('steady');
+    start.crew.hessel = { hp: 4, upgrades: [] };
+    start.crew.edda = { hp: 1, upgrades: [] };
+    const { campaign, reward } = finish(start, mission, battle);
+    expect(mission.crew).not.toContain('hessel');
+    expect(campaign.crew.hessel!.hp).toBe(6);
+    expect(campaign.crew.edda!.hp).toBe(Math.ceil(maxHp(campaign, 'edda') / 2));
+    expect(reward.rested).toBe(true);
+    // Nobody gets more than they can have.
+    expect(finish(campaign, mission, battle).campaign.crew.hessel!.hp).toBe(maxHp(campaign, 'hessel'));
   });
 
   it('takes things back for what they cost, with everything built on them', () => {
@@ -281,6 +296,8 @@ describe('another level in the middle of a game', () => {
     // Whoever takes a turn back has not lost, and what was won in a row still counts.
     const before = { ...newCampaign('steady'), clean: 2 };
     expect(unlose(lose(before, here), before)).toEqual(before);
+    // Nor is there anything to talk about.
+    expect(unlose({ ...lose(before, here), fire: { waits: 'plan', heard: [], bonds: {}, lost: [here.id] } }, before)).toEqual(before);
     expect(unlose(lose({ ...once, clean: 0 }, there), once).lost).toBe(here.id);
     expect(easier(changeLevel({ ...once, difficulty: 'grim' }, 'steady'), here)).toBeNull();
   });

@@ -790,6 +790,41 @@ test('a lamp is lit by a tap on its head, and an attack that does not reach says
   await expect(page.locator('.hint')).toContainText('Arc welder does not reach. Rivet gun:');
 });
 
+test('a lamp is lit by a tap on the middle of its cell, whoever stands below it with their head in front of it', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'burr'] }));
+  await go(page, 'The Boiler House');
+  let covered = 0;
+  for (const [width, height] of [[320, 568], [390, 844], [740, 360]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    for (const who of ['mara', 'rook', 'juno']) {
+      const seen = await page.evaluate((kind) => {
+        const play = window.app.play!;
+        const battle = structuredClone(play.battle);
+        const one = battle.units.find((unit) => unit.kind === kind)!;
+        battle.terrain = battle.terrain.map(() => 'floor');
+        battle.marks = [];
+        battle.props = [{ id: 900, kind: 'lamp', x: 2, y: 4, lit: false }];
+        for (const [i, unit] of battle.units.entries()) Object.assign(unit, { x: i % 7, y: i < 7 ? 0 : 1, intents: [] });
+        Object.assign(one, { x: 2, y: 5, acted: false, moved: false });
+        play.battle = battle;
+        play.view.show(battle);
+        play.select(one.id);
+        const at = play.screen({ x: 2, y: 4 });
+        const head = play.view.drawnAt(at.x, at.y)?.kind;
+        play.tap(at.x, at.y);
+        const lit = document.querySelector('.hint')!.textContent!.includes('Light the lamp?');
+        play.cancel();
+        return { head, lit };
+      }, who);
+      expect(seen.lit, `${who} at ${width}, behind ${seen.head}`).toBe(true);
+      if (seen.head === who) covered += 1;
+    }
+  }
+  // Otherwise this would say nothing.
+  expect(covered).toBeGreaterThan(0);
+});
+
 test('an empty turn asks first, and a target out of reach keeps the attack in hand', async ({ page }) => {
   await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'angler', 'burr', 'hullback', 'toll'] }));
   await go(page, 'The Drowned Chapel');
@@ -1189,7 +1224,7 @@ test('a blow that will hit nobody is a grey cross, and the sea says where it thr
     play.view.show(play.battle);
     (play as unknown as { refresh: () => void }).refresh();
   });
-  await expect(page.locator('.hud')).toContainText('The sea will throw Mara where the arrow points, for 2 health');
+  await expect(page.locator('.hud')).toContainText('Will be thrown where the arrow points, for 2 health');
 });
 
 test('somebody has a word to say about a creature that drowns, until the next tap', async ({ page }) => {

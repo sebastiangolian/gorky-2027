@@ -137,12 +137,45 @@ test('a walk that would win the battle and lose the dare asks first, and then on
   await page.getByRole('button', { name: 'Cancel' }).tap();
   expect(await now()).toBe('playing');
   await tapCell(page, gate.x, gate.y);
+  // An unsteady finger that taps twice has not read the question yet.
+  await page.evaluate(({ x, y }) => { const play = window.app.play!; const at = play.screen({ x, y }); play.cancel(); play.tap(at.x, at.y); play.tap(at.x, at.y); }, gate);
+  expect(await now()).toBe('playing');
+  await expect(page.locator('.hint')).toContainText('That is the end of the dare. Walk there anyway?');
+  await page.waitForTimeout(500);
   await tapCell(page, gate.x, gate.y);
   await expect(page.locator('.earned')).toContainText('Not this time');
   await expect(page.getByRole('button', { name: 'Go on' })).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).tap();
   await settled(page);
   expect(await page.evaluate(() => window.app.play!.battle)).toMatchObject({ turn: 1, dare: { id: 'road-own', state: 'open', count: 0 } });
+});
+
+test('the end of the story comes after the last mission also when its dare was lost, and that dare waits on the chart', async ({ page }) => {
+  const { wake: _, ...stars } = { wake: 0, ...everything().stars, castoff: 2, cargo: 2, lightship: 2, patience: 2 };
+  await open(page, { ...everything(), stars, learned: [...veteran().learned, 'begun-wake'] });
+  await page.evaluate(() => (window.app as unknown as { chart: () => void }).chart());
+  await expect(page.locator('.about')).toContainText('The Wake');
+  await page.getByRole('button', { name: 'Dare', exact: true }).tap();
+  await page.getByRole('button', { name: /Edda deals the last blow/ }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await settled(page);
+  // Mara was faster.
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const wake = play.battle.units.find(({ kind }) => kind === 'wake')!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    play.battle = { ...play.battle, marks: [], waves: {}, units: [...play.battle.units.filter(({ side, kind }) => side === 'crew' && kind !== 'mara'), { ...mara, x: wake.x + 2, y: wake.y }, { ...wake, hp: 1, intents: [] }] };
+    play.view.show(play.battle);
+    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: wake.x + 1, y: wake.y } });
+  });
+  await seen(page);
+  await expect(page.locator('.earned')).toContainText('Not this time');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Go on' }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await page.getByRole('button', { name: 'Skip' }).tap();
+  await expect(page.getByRole('heading', { name: 'The light is burning' })).toBeVisible();
+  await expect(page.locator('.left')).toBeVisible();
 });
 
 test('a dare that is met jumps once, turns gold, and nothing takes it away', async ({ page }) => {

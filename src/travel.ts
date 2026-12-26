@@ -1,6 +1,7 @@
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import type { FeatId } from './game/feats';
+import { packed } from './game/fireside';
 import { readCampaign, readDaily, readFeats, readRiddles } from './store';
 
 /**
@@ -20,7 +21,8 @@ export interface Luggage {
 }
 
 export const pack = (luggage: Luggage): string => {
-  const bytes = new TextEncoder().encode(JSON.stringify(luggage));
+  const { campaign } = luggage;
+  const bytes = new TextEncoder().encode(JSON.stringify({ ...luggage, campaign: campaign.fire ? { ...campaign, fire: packed(campaign.fire) } : campaign }));
   return MARK + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 };
 

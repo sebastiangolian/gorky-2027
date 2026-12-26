@@ -1,10 +1,12 @@
 import type { AttackId } from './attacks';
 import { run } from './battle';
-import { unitById } from './board';
-import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
+import { unitById, wardOf } from './board';
+import { byTheirOwn } from './dares';
+import { seaWon } from './falls';
+import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import type { Battle, Command, Event, Unit } from './state';
 
-/** What people did for each other in a battle, and to each other. It is what they talk about by the fire. */
+/** What people did for each other in a battle, and to each other. It is what they talk about by the fire. The first four and the lamp count only when they still hold at the end of the turn: nobody says thank you for help that was in vain. */
 export type DeedKind =
   /** Would have fallen this turn, and did not, because somebody dealt with the creature. */
   | 'saved'
@@ -18,7 +20,7 @@ export type DeedKind =
   | 'patch'
   /** Hurt by a friend. */
   | 'mishap'
-  /** Thrown into the sea by a creature and hauled out by whoever stood nearest. */
+  /** Went into the sea, thrown or washed off, and was hauled out by whoever stood nearest. */
   | 'swim'
   /** Went down. */
   | 'fell'
@@ -26,12 +28,23 @@ export type DeedKind =
   | 'great'
   /** Kept a lamp from being put out. */
   | 'lamp'
-  /** Opened chests, and never touched a creature. */
+  /** Opened chests, and never touched a creature: no blow, no push, no rope. */
   | 'chests'
   /** A creature finished off one of its own. */
   | 'own'
   /** Nobody lost any health at all. */
-  | 'whole';
+  | 'whole'
+  // From here on: how a mission was lost.
+  /** Everybody went down. */
+  | 'all'
+  /** The same, and this one went down before all the others, who were at least two. */
+  | 'first'
+  /** What they guarded is broken. */
+  | 'broken'
+  /** A lamp had gone out shortly before the end. */
+  | 'out'
+  /** The rising sea took them. */
+  | 'sea';
 
 export interface Deed {
   what: DeedKind;
@@ -43,17 +56,28 @@ export interface Deed {
   with?: AttackId;
 }
 
+/** Help in a turn that is not over yet. */
+interface Hope extends Deed {
+  /** The lamps that would have gone out. One of them has to burn in the end. */
+  lamps?: number[];
+}
+
 /** Kept in the battle, so that a turn that is taken back never happened. */
 export interface Deeds {
   done: Deed[];
-  /** Who has opened a chest, and who has hurt a creature. */
+  hopes?: Hope[];
+  /** Who has opened a chest, and who has laid hands on a creature. */
   opened: CrewKind[];
   struck: CrewKind[];
   hurt: boolean;
+  /** The last turn in which a lamp went out. */
+  out?: number;
 }
 
 /** A blow this hard is remembered by whoever did not get it. */
 const HARD = 2;
+/** For so many turns people say that it all went wrong after that. */
+const SHORTLY = 2;
 
 /** Nobody knows what happened before a battle that was begun in an older version. */
 const none = (b: Battle): Deeds => ({ done: [], opened: [], struck: [], hurt: b.turn > 1 });
@@ -62,6 +86,20 @@ const kindOf = (unit: Unit): CrewKind => unit.kind as CrewKind;
 /** Guests are not in the camp afterwards. */
 const isCrew = (unit: Unit | undefined): unit is Unit => unit?.side === 'crew' && !CREW[kindOf(unit)].guest;
 const lampsOut = (before: Battle, after: Battle): number[] => before.props.filter(({ id, kind, lit }) => kind === 'lamp' && lit && after.props.some((prop) => prop.id === id && !prop.lit)).map(({ id }) => id);
+
+/** What there is to say about a lost battle. */
+const defeat = (before: Battle, events: readonly Event[], after: Battle, { out }: Deeds): Deed[] => {
+  if (wardOf(after)?.hp === 0) return [{ what: 'broken' }];
+  if (after.units.some(({ side }) => side === 'crew')) return [];
+  const lost: Deed[] = [{ what: 'all' }];
+  const falls = after.falls ?? [];
+  // Nobody can say who was the first when two went down in the same turn, or in a battle from an older version.
+  const [first, second] = falls;
+  if (falls.length === after.fallen.length && falls.length > 2 && first!.turn < second!.turn) lost.push({ what: 'first', to: first!.kind });
+  if (out !== undefined && before.turn - out <= SHORTLY) lost.push({ what: 'out' });
+  if (seaWon(before, events)) lost.push({ what: 'sea' });
+  return lost;
+};
 
 /** The deeds of a battle after one more command. */
 export const witness = (before: Battle, command: Command, events: readonly Event[], after: Battle): Deeds => {
@@ -73,6 +111,9 @@ export const witness = (before: Battle, command: Command, events: readonly Event
   const crew = before.units.filter(isCrew);
   const hurt = new Set(events.flatMap((event) => (event.t === 'hurt' ? [event.id] : [])));
   const others = crew.filter((unit) => unit !== actor);
+  const burns = (id: number): boolean => after.props.some((prop) => prop.id === id && prop.lit);
+  // Whoever is hurt all the same has nobody to thank for this turn.
+  let hopes = (old.hopes ?? []).filter(({ to, lamps }) => (lamps ? lamps.some(burns) : after.units.some(({ id, kind }) => kind === to && !hurt.has(id))));
 
   for (const event of events) if (event.t === 'die' && isCrew(known.get(event.id))) fresh.push({ what: 'fell', to: kindOf(known.get(event.id)!) });
 
@@ -88,18 +129,17 @@ export const witness = (before: Battle, command: Command, events: readonly Event
       if (hurt.has(unit.id) || loss(before, feared) < HARD || loss(after, now) > 0) continue;
       const moved = events.some((event) => event.t === 'push' && event.id === unit.id);
       const what = moved ? (command.attack === 'rope' ? 'line' : 'shove') : unitById(feared, unit.id) ? 'cover' : 'saved';
-      fresh.push({ what, ...own, to: kindOf(unit) });
+      hopes.push({ what, ...own, to: kindOf(unit) });
     }
-    if (lampsOut(before, feared).some((id) => !lampsOut(after, now).includes(id) && after.props.some((prop) => prop.id === id && prop.lit))) fresh.push({ what: 'lamp', ...own });
+    const lamps = lampsOut(before, feared).filter((id) => !lampsOut(after, now).includes(id) && burns(id));
+    if (lamps.length > 0) hopes.push({ what: 'lamp', ...own, lamps });
     if (after.result === 'won' && events.some((event) => event.t === 'die' && known.get(event.id)?.side === 'foe' && FOES[known.get(event.id)!.kind as FoeKind].boss)) fresh.push({ what: 'great', ...own });
   }
 
   if (command.do === 'end') {
-    let cause: Event | undefined;
+    if (byTheirOwn(before, events) > 0) fresh.push({ what: 'own' });
     for (const event of events) {
-      if (['attack', 'intents', 'marks', 'fire', 'terrain', 'heel'].includes(event.t)) cause = event;
       const unit = 'id' in event ? known.get(event.id) : undefined;
-      if (event.t === 'die' && unit?.side === 'foe' && cause?.t === 'attack' && cause.id !== event.id) fresh.push({ what: 'own' });
       if (event.t === 'splash' && isCrew(unit) && unitById(after, event.id)) {
         // The crew are roped together. Whoever stands nearest has the other end.
         const [near] = after.units.filter((one) => isCrew(one) && one.id !== unit.id).sort((one, two) => Math.hypot(one.x - event.at.x, one.y - event.at.y) - Math.hypot(two.x - event.at.x, two.y - event.at.y));
@@ -108,18 +148,45 @@ export const witness = (before: Battle, command: Command, events: readonly Event
     }
   }
 
+  if (command.do === 'end' || after.result !== 'playing') {
+    fresh.push(...hopes.map(({ lamps: _, ...deed }) => deed));
+    hopes = [];
+  }
+
   const add = (list: readonly CrewKind[], more: boolean): CrewKind[] => (by && more && !list.includes(by) ? [...list, by] : [...list]);
   const deeds: Deeds = {
     done: [...old.done],
     opened: add(old.opened, command.do === 'move' && events.some(({ t }) => t === 'pickup')),
-    struck: add(old.struck, command.do === 'attack' && events.some((event) => event.t === 'hurt' && known.get(event.id)?.side === 'foe')),
+    struck: add(old.struck, command.do === 'attack' && events.some((event) => (event.t === 'hurt' || event.t === 'die' || event.t === 'push') && known.get(event.id)?.side === 'foe')),
     hurt: old.hurt || events.some((event) => event.t === 'hurt' && known.get(event.id)?.side === 'crew'),
   };
+  const out = lampsOut(before, after).length > 0 ? before.turn : old.out;
+  if (out !== undefined) deeds.out = out;
+  if (hopes.length > 0) deeds.hopes = hopes;
   if (after.result === 'won') {
     for (const kind of deeds.opened) if (!deeds.struck.includes(kind) && crew.some((unit) => unit.kind === kind)) fresh.push({ what: 'chests', by: kind });
     if (!deeds.hurt) fresh.push({ what: 'whole' });
   }
+  if (after.result === 'lost') fresh.push(...defeat(before, events, after, deeds));
   // Once is enough to be talked about.
   for (const deed of fresh) if (!deeds.done.some((one) => one.what === deed.what && one.by === deed.by && one.to === deed.to && one.with === deed.with)) deeds.done.push(deed);
   return deeds;
+};
+
+const KINDS: Record<DeedKind, true> = { saved: true, cover: true, line: true, shove: true, patch: true, mishap: true, swim: true, fell: true, great: true, lamp: true, chests: true, own: true, whole: true, all: true, first: true, broken: true, out: true, sea: true };
+
+/** Out of a saved battle, which can be damaged. Then nobody knows what happened before, and the battle goes on. */
+export const readDeeds = (value: unknown): Deeds | undefined => {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { done, hopes, opened, struck, hurt, out } = value as Partial<Record<keyof Deeds, unknown>>;
+  if (![done, opened, struck].every(Array.isArray) || typeof hurt !== 'boolean') return undefined;
+  const people = (list: unknown): CrewKind[] => CREW_KINDS.filter((kind) => (list as unknown[]).includes(kind));
+  const deeds = <D extends Deed>(list: unknown): D[] => (list as unknown[]).filter((one): one is D => {
+    const { what, by, to } = (one ?? {}) as Partial<Record<keyof Deed, unknown>>;
+    return typeof what === 'string' && Object.hasOwn(KINDS, what) && [by, to].every((who) => who === undefined || CREW_KINDS.includes(who as CrewKind));
+  });
+  return {
+    done: deeds(done), opened: people(opened), struck: people(struck), hurt,
+    ...(Array.isArray(hopes) ? { hopes: deeds<Hope>(hopes).filter(({ lamps }) => lamps === undefined || Array.isArray(lamps)) } : {}), ...(typeof out === 'number' ? { out } : {}),
+  };
 };

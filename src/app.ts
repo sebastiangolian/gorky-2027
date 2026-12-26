@@ -6,8 +6,8 @@ import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { dareById, sent, taken, tipsWith } from './game/dares';
 import { witness } from './game/deeds';
-import { feats, newTally } from './game/feats';
-import { gather } from './game/fireside';
+import { feats, remember } from './game/feats';
+import { gather, mourn } from './game/fireside';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -18,7 +18,7 @@ import { createBattle } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { due, Pace } from './pace';
-import { LESSONS } from './lessons';
+import { fates, LESSONS } from './lessons';
 import { Play, type Tried } from './play';
 import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
@@ -404,7 +404,7 @@ export class App {
       onEnd: (after) => {
         this.audio.play('lost');
         const turns = after.turn - 1;
-        this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], {
+        this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), fates(after), {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(boast(day, this.daily?.best ?? turns, streakOn(this.daily, day))),
         }, { theme, tonight: true });
@@ -486,7 +486,7 @@ export class App {
         const result = finish(this.campaign!, mission, after);
         reward = result.reward;
         settle();
-        this.keep(gather(result.campaign, after));
+        this.keep(gather(result.campaign, mission, after, first));
       },
       onEnd: (after) => {
         this.audio.play(after.result);
@@ -494,13 +494,12 @@ export class App {
         if (reward) this.won(mission, reward, first, after.fallen, after.dare?.state === 'failed' ? again : undefined);
         else {
           const ward = wardOf(after);
-          const fates = this.play?.fates ?? [];
           const before = this.campaign!;
           const level = easier(before, mission);
           // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
-          this.keep(lose(before, mission));
+          this.keep(mourn(lose(before, mission), mission, after));
           const chance = this.revival(() => this.keep(unlose(this.campaign!, before)));
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), sent(mission.crew.map((kind) => ({ kind })), battle.dare).map(({ kind }) => kind), fates, {
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : after.deeds?.done.some(({ what }) => what === 'sea') ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew.filter((kind) => after.fallen.includes(kind) || after.units.some((unit) => unit.kind === kind)), fates(after), {
             rewind: chance, again, back: () => this.chart(),
             level: { to: level, pick: (to) => { this.keep(changeLevel(this.campaign!, to)); again(); } },
           }, whereOf(mission));
@@ -526,7 +525,8 @@ export class App {
     this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
       if (ending) this.ashore();
       story(() => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title()));
-    }, ...(again ? { again: () => story(again) } : {}) }, where);
+      // The end of a chapter has a page of its own, and only this one way leads to it. The dare waits on the chart.
+    }, ...(again && !ending ? { again: () => story(again) } : {}) }, where);
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */
@@ -567,7 +567,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(after.turn - 1) : boast(null, after.turn - 1)) }, { theme, tonight: false });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), fates(after), { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(after.turn - 1) : boast(null, after.turn - 1)) }, { theme, tonight: false });
       },
     });
   }
@@ -596,7 +596,6 @@ export class App {
     this.paused = false;
     this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
-    const tally = newTally(battle);
     const keep = (now: Battle, left: number, starts: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
     // The board is saved before anybody can say what was done on it.
     let rest: [number, readonly Battle[]] = [rewinds, turns ?? []];
@@ -606,11 +605,10 @@ export class App {
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];
-        if (kind === 'mission') {
-          after.deeds = witness(before, command, events, after);
-          keep(after, ...rest);
-        }
-        const fresh = feats(tally, before, command, events, after).filter((id) => !this.feats.includes(id));
+        if (kind === 'mission') after.deeds = witness(before, command, events, after);
+        after.tally = remember(before, command, events);
+        keep(after, ...rest);
+        const fresh = feats(before, command, events, after).filter((id) => !this.feats.includes(id));
         if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
         return fresh;
       },

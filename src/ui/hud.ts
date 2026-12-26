@@ -150,6 +150,7 @@ const flag = (dare: Dared, b: Standing, risk: Risk): { name: string; look: strin
   const signs = look === 'lost' || look === 'met' ? signsOf({ ...dare, did: b.units.map(({ kind }) => kind as CrewKind) }, b).replace(/[\d/]+$/, '') : signsOf(dare, b);
   return { name: `${t('Dare')}: ${taskOf(dare)}. ${standing(dare, b, risk)}`, look: `pennon ${look}`, html: `<i>${signs}${{ lost: ICONS.close, met: ICONS.check, risk: '<b>!</b>', '': '' }[look]}</i>` };
 };
+const late = (names: readonly string[]): string => (names.length === 1 ? t('Still to come: {name}. Only their own blow counts.', { name: names[0]! }) : t('Still to come: {names}. Only their own blows count.', { names: listed(names) }));
 /** The same in words, and what counts. */
 export const standing = (dare: Dared, b: Standing, risk: Risk): string => {
   const { state, kind, count, n } = dare;
@@ -158,8 +159,8 @@ export const standing = (dare: Dared, b: Standing, risk: Risk): string => {
   const far = kind === 'swift' ? t('This is turn {turn}.', { turn: b.turn })
     : kind === 'hurt' && n > 0 ? count < n ? t('Lost so far: {n}. You can lose {left} more.', { n: count, left: n - count }) : t('Lost so far: {n}. Nothing more may be lost.', { n: count })
     : kind === 'last' ? t('Only a blow counts. A fire, the sea or another creature must not be faster.')
-    : kind === 'each' ? t('Still to come: {names}. Only their own blows count.', { names: listed(waiting(dare, b).map((one) => CREW[one].name)) })
-    : counts(dare) ? `${t('{n} of {all} so far.', { n: count, all: n })} ${kind === 'drown' ? t('Whoever is pushed into the water counts.') : kind === 'own' ? t('It counts when one creature strikes another, or pushes it into the water.') : t('All in one blow, with everything it sets off.')}`
+    : kind === 'each' ? late(waiting(dare, b).map((one) => CREW[one].name))
+    : counts(dare) ? `${t('{n} of {all} so far.', { n: count, all: n })} ${kind === 'drown' ? t('Whoever is pushed into the water counts.') : kind === 'own' ? t('It counts when one creature fells another, or pushes it into the water.') : t('All in one blow, with everything it sets off.')}`
     : t('So far so good.');
   return risk === 'order' ? `${far} ${t('That is the end of the dare.')}` : risk ? `${far} ${t('It would be over if the turn ended now.')}` : far;
 };
@@ -190,6 +191,8 @@ const goalText = (b: Battle): string => {
 
 /** How long the note of a trick is there, in milliseconds. */
 const TOAST = 3400;
+/** Everybody has to stand for this long before the board counts as resting. */
+const REST = 150;
 
 export class Hud {
   readonly root: HTMLElement;
@@ -211,6 +214,8 @@ export class Hud {
   private cell = 0;
   /** Somebody was still walking when places were chosen, so the others kept theirs. */
   private hasty = false;
+  /** When somebody on the board last took a step. */
+  private stirred = -Infinity;
   private readonly banner: HTMLElement;
   /** Why nothing happened. Whoever sees the red button does not need it. */
   private readonly refused: HTMLElement;
@@ -452,7 +457,10 @@ export class Hud {
     const other = Math.abs(cell / this.cell - 1) > 0.12;
     const needs = stands.map(({ on, label }) => other || !(Math.abs(label.x - on.x) + Math.abs(label.y - on.y) < 0.2));
     // While somebody walks past, the signs of those who stand still do not jump about. Everybody's place is thought over when all of them rest.
-    const walks = stands.some(({ on, label: { last } }) => Math.abs(last.x - on.x) + Math.abs(last.y - on.y) > 0.01);
+    // One frame without a step is no rest: on a fast screen, or when two frames come at once, somebody in mid-walk hardly moves.
+    const now = performance.now();
+    if (stands.some(({ on, label: { last } }) => Math.abs(last.x - on.x) + Math.abs(last.y - on.y) > 0.01)) this.stirred = now;
+    const walks = now - this.stirred < REST;
     for (const { on, label } of stands) label.last = { x: on.x, y: on.y };
     if (needs.includes(true) || (this.hasty && !walks)) {
       this.hasty = walks && !other;

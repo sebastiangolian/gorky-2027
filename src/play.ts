@@ -6,7 +6,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutTilt, blasts, carried, fates, forgotten, growthNews, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews, type Fate } from './lessons';
+import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews } from './lessons';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
@@ -116,6 +116,8 @@ const slides = (events: readonly Event[]): Track[] => {
 const KEPT = 5;
 /** So many turns at least lie between two reminders that somebody has done nothing. */
 const REMIND = 3;
+/** Two taps in less than so many milliseconds are one tap of an unsteady finger. They do not answer a warning that nobody can have read. */
+const TWICE = 450;
 
 export class Play {
   readonly view: BattleView;
@@ -136,15 +138,14 @@ export class Play {
   private attack: AttackId | null = null;
   /** The player has picked somebody in this turn. */
   private picked = false;
-  /** A command that waits for the second tap. */
+  /** A command that waits for the second tap, and since when it has been on the screen. */
   private pending: Command | null = null;
+  private posed: { what: Command | null; at: number } = { what: null, at: 0 };
   private looked: number | null = null;
   /** The creature being introduced, if that is why it is looked at. */
   private fresh: number | null = null;
   private readonly undos: Battle[] = [];
   private turns: Battle[];
-  /** Who fell, and to what. */
-  fates: Fate[] = [];
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
   /** Creatures that what is being aimed brings into the light, where they take full damage. */
@@ -334,6 +335,7 @@ export class Play {
   /** Works out everything that is drawn from the state of the battle. */
   refresh(): void {
     const { battle, unit } = this;
+    if (this.pending !== this.posed.what) this.posed = { what: this.pending, at: performance.now() };
     const marks: Marks = {};
     this.forecast = new Map();
     this.lit = new Set();
@@ -575,9 +577,10 @@ export class Play {
   private advice(unit: Unit): string {
     const coming = this.forecast.get(unit.id);
     const what = coming?.threat ? reasons(this.battle, this.ahead, unit.id) : '';
-    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) return `${what.includes(',') ? t('The sea will throw {name} where the arrow points: {what}.', { name: CREW[unit.kind as CrewKind].name, what }) : t('The sea will throw {name} where the arrow points, for 2 health.', { name: CREW[unit.kind as CrewKind].name })} ${this.next(unit)}`;
     // One number needs no sum.
-    return `${what.includes(',') ? `${t('Would lose {n}: {what}.', { n: coming!.loss, what })} ` : ''}${this.next(unit)}`;
+    const sum = what.includes(',') ? t('Would lose {n}: {what}.', { n: coming!.loss, what }) : '';
+    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) return `${what.includes(',') ? `${t('Will be thrown where the arrow points.')} ${sum}` : t('Will be thrown where the arrow points, for 2 health.')} ${this.next(unit)}`;
+    return `${sum ? `${sum} ` : ''}${this.next(unit)}`;
   }
 
   private next(unit: Unit): string {
@@ -793,7 +796,7 @@ export class Play {
   private end(): void {
     if (this.over || this.waits(() => this.end())) return;
     if (this.pending?.do === 'end') {
-      void this.confirm();
+      if (!this.hasty) void this.confirm();
       return;
     }
     // Worked out again: while an attack is being aimed, the numbers on the board are about that attack.
@@ -913,7 +916,6 @@ export class Play {
     const card = this.fresh !== null && this.looked === this.fresh ? unitById(this.battle, this.fresh) : undefined;
     if (card) this.options.met.splice(this.options.met.indexOf(card.kind as FoeKind), 1);
     this.battle = battle;
-    this.fates = this.fates.filter(({ kind }) => battle.fallen.includes(kind));
     this.recheck();
     this.seen = 0;
     this.options.onChange(battle, this.rewinds, this.turns);
@@ -990,8 +992,14 @@ export class Play {
     return touched ? null : friend;
   }
 
+  /** A question or a warning is waiting for its answer, and it has only just appeared. */
+  private get hasty(): boolean {
+    return this.pending !== null && performance.now() - this.posed.at < TWICE && (this.pending.do === 'end' || this.loses(this.pending));
+  }
+
   /** A second tap on what is being aimed at. It may only be meant for a creature nearby, so what hurts friends or nobody at all needs the button, except in a riddle, where every step can be undone. */
   private again(): void {
+    if (this.hasty) return;
     if ((this.harms || this.vain) && !this.options.riddle) {
       this.options.sound('tap');
       this.hud.nudge(this.harms ? 'harm' : 'vain');
@@ -1153,7 +1161,6 @@ export class Play {
     }
     // The turn begins with what was given, so that the clock goes to the turn before.
     if (command.do === 'gift') this.turns[this.turns.length - 1] = battle;
-    this.fates.push(...fates(before, events));
     const words = this.words(before, command, events, battle);
     // Kept before the animation, so that closing the page does not undo a turn.
     this.options.onChange(battle, this.rewinds, this.turns);
@@ -1342,7 +1349,7 @@ export class Play {
       else if (this.asking || this.pending?.do === 'end') this.cancel();
       else this.again();
     }
-    if (key === 'Enter') void (this.pending || this.asking ? this.confirm() : this.end());
+    if (key === 'Enter' && !this.hasty) void (this.pending || this.asking ? this.confirm() : this.end());
     if (key === 'u' || key === 'Backspace') this.undo();
     if (key === 'Escape') {
       if (this.pending || this.attack || this.asking || this.read || this.looked !== null) this.cancel();

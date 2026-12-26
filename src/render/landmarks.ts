@@ -275,6 +275,32 @@ const wheelhouse = (s: Shapes, x: number, y: number): void => {
   for (const side of [-1, 1]) s.ring(0xe9ece6, 0.2, 0.06, { at: [x + side * 2.05, 0.5, y + 0.82] }).box(0xb23a2c, 0.1, 0.13, 0.13, { at: [x + side * 2.05, 0.7, y + 0.83], shade: 0 }).box(0xb23a2c, 0.1, 0.13, 0.13, { at: [x + side * 2.05, 0.3, y + 0.83], shade: 0 });
 };
 
+/** The small boat, hanging from two arms. */
+const dinghy = (s: Shapes, x: number, y: number): void => {
+  s.hull(0xf0ead8, 1.7, 0.4, 0.72, { at: [x, 0.42, y], turn: [0, Math.PI / 2, 0] }).box(0x2f6b74, 0.62, 0.06, 1.5, { at: [x, 0.66, y] });
+  for (const dy of [-0.62, 0.62]) s.tube(0x4f5f68, 0.04, 0.05, 1.3, 6, { at: [x + 0.5, 0.65, y + dy] }).box(0x4f5f68, 0.6, 0.06, 0.06, { at: [x + 0.22, 1.28, y + dy] });
+};
+const gulls = (s: Shapes, x: number, y: number): void => {
+  for (const [dx, high, dy] of [[0, 1.2, 0], [0.9, 1.7, -1.4], [0.4, 0.8, 1.5]] as const) for (const side of [-1, 1]) s.box(0xf4f1e6, 0.34, 0.03, 0.12, { at: [x + dx + side * 0.15, high, y + dy], turn: [0, side * 0.3, side * 0.45], shade: 0 });
+};
+
+/** The mast of a lightship, taller than anything else at sea, with the lantern on top. */
+const lightMast = (s: Shapes, x: number, y: number, lit: boolean): void => {
+  s.box(0xa3321f, 7, 0.5, 3, { at: [x, -0.45, y], shade: 0.5 }).box(0x7f8f8a, 7, 0.12, 3, { at: [x, -0.06, y] });
+  s.box(0xc8402f, 4.8, 0.9, 1.6, { at: [x, 0.45, y - 0.1], shade: 0.3 }).box(0xf0ead8, 4.84, 0.24, 1.64, { at: [x, 0.5, y - 0.1], shade: 0.2 }).box(0xf0ead8, 5, 0.1, 1.8, { at: [x, 0.95, y - 0.1] });
+  for (const dx of [-1.9, -1.2, 1.2, 1.9]) s.tube(0xc9973f, 0.17, 0.17, 0.05, 12, { at: [x + dx, 0.5, y + 0.74], turn: [Math.PI / 2, 0, 0] }).tube(lit ? LAMPLIGHT : 0x24333a, 0.12, 0.12, 0.06, 12, { at: [x + dx, 0.5, y + 0.745], turn: [Math.PI / 2, 0, 0], shade: 0, glow: lit ? 2 : 1 });
+  s.box(0x5c3a26, 0.5, 0.72, 0.05, { at: [x, 0.37, y + 0.74] });
+  for (const [dx, dy] of [[-0.5, -0.4], [0.5, -0.4], [-0.5, 0.3], [0.5, 0.3]] as const) s.tube(0xf0ead8, 0.05, 0.06, 2.4, 6, { at: [x + dx * 0.72, 2.1, y + dy * 0.72], turn: [dy * 0.2, 0, dx * -0.24] });
+  for (const high of [1.5, 2.1, 2.7]) s.box(0xc8402f, 0.95 - high * 0.13, 0.06, 0.06, { at: [x, high, y + 0.24 - high * 0.03] });
+  s.tube(0xc8402f, 0.62, 0.55, 0.12, 12, { at: [x, 3.32, y] }).tube(lit ? LAMPLIGHT : 0x35505a, 0.36, 0.36, 0.62, 12, { at: [x, 3.7, y], shade: 0, glow: lit ? 3 : 1 });
+  for (let i = 0; i < 6; i++) s.box(0x3d484e, 0.04, 0.64, 0.04, { at: [x + Math.cos(i * 1.047) * 0.38, 3.7, y + Math.sin(i * 1.047) * 0.38] });
+  s.cone(0xc8402f, 0.55, 0.42, 12, { at: [x, 4.22, y] }).ball(0xc9973f, 0.08, 1, { at: [x, 4.46, y] });
+};
+/** The round end of her, with a winch. */
+const stern = (s: Shapes, x: number, h: number): void => {
+  [6.6, 5.4].forEach((wide, i) => s.box(0xa3321f, wide, 0.5, 0.5, { at: [x, -0.45, h - 0.27 + i * 0.5], shade: 0.5 }).box(0x7f8f8a, wide - 0.1, 0.1, 0.49, { at: [x, -0.07, h - 0.27 + i * 0.5] }).box(0xf0ead8, 0.1, 0.18, 0.5, { at: [x - wide / 2 + 0.05, 0.08, h - 0.27 + i * 0.5] }).box(0xf0ead8, 0.1, 0.18, 0.5, { at: [x + wide / 2 - 0.05, 0.08, h - 0.27 + i * 0.5] }));
+};
+
 /** Her bow, and what they took from Number Nine lashed to it. */
 const bow = (s: Shapes, x: number, h: number): void => {
   const rows = [6.7, 6, 4.9, 3.3, 1.3];
@@ -458,6 +484,31 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       bow(s, mid, h);
       return [...BACK, ...cells(ALONG, [-1, h, h + 1, h + 2])];
     },
+    (s, { w, h, mid }) => {
+      wheelhouse(s, mid + 0.6, -2.1);
+      dinghy(s, mid - 2.9, -1.7);
+      bow(s, mid, h);
+      gulls(s, w + 1.6, 2.5);
+      return [...BACK, ...cells(ALONG, [-1, h, h + 1, h + 2])];
+    },
+    (s, { h, mid }) => {
+      wheelhouse(s, mid - 0.7, -2.1);
+      dinghy(s, mid + 2.8, -1.7);
+      bow(s, mid, h);
+      return [...BACK, ...cells(ALONG, [-1, h, h + 1, h + 2])];
+    },
+  ],
+  lightship: [
+    (s, { h, mid }) => {
+      lightMast(s, mid, -2, false);
+      stern(s, mid, h);
+      return [...BACK, ...cells(ALONG, [-1, h, h + 1])];
+    },
+    (s, { h, mid }) => {
+      lightMast(s, mid, -2, true);
+      stern(s, mid, h);
+      return [...BACK, ...cells(ALONG, [-1, h, h + 1])];
+    },
   ],
   stage: [
     (s, place, random) => {
@@ -514,7 +565,7 @@ export const viewFor = (theme: Theme, { w, terrain, gates, goal }: Pick<Battle, 
 const [GRAVES, HULL] = [2, 4];
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 0 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
 
 /** The long table of the night shift. The men are drawn, see NightShift. */
 const mess: Sight = (s, { h, mid }) => {

@@ -192,6 +192,9 @@ export const PL = {
   'The foot of the tower': 'U stóp latarni',
   'The sea bed': 'Dno morza',
   'The iron deck': 'Żelazny pokład',
+  'The lightship': 'Latarniowiec',
+  // On the side of a ship.
+  PATIENCE: 'CIERPLIWOŚĆ',
   'The deck of the Petrel': 'Pokład „Petrela”',
   'The landing stage': 'Pomost',
   'No turn is left to take back.': 'Nie ma już tury do cofnięcia.',

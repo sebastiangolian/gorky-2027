@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { ALL_MISSIONS } from '../src/game/missions';
+import { ALL_MISSIONS, WAY_MISSIONS } from '../src/game/missions';
 import { createBattle } from '../src/game/setup';
 import { viewFor } from '../src/render/landmarks';
 import { PALETTES, type Theme } from '../src/render/themes';
 
 it.each(Object.keys(PALETTES) as Theme[])('missions in the same kind of place (%s) look different', (theme) => {
-  const views = ALL_MISSIONS.filter((mission) => mission.theme === theme).map((mission) => viewFor(theme, createBattle(mission, [], 1)));
+  const views = [...ALL_MISSIONS, ...WAY_MISSIONS].filter((mission) => mission.theme === theme).map((mission) => viewFor(theme, createBattle(mission, [], 1)));
   // Another salt in landmarks.ts, or one more view, helps when a new mission breaks this.
   expect(new Set(views).size).toBe(views.length);
 });

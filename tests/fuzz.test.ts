@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { run } from '../src/game/battle';
-import { blockAt, cellsOf, flies, inside, lampsBy, reachable, targets, terrain } from '../src/game/board';
-import { ALL_MISSIONS } from '../src/game/missions';
+import { blockAt, cellsOf, flies, inside, lampsBy, reachable, swims, targets, terrain } from '../src/game/board';
+import { ALL_MISSIONS, WAY_MISSIONS } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle, Command } from '../src/game/state';
 import { CREW, CREW_KINDS } from '../src/game/kinds';
@@ -20,7 +20,7 @@ const problem = (b: Battle): string | null => {
       taken.add(key);
       const kind = terrain(b, cell);
       if (!inside(b, cell) || kind === 'wall' || kind === 'rubble') return `${unit.kind} inside a wall at ${key}`;
-      if (kind === 'water' && !flies(unit) && unit.kind !== 'undertow') return `${unit.kind} walks on water at ${key}`;
+      if (kind === 'water' && !flies(unit) && !swims(unit) && unit.kind !== 'undertow') return `${unit.kind} walks on water at ${key}`;
       if (blockAt(b, cell)) return `${unit.kind} stands on a ${blockAt(b, cell)!.kind}`;
     }
   }
@@ -41,7 +41,7 @@ const anything = (b: Battle, random: Random): Command => {
 
 const veterans = () => CREW_KINDS.map((kind) => ({ ...recruit(kind), hp: 30, maxHp: 30, attacks: [...CREW[kind].attacks] }));
 
-it.each([...ALL_MISSIONS.map((mission) => [mission.name, () => mission] as const), ['The night watch', (seed: number) => createWatch(seed, CREW_KINDS)] as const])('%s stays possible whatever people do', (_, place) => {
+it.each([...[...ALL_MISSIONS, ...WAY_MISSIONS].map((mission) => [mission.name, () => mission] as const), ['The night watch', (seed: number) => createWatch(seed, CREW_KINDS)] as const])('%s stays possible whatever people do', (_, place) => {
   for (let seed = 1; seed <= 6; seed++) {
     const random = new Random(seed);
     let b = createBattle(place(seed), veterans(), seed, seed % 2 === 0);

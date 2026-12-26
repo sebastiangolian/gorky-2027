@@ -1,4 +1,4 @@
-export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck';
+export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck' | 'lightship';
 
 interface Palette {
   floor: readonly number[];
@@ -22,9 +22,13 @@ export const PALETTES: Record<Theme, Palette> = {
   rig: { floor: [0x66777f, 0x6f8189, 0x5e6e76], wall: 0x4f8088, trim: 0xe0b045, rubble: 0x7d6a55, around: 'sea', ground: 0x4a4b4c, water: 0x0d3a48 },
   // On board of the Petrel.
   deck: { floor: [0xb58a58, 0xbf9461, 0xa97f50], wall: 0xece2cb, trim: 0xb23a2c, rubble: 0x9b7448, around: 'sea', ground: 0x3b4a4c, water: 0x0e3f50 },
+  // Red and white, so that nobody runs into her.
+  lightship: { floor: [0x7f8f8a, 0x8a9a94, 0x74847f], wall: 0xc8402f, trim: 0xf0ead8, rubble: 0x9b7448, around: 'sea', ground: 0x3b4a4c, water: 0x0d3848 },
   // The same iron while the sea is away.
   stage: { floor: [0x66777f, 0x6f8189, 0x5e6e76], wall: 0x4f8088, trim: 0xe0b045, rubble: 0x7d6a55, around: 'land', ground: 0x75674c, water: 0x0d3a48 },
 };
 
 /** Built of iron: what the company put up. */
-export const isIron = (theme: Theme): boolean => theme === 'rig' || theme === 'stage';
+export const isIron = (theme: Theme): boolean => theme === 'rig' || theme === 'stage' || theme === 'lightship';
+/** Something that swims: no posts in the water, no rocks near it, and a hull under the edge. */
+export const isShip = (theme: Theme): boolean => theme === 'deck' || theme === 'lightship';

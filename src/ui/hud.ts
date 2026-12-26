@@ -259,7 +259,7 @@ export class Hud {
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${damage}</b>`).join('') : '';
       // It matters when somebody aims. At other times the creature is grey, and that says enough.
-      const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? '<b class="dark" title="In the dark: takes half damage">½</b>' : '';
+      const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
       const html = `<span class="signs">${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
       if (html !== label.html) {
         label.root.innerHTML = html;

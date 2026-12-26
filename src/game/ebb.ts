@@ -75,7 +75,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
     before: [
       ['hessel', 'The channel lamps! They marked the safe way in, before the company had them put out. Too many visitors, they said.', 'glad'],
       ['juno', 'If we light them, somebody can find the way back when the water comes.'],
-      ['edda', 'When, she says. Not if.', 'stern'],
+      ['edda', '"When". Did you hear? Not "if".', 'stern'],
       ['juno', 'It is holding its breath out there. Nobody can do that for ever. I have tried.', 'worried'],
     ],
     after: [['hessel', 'Look back. There is the big one, turning, and these four to show the way. That is a harbour again.', 'glad'], ['juno', 'And there are its legs. They are longer than I like.', 'worried']],

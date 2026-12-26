@@ -1,4 +1,4 @@
-import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Reward } from '../game/campaign';
+import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
@@ -31,6 +31,8 @@ export interface Moving {
 }
 
 const PLACES: Record<Theme, string> = { pier: t('The old pier'), town: t('The empty street'), works: t('The salt works'), chapel: t('The chapel yard'), mine: t('The lower gallery'), tower: t('The foot of the tower'), ebb: t('The sea bed'), rig: t('The iron deck'), stage: t('The landing stage') };
+/** What salvage was paid for. */
+const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests'), stars: t('stars'), 'great creature': t('great creature'), Grim: t('Grim|paid') };
 
 /** Words in the middle of a sentence that are printed in bold. */
 const BOLD = { b: '<b>', '/b': '</b>' };
@@ -562,7 +564,7 @@ export class Screens {
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}</ul>
-      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name} ${amount}`).join(' · ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
+      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0${amount}`).join('\u00a0· ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button></div></div>`, actions);
   }
 

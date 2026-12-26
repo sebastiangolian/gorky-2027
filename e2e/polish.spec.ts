@@ -57,6 +57,17 @@ test('the language can be changed, is remembered, and the game goes on where it 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.stars.landfall)).toBe(3);
 });
 
+test('what the salvage was paid for is said in Polish', async ({ page }) => {
+  await open(page, veteran());
+  await page.evaluate(() => {
+    const { app } = window as unknown as { app: { screens: { won: (...all: unknown[]) => void } } };
+    const mission = { id: 'landfall', name: 'Lądowanie', goalText: '', crew: ['mara'] };
+    app.screens.won((window.app as unknown as { campaign: unknown }).campaign, mission, { stars: 3, nobodyFell: true, extra: true, salvage: 10, parts: [['mission', 2], ['chests', 2], ['stars', 2], ['great creature', 2], ['Grim', 2]], joined: null }, null, [], { go: () => undefined });
+  });
+  await expect(page.locator('.purse')).toContainText('+10 złomu');
+  await expect(page.locator('.purse')).toContainText('misja 2 · skrzynie 2 · gwiazdki 2 · wielki stwór 2 · mroczna noc 2');
+});
+
 test('a game that did not arrive says so in Polish', async ({ page }) => {
   await page.route(/\.js$/, (route) => route.abort());
   await page.goto('/');

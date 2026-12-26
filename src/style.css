@@ -36,7 +36,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .round em { position: absolute; right: -2px; bottom: -2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--amber); color: #2a1a04; font: 700 12px/20px system-ui; }
 .round:disabled { opacity: 0.45; }
 .goal { flex: 1; min-width: 0; text-align: center; text-shadow: 0 1px 4px #000; }
-.goal strong { display: block; font: 600 17px/1.2 var(--serif); letter-spacing: 0.01em; }
+.goal strong { display: block; text-wrap: balance; font: 600 17px/1.2 var(--serif); letter-spacing: 0.01em; }
 .goal span { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .panel {

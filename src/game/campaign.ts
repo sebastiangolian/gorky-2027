@@ -115,6 +115,8 @@ export const nextMission = (campaign: Campaign): Mission | undefined => STORY.fi
 /** The first chapter is over. From here on it is light on the island. */
 export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;
 
+export type Part = 'mission' | 'chests' | 'stars' | 'great creature' | 'Grim';
+
 export interface Reward {
   stars: number;
   nobodyFell: boolean;
@@ -122,7 +124,7 @@ export interface Reward {
   extra: boolean;
   salvage: number;
   /** What the salvage is made of. */
-  parts: readonly (readonly [string, number])[];
+  parts: readonly (readonly [Part, number])[];
   joined: CrewKind | null;
 }
 

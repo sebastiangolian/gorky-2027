@@ -144,6 +144,27 @@ describe('Number Nine', () => {
     expect(after.props).toEqual([]);
   });
 
+  it('jams on a barrel: 8 damage, and a turn in which it does nothing', () => {
+    const after = crash(['A...o', '.....', '.....', '.....', 'M....'], 1);
+    const drill = one(after, 'auger');
+    // Two of them, and the fire under it.
+    expect(drill.maxHp - drill.hp).toBeGreaterThanOrEqual(8);
+    expect(drill).toMatchObject({ stuck: 2, intents: [] });
+    const next = one(run(after, { do: 'end' }).battle, 'auger');
+    expect(next.intents.length).toBeGreaterThan(0);
+  });
+
+  it('does not see barrels, only people behind them', () => {
+    const b = battleOf(['A....', '.....', '..o..', '.....', '.M...', '.....', '.....']);
+    const still = { ...b, units: b.units.map((unit) => (unit.kind === 'auger' ? { ...unit, move: 0, attacks: ['bore' as const] } : unit)), props: b.props.map((prop) => ({ ...prop, x: 1 })) };
+    const { battle } = run(still, { do: 'end' });
+    expect(one(battle, 'auger').intents).toMatchObject([{ attack: 'bore', aim: { dir: 2 } }]);
+    // The preview shows what comes of it.
+    const { battle: after, events } = run(battle, { do: 'end' });
+    expect(events.some(({ t }) => t === 'stuck')).toBe(true);
+    expect(one(after, 'mara').hp).toBe(one(battle, 'mara').hp);
+  });
+
   it('attacks twice from half health down, and runs last', () => {
     const b = battleOf(['A....', '.....', '.....', 'M....', '.R...']);
     const tired = (hp: number): string[] => {

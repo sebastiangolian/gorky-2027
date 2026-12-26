@@ -10,6 +10,8 @@ import type { Aim, Battle, Cause, Command, Event, Prop, Unit } from './state';
 
 const SPIKE_DAMAGE = 2;
 const BLAST_DAMAGE = 2;
+/** What a barrel does to the drill that runs into it, on top of the explosion. */
+const JAM_DAMAGE = 6;
 const FOE_LIMIT = 9;
 
 const copyUnit = (unit: Unit): Unit => ({ ...unit, charges: { ...unit.charges }, intents: [...unit.intents] });
@@ -292,10 +294,18 @@ class Turn {
       else if (attack.push) this.push(other, hit.dir, attack.push);
     }
     for (const other of new Set(shocked)) this.hurt(other, attack.damage);
+    const jams = attack.breaks === true && hits.some((hit) => blockAt(b, hit)?.kind === 'barrel');
     for (const hit of hits) {
       const prop = blockAt(b, hit);
       // The crew know better than to break their own lamps.
       if (prop && attack.damage > 0) this.strikeProp(prop, unit.side === 'foe', unit.side === 'foe' ? attack.damage : 0);
+    }
+    if (jams && unit.hp > 0) {
+      this.hurt(unit, JAM_DAMAGE, true, 'explosion');
+      if (unit.hp > 0) {
+        unit.stuck = b.turn + 1;
+        this.say({ t: 'stuck', id: unit.id });
+      }
     }
     if (attack.last) this.die(unit, false, true);
   }
@@ -418,7 +428,7 @@ class Turn {
 
     b.turn += 1;
     for (const foe of b.units.filter((unit) => unit.side === 'foe')) {
-      const { path, intents } = plan(b, foe);
+      const { path, intents } = foe.stuck === b.turn ? { path: [], intents: [] } : plan(b, foe);
       this.move(foe, path);
       foe.intents = intents;
       const way = intents.map(({ aim }) => aim).find((aim) => 'dir' in aim);

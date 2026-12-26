@@ -24,7 +24,9 @@ const worth = (b: Battle, foe: Unit, intent: Intent, expected: Map<number, numbe
   const info = FOES[foe.kind as FoeKind];
   let score = 0;
   const seen = new Set<Unit>();
-  for (const hit of struck(attack, covered(b, foe, attack, intent.aim))) {
+  // The drill never looks what is in front of it.
+  const board = attack.breaks ? { ...b, props: b.props.filter(({ kind }) => kind !== 'barrel') } : b;
+  for (const hit of struck(attack, covered(board, foe, attack, intent.aim))) {
     const unit = unitAt(b, hit);
     if (unit && unit !== foe && !seen.has(unit)) {
       seen.add(unit);

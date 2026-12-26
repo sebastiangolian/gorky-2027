@@ -218,7 +218,7 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[] }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks, turn }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[]; turn: number }): void {
     this.labels.classList.toggle('focus', focus);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
@@ -261,7 +261,9 @@ export class Hud {
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
       // It matters when somebody aims. At other times the creature is grey, and that says enough.
       const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
-      const html = `<span class="signs">${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
+      // A wrench in the works is worth knowing about: nobody has to step aside.
+      const stuck = unit.stuck === turn ? `<b class="stuck">${ICONS.close}</b>` : '';
+      const html = `<span class="signs">${stuck}${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;

@@ -43,7 +43,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'The Undertow': 'Odmęt',
   'It put the light out. Up to two attacks each turn. At half health it puts out every lamp, and then it can strike three times.': 'To on zgasił światło. Do dwóch ataków w turze. Przy połowie zdrowia gasi wszystkie lampy i odtąd może uderzyć trzy razy.',
   'Number Nine': 'Dziewiątka',
-  'Bores in a straight line, or throws brine over nine cells. A barrel in its way hurts it. From half health down it does both.': 'Wierci w linii prostej albo rzuca solankę na dziewięć pól. Beczka na drodze ją rani. Od połowy zdrowia robi jedno i drugie.',
+  'Bores in a straight line, or throws brine over nine cells and puts out the lamps there. A barrel in its way jams it: 8 damage, and a turn without an attack. From half health down it does both.': 'Wierci w linii prostej albo zalewa solanką dziewięć pól i gasi tam lampy. Beczka na drodze ją zacina: 8 obrażeń i tura bez ataku. Od połowy zdrowia robi jedno i drugie.',
   'The bell': 'Dzwon',
   'The bell is broken.': 'Dzwon pękł.',
   'The engine': 'Silnik',
@@ -437,7 +437,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   "I left the lamp with the harbour master's boy. Eleven seconds, I told him. He was still counting out loud when I got to the bottom of the stairs.": 'Lampę zostawiłem synkowi kapitana portu. Jedenaście sekund, powiedziałem. Jak zszedłem na sam dół, on dalej głośno liczył.',
   'What do we write in the log, Captain?': 'Co wpisujemy do dziennika, pani kapitan?',
   'Salvaged, one island. Write it twice.': 'Uratowano: jedna wyspa. Wpisz to dwa razy.',
-  'It runs straight and does not look. Leave a barrel between you and the drill, or stand so that it runs past.': 'Jedzie prosto i nie patrzy. Zostaw beczkę między sobą a wiertłem albo stań tak, żeby przejechała obok.',
+  'It runs straight and does not look. Stand so that there is a barrel between you and the drill: it jams, loses 8 and misses a turn.': 'Jedzie prosto i nie patrzy. Stań tak, żeby między tobą a wiertłem była beczka: zatnie się, straci 8 i opuści turę.',
 
   // Off the way, on the sea bed
   'The Boy Who Counted': 'Chłopiec, który liczył',

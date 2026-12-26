@@ -66,5 +66,9 @@ export const strokes = ([x, y, w, h]: readonly [number, number, number, number],
   return `<path class="grain" d="${d}" style="${look}"/>`;
 };
 
-/** Poles, ribs and branches: a coloured stroke in a line of ink, which is all drawn first, so that crossings stay clean. */
-export const rods = (kind: string, d: string, look = ''): string => `<path class="${kind} inked" d="${d}"/><path class="${kind}" d="${d}" ${look ? `style="${look}"` : ''}/>`;
+/** Poles, ribs and branches: a coloured stroke in a line of ink, which is all drawn first, so that crossings stay clean. Thick ones get a wider line, or their own colour would cover it. */
+export const rods = (kind: string, d: string, look = ''): string => {
+  const wide = Number(/stroke-width:([\d.]+)/.exec(look)?.[1] ?? 0);
+  const ink = wide > 1.6 || kind === 'wood' ? ` style="fill:none;stroke-width:${(wide + (wide > 5 ? 1.6 : 0.9)).toFixed(2)}"` : '';
+  return `<path class="${kind} inked" d="${d}"${ink}/><path class="${kind}" d="${d}" ${look ? `style="${look}${kind === 'wood' ? ';fill:none' : ''}"` : ''}/>`;
+};

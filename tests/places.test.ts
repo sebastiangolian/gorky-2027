@@ -5,7 +5,7 @@ import { foePicture } from '../src/render/figures/foes';
 import { place } from '../src/ui/places';
 import { whereOf } from '../src/ui/screens';
 
-const THEMES = [...new Set(ALL_MISSIONS.flatMap(({ theme, scene }) => (scene ? [theme, scene] : [theme]))), 'camp' as const];
+const THEMES = [...new Set(ALL_MISSIONS.flatMap((mission) => [mission.theme, whereOf(mission).theme])), 'camp' as const].filter((theme) => theme !== 'cover');
 
 describe('places behind the pages', () => {
   it.each(THEMES)('draws %s for a standing and a lying phone', (theme) => {
@@ -79,6 +79,14 @@ describe('places behind the pages', () => {
     expect(watches).not.toContain('works');
     expect(place('pans', false)).toContain('class="star"');
     expect(place('works', false)).not.toContain('class="star"');
+  });
+
+  it('has a picture of its own for each of the first missions on the sea bed, and no moon in the rain', () => {
+    expect(new Set(['ebb', 'wrecks', 'channel'].map((id) => whereOf(missionById(id)!).theme)).size).toBe(3);
+    for (const theme of ['deck', 'chapel'] as const) {
+      expect(place(theme, false)).toContain('class="moon"');
+      for (const weather of ['rain', 'storm'] as const) expect(place(theme, false, { weather })).not.toMatch(/class="(moon|star)"/);
+    }
   });
 
   it('gives every kind of place its own picture', () => {

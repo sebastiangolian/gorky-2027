@@ -76,8 +76,10 @@ export interface Where extends Look {
   dark?: boolean;
 }
 
+/** Places that only their picture knows: on the board they are a view of the sea bed like others. */
+const OWN: Partial<Record<string, Place>> = { wrecks: 'graveyard' };
 /** The place of a mission. */
-export const whereOf = ({ scene, theme, weather }: Mission): Where => ({ theme: scene ?? theme, weather });
+export const whereOf = ({ id, scene, theme, weather }: Mission): Where => ({ theme: scene ?? OWN[id] ?? theme, weather });
 
 /** The last mission of a chapter. */
 export const endsChapter = (mission: Mission): boolean => [MISSIONS, EBB_MISSIONS, WAY_MISSIONS].some((chapter) => chapter.at(-1) === mission);

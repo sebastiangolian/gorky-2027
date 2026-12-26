@@ -15,7 +15,7 @@ const picture = async (name, prepare) => {
   await page.waitForFunction(() => window.app);
   await prepare(page);
   await page.waitForTimeout(1300);
-  await page.screenshot({ path: `docs/pictures/${name}.jpg`, quality: 82, type: 'jpeg' });
+  await page.screenshot({ path: `docs/pictures/${name}.jpg`, quality: 81, type: 'jpeg' });
   await context.close();
 };
 

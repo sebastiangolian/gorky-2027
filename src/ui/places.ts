@@ -47,7 +47,7 @@ const infirmary = (x: number, y: number, k: number): string => `<g transform="tr
 const rain = (weather: Weather): string => (weather === 'calm' ? '' : `<g class="rain">${strokes([-70, -40, 240, 200], weather === 'storm' ? 190 : 110, [-2.6, 9], 'stroke:#cfe6ee;stroke-opacity:.3;stroke-width:.35', 9)}</g>${weather === 'storm' ? '<rect x="-60" y="-20" width="220" height="190" class="flash"/>' : ''}`);
 
 /** Where missions are, and where the crew lives between them. */
-export type Place = Theme | Spot | 'camp' | 'cover';
+export type Place = Theme | Spot | 'graveyard' | 'camp' | 'cover';
 
 /** What a picture may have to show besides the place. */
 export interface Look {
@@ -96,7 +96,7 @@ const cover = (wide: boolean, { dawn = false, crew = ['mara', 'rook'], dry = fal
 
 /** Around the lens, like a child that holds a sweet. */
 const holding = (): string => {
-  const limb = (d: string): string => rods('steel', d, 'stroke:#2f6d80;stroke-width:5.600').replace('inked"', 'inked" style="stroke-width:7.200"');
+  const limb = (d: string): string => rods('steel', d, 'stroke:#2f6d80;stroke-width:5.600');
   const cups = (places: readonly (readonly [number, number])[]): string => places.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#dfe8e6"/>`).join('');
   return `<g class="nod">${limb('M22 70Q14 50 26 44T46 50M78 70Q88 46 72 38T54 44M30 72Q24 62 36 58T56 57')}${cups([[20, 60], [21, 52], [27, 46.500], [34, 46.500], [80.500, 60], [81, 51], [76, 42.500], [68, 39], [30, 62], [37, 59], [45, 58.500]])}</g>`
     + `<image class="nod" href="data:image/svg+xml,${encodeURIComponent(foePicture('undertow', {}, 1, undertow(true)))}" x="25" y="-17" width="50" height="50"/>`;
@@ -113,6 +113,33 @@ const crystal = (x: number, y: number, w: number, h: number, lean: number, lit: 
   return `<path d="M${x - w} ${y}L${x + w} ${y}L${x + w * 0.8 + lean * 0.7} ${y + h * 0.7}L${x + lean} ${y + h}L${x - w * 0.7 + lean * 0.7} ${y + h * 0.66}z" fill="${fill}"/><path d="M${x + w * 0.2} ${y}L${x + w} ${y}L${x + w * 0.8 + lean * 0.7} ${y + h * 0.7}L${x + lean} ${y + h}z" fill="${side}" class="soft"/><path class="thin" d="M${x + w * 0.2} ${y}L${x + w * 0.1 + lean * 0.7} ${y + h * 0.68}L${x + lean} ${y + h}" ${lit ? 'style="stroke:#4f8fbd"' : ''}/>${lit || near < 2 ? '' : `<path class="edge" style="stroke:#a9d0f5;stroke-opacity:.6" d="M${x - w * 0.8} ${y}L${x - w * 0.52 + lean * 0.7} ${y + h * 0.64}L${x + lean * 0.96} ${y + h * 0.95}"/>`}`;
 };
 const CEILING = [[-50, 5, 30, -3], [-37, 4, 22, 2], [-24, 6, 40, 3], [-10, 4, 26, -2], [2, 6, 44, 3], [14, 4, 30, -1], [25, 7, 52, 2], [38, 4.500, 34, 3], [50, 8, 60, -1], [63, 4.500, 36, -3], [75, 7, 50, -2], [87, 4, 28, 1], [98, 6, 42, -3], [111, 4, 24, 2], [124, 6, 38, -2], [138, 5, 28, 1], [150, 5, 34, -2]] as const;
+
+/** A spar or a rope: a coloured stroke with ink on both sides, as thick as one wants. */
+const spar = (d: string, color: string, wide: number, ink = 1): string => `<path d="${d}" style="fill:none;stroke-width:${(wide + ink).toFixed(2)}"/><path d="${d}" style="fill:none;stroke:${color};stroke-width:${wide}"/>`;
+/** Water that stayed behind on the flat and has the last light in it. */
+const pool = (x: number, y: number, w: number): string => {
+  const tongues = (grow: number): string => [[-0.45, 0, 0.55], [0.15, 0.09, 0.7], [0.6, -0.07, 0.42]].map(([dx, dy, k]) => `<ellipse cx="${(x + dx! * w).toFixed(1)}" cy="${(y + dy! * w).toFixed(1)}" rx="${(k! * w + grow).toFixed(1)}" ry="${(k! * w * 0.17 + grow * 0.6).toFixed(1)}"/>`).join('');
+  return `<g fill="#6e4a48">${tongues(0.7)}</g><g fill="#a88bb0" class="soft">${tongues(0)}</g><path d="M${x - 0.6 * w} ${y - 0.02 * w}h${0.6 * w}M${x - 0.1 * w} ${y + 0.09 * w}h${0.7 * w}M${x + 0.4 * w} ${y - 0.06 * w}h${0.3 * w}" style="fill:none;stroke:#ffd9a4;stroke-width:${(0.035 * w).toFixed(2)}"/>`;
+};
+/** Something to steer by: red and square on one side of the channel, green and pointed on the other. */
+const mark = (x: number, y: number, k: number, red: boolean): string => {
+  const paint = red ? '#c4402e' : '#2f8a60';
+  return `<g transform="translate(${x} ${y}) scale(${k})">${[0, 1, 2, 3].map((i) => box(-0.9, -4.6 - i * 4.4, 1.8, 4.6, i % 2 ? '#f0e6d0' : paint)).join('')}${red ? box(-3.6, -25, 7.2, 7, paint) : shape('M-4.200-18H4.200L0-26.500z', paint)}</g>`;
+};
+/** A can that marked the channel. In the water it stands, on dry ground it lies as the sea left it. */
+const buoy = (x: number, y: number, k: number, lean: number): string => `<g transform="translate(${x} ${y}) rotate(${lean}) scale(${k})">${shape('M-4.500 0L-3.200-8H3.200L4.500 0z', '#c4402e')}${shape('M-4.100-2.600L-3.600-5.600H3.600L4.100-2.600z', '#f0e6d0')}${box(-0.8, -11, 1.6, 3, '#4c5861')}</g>`;
+/** The deep channel between its walls of stone, from far away until in front of our feet. */
+const CHANNEL = (() => {
+  const rows = Array.from({ length: 27 }, (_, i) => 67 + (i / 26) ** 1.7 * 103);
+  const side = (out: number): [number, number][] => rows.map((y) => {
+    const near = (y - 65) / 105;
+    return [57 + 22 * near + Math.sin((y - 67) / 6.2) * 7 * Math.min(1, near * 5) * Math.exp(-near * 1.2) + out * (1.6 + 40 * near), y];
+  });
+  const line = (points: readonly (readonly [number, number])[]): string => points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L');
+  const [left, right, outLeft, outRight] = [side(-1), side(1), side(-1.32), side(1.32)];
+  const stones = (from: typeof left, to: typeof left): string => from.flatMap(([x, y], i) => (i % 2 ? [`M${x.toFixed(1)} ${y.toFixed(1)}L${to[i]![0].toFixed(1)} ${y.toFixed(1)}`] : [])).join('');
+  return `<path d="M${line(outLeft)}L${line([...outRight].reverse())}z" fill="#9a94a2"/><path class="thin" d="${stones(outLeft, left)}${stones(right, outRight)}"/><path d="M${line(left)}L${line([...right].reverse())}z" fill="#1f5f96"/><path d="M${line(left)}L${line([...side(-0.72)].reverse())}z" fill="#0b1024" fill-opacity=".3" class="soft"/>`;
+})();
 
 const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
   // The boat house: a stove, a bench with tools, and somewhere to sleep.
@@ -164,11 +191,14 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
       + rods('wood', 'M20 101L35 77', 'stroke:#9b7448;stroke-width:1.300') + box(31, 74.500, 9, 2.200, '#6d4a2c') + pile(78, 97, 11, 9, white) + (dawn ? '' : post(66, 96, 16)) + pile(-4, 98, 12, 10, white);
   },
   // Under the roof that is no longer there.
-  chapel: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun : sky('#171638', '#4a4270')) + stars + '<circle cx="36" cy="8" r="7" class="moon"/>' + '<path d="M-60 24L-10 24L6 34L20 22L34 28L48 16L60 26L80 20L100 32L160 24V98H-60z" fill="#57527a" class="soft"/>' + shape('M-60 20L-10 20L6 30L20 18L34 24L48 12L60 22L80 16L100 28L160 20V26L100 34L80 22L60 28L48 18L34 30L20 24L6 36L-10 26H-60z', '#8a8fb0')
+  chapel: ({ dawn = false, weather = 'calm' }) => (dawn ? sky(...MORNING) + sun : sky('#171638', '#4a4270')) + (weather === 'calm' ? stars + '<circle cx="36" cy="8" r="7" class="moon"/>' : cloud(26, 9, 1.5, '#37355c', 50) + cloud(80, 4, 1.3, '#403d68', 60)) + '<path d="M-60 24L-10 24L6 34L20 22L34 28L48 16L60 26L80 20L100 32L160 24V98H-60z" fill="#57527a" class="soft"/>' + shape('M-60 20L-10 20L6 30L20 18L34 24L48 12L60 22L80 16L100 28L160 20V26L100 34L80 22L60 28L48 18L34 30L20 24L6 36L-10 26H-60z', '#8a8fb0')
     + `<path class="thin" style="opacity:.35" d="${Array.from({ length: 11 }, (_, row) => `M-60 ${38 + row * 5.4}H160${Array.from({ length: 16 }, (__, i) => `M${-56 + i * 14 + (row % 2) * 7} ${38 + row * 5.4}v5.400`).join('')}`).join('')}"/>`
     + [-34, 8, 50, 92].map((x, i) => `${big(`M${x - 2} 78V50Q${x - 2} 36 ${x + 8} 32Q${x + 18} 36 ${x + 18} 50V78z`, '#3b3860')}<g>${[['#e06a4a', 0, 0], ['#5fc4a6', 1, 0], ['#ffd45e', 0, 1], ['#5b86ab', 1, 1], ['#b06ac0', 0, 2], ['#e0b04a', 1, 2]].map(([fill, col, row]) => (i === 2 && row === 0 ? '' : `<rect x="${x + 1 + Number(col) * 7.4}" y="${46 + Number(row) * 10}" width="6.600" height="9.200" fill="${fill}" fill-opacity=".85"/>`)).join('')}</g><path d="M${x + 1} 44Q${x + 1} 38 ${x + 8} 35Q${x + 15} 38 ${x + 15} 44z" fill="#ffd45e" fill-opacity=".85"/>`).join('')
-    + '<path d="M58 78L70 78L52 110H22z" class="ray"/>' + [-14, 28, 70, 114].map((x) => box(x - 3.4, 26, 6.8, 70, '#7d7aa0') + box(x - 5, 92, 10, 5, '#8f8cb4') + box(x - 5, 24, 10, 4, '#8f8cb4')).join('')
-    + shape('M-60 96H160V170H-60z', '#3b3a5c') + `<path class="foam" d="M-40 100q8-2 16 0m20 3q10-2 20 0m16-3q8-2 16 0m18 4q10-2 22 0m20-4q8-2 16 0"/>` + `<g>${box(2, 90, 22, 3, '#6d4a2c')}${box(3, 82, 20, 2.4, '#7a5634')}${box(3.4, 84, 2, 12, '#5f3f22')}${box(20.600, 84, 2, 12, '#5f3f22')}</g>` + lantern(47, 98.500, 1.1) + salt(82, 97, 1.2) + salt(38, 97, 0.7),
+    // The sea stands around it and inside, and only the aisle is still dry.
+    + waves(82, 1, dawn ? '#3f8f9c' : '#1b4a5c', 14) + waves(89, 1.4, dawn ? '#35838f' : '#174354', 11, 2)
+    + [-14, 28, 70, 114].map((x, i) => box(x - 3.4, 26, 6.8, 60, '#7d7aa0') + box(x - 5, 24, 10, 4, '#8f8cb4') + shape(`M${x - 5} ${86 + (i % 2)}V81h10v${5 + (i % 2)}q-5 1.600-10 0z`, '#8f8cb4') + `<path class="foam" d="M${x - 8} ${86.5 + (i % 2)}q3-1.300 5.500 0m5 .3q3-1.300 5.500 0M${x - 4} 90.500q4 1.200 8 0"/>`).join('')
+    + big('M40 78H58L92 170H6z', '#77709c') + `<path class="thin" style="opacity:.6" d="M49 78V170M44.500 78L28 170M53.500 78L70 170${[80.5, 84, 88.5, 94, 101, 110, 122].map((y) => `M${(40 - (y - 78) * 0.37).toFixed(1)} ${y}H${(58 + (y - 78) * 0.37).toFixed(1)}`).join('')}"/>` + '<path d="M44.500 84L49 84V88.500H43.700zM49 94H55.200L56.600 101H49zM49 80.500H53.900L54.500 84H49zM42.700 94H36.500L34 101H41.500zM41.500 101H49V110H39.800z" fill="#a49dc8" fill-opacity=".5" class="soft"/>' + '<path d="M58 78L64 78L52 116H22z" class="ray"/>'
+    + '<path class="foam" d="M39 82q-1.500 3-3.300 6t-3.400 8M59.500 82q1.600 3 3 6t3.600 8"/>' + `<g>${box(4, 87, 20, 3, '#6d4a2c')}${box(5, 79, 18, 2.4, '#7a5634')}${box(5.4, 81, 2, 9, '#5f3f22')}${box(20.600, 81, 2, 9, '#5f3f22')}<path class="foam" d="M1 90.500q6-1.600 12 0t13 0"/></g>` + (dawn ? '' : lantern(60, 88, 1)) + salt(80, 88, 1) + salt(38, 86, 0.6) + salt(20, 96, 0.9),
   // Props, rails, and the end of the light.
   mine: () => box(-60, -20, 220, 190, '#1a2440', 'class="soft"') + shape('M-60-20H160V170H-60zM20 100Q14 40 50 30Q86 40 80 100z', '#33456c', 'fill-rule="evenodd"') + strokes([-60, -10, 78, 104], 60, [5, 3], 'stroke:#0b1024;stroke-opacity:.45;stroke-width:.6', 2) + strokes([84, -10, 76, 104], 60, [-5, 3], 'stroke:#0b1024;stroke-opacity:.45;stroke-width:.6', 3) + strokes([-60, -10, 220, 40], 50, [6, 1], 'stroke:#8fb0e0;stroke-opacity:.2;stroke-width:.7', 5)
     + big('M30 96Q28 54 50 47Q72 54 70 96z', '#22304f') + big('M39 90Q38 66 50 61Q62 66 61 90z', '#141c30')
@@ -214,21 +244,66 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + big('M34 84L40-24H66L72 84z', '#f0e9d8') + big('M35.200 62L37 30H69L70.800 62z', '#c0412f') + big('M38.700 0L40-24H66L67.300 0z', '#c0412f') + '<path d="M60-24H66L72 84H62Q66 30 60-24z" fill="#0b1024" fill-opacity=".24" class="soft"/>' + strokes([38, 0, 20, 82], 26, [3, 0.2], 'stroke:#0b1024;stroke-opacity:.25;stroke-width:.5', 6)
     + shape('M47 84V68q6-7 12 0V84z', '#4a3226') + '<path class="thin" d="M51 66v18M55 66v18"/><circle cx="57" cy="76" r=".7" fill="#d9a441"/>' + [44, 12].map((y) => `<rect x="50" y="${y}" width="6" height="8" fill="#e8dcc0"/><rect x="50.800" y="${y + 0.8}" width="4.400" height="6.400" class="window"/>`).join('')
     + [[44, 84, 18], [41, 88, 24], [37, 92.500, 32]].map(([x, y, w]) => box(x!, y!, w!, 4.6, '#8a8fa3')).join('') + rods('steel', 'M80 98V84M92 101V88M104 104V92M80 86Q92 90 116 95', 'stroke:#5d6b75') + rods('steel', 'M62.500 66H67.500V68.500', 'stroke:#5d6b75;stroke-width:.900') + lantern(67.500, 73.500) + salt(28, 96, 1.4) + salt(80, 99, 1.1),
-  // Where the sea was.
-  ebb: () => sky('#24405c', '#9a8a86') + cloud(24, 32, 1.2, '#4e5f78') + cloud(76, 24, 1, '#5b6a80', 70) + waves(66, 0.8, '#3d7f8c', 18) + `<g transform="translate(52 33) scale(.38)">${island(92, 'on', 'on')}</g>` + shape('M-60 68q50-4 110-2t110 2v100H-60z', '#b0935e') + grit(70)
-    + `<g>${shape('M10 84Q30 92 66 82L72 88Q40 102 8 92z', '#5f4030')}${rods('steel', 'M16 86Q12 60 22 46M25 88Q21 58 31 40M35 89Q32 56 42 38M45 88Q43 58 53 42M55 86Q54 62 63 48', 'stroke:#7a5138;stroke-width:2.400')}${rods('steel', 'M12 84Q40 95 68 82', 'stroke:#8a5f42;stroke-width:2.600')}</g>`
-    + [[84, 88, 1], [-8, 86, 1.1], [104, 84, 0.9], [120, 92, 1.3]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="kelp">${rods('steel', 'M0 0Q-4-9 1-17T-1-32M3 0Q8-8 4-15T8-26M-4 0Q-9-6-6-12', 'stroke:#4f8a4c;stroke-width:1.600')}</g></g>`).join('')
-    + shape('M58 100q10-5 24 0q-4 5-13 5q-8 0-11-5z', '#3f8f9c') + '<path class="foam" d="M63 100.500q4-1.400 8 0"/>' + shape('M20 104q-10-9 2-13q2-7 9-4q9 0 8 9q4 5-2 8z', '#3a4a5c') + rods('steel', 'M26 90v-9M26 85l-4-4M26 84l4-5M33 89l2-8M34 85l4-3', 'stroke:#e06a4a;stroke-width:1.500') + shape('M44 101l2.500-5l2 3.600l4.400-.6l-2.800 3.400l1.400 4.200l-4-1.600l-3.600 2.400l.4-4.400z', '#e09a4e'),
-  // The old way in between the banks: four lamps, the great light behind them, and iron legs far out.
-  channel: ({ done = false }) => sky('#142640', '#6a6f86') + stars + cloud(26, 26, 1.1, '#2c3e58') + cloud(84, 40, 0.9, '#46546c', 70) + waves(64, 0.8, '#2c6472', 18)
-    + `<g transform="translate(46 30) scale(.4)">${island(92, 'on', 'on')}</g><g transform="translate(27 56) scale(.42)">${rig(0, 0, 'runs')}</g>` + shape('M-60 67q50-3 110-1t110 1v104H-60z', done ? '#a08a62' : '#7d7258') + grit(70)
-    + '<path d="M50 68Q44 74 52 80Q64 88 46 97Q34 104 30 170H86Q82 112 68 100Q80 86 62 79Q54 74 56 68z" fill="#1d5f70"/><path class="foam" d="M50 76q3-1.200 6 0M54 87q4-1.400 8 0M44 99q5-1.800 10 0M50 108q6-2 12 0"/>'
-    + ([[45, 75, 0.42], [66, 82, 0.6], [34, 92, 0.85], [80, 100, 1.15]] as const).map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${shape('M-5 1Q0-5 5 1z', '#5f6a70')}${box(-0.8, -26, 1.6, 25, '#4c5861')}${lantern(0, -29, 1.25, done)}</g>`).join('') + salt(20, 100, 0.8) + salt(100, 94, 1),
+  // Where the sea was, on the first evening: the sun goes down behind a wreck.
+  ebb: () => sky('#3a2b50', '#ff9a5e') + cloud(22, 26, 1.3, '#7e4d6c') + cloud(82, 18, 1, '#93566c', 70) + '<circle cx="40" cy="59" r="9.500" class="sun"/>' + waves(65, 0.6, '#8f6687', 18) + '<path d="M26 66.500h22M30 68h15" style="fill:none;stroke:#ffd9a4;stroke-width:.700"/>'
+    + `<g transform="translate(53 34) scale(.36)">${island(92, 'on', 'on')}</g>` + shape('M-60 69q50-3 110-1t110 1v101H-60z', '#b57a58') + grit(71) + pool(80, 75, 11) + pool(-30, 77, 16) + pool(124, 80, 14)
+    // The wreck, open from above, with the stump of her mast and what is left of the sail.
+    + '<g transform="translate(9 9.500) scale(.86)">' + spar('M31 74L23 36M16 45L36 41', '#6b4230', 2) + big('M17 45.500L34 42Q31 50 35 58Q30 55 27.500 60Q24 54 20 57Q21 50 17 45.500z', '#d9b48e', 'M27 43.500L34 42Q31 50 35 58Q30 55 28.500 58Q30 50 27 43.500z') + '<path class="thin" d="M23 37L2 68M23 37L58 70"/>'
+    + spar([4, 11, 18, 25, 41, 48, 55, 62].map((x, i) => `M${x} ${70 + i * 0.4}Q${x - 1.5} 64 ${x - 2.5 + i * 0.7} ${59 + ((i * 5) % 4)}`).join(''), '#6b4230', 1.7)
+    + big('M-4 66Q30 74 72 64Q70 80 56 86H16Q0 82-4 66z', '#54302e', 'M-1.500 74Q30 81 70 73Q66 82 56 86H16Q3 83-1.500 74z') + '<path d="M1 77.500Q30 84 67 77Q63 83.500 56 86H16Q6 84 1 77.500z" fill="#8a3528"/>' + `<path class="thin" d="M-3 70Q30 78 71 68.500M-1.500 74Q30 81 70 73M14 72v4M30 74v4M22 77v4M52 72.500v4M60 75v4"/>` + spar('M-5 65.500Q30 74 73 63.500', '#7e4c36', 1.7)
+    // The way aboard, with the pennants of whoever was here first.
+    + big('M40 72L48 71.500L56 92H41z', '#a56a3c') + '<path class="thin" d="M40.500 76L49.500 75.500M40.500 80.500L51.500 80M41 85.500L53.500 85"/>' + [[36, 90], [62, 90]].map(([x, y]) => box(x! - 0.8, y! - 15, 1.6, 15, '#5a3828') + `<circle cx="${x}" cy="${y! - 15.6}" r="1.300" fill="#f0c25a"/>`).join('') + '<path class="thin" d="M36 76Q49 82 62 76"/>' + [[39, 77.3, '#c4402e'], [43.4, 78.6, '#f0e6d0'], [47.8, 79.1, '#4d8fa8'], [52.2, 78.8, '#e0b045'], [56.6, 77.8, '#c4402e']].map(([x, y, fill]) => `<path d="M${x} ${y}h3l-1.500 3.400z" fill="${fill}"/>`).join('') + '</g>'
+    // Stones with coral on them, and more of the water that forgot to leave.
+    + pool(76, 99, 12) + pool(14, 106, 17) + shape('M8 98q-3-9 6-12q4-6 10-2q8 0 8 8q3 4-1 7z', '#40364a') + rods('steel', 'M15 86v-8M15 82l-4-4M15 81l4-5M24 85l2-8M25 81l4-3', 'stroke:#f08a3c;stroke-width:1.500') + shape('M70 90l2.500-5l2 3.600l4.400-.6l-2.800 3.400l1.400 4.200l-4-1.600l-3.600 2.400l.4-4.400z', '#d9604a') + salt(92, 92, 1, '#f0cfae'),
+  // One of the eleven ships, from the inside. The moon looks in through her ribs.
+  graveyard: () => {
+    const WOOD = ['#8f7a55', '#84704f', '#77654a'];
+    /** Pairs of ribs, the farthest first: how large each one is. */
+    const ribs = [0.2, 0.28, 0.39, 0.55, 0.78, 1.12];
+    /** The side of the ship at a height between the floor and the rail. */
+    const at = (k: number, side: number, up: number): [number, number] => [50 + side * k * (30 + 26 * Math.sqrt(up) + 6 * up), 60 + k * 36 - up * k * 78];
+    const dot = ([x, y]: readonly [number, number]): string => `${x.toFixed(1)} ${y.toFixed(1)}`;
+    const random = Random.for(14, 3);
+    const wreck = (x: number, y: number, k: number, fill: string): string => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-20 0Q-16 8 0 8T22-2L18 2Q0 5-20 0z" fill="${fill}"/><path d="${[-14, -8, -2, 4, 10, 16].map((dx) => `M${dx} 5Q${dx - 5}-10 ${dx + 1}-20`).join('')}" style="fill:none;stroke:${fill};stroke-width:2"/></g>`;
+    return sky('#0b2622', '#6fae9c') + stars + '<circle cx="63" cy="19" r="12" fill="#d8f5e4" fill-opacity=".3" class="soft" style="filter:blur(3px)"/><circle cx="63" cy="19" r="7" fill="#e6f8ea"/><path d="M60 15q2-1.500 4 0M65.500 21q1.500-1 2.500.5" class="thin" style="stroke:#9fcdb8"/>' + cloud(24, 24, 1.1, '#28544c') + cloud(88, 34, 0.9, '#39685e', 70)
+      + `<g class="soft">${wreck(33, 53, 0.55, '#467d70')}${wreck(70, 52, 0.7, '#467d70')}${wreck(-8, 54, 1, '#35665b')}${wreck(108, 52, 1.1, '#35665b')}</g>` + shape('M-60 60H160V172H-60z', '#4f6f5c') + strokes([-58, 62, 212, 44], 90, [3.4, 0.5], 'stroke:#16302a;stroke-opacity:.5;stroke-width:.4', 5)
+      // Her floor, with the sand that came in, and the keel along the middle.
+      + `<path d="M${dot(at(0.2, -1, 0))}L${dot(at(0.2, 1, 0))}L${dot(at(3.1, 1, 0))}L${dot(at(3.1, -1, 0))}z" fill="#83845f"/>` + `<path class="thin" style="opacity:.75" d="${[-24, -17, -10, 10, 17, 24].map((x) => `M${(50 + x * 0.2).toFixed(1)} 67.200L${50 + x * 3.1} 171.600`).join('')}"/>` + strokes([-40, 72, 180, 50], 70, [4, 0.3], 'stroke:#22392f;stroke-opacity:.4;stroke-width:.5', 4)
+      + '<path d="M34 76q9-3 13 1t-3 5t-14 1t4-7zM58 82q9-4 18-1t1 6t-16 3t-3-8zM16 92q9-6 20-2t-2 9t-22 2t4-9z" fill="#a9a077" class="soft"/>' + big('M48.900 67L51.100 67L68 171H32z', '#54422f', 'M50.500 67L51.100 67L68 171H56z')
+      + ribs.slice(0, 5).map((k) => `<path d="M${dot(at(k, -1, 0))}L${dot(at(k, 1, 0))}v${(4.4 * k).toFixed(1)}L${50 - 31 * k} ${(60 + 40.4 * k).toFixed(1)}z" fill="#4e4030"/>`).join('')
+      // The bow, where her two sides meet, and its post.
+      + big(`M${dot(at(0.2, -1, 0))}L${dot(at(0.2, -1, 0.9))}Q46 53 50 51Q54 53 ${dot(at(0.2, 1, 0.9))}L${dot(at(0.2, 1, 0))}z`, '#5c5a42') + '<path class="thin" d="M40.500 57Q50 60 59.500 57M41.500 61Q50 64 58.500 61"/>' + big('M48.300 68L48.600 44Q49 36 53 32L55 34Q52 38 51.600 44L51.700 68z', '#6a5640')
+      + ribs.flatMap((k, i) => [-1, 1].map((side) => {
+        const next = ribs[i + 1];
+        const planks = next === undefined ? '' : [0.02, 0.19, 0.36, 0.53, 0.7].map((up) => (random.chance(0.1 + up * 0.75) ? '' : `<path d="${bend(`M${dot(at(k, side, up))}L${dot(at(next, side, up))}L${dot(at(next, side, up + 0.145))}L${dot(at(k, side, up + 0.145))}z`).d}" fill="${side > 0 ? '#4c4a38' : random.pick(['#6d6a4c', '#646247', '#747050'])}"/>`)).join('');
+        // Some of them have broken off.
+        const high = random.chance(0.25) ? 0.62 : 1;
+        const steps = [0, 0.04, 0.12, 0.25, 0.45, 0.7, 1].map((up) => at(k, side, up * high));
+        const wide = 6.6 * k;
+        return `${planks}<path d="M${steps.map(dot).join('L')}L${[...steps].reverse().map(([x, y], n) => dot([x - side * wide * (n === 0 ? 0.55 : 1), y - (n === 0 ? wide * 0.4 : 0)])).join('L')}z" fill="${side > 0 ? '#6b5a42' : WOOD[i % 3]}"/>${side < 0 ? '' : `<path d="M${steps.map(dot).join('L')}L${[...steps].reverse().map(([x, y]) => dot([x - side * wide * 0.45, y])).join('L')}z" fill="#0b1024" fill-opacity=".3" class="soft"/>`}`;
+      })).join('')
+      + '<path d="M58 24L70 24L66 172H2z" fill="#d8f5e4" fill-opacity=".13" class="soft"/>'
+      // The mast went over the side and took a rag of the sail along.
+      + big('M26 83L27 79.500L71 61L72.500 64z', '#8a7350') + big('M47 72.500L62 66Q66 74 63 82Q59 78 56 83Q50 80 47 72.500z', '#cfd3b8', 'M56 69L62 66Q66 74 63 82Q61 80 59.500 80.500Q60 74 56 69z')
+      + '<path d="M22 97q8-4 15 0t-5 5t-13-1t3-4zM68 92q8-3 13 0t-4 5t-13-1t4-4z" fill="#2f97a4"/><path class="foam" d="M24 98.500q4-1.500 7 0M70 93.500q3-1.200 6 0"/>' + post(59, 93, 11) + barrel(80, 90, '#7a5638') + salt(33, 92, 0.8, '#d3e8da');
+  },
+  // The old way in, deep and blue between its walls: four lamps, the marks of the channel, the great light behind them, and iron legs far out.
+  channel: ({ done = false }) => sky('#15143a', '#a186b4') + stars + cloud(26, 26, 1.1, '#38365f') + cloud(84, 40, 0.9, '#5a5080', 70) + waves(64, 0.8, '#3a5f92', 18)
+    + `<g transform="translate(46 30) scale(.4)">${island(92, 'on', 'on')}</g><g transform="translate(25 56) scale(.42)">${rig(0, 0, 'runs')}</g>` + shape('M-60 67q50-3 110-1t110 1v104H-60z', done ? '#8b7f90' : '#746c80') + strokes([-58, 70, 212, 44], 120, [3.4, 0.5], 'stroke:#332c48;stroke-opacity:.5;stroke-width:.4', 5) + strokes([-58, 70, 212, 44], 60, [2.6, -0.3], 'stroke:#d9cfe8;stroke-opacity:.3;stroke-width:.5', 6)
+    + CHANNEL + '<path class="foam" d="M57 74q2-.900 4 0M62 82q3-1.200 6 0M58 91q4-1.600 8 0M70 98q5-1.800 10 0M62 108q6-2 12 0"/>'
+    // Somebody's boat, and a can that still swims.
+    + `<g class="nod" transform="translate(-3 2)">${shape('M60 91.500Q67 94.500 76 90.500Q75 96 71 97H64.500Q61 95.500 60 91.500z', '#b7663a')}${box(65.500, 91.800, 1.4, 3, '#6d4a2c')}</g><g class="nod" style="animation-delay:-2s">${buoy(64, 80, 0.5, 6)}</g>`
+    + mark(71.500, 71.500, 0.3, true) + mark(51.500, 74.500, 0.42, false) + mark(75, 85, 0.6, true) + mark(47, 90, 0.8, false)
+    + ([[43, 74, 0.42], [66, 72, 0.4], [32, 84, 0.72], [82, 93, 1]] as const).map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${shape('M-5 1Q0-5 5 1z', '#5f5f70')}${box(-0.8, -26, 1.6, 25, '#4c5861')}${lantern(0, -29, 1.25, done)}</g>`).join('')
+    // Others lie where the sea left them, on their chains.
+    + spar('M30 95.500q5 3 9 0t8-1.500', '#5f6472', 0.7, 0.9) + '<path d="M30 95.500q5 3 9 0t8-1.500" style="fill:none;stroke-width:.700;stroke-linecap:butt;stroke-dasharray:.6 1.1"/>' + buoy(26, 97, 1.25, -62) + buoy(-12, 92, 1.2, 50) + buoy(112, 88, 1, -40) + salt(17, 82, 0.7, '#d4cfe4') + salt(100, 98, 1, '#d4cfe4'),
   // A rock in the middle of the bay, and somebody on it who counts.
-  rock: ({ done = false }) => sky('#24405c', '#9a8a86') + cloud(22, 30, 1.2, '#4e5f78') + cloud(80, 22, 1, '#5b6a80', 70) + waves(64, 0.8, '#3d7f8c', 18) + shape('M-60 67q50-4 110-2t110 2v104H-60z', '#b0935e') + grit(70)
+  rock: ({ done = false }) => sky('#0f1f33', '#4f6b70') + stars + '<circle cx="33" cy="15" r="6" class="moon"/>' + cloud(22, 34, 1.2, '#2c4354') + cloud(80, 24, 1, '#385262', 70) + waves(64, 0.8, '#22606f', 18) + shape('M-60 67q50-4 110-2t110 2v104H-60z', '#8a8058') + grit(70)
+    // The ribs of a ship far off, and the water that stands in long strips behind and before the rock.
+    + spar('M16 72Q30 74 40 71M18 72Q14 64 17 57M23 73Q19 63 22.500 55M28 73Q25 64 28.500 56M33 72.500Q31 65 34 59', '#4f4038', 1.4, 0.8) + shape('M60 75h42l5 4.500H63z', '#1d7384') + '<path class="foam" d="M70 77q3-1 6 0m8 .5q3-1 6 0"/>'
     + `<g>${shape('M-60 62h34l3 5 8 1v7H-60z', '#7d8488')}<path class="thin" d="M-60 67h34M-50 62v5M-38 62v5M-44 67v6M-30 67v6"/></g>`
     + shape('M22 95Q24 84 33 79Q32 68 42 64Q48 57 57 60Q66 60 67 70Q77 74 77 84Q84 88 84 95Q54 102 22 95z', '#5d6675') + strokes([34, 66, 38, 26], 26, [1.4, 3], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', 6) + shape('M42 64Q48 57 57 60Q66 60 67 70Q60 66 54 67Q48 65 42 64z', '#7f8a97') + rods('steel', 'M30 90q-3-3-2-7M31 89q1-4 4-6M74 92q3-3 2-8', 'stroke:#e06a4a;stroke-width:1.300')
-    + (done ? '' : person('tam', 55, 63, 0.95)) + '<ellipse cx="14" cy="101" rx="13" ry="2.200" fill="#1d7384"/><ellipse cx="92" cy="86" rx="9" ry="1.600" fill="#1d7384"/><path class="foam" d="M8 101q4-1.400 8 0M89 86q3-1 6 0"/>' + `<path class="thin" style="opacity:.5" d="${Array.from({ length: 9 }, (_, i) => `M${-20 + i * 5} ${78 + i * 2.1}q1-.9 2 0`).join('')}"/>`
+    + (done ? '' : person('tam', 55, 63, 0.95)) + shape('M-8 98H30L25 105H-16z', '#1d7384') + '<path class="foam" d="M2 101q4-1.400 8 0"/>' + post(82, 97, 15) + `<path class="thin" style="opacity:.5" d="${Array.from({ length: 9 }, (_, i) => `M${-20 + i * 5} ${78 + i * 2.1}q1-.9 2 0`).join('')}"/>`
     + shape('M84 101l2.500-5l2 3.600l4.400-.6l-2.800 3.400l1.400 4.200l-4-1.600l-3.600 2.400l.4-4.400z', '#e09a4e') + salt(26, 98, 0.9),
   // Green, with a white rail.
   wreck: () => sky('#1b2f4a', '#8a7f8c') + stars + cloud(70, 24, 1.2, '#42526c') + waves(64, 0.8, '#3d7f8c', 18) + shape('M-60 67q50-4 110-2t110 2v104H-60z', '#a48a5a') + grit(70)
@@ -264,10 +339,12 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     // Beans on their poles, the nearest cut by the frame.
     + ([[70, 94, 0.42], [97, 92, 0.5], [110, 96, 0.66], [81, 108, 1], [-14, 104, 0.7]] as const).map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="kelp">${rods('steel', 'M-6 0L4-52M7 0L-3-52', 'stroke:#6d4a2c;stroke-width:1.500')}${rods('steel', 'M-5 0Q-10-8-3-14T0-28T-2-44M6 0Q9-10 3-18T3-34T2-48', 'stroke:#2f5f3a;stroke-width:1.600')}${[[-7, -7, 0], [-3, -15, 1], [4, -13, 0], [7, -5, 1], [-4, -25, 0], [4, -23, 1], [-3, -36, 1], [4, -33, 0], [0, -43, 0]].map(([dx, dy, turn]) => shape(`M${dx} ${dy}q${turn ? 5 : -5}-5 ${turn ? 7 : -7} 1q${turn ? -3 : 3} 5 ${turn ? -7 : 7}-1z`, turn ? '#3a6e44' : '#2f5f3a')).join('')}${[[-6, -19], [6, -28], [-4, -40], [5, -9]].map(([dx, dy]) => `<circle cx="${dx}" cy="${dy}" r="1.500" fill="#d9604a"/>`).join('')}</g></g>`).join(''),
   // Under the town, where the water is not supposed to rise.
-  cistern: () => box(-60, -20, 220, 190, '#1c2733', 'class="soft"') + [[50, 0.55, '#141d28'], [50, 1, '#2a3a47']].map(([x, k, fill]) => `<path d="M${Number(x) - 30 * Number(k)} 100V${72 - 34 * Number(k)}Q${x} ${72 - 74 * Number(k)} ${Number(x) + 30 * Number(k)} ${72 - 34 * Number(k)}V100z" fill="${fill}"/>`).reverse().join('')
+  cistern: () => box(-60, -20, 220, 190, '#16203a', 'class="soft"') + [[50, 0.55, '#0f1730'], [50, 1, '#263760']].map(([x, k, fill]) => `<path d="M${Number(x) - 30 * Number(k)} 100V${72 - 34 * Number(k)}Q${x} ${72 - 74 * Number(k)} ${Number(x) + 30 * Number(k)} ${72 - 34 * Number(k)}V100z" fill="${fill}"/>`).reverse().join('')
     + `<path class="thin" style="opacity:.45" d="${Array.from({ length: 23 }, (_, row) => `M-60 ${-16 + row * 5.4}H160${Array.from({ length: 23 }, (__, i) => `M${-58 + i * 10 + (row % 2) * 5} ${-16 + row * 5.4}v5.400`).join('')}`).join('')}"/>`
-    + [-34, 12, 80, 126].map((x) => box(x, 24, 8, 76, '#4d6270') + shape(`M${x - 3} 24h14l-2-6H${x - 1}z`, '#5f7684') + strokes([x + 1, 28, 5, 60], 12, [1.6, 0.2], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', x + 60)).join('') + shape('M-60 18Q-34-8-7 18H-60zM19 18Q50-16 81 18Q50-6 19 18zM107 18Q134-8 160 18z', '#3d4f5c')
-    + [0, 1, 2, 3, 4, 5].map((i) => box(38 + i * 7, 86 - i * 6, 42 - i * 7, 6, i % 2 ? '#6c7f8a' : '#7b8f9b')).join('') + '<path class="thin" d="M50 6v14"/>' + lantern(50, 25, 1.2) + waves(88, 1.6, '#1d5f70', 9) + waves(96, 2.2, '#174f60', 6, 2) + '<g class="flap"><path d="M34 92l6-1.500v3z" fill="#dfe8e6"/></g>' + salt(18, 90, 0.7),
+    + [-34, 12, 80, 126].map((x) => box(x, 24, 8, 76, '#4f6390') + shape(`M${x - 3} 24h14l-2-6H${x - 1}z`, '#6479a8') + strokes([x + 1, 28, 5, 60], 12, [1.6, 0.2], 'stroke:#0b1024;stroke-opacity:.4;stroke-width:.5', x + 60)).join('') + shape('M-60 18Q-34-8-7 18H-60zM19 18Q50-16 81 18Q50-6 19 18zM107 18Q134-8 160 18z', '#3b4d7a')
+    + [0, 1, 2, 3, 4, 5].map((i) => box(38 + i * 7, 86 - i * 6, 42 - i * 7, 6, i % 2 ? '#64789f' : '#7489b2')).join('') + '<path class="thin" d="M50 6v14"/>' + lantern(50, 25, 1.2) 
+    // The rock comes through where the wall gave way, blue as in the rest of the mine.
+    + [[14, 92, 1.1], [27, 91, 0.7], [90, 92, 1.3], [-20, 92, 1.5], [112, 92, 1.2]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${shape('M-9 0Q-11-7-5-9Q-4-15 2-14Q8-13 8-7Q12-4 9 0z', '#4a689c')}<path class="thin" d="M-5-9Q0-9 2-5M8-7Q5-6 5-3"/></g>`).join('') + waves(88, 1.6, '#1d5f70', 9) + waves(96, 2.2, '#174f60', 6, 2) + '<g class="flap"><path d="M34 92l6-1.500v3z" fill="#dfe8e6"/></g>' + salt(18, 90, 0.7),
   // A road of planks with the sea on both sides, and at its end the light that does not burn.
   causeway: ({ done = false }) => sky('#0b1020', '#33405c') + cloud(18, 20, 1.8, '#1a2238', 40) + cloud(72, 26, 1.6, '#222c46', 50) + waves(66, 1.6, '#1b4256', 12) + `<g transform="${done ? 'translate(-25 -73) scale(1.5)' : 'translate(23 18) scale(.52)'}">${island(92, 'off', 'off')}</g>` + waves(68, 2.2, '#17384c', 9)
     + big('M12 170L45 68H55L88 170z', '#7a5a3a', 'M53 68H55L88 170H70z') + `<path class="thin" d="${Array.from({ length: 14 }, (_, i) => { const y = 69.5 + i * i * 0.52; const k = (y - 68) / 102; return `M${(45 - 33 * k).toFixed(1)} ${y.toFixed(1)}L${(55 + 33 * k).toFixed(1)} ${y.toFixed(1)}`; }).join('')}"/>`
@@ -289,7 +366,10 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
   sinking: ({ done = false, wide = false }) => sky('#0b1020', '#2c3c50') + cloud(18, 20, 1.8, '#1a2238', 40) + cloud(76, 26, 1.6, '#222c46', 50) + waves(70, 1.6, '#1b4256', 12)
     + (done ? `${NIGHT_SEA(-8)}<g transform="translate(0 ${wide ? -13 : 0})"><ellipse cx="54" cy="91" rx="30" ry="9" class="halo"/><ellipse cx="54" cy="91" rx="15" ry="5" class="halo"/><ellipse cx="54" cy="91" rx="5" ry="2" fill="#ffe9a0" class="soft"/>${[[42, 84], [58, 80], [66, 86], [50, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.400" fill="none" stroke="#cfe6ee" stroke-width=".600"/>`).join('')}</g>` : `<g transform="translate(50 ${wide ? 88 : 96}) rotate(11) scale(${wide ? 0.44 : 0.66}) translate(-50 -88)">${patience(true)}</g>${NIGHT_SEA(-3)}`),
   // On board of the Petrel. What they took from Number Nine lies under ropes at the bow, until Mara cuts them.
-  deck: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun + cloud(20, 26, 1.2, '#c98a72') + waves(70, 1.4, '#4b9aa4', 14) + waves(78, 1.8, '#3b8b98', 10, 1) : sky(...NIGHT) + stars + '<circle cx="22" cy="20" r="6" class="moon"/>' + cloud(44, 30, 1.3, '#20384c', 70) + waves(70, 1.6, '#17495a', 12) + waves(78, 2, '#123a49', 8, 1))
+  deck: ({ dawn = false, weather = 'calm' }) => (dawn ? sky(...MORNING) + sun + cloud(20, 26, 1.2, '#c98a72') + waves(70, 1.4, '#4b9aa4', 14) + waves(78, 1.8, '#3b8b98', 10, 1)
+    // Where it rains there is no moon, and the sea is higher.
+    : weather !== 'calm' ? sky('#0b1020', '#33485a') + cloud(24, 16, 1.7, '#1a2a3c', 40) + cloud(84, 8, 1.5, '#223346', 50) + cloud(46, 40, 1.4, '#2a3e50', 46) + waves(68, 2.4, '#1b4a5c', 9) + waves(77, 3, '#153f50', 6, 1) + '<path class="foam" d="M18 66q2-2 5-1M38 67.500q3-2 6 0M52 65.500q2-1.500 4 0M-20 66q3-2 6 0"/>'
+    : sky(...NIGHT) + stars + '<circle cx="22" cy="20" r="6" class="moon"/>' + cloud(44, 30, 1.3, '#20384c', 70) + waves(70, 1.6, '#17495a', 12) + waves(78, 2, '#123a49', 8, 1))
     + rods('wood', 'M14 92V-20', 'stroke:#7a5634;stroke-width:2.600') + rods('steel', 'M14 2L-24 88M14 2L46 88M14 22L-8 88M14 22L34 88', 'stroke:#cbb88e;stroke-width:.700') + '<circle cx="14" cy="-2" r="1.600" class="signal"/>'
     + big('M112 60V22h15V60z', '#d9772e', 'M122 22H127V60H122z') + box(112, 28, 15, 5, '#f0e6d0') + box(111, 17, 17, 6, '#2b2a30') + `<g>${cloud(124, 8, 0.8, '#3a4654', 26)}</g>`
     + box(64, 58, 82, 36, '#ece2cb') + strokes([65, 59, 78, 32], 90, [2.2, 0], 'stroke:#0b1024;stroke-opacity:.18;stroke-width:.45', 6) + box(62, 55, 86, 4.5, '#2f6b74') + box(64, 84, 82, 5, '#b23a2c') + box(72, 36, 48, 20, '#ece2cb') + box(69, 32.5, 54, 4.5, '#2f6b74')
@@ -298,10 +378,16 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + rods('steel', 'M-60 78H64M-60 85H64' + [-52, -30, -8, 14, 36, 58].map((x) => `M${x} 92V77`).join(''), 'stroke:#ece2cb;stroke-width:1.500') + rods('steel', 'M-60 77H64', 'stroke:#b23a2c;stroke-width:2')
     + (dawn ? box(20, 88, 3, 7, '#6d4a2c') + box(43, 88, 3, 7, '#6d4a2c') + box(17.500, 86.500, 8, 2.4, '#8a6238') + box(40.500, 86.500, 8, 2.4, '#8a6238') + rods('steel', 'M22 96q3-5 7-2t6 3M41 96q-2-5-6-4M43 97q4-3 7 0t6-1', 'stroke:#e3d6b4;stroke-width:1.100')
       : `<g transform="translate(34 90) rotate(-8)">${big('M-13-7L16-1.500L-13 7z', '#aab6bb', 'M-13 1L16-1.500L-13 7z')}<path class="thin" d="M-7-5.500q3 5 0 11M0-4q2.500 4 0 8M6-3q1.800 3 0 5" style="stroke-width:1.100"/>${box(-18, -8, 6, 16, '#4f5f68')}</g>` + rods('steel', 'M22 95L27 80L31 96M39 95L41 84L45 96', 'stroke:#e3d6b4;stroke-width:.900')) + barrel(-2, 98) + lantern(58, 72),
-  // Between the legs of the rig.
-  stage: () => sky('#2b4058', '#b09a86') + cloud(30, 40, 1.1, '#5d6b80') + waves(70, 0.8, '#3d7f8c', 18) + shape('M-60 72q50-3 110-2t110 2v98H-60z', '#a88c5a') + grit(75)
-    + [[-22, 30], [16, 26], [74, 26], [112, 30]].map(([x, w], i) => rods('steel', `M${x} 104V-20M${x! + w! * 0.36} 104V-20`, 'stroke:#8f4a2c;stroke-width:3') + rods('steel', Array.from({ length: 7 }, (_, row) => `M${x} ${100 - row * 18}L${x! + w! * 0.36} ${82 - row * 18}M${x! + w! * 0.36} ${100 - row * 18}L${x} ${82 - row * 18}`).join(''), 'stroke:#a85a36;stroke-width:1.200') + salt(x! + 5, 105, 1.3 + (i % 2) * 0.4)).join('')
-    + box(-60, -4, 220, 9, '#4c5861') + '<path class="thin" d="M-60 1H160" style="stroke-width:1"/>' + rods('steel', 'M44 100V5M54 100V5' + Array.from({ length: 12 }, (_, i) => `M44 ${96 - i * 8}h10`).join(''), 'stroke:#aab6bb;stroke-width:1.300') + `<g class="kelp">${rods('steel', 'M34 5q3 14-1 26M37 5q-2 10 1 18M66 5q-3 12 1 22', 'stroke:#4f8a4c;stroke-width:1.500')}</g>` + box(56, 92, 16, 8, '#7a5634') + '<path class="thin" d="M56 96h16"/>' + lantern(64, 88) + crate(28, 101, 9),
+  // On the landing stage, between the legs of the rig.
+  stage: () => sky('#0f1c2c', '#4a6470') + stars + cloud(30, 40, 1.1, '#2a4050') + cloud(66, 26, 1, '#34505e', 70) + waves(66, 0.8, '#22606f', 18) + shape('M-60 68q50-3 110-2t110 2v102H-60z', '#7d7250') + grit(70)
+    // The other legs, far out on the sand.
+    + [[33, 12], [64, 10]].map(([x, w]) => spar(`M${x} 74V5M${x! + w! * 0.4} 74V5${Array.from({ length: 11 }, (_, row) => `M${x} ${73 - row * 6}l${w! * 0.4}-6m0 6l${-w! * 0.4}-6`).join('')}`, '#5c4640', 0.7, 0.6)).join('')
+    // Plates of iron, as on all the decks of the company.
+    + shape('M-60 88L-16 80H116L160 88V170H-60z', '#5f7683') + `<path class="thin" style="opacity:.7" d="M-60 88.500H160M-60 97H160M-60 110H160${[-2.6, -1.6, -0.6, 0.6, 1.6, 2.6].map((k) => `M${50 + k * 24} 80L${50 + k * 62} 170`).join('')}"/>` + big('M38 90H60L62 96H36z', '#3a4b57') + `<path class="thin" d="${[0, 1, 2, 3, 4, 5, 6].map((i) => `M${40.5 + i * 3} 90L${39 + i * 3.4} 96`).join('')}"/>` + `<g fill="#26323c">${[-34, -8, 18, 44, 70, 96, 122].map((x) => `<circle cx="${x}" cy="99.500" r=".7"/><circle cx="${x + 13}" cy="107.500" r=".7"/>`).join('')}</g>`
+    + [[-22, 30], [14, 24], [76, 24], [112, 30]].map(([x, w], i) => rods('steel', `M${x} 88V-20M${x! + w! * 0.36} 88V-20`, 'stroke:#8f4a2c;stroke-width:3') + rods('steel', Array.from({ length: 7 }, (_, row) => `M${x} ${84 - row * 17}L${x! + w! * 0.36} ${67 - row * 17}M${x! + w! * 0.36} ${84 - row * 17}L${x} ${67 - row * 17}`).join(''), 'stroke:#a85a36;stroke-width:1.200') + box(x! - 3, 86, w! * 0.36 + 6, 4.5, '#4c5861') + salt(x! + 5, 91, 0.9 + (i % 2) * 0.3)).join('')
+    + box(-60, -4, 220, 9, '#4c5861') + '<path class="thin" d="M-60 1H160" style="stroke-width:1"/>' + rods('steel', 'M45 88V5M54 88V5' + Array.from({ length: 11 }, (_, i) => `M45 ${84 - i * 8}h9`).join(''), 'stroke:#aab6bb;stroke-width:1.300') + `<g class="kelp">${rods('steel', 'M34 5q3 14-1 26M37 5q-2 10 1 18M66 5q-3 12 1 22', 'stroke:#4f8a4c;stroke-width:1.500')}</g>`
+    // A pump and the bottles for the divers.
+    + big('M58 88V76q0-6 8-6t8 6V88z', '#3f8790', 'M69 70.500Q74 71.500 74 76V88H69z') + '<path class="thin" d="M58 78q8 3 16 0"/>' + shape('M63 82a3 3 0 1 0 6 0a3 3 0 1 0-6 0z', '#f0e8d6') + '<path class="thin" d="M66 82l1.500-1.600"/>' + spar('M66 70V64H76', '#8a6a4c', 1.6) + [28.5, 33, 37.5].map((x, i) => shape(`M${x - 2} 88V77q0-2.500 2-3q2 .5 2 3v11z`, i % 2 ? '#d9c9a0' : '#5b86ab') + box(x - 0.7, 72.500, 1.4, 1.8, '#4c5861')).join('') + lantern(80, 93.500),
 };
 
 /** What is drawn of a place, for other pictures to stand in front of. After a night that was held until morning it is already light. */

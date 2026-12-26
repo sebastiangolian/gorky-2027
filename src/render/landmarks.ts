@@ -279,12 +279,14 @@ const carcass = (s: Shapes, w: number, h: number, random: Random): void => {
   /** Half of her width: the board, and then in to the stem. */
   const half = (y: number): number => (y >= -0.6 ? w / 2 : (w / 2) * Math.sqrt(Math.max(0, 1 - ((-0.6 - y) / 2.75) ** 2)));
   const curve = [[0.14, -0.1], [0.36, 0.42], [0.66, 0.95], [0.86, 1.36]] as const;
+  /** Near the stern little is left of her sides. A phone shows nothing beside the lowest rows, and high ribs would be cut in half there. */
+  const low = (y: number): number => Math.min(1, Math.max(0.3, (h - y) * 0.2));
   for (let y = h - 0.5; y > -3.2; y -= y > -0.6 ? 1 : 0.62) {
     for (const side of [-1, 1]) {
       // Some of them have broken off.
       const left = random.chance(0.2) ? 2 : 3;
-      const more = y < -0.6 ? 1.12 : 1;
-      const at = ([out, high]: readonly [number, number]): Point => [mid + side * (half(y) + out * (y < -0.6 ? 0.7 : 1)), high * more, y];
+      const more = y < -0.6 ? 1.12 : low(y);
+      const at = ([out, high]: readonly [number, number]): Point => [mid + side * (half(y) + out * (y < -0.6 ? 0.7 : low(y))), high * more, y];
       for (let i = 0; i < left; i++) beam(s, i ? WOOD : WET, at(curve[i]!), at(curve[i + 1]!), 0.17 - i * 0.025, 0.2 - i * 0.02);
     }
   }
@@ -293,7 +295,7 @@ const carcass = (s: Shapes, w: number, h: number, random: Random): void => {
     for (let y = h - 0.5; y > -2.6; y -= y > -0.6 ? 1 : 0.62) {
       const next = y - (y > -0.6 ? 1 : 0.62);
       if (random.chance(holes)) continue;
-      const at = (one: number): Point => [mid + side * (half(one) + out * (one < -0.6 ? 0.8 : 1)), high, one];
+      const at = (one: number): Point => [mid + side * (half(one) + out * (one < -0.6 ? 0.8 : low(one))), high * (one < -0.6 ? 1 : low(one)), one];
       beam(s, random.pick([0x6e4c33, 0x7a5638, 0x64452e]), at(y), at(next), 0.27, 0.06);
     }
   }
@@ -310,10 +312,10 @@ const carcass = (s: Shapes, w: number, h: number, random: Random): void => {
 };
 
 /** A can or a cone that marked the channel, on its side where the water left it, and the chain that held it. */
-const dryBuoy = (s: Shapes, x: number, y: number, color: number, lean: number): void => {
-  s.tube(color, 0.24, 0.35, 0.5, 11, { at: [x, 0.24, y], turn: [0.1, 0, lean], shade: 0.35 }).tube(0xf0e6d0, 0.3, 0.32, 0.13, 11, { at: [x, 0.25, y], turn: [0.1, 0, lean], shade: 0.1 });
-  s.tube(IRON, 0.05, 0.09, 0.26, 7, { at: [x - Math.sin(lean) * 0.36, 0.24 + Math.cos(lean) * 0.36, y], turn: [0.1, 0, lean] });
-  for (let i = 0; i < 9; i++) s.ring(IRON, 0.085, 0.03, { at: [x + 0.1 + Math.sin(i * 0.9) * 0.1, 0.03, y + 0.42 + i * 0.17], turn: [Math.PI / 2, 0, i % 2 ? 0 : 0.8] });
+const dryBuoy = (s: Shapes, x: number, y: number, color: number, lean: number, k = 1): void => {
+  s.tube(color, 0.24 * k, 0.35 * k, 0.5 * k, 11, { at: [x, 0.24 * k, y], turn: [0.1, 0, lean], shade: 0.35 }).tube(0xf0e6d0, 0.3 * k, 0.32 * k, 0.13 * k, 11, { at: [x, 0.25 * k, y], turn: [0.1, 0, lean], shade: 0.1 });
+  s.tube(IRON, 0.05 * k, 0.09 * k, 0.26 * k, 7, { at: [x - Math.sin(lean) * 0.36 * k, (0.24 + Math.cos(lean) * 0.36) * k, y], turn: [0.1, 0, lean] });
+  for (let i = 0; i < 9; i++) s.ring(IRON, 0.085 * k, 0.03, { at: [x + (0.1 + Math.sin(i * 0.9) * 0.1) * k, 0.03, y + (0.42 + i * 0.17) * k], turn: [Math.PI / 2, 0, i % 2 ? 0 : 0.8] });
 };
 
 /** Where the deep channel turns around the corner of the flat: on the right of the board and behind it. */
@@ -576,7 +578,8 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       buoy(s, w + 0.75, 1.2);
       buoy(s, 2.7, -2.5);
       boat(s, 5, -2.5, 0.2, 0xb7663a);
-      for (const [i, y] of [0.7, 3.4, 6.1, 8.8].entries()) if (y < h) dryBuoy(s, -1.12, y, i % 2 ? 0x2f7a58 : 0xc4402e, i % 2 ? 0.7 : -0.6);
+      // Smaller and closer to the board the nearer they lie, and none beside the lowest rows: there a phone would cut them in half.
+      for (const [i, [x, y, k]] of ([[-0.92, 0.3, 0.86], [-0.8, 2.9, 0.7], [-0.72, 5.1, 0.56]] as const).entries()) dryBuoy(s, x, y, i % 2 ? 0x2f7a58 : 0xc4402e, i % 2 ? 0.7 : -0.6, k);
       dryBuoy(s, 1.6, h + 0.95, 0xc4402e, 1.2);
       kelp(s, 1.4, -1.5, random, 0.6);
       return [...BACK, ...cells(ALONG, [-1]), ...cells([-2, -1, w, w + 1], Array.from({ length: h + 2 }, (_, i) => i)), ...cells([0, 1, 2, 3], [h, h + 1])];

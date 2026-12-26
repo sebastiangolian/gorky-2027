@@ -25,7 +25,7 @@ export const follow = (before: Battle, events: readonly Event[]): Battle => {
     else if (event.t === 'push' || event.t === 'dive') change(event.id, { x: event.to.x, y: event.to.y });
     else if (event.t === 'hurt' || event.t === 'heal') change(event.id, { hp: event.hp });
     else if (event.t === 'intents') change(event.id, { intents: event.intents });
-    else if (event.t === 'die') b.units = b.units.filter(({ id }) => id !== event.id);
+    else if (event.t === 'die' || event.t === 'leave') b.units = b.units.filter(({ id }) => id !== event.id);
     else if (event.t === 'emerge') b.units = [...b.units, event.unit];
     else if (event.t === 'prop') b.props = [...b.props.filter(({ id }) => id !== event.prop.id), event.prop];
     else if (event.t === 'roll') b.props = b.props.map((prop) => (prop.id === event.id ? { ...prop, x: event.to.x, y: event.to.y } : prop));
@@ -67,7 +67,7 @@ export const momentOf = (before: Battle, command: Command, events: readonly Even
   let from = 0;
   if (command.do === 'end') for (from = lastFall; from > 0 && !begins(events, from);) from -= 1;
   let to = lastFall + 1;
-  while (events[to]!.t !== 'end' && events[to]!.t !== 'pickup' && !begins(events, to)) to += 1;
+  while (events[to]!.t !== 'end' && events[to]!.t !== 'pickup' && events[to]!.t !== 'leave' && !begins(events, to)) to += 1;
   const shown = events.slice(from, to);
   const dead = shown.filter((event): event is Extract<Event, { t: 'die' }> => event.t === 'die');
   if (dead.some(({ id }) => known.get(id)?.side === 'crew')) return null;

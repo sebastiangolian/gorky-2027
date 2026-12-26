@@ -288,7 +288,7 @@ export const MISSIONS: readonly Mission[] = ([
       ['mara', 'Up! Everybody up!', 'surprised'],
     ],
     after: [['juno', 'It pulled. Did you feel it? The water did not rise, it reached.', 'worried'], ['hessel', 'It knows what we are carrying.', 'worried']],
-    tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. You lose 2 health.' },
+    tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. People lose 2 health, or 3 if it throws them over something.' },
   },
   {
     id: 'causeway', name: 'The Causeway', theme: 'pier', scene: 'causeway', weather: 'storm', goalText: 'Leave nothing alive', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],

@@ -1224,7 +1224,7 @@ test('a blow that will hit nobody is a grey cross, and the sea says where it thr
     play.view.show(play.battle);
     (play as unknown as { refresh: () => void }).refresh();
   });
-  await expect(page.locator('.hud')).toContainText('Will be thrown where the arrow points, for 2 health');
+  await expect(page.locator('.hud')).toContainText('Goes with the sea to where the arrow points, for 2 health');
 });
 
 test('somebody has a word to say about a creature that drowns, until the next tap', async ({ page }) => {

@@ -77,7 +77,7 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
   bloom: { name: 'Bloom', text: 'Does not move. Calls a Shuck every third turn.', hp: 5, move: 0, attacks: [], heavy: true, calls: { every: 3, kind: 'shuck', most: 4 } },
   murk: { name: 'Murk', text: 'Carries the dark along. Near it lamps and lanterns are no use, only flares, beams and fire.', hp: 4, move: 2, attacks: ['blot'], murk: 2 },
   brood: { name: 'Brood', text: 'Falls apart into two Shucks when it dies. Not if it drowns.', hp: 5, move: 2, attacks: ['pinch'], splits: { kind: 'shuck', count: 2 } },
-  tender: { name: 'Tender', text: 'Does not attack. Every turn it gives 2 health back to each creature around it.', hp: 4, move: 3, attacks: [], mends: { reach: 2, amount: 2 } },
+  tender: { name: 'Tender', text: 'Does not attack. Every turn it gives 2 health back to each creature around it. When no other kind is left, it goes into the water.', hp: 4, move: 3, attacks: [], mends: { reach: 2, amount: 2 } },
   eel: { name: 'Eel', text: 'Swims, so it cannot drown. Whoever it bites cannot walk until it is dead or pushed away.', hp: 3, move: 3, attacks: ['coil'], swims: true },
   ballast: { name: 'Ballast', text: 'Too heavy to push. When the deck tilts, it rolls until something stops it, and hits that for 2.', hp: 6, move: 1, attacks: ['thud'], heavy: true, rolls: true },
   toll: {

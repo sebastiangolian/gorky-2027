@@ -1,4 +1,4 @@
-import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from '../core/grid';
+import { DIRS, opposite, same, spread, step, towards, walk, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
 import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
@@ -13,6 +13,8 @@ import type { Aim, Battle, Cause, Command, Event, Heel, Prop, Unit } from './sta
 const SPIKE_DAMAGE = 2;
 const BLAST_DAMAGE = 2;
 const ROLL_DAMAGE = 2;
+/** What the rising sea takes from people. Over a wall or a thing it is one more. */
+export const SEA_DAMAGE = 2;
 /** What a barrel does to the drill that runs into it, or to what hangs on the side of a ship, on top of the explosion. */
 const JAM_DAMAGE = 6;
 const FOE_LIMIT = 9;
@@ -342,6 +344,11 @@ class Turn {
     }
   }
 
+  /** Nobody else is going to come up. */
+  private get last(): boolean {
+    return this.b.marks.length === 0 && Object.keys(this.b.waves).every((turn) => Number(turn) <= this.b.turn);
+  }
+
   /** Is the mission over? */
   check(turnOver = false): void {
     const { b } = this;
@@ -350,14 +357,14 @@ class Turn {
     const foes = b.units.filter((unit) => unit.side === 'foe');
     const { goal } = b;
     let won = false;
-    if (goal.kind === 'clear') won = foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn);
+    if (goal.kind === 'clear') won = foes.length === 0 && this.last;
     if (goal.kind === 'riddle') won = foes.length === 0;
     if (goal.kind === 'exit') won = crew.every((unit) => terrain(b, unit) === 'exit');
     if (goal.kind === 'lamps') won = goalLamps(b).every(({ lit }) => lit);
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
     if (goal.kind === 'hunt') won = !foes.some((unit) => unit.kind === goal.foe);
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
-    const quiet = !won && this.met && crew.length > 0 && foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn) && this.finish(crew);
+    const quiet = !won && this.met && crew.length > 0 && foes.length === 0 && this.last && this.finish(crew);
     won ||= quiet;
     if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => goal.kind === 'riddle' || CREW[kind].guest) || (goal.kind === 'riddle' && turnOver && !won)) b.result = 'lost';
     else if (won) {
@@ -454,6 +461,7 @@ class Turn {
     this.check();
     if (b.result !== 'playing') return;
     this.emerge();
+    this.depart();
     this.heal(seen);
     this.check(true);
     if (b.result !== 'playing') return;
@@ -622,14 +630,24 @@ class Turn {
         .filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !blockAt(b, cell))
         .sort((one, two) => spread(one, unit) - spread(two, unit))[0];
       if (dry) {
+        // A wall in the way is no shelter from it, and no cheap stairs either.
+        const damage = this.past(unit, dry) ? SEA_DAMAGE + 1 : SEA_DAMAGE;
         unit.x = dry.x;
         unit.y = dry.y;
         this.say({ t: 'push', id: unit.id, to: dry, drag: true });
         this.open(unit);
-        this.hurt(unit, 2, false, 'sea');
+        this.hurt(unit, damage, false, 'sea');
       } else this.die(unit, true);
     }
     this.relight();
+  }
+
+  /** Would the sea have to lift somebody over something solid to get them there? Around a corner is no detour, and people make room. */
+  private past(from: Cell, to: Cell): boolean {
+    const { b } = this;
+    let edge = [{ x: from.x, y: from.y }];
+    for (let i = walk(from, to); i > 0; i--) edge = edge.flatMap((cell) => DIRS.map((dir) => step(cell, dir)).filter((next) => walk(next, to) < i && inside(b, next) && !blockAt(b, next) && !['wall', 'rubble'].includes(terrain(b, next))));
+    return edge.length === 0;
   }
 
   private emerge(): void {
@@ -648,6 +666,23 @@ class Turn {
     }
     b.marks = [];
     this.say({ t: 'marks', marks: [] });
+  }
+
+  /**
+   * Creatures that never strike have nothing to do when those they looked after are gone, and nobody wants to chase them. They go
+   * into the water by themselves, or into the ground where there is none. Nobody has drowned or beaten them, so no dare counts them.
+   */
+  private depart(): void {
+    const { b } = this;
+    const foes = b.units.filter(({ side }) => side === 'foe');
+    if (b.goal.kind === 'riddle' || b.goal.kind === 'watch' || foes.length === 0 || !this.last || !foes.every(({ kind }) => isMeek(kind as FoeKind))) return;
+    for (const foe of foes) {
+      const wet = (cell: Cell): Cell | undefined => DIRS.map((dir) => step(cell, dir)).find((to) => terrain(b, to) === 'water');
+      const way = reachable(b, foe, b.terrain.length).filter((cell) => wet(cell)).sort((one, two) => one.path.length - two.path.length)[0];
+      b.units.splice(b.units.indexOf(foe), 1);
+      this.say({ t: 'leave', id: foe.id, path: way?.path ?? [], into: way ? wet(way)! : null });
+    }
+    this.relight();
   }
 
   private heal(seen: ReadonlySet<number>): void {
@@ -727,6 +762,9 @@ class Turn {
     this.call();
   }
 }
+
+/** Never strikes, and calls nobody who does. */
+export const isMeek = (kind: FoeKind): boolean => FOES[kind].attacks.length === 0 && !FOES[kind].calls;
 
 /** What hangs on to the side of the ship, if anything does. */
 export const puller = ({ units = [] }: Partial<Pick<Battle, 'units'>>): Unit | undefined => units.find(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].pulls);

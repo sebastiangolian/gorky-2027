@@ -3,7 +3,7 @@ import type { Battle, Command, Event, Unit } from './game/state';
 
 /** Short remarks of the crew during a battle, in a balloon. Rare, never needed, and none comes back before the others have been heard. */
 
-export type Moment = 'drown' | 'many' | 'chest' | 'lamp' | 'own' | 'hurt' | 'fell';
+export type Moment = 'drown' | 'many' | 'chest' | 'lamp' | 'own' | 'hurt' | 'fell' | 'leave';
 
 export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
   mara: {
@@ -14,6 +14,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
     own: ['They do our work for us.', 'Let them. Nobody interrupt.'],
     hurt: ['I have had worse from a winch.', 'Still standing. Carry on.'],
     fell: ['We carry everybody home. Everybody.', 'Nobody stays out here. Nobody.', 'I have you. Hold on.'],
+    leave: ['Let them go. We are done here.', 'Hold your fire. They are leaving.'],
   },
   rook: {
     drown: ['Mind the edge.', 'It never learned to swim.'],
@@ -23,6 +24,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
     own: ['Go on, sort it out among yourselves.', 'I would pay to see that again.'],
     hurt: ['That was my good coat.', 'All right. Now I am awake.'],
     fell: ['No. No, no, no.', 'I can mend this. I mend things.', 'Hold on. I am coming.'],
+    leave: ['Shift is over. Off they go.', 'Go on, then. Mind the step.'],
   },
   juno: {
     drown: ['Mind the step!', 'It is lovely once you are in.'],
@@ -32,6 +34,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
     own: ['Oh, that looked rude.', 'Was that on purpose?'],
     hurt: ['Ow! I need that arm!', 'That is going to be a story.'],
     fell: ['Get up. Please get up.', 'This is not funny. Get up.', 'No, no. We go home together.'],
+    leave: ['They are going home. Look.', 'Bye! No hard feelings!'],
   },
   hessel: {
     drown: ['The sea can have it back.', 'Down you go. Mind the crabs.'],
@@ -41,6 +44,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
     own: ['No manners at all.', 'In my day they took turns.'],
     hurt: ['I am too old for this.', 'My mother hit harder.'],
     fell: ['Not one more. Not on my watch.', 'It should have been me.', 'Lie still. I am right here.'],
+    leave: ['Nobody left to nurse. Let them be.', 'Good night to you too.'],
   },
   edda: {
     drown: ['One less on the books.', 'No refunds.'],
@@ -50,6 +54,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
     own: ['That is what I call good service.', 'I shall not stand in their way.'],
     hurt: ['I shall want that in writing.', "That goes on somebody's bill."],
     fell: ['That one I am not writing down.', 'No. We did not agree to this.', 'I have carried heavier. Come.'],
+    leave: ['They have no patients left. Let them go.', 'Account closed. Go home, dears.'],
   },
   tam: { hurt: ['I lost count!'], own: ['Do that again!'], lamp: ['Four hundred and nine!'] },
 };
@@ -74,7 +79,8 @@ interface Mood {
  * When everything that fits has been heard, people are silent once and then begin again.
  */
 export const remark = (before: Battle, command: Command, events: readonly Event[], after: Battle, said: Set<string>, { grave = false, chance = Math.random }: Mood = {}): Remark | null => {
-  if (after.result !== 'playing') return null;
+  const parting = events.findIndex(({ t }) => t === 'leave');
+  if (after.result !== 'playing' && (after.result === 'lost' || parting < 0)) return null;
   const crew = after.units.filter(({ side }) => side === 'crew');
   const was = (id: number) => before.units.find((unit) => unit.id === id);
   const dead = events.flatMap((event, i) => (event.t === 'die' ? [{ ...event, i, unit: was(event.id) }] : []));
@@ -91,6 +97,8 @@ export const remark = (before: Battle, command: Command, events: readonly Event[
   };
   const friend = dead.find(({ unit }) => unit?.side === 'crew' && unit.kind in CREW);
   if (friend) return say('fell', crew, friend.i);
+  // While the first of them goes.
+  if (parting >= 0) return say('leave', crew, parting);
   if (command.do === 'end') {
     if (grave) return null;
     // Whoever was hit hardest, if it was hard.

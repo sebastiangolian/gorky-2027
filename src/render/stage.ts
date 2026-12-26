@@ -1,6 +1,7 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, FogExp2, HemisphereLight, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import type { Cell } from '../core/grid';
 import { shared } from './materials';
+import type { Hour } from './themes';
 
 export type Quality = 'low' | 'medium' | 'high';
 const RATIO: Record<Quality, number> = { low: 1, medium: 1.6, high: 2.2 };
@@ -96,6 +97,24 @@ export class Stage {
     this.moon.intensity = this.moonlight;
     shared.uMist.value = dawn ? 0.28 : 0.55;
     shared.uMistColor.value.set(dawn ? 0x7c8f93 : 0x29505c);
+  }
+
+  /** Another hour than the usual night, for a place that has its own. */
+  set hour(hour: Hour | null) {
+    this.dawn = false;
+    if (!hour) return;
+    this.scene.background = new Color(hour.far);
+    // As bright as at night, whatever the colour: the paint has only a few tones, and lamps have to stand out from them.
+    const most = ({ r, g, b }: Color): number => Math.max(r, g, b);
+    const [sky, moon] = [most(this.sky.color), most(this.moon.color)];
+    this.sky.color.set(hour.sky);
+    this.sky.groundColor.set(hour.earth);
+    this.sky.intensity *= sky / most(this.sky.color);
+    this.moon.color.set(hour.moon);
+    this.moonlight *= moon / most(this.moon.color);
+    this.moon.intensity = this.moonlight;
+    shared.uMist.value = hour.thick;
+    shared.uMistColor.value.set(hour.mist);
   }
 
   set quality(quality: Quality) {

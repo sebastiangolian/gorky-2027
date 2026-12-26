@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Group, LessStencilFunc, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, ReplaceStencilOp, ShaderMaterial, SRGBColorSpace, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, LessStencilFunc, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NotEqualStencilFunc, ReplaceStencilOp, ShaderMaterial, SRGBColorSpace, type IUniform } from 'three';
 import { INK } from '../../ui/drawn';
 import { paint } from '../cels';
 import { LIGHT, shared, type SurfaceUniforms } from '../materials';
@@ -177,6 +177,39 @@ const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust
   return Object.assign(material, { own, peek });
 };
 
+/** Where the line around a figure in front of others is drawn: the figure itself, moved a little to all sides. */
+const AROUND = new InstancedBufferAttribute(new Float32Array(Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)]).flat()), 2);
+
+/**
+ * A pale edge around a figure, only where somebody stands behind it. Two dark creatures one behind the other look like one
+ * long one without it. An illustrator leaves the paper blank there.
+ */
+const edging = (sheet: Sheet): ShaderMaterial => new ShaderMaterial({
+  transparent: true, depthWrite: false, side: DoubleSide,
+  // Where a figure has been drawn before, see paper.
+  stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 0,
+  uniforms: { uInk: shared.uInk, uSheet: { value: sheet.texture } },
+  vertexShader: /* glsl */ `
+    attribute vec2 nudge; uniform vec2 uInk; varying vec2 vSpot;
+    void main() {
+      vSpot = uv;
+      vec4 foot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      vec4 seen = viewMatrix * foot;
+      seen.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+      gl_Position = projectionMatrix * seen;
+      vec4 stands = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position.x, position.y * ${STRETCH.toFixed(4)}, 0.0, 1.0)).xyz, 1.0);
+      gl_Position.z = (stands.z / stands.w - 0.0012) * gl_Position.w;
+      gl_Position.xy += nudge * uInk * 0.95 * gl_Position.w;
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uSheet; varying vec2 vSpot;
+    void main() {
+      if (texture2D(uSheet, vSpot).a < 0.5) discard;
+      gl_FragColor = vec4(${paint('#d9d3c2')}, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
+
 const pool = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
 const dark = new MeshBasicMaterial({ color: 0x04070b, transparent: true, opacity: 0.42, depthWrite: false });
 
@@ -274,9 +307,12 @@ export class Puppet extends Hand {
   readonly gaze = { x: 0, y: 0, w: 0, h: 0 };
   /** The same figure once more, over whoever stands in front of it. Most never need it. */
   private ghost: Mesh<BufferGeometry, Paper> | null = null;
+  private rim: Mesh<InstancedBufferGeometry, ShaderMaterial> | null = null;
+  /** How many of the pictures are lines. They come first. */
+  private lined = 0;
 
   /** Width is half of its shadow, near how far in front of the middle it stands, both in cells. */
-  constructor(name: string, parts: () => Parts, private readonly size: number, private readonly width: number, private readonly near = 0.2, fine?: number, order = 2) {
+  constructor(name: string, parts: () => Parts, private readonly size: number, private readonly width: number, private readonly near = 0.2, fine?: number, private readonly order = 2) {
     super();
     this.parts = parts();
     this.sheet = sheetOf(name, this.parts, fine);
@@ -324,10 +360,30 @@ export class Puppet extends Hand {
     this.ghost.material.peek.value = clear;
   }
 
-  /** The same pictures as in the figure itself, from the last one to the first. */
+  /** With a pale edge or without, see edging. */
+  edge(on: boolean): void {
+    if (this.rim) this.rim.visible = on;
+    if (this.rim || !on) return;
+    const geometry = new InstancedBufferGeometry();
+    geometry.setIndex(this.geometry.getIndex()).setAttribute('position', this.place).setAttribute('uv', this.spot).setAttribute('nudge', AROUND);
+    geometry.instanceCount = AROUND.count;
+    // What is further away is drawn first, measured from the middle of the shape. So both have to have the same.
+    if (!this.geometry.boundingSphere) this.geometry.computeBoundingSphere();
+    geometry.boundingSphere = this.geometry.boundingSphere;
+    this.rim = new Mesh(geometry, edging(this.sheet));
+    this.rim.frustumCulled = false;
+    this.rim.renderOrder = this.order;
+    // Just behind the figure, so that it is drawn before it.
+    this.rim.position.set(0, 0.02, this.near - 0.01);
+    this.root.add(this.rim);
+    this.aside();
+  }
+
+  /** The same pictures as in the figure itself, from the last one to the first. Its edge needs only the lines. */
   private aside(): void {
     const { start, count } = this.geometry.drawRange;
     this.ghost?.geometry.setDrawRange(QUADS * 6 - start - count, count);
+    this.rim?.geometry.setDrawRange(0, this.lined * 6);
   }
 
   /** Decides which way the figure looks. The turn is 0 when it faces the player and grows to the right. */
@@ -404,6 +460,7 @@ export class Puppet extends Hand {
         }
       }
     });
+    this.lined = lined;
     this.geometry.setDrawRange(0, paint * 6);
     this.aside();
     for (const data of [this.place, this.spot, this.tint]) data.needsUpdate = true;
@@ -419,6 +476,6 @@ export class Puppet extends Hand {
   /** Height and top in units of the drawing. */
   done(height: number, top: number, pose: (mood: Mood) => void): Figure {
     const up = (this.size / UNITS) * STRETCH;
-    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, wide: this.width, gaze: this.gaze, peek: (clear) => this.peek(clear), hand: () => (this.back ? this.goal : 0), free: () => { this.geometry.dispose(); this.ghost?.geometry.dispose(); this.ghost?.material.dispose(); } };
+    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, wide: this.width, gaze: this.gaze, peek: (clear) => this.peek(clear), edge: (on) => this.edge(on), hand: () => (this.back ? this.goal : 0), free: () => { this.geometry.dispose(); this.ghost?.geometry.dispose(); this.ghost?.material.dispose(); this.rim?.geometry.dispose(); this.rim?.material.dispose(); } };
   }
 }

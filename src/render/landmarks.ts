@@ -3,8 +3,8 @@ import { wardOf } from '../game/board';
 import type { Battle } from '../game/state';
 import { house, kelp, LAMPLIGHT, PLASTER, ROOFS, shell, SOOT, type House } from './pieces';
 import { TABLE } from './shift';
-import type { Shapes } from './shapes';
-import type { Theme } from './themes';
+import type { Drawn, Shapes } from './shapes';
+import { PALETTES, type Hour, type Palette, type Theme } from './themes';
 
 /** Larger things around the board that say where this is. Behind it they may be tall, in front of it they lie low. */
 
@@ -261,7 +261,94 @@ const pipes = (s: Shapes, x: number, y: number): void => {
   for (const at of [-0.5, 0.5]) s.box(0xe0b045, 0.06, 0.46, 1.0, { at: [x + at, 0.22, y] });
 };
 
-/** Puts the things up and tells which cells they take. */
+type Point = readonly [x: number, high: number, y: number];
+/** A straight piece of wood from one point to another. */
+const beam = (s: Shapes, color: number, [ax, ah, ay]: Point, [bx, bh, by]: Point, wide: number, deep: number): void => {
+  const long = Math.hypot(bx - ax, bh - ah, by - ay);
+  const flat = Math.hypot(bx - ax, by - ay);
+  s.box(color, long + wide * 0.5, wide, deep, { at: [(ax + bx) / 2, (ah + bh) / 2, (ay + by) / 2], turn: [0, Math.atan2(ay - by, bx - ax), Math.atan2(bh - ah, flat)], shade: 0.25, drawn: 'grain' });
+};
+
+/**
+ * What is left of a great ship, with the board inside her: ribs along both sides, the stem in the distance, a low stern in front.
+ * Everything leans outwards, so far that it covers no cell, also when the board lies on its side.
+ */
+const carcass = (s: Shapes, w: number, h: number, random: Random): void => {
+  const WET = 0x5a4030;
+  const mid = (w - 1) / 2;
+  /** Half of her width: the board, and then in to the stem. */
+  const half = (y: number): number => (y >= -0.6 ? w / 2 : (w / 2) * Math.sqrt(Math.max(0, 1 - ((-0.6 - y) / 2.75) ** 2)));
+  const curve = [[0.14, -0.1], [0.36, 0.42], [0.66, 0.95], [0.86, 1.36]] as const;
+  for (let y = h - 0.5; y > -3.2; y -= y > -0.6 ? 1 : 0.62) {
+    for (const side of [-1, 1]) {
+      // Some of them have broken off.
+      const left = random.chance(0.2) ? 2 : 3;
+      const more = y < -0.6 ? 1.12 : 1;
+      const at = ([out, high]: readonly [number, number]): Point => [mid + side * (half(y) + out * (y < -0.6 ? 0.7 : 1)), high * more, y];
+      for (let i = 0; i < left; i++) beam(s, i ? WOOD : WET, at(curve[i]!), at(curve[i + 1]!), 0.17 - i * 0.025, 0.2 - i * 0.02);
+    }
+  }
+  // Planks that still hold on to the ribs, with gaps where the sea took the others.
+  for (const side of [-1, 1]) for (const [out, high, holes] of [[0.4, 0.3, 0.12], [0.62, 0.68, 0.45]] as const) {
+    for (let y = h - 0.5; y > -2.6; y -= y > -0.6 ? 1 : 0.62) {
+      const next = y - (y > -0.6 ? 1 : 0.62);
+      if (random.chance(holes)) continue;
+      const at = (one: number): Point => [mid + side * (half(one) + out * (one < -0.6 ? 0.8 : 1)), high, one];
+      beam(s, random.pick([0x6e4c33, 0x7a5638, 0x64452e]), at(y), at(next), 0.27, 0.06);
+    }
+  }
+  // Her floor goes on up to the stem.
+  for (let y = -0.75; y > -3.1; y -= 0.5) s.box(0x6b5138, half(y) * 2 + 0.1, 0.1, 0.5, { at: [mid, -0.06, y], shade: 0.2, drawn: 'boards' });
+  s.box(WET, 0.3, 0.1, 2.7, { at: [mid, 0.02, -1.9], drawn: 'grain' });
+  beam(s, WET, [mid, -0.1, -3.25], [mid, 1.5, -3.6], 0.3, 0.3);
+  beam(s, WOOD, [mid, 1.45, -3.6], [mid, 2.5, -4.1], 0.24, 0.24);
+  // The mast went over the side and took a rag of the sail along.
+  beam(s, WOOD, [mid - 1.7, 0.1, -1.15], [mid + 1.9, 0.75, -2.0], 0.17, 0.17);
+  s.box(0xb9b094, 1.25, 0.03, 0.8, { at: [mid + 0.5, 0.42, -1.45], turn: [0.5, 0.2, 0.16], shade: 0.35 });
+  // The stern: one looks over it.
+  s.box(WET, w + 0.5, 0.26, 0.16, { at: [mid, 0.02, h - 0.32], drawn: 'boards' }).box(0x7a5638, w + 0.2, 0.2, 0.12, { at: [mid, 0.0, h - 0.18], drawn: 'boards' });
+};
+
+/** A can or a cone that marked the channel, on its side where the water left it, and the chain that held it. */
+const dryBuoy = (s: Shapes, x: number, y: number, color: number, lean: number): void => {
+  s.tube(color, 0.24, 0.35, 0.5, 11, { at: [x, 0.24, y], turn: [0.1, 0, lean], shade: 0.35 }).tube(0xf0e6d0, 0.3, 0.32, 0.13, 11, { at: [x, 0.25, y], turn: [0.1, 0, lean], shade: 0.1 });
+  s.tube(IRON, 0.05, 0.09, 0.26, 7, { at: [x - Math.sin(lean) * 0.36, 0.24 + Math.cos(lean) * 0.36, y], turn: [0.1, 0, lean] });
+  for (let i = 0; i < 9; i++) s.ring(IRON, 0.085, 0.03, { at: [x + 0.1 + Math.sin(i * 0.9) * 0.1, 0.03, y + 0.42 + i * 0.17], turn: [Math.PI / 2, 0, i % 2 ? 0 : 0.8] });
+};
+
+/** Where the deep channel turns around the corner of the flat: on the right of the board and behind it. */
+const BEND = { x: 2, y: -2 } as const;
+/** The edge of the deep channel: a stone kerb with bollards, and poles with marks that show ships the way. */
+const kerb = (s: Shapes, w: number, h: number): void => {
+  const stones: [x: number, y: number, along: boolean][] = [];
+  for (let y = h + 2; y >= BEND.y + 1; y--) stones.push([w - 0.3, y, false]);
+  for (let x = w - 1; x >= BEND.x; x--) stones.push([x, BEND.y + 0.7, true]);
+  stones.forEach(([x, y, along], i) => {
+    s.box(i % 2 ? 0x9a958e : 0x8b8782, along ? 0.97 : 0.36, 0.6, along ? 0.36 : 0.97, { at: [x, -0.16, y], shade: 0.5, drawn: 'blocks' });
+    if (y >= h || i % 2) return;
+    // Not in the row of a lamp of the mission: one would take the pole for a part of it.
+    if (i % 4 === 0) {
+      s.tube(IRON, 0.09, 0.07, 0.2, 8, { at: [x, 0.22, y] }).tube(IRON, 0.12, 0.12, 0.05, 8, { at: [x, 0.33, y] });
+      return;
+    }
+    const red = i % 8 === 2;
+    for (let k = 0; k < 4; k++) s.tube(k % 2 ? 0xf0e6d0 : red ? 0xc4402e : 0x2f7a58, 0.055, 0.055, 0.26, 7, { at: [x + 0.06, 0.25 + k * 0.26, y], shade: 0 });
+    if (red) s.box(0xc4402e, 0.34, 0.3, 0.1, { at: [x + 0.06, 1.3, y] });
+    else s.cone(0x2f7a58, 0.24, 0.36, 4, { at: [x + 0.06, 1.32, y], turn: [0, Math.PI / 4, 0] });
+  });
+};
+
+/** Water that stayed behind on the flat and has the last light in it. Long and narrow, as the ripples run. */
+const pools = (s: Shapes, w: number, h: number, random: Random): void => {
+  for (const [x, y, long] of [[-1.5, 2.4, 1.1], [w + 0.5, 4.7, 1.2], [-1.3, 6.2, 0.7], [w + 0.4, 1.2, 0.8], [-1.3, -1.5, 1.2], [w - 0.1, -1.9, 1.5], [1.3, h + 0.8, 1.5], [5.3, h + 1.2, 1.1]] as const) {
+    // Three tongues that run into each other, first the wet sand around them all.
+    const parts = [0, 1, 2].map((i) => [x + (i - 1) * long * 0.42 + random.range(-0.1, 0.1), y + (i - 1) * 0.16 + random.range(-0.07, 0.07), long * random.range(0.42, 0.62), random.range(0.13, 0.21)] as const);
+    parts.forEach(([px, py, wide, deep], i) => s.tube(0x7a5748, 1, 1, 0.02, 18, { at: [px, -0.03 + i * 0.001, py], size: [wide + 0.13, 1, deep + 0.11], shade: 0, thin: true }));
+    parts.forEach(([px, py, wide, deep], i) => s.ball(0x9c88ae, 1, 2, { at: [px, -0.022 + i * 0.001, py], size: [wide, 0.012, deep], shade: 0 }));
+    for (const [px, py, wide, deep] of parts.slice(0, 2)) s.box(0xffd2a0, wide * 1.1, 0.012, deep * 0.24, { at: [px + 0.05, 0, py - deep * 0.2], shade: 0, glow: 1.3, thin: true });
+  }
+};
+
 /** Where the Petrel is steered from: white, with a light in every window, the funnel behind it and the mast on top. */
 const wheelhouse = (s: Shapes, x: number, y: number): void => {
   s.box(0x7e2a24, 7, 0.5, 3, { at: [x, -0.36, y], shade: 0.5 }).box(0xb58a58, 7, 0.09, 3, { at: [x, -0.045, y], drawn: 'boards' });
@@ -280,6 +367,7 @@ const dinghy = (s: Shapes, x: number, y: number): void => {
   s.hull(0xf0ead8, 1.7, 0.4, 0.72, { at: [x, 0.42, y], turn: [0, Math.PI / 2, 0] }).box(0x2f6b74, 0.62, 0.06, 1.5, { at: [x, 0.66, y] });
   for (const dy of [-0.62, 0.62]) s.tube(0x4f5f68, 0.04, 0.05, 1.3, 6, { at: [x + 0.5, 0.65, y + dy] }).box(0x4f5f68, 0.6, 0.06, 0.06, { at: [x + 0.22, 1.28, y + dy] });
 };
+
 const gulls = (s: Shapes, x: number, y: number): void => {
   for (const [dx, high, dy] of [[0, 1.2, 0], [0.9, 1.7, -1.4], [0.4, 0.8, 1.5]] as const) for (const side of [-1, 1]) s.box(0xf4f1e6, 0.34, 0.03, 0.12, { at: [x + dx + side * 0.15, high, y + dy], turn: [0, side * 0.3, side * 0.45], shade: 0 });
 };
@@ -461,28 +549,37 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
     },
   ],
   ebb: [
+    // The open flat: the wreck, and pools with the last of the sun in them.
     (s, place, random) => {
       wreck(s, 2.6, -2.7);
+      pools(s, place.w, place.h, random);
+      gulls(s, place.w - 0.2, -2.4);
       anchor(s, place.mid + 1.4, place.h + 1.1);
-      return seabed(s, place, random);
+      for (let i = 0; i < 6; i++) shell(s, random.range(0, place.w), place.h + random.range(0.6, 2), random);
+      return [...BACK, ...cells([-3, -2, -1, place.w, place.w + 1], Array.from({ length: place.h + 6 }, (_, i) => i - 3)), ...cells([1, 2, 4, 5], [place.h, place.h + 1])];
     },
     (s, place, random) => {
       ribs(s, place.mid + 0.1, -2.6);
       stranded(s, place.mid - 0.6, place.h + 1.1);
       return seabed(s, place, random);
     },
-    (s, place, random) => {
-      ribs(s, 1, -3.1);
-      boat(s, 4.3, -1.95, 0.4, 0x3f7a80);
-      boat(s, 6.2, -2.7, -0.5, 0xb7663a);
-      anchor(s, place.mid - 0.8, place.h + 1.1);
-      return seabed(s, place, random);
+    // Inside a ship that nobody has counted.
+    (s, { w, h, mid }, random) => {
+      carcass(s, w, h, random);
+      anchor(s, mid - 0.8, h + 1.1);
+      return [...cells(ALONG, [-1, -2, -3, -4]), ...cells([-2, -1, w, w + 1], Array.from({ length: h + 2 }, (_, i) => i)), ...cells([1, 2, 3], [h, h + 1])];
     },
-    (s, place, random) => {
-      beacon(s, 5.4, -2.6);
-      ribs(s, 1.2, -3.1);
-      for (const x of [0.2, 1.6, 3]) kelp(s, x, -1.9, random, 0.8);
-      return seabed(s, place, random);
+    // Beside the deep channel, with everything that used to mark it.
+    (s, { w, h }, random) => {
+      kerb(s, w, h);
+      beacon(s, 0.3, -2.2);
+      buoy(s, w + 0.75, 1.2);
+      buoy(s, 2.7, -2.5);
+      boat(s, 5, -2.5, 0.2, 0xb7663a);
+      for (const [i, y] of [0.7, 3.4, 6.1, 8.8].entries()) if (y < h) dryBuoy(s, -1.12, y, i % 2 ? 0x2f7a58 : 0xc4402e, i % 2 ? 0.7 : -0.6);
+      dryBuoy(s, 1.6, h + 0.95, 0xc4402e, 1.2);
+      kelp(s, 1.4, -1.5, random, 0.6);
+      return [...BACK, ...cells(ALONG, [-1]), ...cells([-2, -1, w, w + 1], Array.from({ length: h + 2 }, (_, i) => i)), ...cells([0, 1, 2, 3], [h, h + 1])];
     },
     (s, place, random) => {
       hull(s, place.mid, -2.2);
@@ -582,8 +679,23 @@ export const viewFor = (theme: Theme, { w, terrain, gates, goal }: Pick<Battle, 
   const view = Random.for(SALT[theme], w, terrain.length, ...walls, ...gates.map(({ x, y }) => -1 - x - y * w)).int(0, theme === 'deck' ? BARE - 1 : SIGHTS[theme].length - 1);
   return theme === 'ebb' && view === HULL && goal.kind !== 'watch' ? GRAVES : view;
 };
-/** Two of the sights of the sea bed. */
-const [GRAVES, HULL] = [2, 4];
+/** The sights of the sea bed that others ask for. */
+const [FLAT, GRAVES, CHANNEL, HULL] = [0, 2, 3, 4];
+
+/** What a view changes about its place: the hour, the ground, and what stands on it. The rules know nothing of it. */
+export interface Look extends Palette {
+  hour?: Hour;
+  drawn?: Drawn;
+  stands?: 'timbers' | 'pillars';
+  /** Cells around the board that lie under water. */
+  under?: (x: number, y: number, board: { w: number; h: number }) => boolean;
+}
+const SHORES: Record<number, Partial<Look>> = {
+  [FLAT]: { floor: [0xc99a6e, 0xd3a578, 0xbd8f64], ground: 0x946b50, hour: { far: 0x2a1620, sky: 0xb58496, earth: 0x2a1a26, moon: 0xffa56e, mist: 0x7c5058, thick: 0.4 } },
+  [GRAVES]: { floor: [0x99947a, 0xa39d82, 0x8f8a70], ground: 0x59645a, drawn: 'sunken', stands: 'timbers', hour: { far: 0x061512, sky: 0x5f9c92, earth: 0x14221f, moon: 0xa6e2d2, mist: 0x4a7a70, thick: 0.8 } },
+  [CHANNEL]: { floor: [0xa19391, 0xab9d9a, 0x968986], ground: 0x5c5662, water: 0x14527e, stands: 'pillars', under: (x, y, { w }) => x >= w || (y <= BEND.y && x >= BEND.x), hour: { far: 0x090a1e, sky: 0x7079ae, earth: 0x171a2e, moon: 0xa3abe0, mist: 0x363f66, thick: 0.45 } },
+};
+export const lookOf = (theme: Theme, battle: Battle): Look => ({ ...PALETTES[theme], ...(theme === 'ebb' ? SHORES[viewFor(theme, battle)] : {}) });
 /** The deck of the Petrel without the drill. */
 const BARE = 3;
 

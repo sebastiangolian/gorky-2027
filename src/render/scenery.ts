@@ -1,7 +1,7 @@
 import { Random } from '../core/random';
 import { terrain } from '../game/board';
 import type { Battle } from '../game/state';
-import { landmarks, viewFor } from './landmarks';
+import { landmarks, lookOf, viewFor } from './landmarks';
 import { boatOver, fishCrates, garden, handcart, hedge, machine, pew, sack, stall, turret } from './obstacles';
 import { house, kelp, PLASTER, ROOFS, shell, SOOT } from './pieces';
 import type { Drawn, Shapes } from './shapes';
@@ -10,6 +10,7 @@ import { isIron, isShip, PALETTES, type Theme } from './themes';
 /** What the places are made of: ground, houses, machines, and everything that lies around the board. */
 
 const BRASS = 0xc9973f;
+const IRON = 0x55616a;
 const LAMPLIT = 0xffc66a;
 const CORAL = [0xd9705a, 0xe09a4e, 0xb65a86] as const;
 
@@ -26,7 +27,7 @@ const coral = (s: Shapes, x: number, high: number, y: number, random: Random): v
 /** What the ground is made of, where it is not planks, sand or the iron of a ship. */
 const PAVING: Partial<Record<Theme, Drawn>> = { town: 'cobbles', works: 'paved', pans: 'raked', mine: 'hewn', chapel: 'inlay', tower: 'round', rig: 'plate', stage: 'plate' };
 
-export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean): void => {
+export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean, drawn: Drawn = 'sand'): void => {
   const top = sunk ? -0.05 : 0;
   if (theme === 'pier') {
     for (let i = 0; i < 4; i++) s.box(color, 0.98, 0.09, 0.225, { at: [x + random.range(-0.012, 0.012), top - 0.045 + random.range(-0.012, 0), y - 0.375 + i * 0.25], shade: 0.5, drawn: 'grain' });
@@ -41,7 +42,7 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
   }
   if (theme === 'ebb') {
     // Wet sand, with the ripples the water left.
-    s.box(color, 1, 0.4, 1, { at: [x, top - 0.2 + random.range(-0.008, 0), y], shade: 0.5, drawn: 'sand' });
+    s.box(color, 1, 0.4, 1, { at: [x, top - 0.2 + random.range(-0.008, 0), y], shade: 0.5, drawn });
     if (sunk) return;
     if (random.chance(0.14)) shell(s, x + random.range(-0.3, 0.3), y + random.range(-0.3, 0.3), random);
     return;
@@ -69,6 +70,13 @@ export const track = (s: Shapes, battle: Battle, x: number, y: number, random: R
   if (x !== [1, 5, 2][viewFor('mine', battle) % 3] || ['brine', 'exit'].includes(terrain(battle, { x, y })) || random.chance(0.2)) return;
   for (const dy of [-0.34, 0, 0.34]) s.box(0x5a4632, 0.62, 0.02, 0.12, { at: [x + random.range(-0.02, 0.02), 0.002, y + dy], turn: [0, random.range(-0.06, 0.06), 0], shade: 0 });
   for (const side of [-0.2, 0.2]) s.box(0x9aa4a8, 0.045, 0.03, 1, { at: [x + side, 0.013, y], shade: 0 });
+};
+
+/** The keel and the frames of the ship the board lies in. Between the cells, and flat, below the marks. */
+export const frames = (s: Shapes, battle: Battle, x: number, y: number): void => {
+  if (['brine', 'exit'].includes(terrain(battle, { x, y }))) return;
+  if (x === (battle.w - 1) / 2) s.box(0x5a4030, 0.3, 0.02, 1, { at: [x, 0.004, y], shade: 0, drawn: 'grain' });
+  if (y > 0 && terrain(battle, { x, y: y - 1 }) !== 'water') s.box(0x5a4030, 1, 0.026, 0.13, { at: [x, 0.006, y - 0.5], shade: 0 });
 };
 
 /** A boiler that stands on bricks: rivets, a dome, a fire behind its door and a pipe. Lying ones looked like treasure chests. */
@@ -101,6 +109,23 @@ const boulders = (s: Shapes, color: number, x: number, y: number, high: number, 
   s.ball(color, 0.5, 2, { at: [x - side * 0.08, high * 0.34, y - 0.04], size: [0.98, high * 1.32, 0.94], turn: [0, random.range(0, 3), 0], rough: 0.032, shade: 0.5, drawn: 'rock' });
   s.ball(color, 0.3, 2, { at: [x + side * 0.27, high * 0.2, y + 0.22], size: [0.95, high * 1.2, 0.85], turn: [0, random.range(0, 3), 0], rough: 0.024, shade: 0.5, drawn: 'rock' });
   s.ball(color, 0.2, 2, { at: [x - side * 0.34, high * 0.14, y + 0.3], size: [1, 0.8, 0.8], turn: [0, random.range(0, 3), 0], rough: 0.03, shade: 0.45, drawn: 'rock' });
+};
+
+/** What is left of masts and frames, in a heap. No casks: those on the board blow up. */
+const timbers = (s: Shapes, color: number, x: number, y: number, high: number, random: Random): void => {
+  const side = random.chance(0.5) ? 1 : -1;
+  s.box(color, 0.94, 0.17, 0.2, { at: [x, 0.09, y + 0.28], turn: [0, side * 0.09, 0], drawn: 'grain' }).box(color, 0.94, 0.17, 0.2, { at: [x, 0.09, y - 0.26], turn: [0, side * -0.12, 0], drawn: 'grain' });
+  s.box(color, 0.2, 0.17, 0.94, { at: [x - side * 0.24, 0.24, y], turn: [0, side * 0.12, 0], drawn: 'grain' });
+  // The stump of a mast, broken off, with an iron band and a rope around it.
+  s.tube(0x7a5638, 0.17, 0.2, high * 0.8, 9, { at: [x + side * 0.17, 0.1 + high * 0.4, y - 0.02], turn: [0.06, 0, side * -0.12], shade: 0.4, drawn: 'boards' }).cone(0xb08a5c, 0.16, 0.2, 5, { at: [x + side * (0.17 + high * 0.09), 0.1 + high * 0.86, y - 0.04], turn: [0.2, 0.4, side * -0.3], shade: 0.1 });
+  s.tube(IRON, 0.2, 0.2, 0.06, 9, { at: [x + side * 0.2, 0.1 + high * 0.6, y - 0.02], turn: [0.06, 0, side * -0.12], shade: 0 }).ring(0xb9a06c, 0.24, 0.05, { at: [x + side * 0.16, 0.36, y], turn: [Math.PI / 2, 0, 0] });
+};
+
+/** A stone of the channel wall, with a white band and a ring to make fast to. */
+const pillar = (s: Shapes, color: number, x: number, y: number, high: number): void => {
+  s.box(0x6a6a74, 0.96, 0.16, 0.94, { at: [x, 0.08, y], shade: 0.4, drawn: 'blocks' });
+  s.taper(color, 0.72, high, 0.7, 0.8, { at: [x, 0.16 + high / 2, y], shade: 0.4, drawn: 'blocks' }).taper(0xe9e4d4, 0.7, high * 0.3, 0.68, 0.94, { at: [x, 0.16 + high * 0.6, y], shade: 0.15 });
+  s.box(0x50525e, 0.7, 0.09, 0.68, { at: [x, 0.19 + high, y] }).ring(0xc9973f, 0.09, 0.025, { at: [x, 0.16 + high * 0.24, y + 0.35] });
 };
 
 export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Random, battle: Battle): void => {
@@ -140,6 +165,9 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
   }
   if (theme === 'works') return boiler(s, x, y, random, h);
   if (theme === 'pans') return bin(s, color, x, y, random, h);
+  const { stands } = lookOf(theme, battle);
+  if (stands === 'timbers') return timbers(s, PALETTES.ebb.rubble, x, y, front ? 0.42 : 0.62, random);
+  if (stands === 'pillars') return pillar(s, 0x8f8b88, x, y, front ? 0.34 : 0.56);
   if (theme === 'ebb') {
     boulders(s, color, x, y, h, random);
     s.ball(0x5d7a5c, 0.26, 2, { at: [x + random.range(-0.08, 0.08), h * 0.92, y - 0.02], size: [1.2, 0.36, 1] });
@@ -236,13 +264,13 @@ export const rail = (s: Shapes, battle: Battle, theme: Theme, x: number, y: numb
 };
 
 export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme: Theme): void => {
-  const palette = PALETTES[theme];
+  const palette = lookOf(theme, battle);
   const random = Random.for(battle.w, battle.h, 5);
   const taken = landmarks(tall, theme, battle);
   const outside = (x: number, y: number): boolean => x < 0 || y < 0 || x >= battle.w || y >= battle.h;
   for (let y = -5; y < battle.h + 4; y++) {
     for (let x = -5; x < battle.w + 5; x++) {
-      if (!outside(x, y)) continue;
+      if (!outside(x, y) || palette.under?.(x, y, battle)) continue;
       const gap = Math.max(-x, x - battle.w + 1, -y, y - battle.h + 1);
       const free = !taken.some((one) => Math.abs(one.x - x) < 1 && Math.abs(one.y - y) < 1);
       if (palette.around === 'land') {

@@ -1,4 +1,5 @@
-import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
+import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
+import { DIRS, step, type Cell } from '../core/grid';
 import { Random } from '../core/random';
 import { at, shining, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
@@ -6,16 +7,17 @@ import { Puppet } from './figures/puppet';
 import { THINGS } from './figures/things';
 import { gate, THRESHOLD, threshold } from './gate';
 import { inked, LIGHT, penned, shared, surface } from './materials';
-import { floor, rail, rubble, surroundings, track, wall } from './scenery';
+import { lookOf } from './landmarks';
+import { floor, frames, rail, rubble, surroundings, track, wall } from './scenery';
 import { Shapes } from './shapes';
-import { PALETTES, type Theme } from './themes';
+import type { Theme } from './themes';
 
-const waterMaterial = (color: number, deep: number): ShaderMaterial =>
+const waterMaterial = (color: number): ShaderMaterial =>
   new ShaderMaterial({
-    uniforms: { ...shared, uColor: { value: new Color(color) }, uDeep: { value: deep } },
+    uniforms: { ...shared, uColor: { value: new Color(color) } },
     vertexShader: 'varying vec3 vAt; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */ `
-      varying vec3 vAt; uniform vec3 uColor; uniform float uDeep;
+      varying vec3 vAt; uniform vec3 uColor;
       ${LIGHT}
       float waves(vec2 p) { return vnoise(p * 1.7 + uTime * 0.25) + 0.5 * vnoise(p * 3.9 - uTime * vec2(0.3, 0.42)); }
       void main() {
@@ -30,12 +32,73 @@ const waterMaterial = (color: number, deep: number): ShaderMaterial =>
         float lit = 0.5 * smoothstep(0.2, 0.24, bright) + 0.6 * smoothstep(0.55, 0.6, bright);
         vec3 color = uColor * tone * (1.35 + lit * 1.6) + vec3(0.5, 0.72, 0.74) * crest * (0.22 + lit * 0.5);
         color = mist(color, vAt, lamps);
-        color *= mix(1.0, smoothstep(17.0, 6.0, length(p - vec2(3.0, 4.5))), uDeep);
+        color *= smoothstep(17.0, 6.0, length(p - vec2(3.0, 4.5)));
         gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
+
+/**
+ * Brine is not water, and has to look like something else also without colours: a thick flat puddle with round corners
+ * that lies on the floor, a crust of salt where it ends, and slow bubbles. It has no waves, and one cannot sink in it.
+ */
+const brineMaterial = (): ShaderMaterial =>
+  new ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: shared,
+    // Ends: on which sides of a cell the puddle ends, in the order of the directions.
+    vertexShader: 'attribute vec4 ends; varying vec3 vAt; varying vec4 vEnds; void main() { vAt = (modelMatrix * vec4(position, 1.0)).xyz; vEnds = ends; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); }',
+    fragmentShader: /* glsl */ `
+      varying vec3 vAt; varying vec4 vEnds;
+      ${LIGHT}
+      void main() {
+        vec2 p = vAt.xz, cell = floor(p + 0.5), c = p - cell;
+        vec4 gap = vec4(0.5 + c.y, 0.5 - c.x, 0.5 - c.y, 0.5 + c.x) + (1.0 - vEnds) * 9.0;
+        vec2 q = min(gap.xy, gap.zw);
+        // How far inside the puddle, with round corners and an edge that nobody drew with a ruler.
+        float r = 0.3, far = q.x < r && q.y < r ? r - length(r - q) : min(q.x, q.y);
+        far += (vnoise(p * 4.3 + 3.0) - 0.5) * 0.09 - 0.03;
+        float fine = fwidth(p.x) + 0.002;
+        float solid = smoothstep(0.0, fine, far);
+        // Paint in two flat tones, the thicker one in the middle.
+        float deep = step(0.24, far + (vnoise(p * 2.3) - 0.5) * 0.16);
+        vec3 color = mix(vec3(0.16, 0.225, 0.03), vec3(0.085, 0.145, 0.02), deep);
+        // Bubbles that come up here and there, stay for a while and are gone.
+        vec2 g = floor(p * 2.7), b = fract(p * 2.7) - 0.5;
+        float luck = hash21(g + 5.0), life = fract(uTime * 0.13 + luck * 7.0);
+        float size = (0.13 + 0.17 * luck) * smoothstep(0.0, 0.35, life) * step(life, 0.88) * step(0.45, luck) * step(0.16, far);
+        float round2 = length(b - (vec2(hash21(g), hash21(g + 9.0)) - 0.5) * 0.3) - size;
+        float ink = size > 0.02 ? 1.0 - smoothstep(0.028, 0.028 + fine * 2.7, abs(round2)) : 0.0;
+        color = mix(color, vec3(0.27, 0.35, 0.08), size > 0.02 && round2 < 0.0 ? 1.0 : 0.0);
+        // The crust: lumps of salt along the edge, with a line of ink on their inner side.
+        float crust = 0.05 + 0.06 * vnoise(p * 9.0 + 31.0);
+        color = mix(color, vec3(0.6, 0.64, 0.46), 1.0 - smoothstep(crust - fine, crust, far));
+        ink = max(ink, 1.0 - smoothstep(0.011, 0.011 + fine, abs(far - crust)));
+        ink = max(ink, 1.0 - smoothstep(0.016, 0.016 + fine, far));
+        vec3 lamps = lampLight(vAt, vec3(0.0, 1.0, 0.0));
+        float bright = max(lamps.r, max(lamps.g, lamps.b));
+        color *= 0.72 + 0.3 * smoothstep(0.2, 0.24, bright) + 0.4 * smoothstep(0.55, 0.6, bright);
+        color = mix(color, vec3(0.004, 0.005, 0.01), ink * 0.85);
+        gl_FragColor = vec4(mist(color, vAt, lamps + 0.35), solid);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+
+/** All brine of the board as one flat shape. */
+const puddles = (battle: Battle, cells: readonly Cell[]): BufferGeometry => {
+  const position: number[] = [];
+  const ends: number[] = [];
+  for (const cell of cells) {
+    const open = DIRS.map((dir) => (terrain(battle, step(cell, dir)) === 'brine' ? 0 : 1));
+    for (const [dx, dy] of [[-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] as const) {
+      position.push(cell.x + dx, 0.012, cell.y + dy);
+      ends.push(...open);
+    }
+  }
+  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(position, 3)).setAttribute('ends', new Float32BufferAttribute(ends, 4));
+};
 
 let haloTexture: CanvasTexture | undefined;
 const halo = (): CanvasTexture => {
@@ -116,15 +179,14 @@ export const propView = (prop: Prop): PropView => {
 export class BoardView {
   readonly root = new Group();
   private readonly solid = new Group();
-  private readonly brine: Mesh[] = [];
-  private readonly brineSkin = waterMaterial(0x1a5148, 0);
+  private readonly brineSkin = brineMaterial();
   private readonly sea: Mesh;
   /** Crystals by cell, dark and shining. */
   private readonly crystals = new Map<number, readonly [Mesh, Mesh]>();
 
   constructor(battle: Battle, private readonly theme: Theme) {
-    const palette = PALETTES[theme];
-    this.sea = new Mesh(new PlaneGeometry(48, 48).rotateX(-Math.PI / 2), waterMaterial(palette.water, 1));
+    const palette = lookOf(theme, battle);
+    this.sea = new Mesh(new PlaneGeometry(48, 48).rotateX(-Math.PI / 2), waterMaterial(palette.water));
     this.sea.position.set(battle.w / 2, -0.42, battle.h / 2);
     this.root.add(this.sea, this.solid);
     const ground = new Shapes(battle.w * 31 + battle.h);
@@ -143,11 +205,11 @@ export class BoardView {
       (child as Mesh).geometry.dispose();
       if ((child as Mesh).material !== this.brineSkin) ((child as Mesh).material as Material).dispose();
     }
-    this.brine.length = 0;
     const { theme } = this;
-    const palette = PALETTES[theme];
+    const palette = lookOf(theme, battle);
     const ground = new Shapes(battle.w * 31 + battle.h);
     const tall = new Shapes(battle.w * 17 + battle.h);
+    const brine: Cell[] = [];
     for (let y = 0; y < battle.h; y++) {
       for (let x = 0; x < battle.w; x++) {
         const kind = terrain(battle, { x, y });
@@ -155,15 +217,11 @@ export class BoardView {
         if (kind === 'water') continue;
         // What one sees between the stones: shade, not the sea.
         ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
-        floor(ground, theme, x, y, random, kind === 'exit' ? THRESHOLD : random.pick(palette.floor), kind === 'brine');
+        floor(ground, theme, x, y, random, kind === 'exit' ? THRESHOLD : random.pick(palette.floor), kind === 'brine', palette.drawn);
         if (kind === 'exit') threshold(ground, battle, x, y);
-        if (kind === 'brine') {
-          const pool = new Mesh(new PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), this.brineSkin);
-          pool.position.set(x, 0.012, y);
-          this.brine.push(pool);
-          this.solid.add(pool);
-        }
+        if (kind === 'brine') brine.push({ x, y });
         if (theme === 'mine') track(ground, battle, x, y, random);
+        if (palette.drawn === 'sunken') frames(ground, battle, x, y);
         rail(tall, battle, theme, x, y);
         if (kind === 'wall') wall(tall, theme, x, y, random, battle);
         if (kind === 'rubble') rubble(tall, theme, x, y, random);
@@ -181,6 +239,12 @@ export class BoardView {
         }
         if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);
       }
+    }
+    if (brine.length > 0) {
+      const pools = new Mesh(puddles(battle, brine), this.brineSkin);
+      // Under the shadows of people and the marks on the cells.
+      pools.renderOrder = -1;
+      this.solid.add(pools);
     }
     for (const mesh of this.meshes(ground, tall)) this.solid.add(mesh);
     this.shine(shining(battle));

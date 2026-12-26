@@ -136,10 +136,10 @@ export const RIDDLES: readonly Riddle[] = ([
   },
 ] as Riddle[]).map((riddle) => spoken(riddle, 'name', 'text', 'hint'));
 
-export const riddleBattle = ({ map, extra = {} }: Riddle): Battle =>
+export const riddleBattle = ({ map, extra = {} }: Pick<Riddle, 'map' | 'extra'>): Battle =>
   createBattle({ map, goal: { kind: 'riddle' } }, CREW_KINDS.map((kind) => { const one = recruit(kind); return { ...one, attacks: [...one.attacks, ...(extra[kind] ?? [])] }; }), 1);
 
 const LETTERS = { mara: 'M', rook: 'R', juno: 'J', hessel: 'H', edda: 'D', tam: 'B' } as const;
-export const riddleCrew = ({ map }: Riddle): CrewKind[] => CREW_KINDS.filter((kind) => map.some((row) => row.includes(LETTERS[kind])));
+export const riddleCrew = ({ map }: Pick<Riddle, 'map'>): CrewKind[] => CREW_KINDS.filter((kind) => map.some((row) => row.includes(LETTERS[kind])));
 
 export const isKnown = (campaign: Campaign, { after }: Riddle): boolean => campaign.stars[after] !== undefined;

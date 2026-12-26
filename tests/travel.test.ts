@@ -11,14 +11,14 @@ const riddles = [RIDDLES[0]!.id];
 
 describe('a game as a line of text', () => {
   it('comes back as it was, also from the middle of a message with broken lines', () => {
-    const code = pack({ campaign, daily, feats, riddles });
-    expect(unpack(code)).toEqual({ campaign, daily, feats, riddles });
-    expect(unpack(pack({ campaign, daily: null, feats: [], riddles: [] }))).toEqual({ campaign, daily: null, feats: [], riddles: [] });
-    expect(unpack(` ${code.replace(/.{60}/g, '$&\n')}\n`)).toEqual({ campaign, daily, feats, riddles });
+    const code = pack({ campaign, daily, feats, riddles, today: daily });
+    expect(unpack(code)).toEqual({ campaign, daily, feats, riddles, today: daily });
+    expect(unpack(pack({ campaign, daily: null, feats: [], riddles: [], today: null }))).toEqual({ campaign, daily: null, feats: [], riddles: [], today: null });
+    expect(unpack(` ${code.replace(/.{60}/g, '$&\n')}\n`)).toEqual({ campaign, daily, feats, riddles, today: daily });
   });
 
   it('is refused when a part is missing or it is something else', () => {
-    const code = pack({ campaign, daily, feats, riddles });
+    const code = pack({ campaign, daily, feats, riddles, today: daily });
     for (const bad of ['', 'hello', 'SALT1-', code.slice(0, -30), code.slice(6), code.replace('SALT1-', 'SALT1-xx'), `SALT1-${btoa('{"campaign":{}}')}`]) expect(unpack(bad), bad.slice(0, 20)).toBeNull();
   });
 });

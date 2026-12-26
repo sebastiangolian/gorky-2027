@@ -6,21 +6,23 @@ import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
-import { CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
+import { ATTACKS } from './game/attacks';
+import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
-import { isKnown, RIDDLES, riddleBattle, type Riddle } from './game/riddles';
+import { isKnown, RIDDLES, riddleBattle, riddleCrew, type Riddle } from './game/riddles';
+import { hasToday, riddleOf } from './game/today';
 import { createBattle } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { due, Pace } from './pace';
 import { LESSONS } from './lessons';
-import { Play } from './play';
+import { Play, type Tried } from './play';
 import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
-import { share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { boast, boastRiddle, share } from './share';
+import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, saveToday, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -35,8 +37,8 @@ interface Fight {
   mission: string | null;
   /** What is left of a battle that was begun before. */
   kept: Kept | undefined;
-  /** Only for riddles: what helps after two tries. */
-  hint?: string;
+  /** Only for riddles. */
+  riddle?: Tried;
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -54,6 +56,9 @@ export class App {
   private settings: Settings;
   private feats = loadFeats();
   private riddles = loadRiddles();
+  private today = loadToday();
+  /** Tries of riddles since the page was opened. */
+  private readonly tries = new Map<string, Tried>();
   private readonly said = loadSaid();
   private daily: DailyRecord | null = loadDaily();
   private readonly stage: Stage;
@@ -204,7 +209,7 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length }, {
+    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: hasToday(this.campaign) && this.today?.day !== dayOf(new Date()) }, {
       riddles: () => this.riddling(),
       go: () => {
         if (!this.resume('mission')) this.chart();
@@ -261,7 +266,7 @@ export class App {
   /** The way of a game from one device to another. */
   private luggage(): Moving {
     return {
-      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles }),
+      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles, today: this.today }),
       copy: (code) => navigator.clipboard?.writeText(code).then(() => true, () => false) ?? Promise.resolve(false),
       use: (text) => {
         const found = unpack(text);
@@ -273,6 +278,7 @@ export class App {
         // Tricks done here are not lost.
         saveFeats((this.feats = [...new Set([...this.feats, ...found.feats])]));
         saveRiddles((this.riddles = readRiddles([...this.riddles, ...found.riddles])));
+        if (found.today && (!this.today || found.today.day > this.today.day)) saveToday((this.today = found.today));
         this.keep(found.campaign);
         this.title();
         return true;
@@ -288,7 +294,34 @@ export class App {
 
   private riddling(): void {
     this.ashore();
-    this.screens.riddles(this.campaign!, this.riddles, { play: (riddle) => this.riddle(riddle), back: () => this.title() });
+    const day = dayOf(new Date());
+    const today = hasToday(this.campaign) ? { day, crew: riddleCrew(riddleOf(day).riddle), tries: this.today?.day === day ? this.today.best : null, streak: streakOn(this.today, day) } : null;
+    this.screens.riddles(this.campaign!, this.riddles, today, { play: (riddle) => this.riddle(riddle), today: () => this.riddleToday(), back: () => this.title() });
+  }
+
+  private tried(id: string, hint = ''): Tried {
+    if (!this.tries.has(id)) this.tries.set(id, { hint, failed: 0 });
+    return this.tries.get(id)!;
+  }
+
+  /** The same riddle for everybody, another one every day. */
+  riddleToday(day = dayOf(new Date())): void {
+    this.screens.close();
+    const { riddle, first: [who, attack] } = riddleOf(day);
+    this.fight(riddleBattle(riddle), { theme: riddle.theme, goalText: t('All of them, in one turn'), tips: { 1: t('The same riddle for everybody today. Nobody may fall.') } }, {
+      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: this.tried(day, t('{name} can begin: {attack}.', { name: CREW[who].name, attack: ATTACKS[attack].name })), again: () => this.riddleToday(day),
+      onDecided: () => {
+        // Only the first time counts.
+        if (this.today?.day !== day) saveToday((this.today = keepDaily(this.today, day, this.tried(day).failed + 1)));
+      },
+      onEnd: () => {
+        this.audio.play('won');
+        this.audio.place('dawn');
+        const { best, streak } = this.today!;
+        this.screens.solvedToday(riddle, best, streakOn(this.today, day) > 0 ? streak : 0, { share: () => share(boastRiddle(day, best)), back: () => this.riddling() });
+      },
+    });
+    this.play!.begin();
   }
 
   /** One turn, as often as it takes. Nothing of it is kept but that it was solved. */
@@ -301,7 +334,7 @@ export class App {
       this.screens.solved(riddle, this.riddles.length, { ...(next ? { next: () => this.riddle(next) } : {}), back: () => this.riddling() });
     };
     this.fight(riddleBattle(riddle), { theme: riddle.theme, goalText: t('All of them, in one turn'), tips: { 1: riddle.text } }, {
-      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, hint: riddle.hint, again: () => this.riddle(riddle),
+      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: this.tried(riddle.id, riddle.hint), again: () => this.riddle(riddle),
       onDecided: () => saveRiddles((this.riddles = readRiddles([...this.riddles, riddle.id]))),
       onEnd: over,
     });
@@ -347,7 +380,7 @@ export class App {
         const turns = after.turn - 1;
         this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
-          share: () => share(day, this.daily?.best ?? turns, streakOn(this.daily, day)),
+          share: () => share(boast(day, this.daily?.best ?? turns, streakOn(this.daily, day))),
         }, { theme, tonight: true });
       },
     });
@@ -496,7 +529,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches(), share: () => share(null, after.turn - 1) }, { theme, tonight: false });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches(), share: () => share(boast(null, after.turn - 1)) }, { theme, tonight: false });
       },
     });
   }
@@ -519,7 +552,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, hint, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
@@ -529,7 +562,7 @@ export class App {
     const keep = (now: Battle, left: number, starts: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
-      riddle: hint === undefined ? undefined : { hint },
+      riddle,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];

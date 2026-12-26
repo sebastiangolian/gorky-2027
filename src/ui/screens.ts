@@ -238,7 +238,7 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null; riddles: number }, actions: { riddles: () => void; go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void }): void {
+  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null; riddles: number; waits: boolean }, actions: { riddles: () => void; go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, ${t('turn {turn}', { turn: kept.mission.battle.turn })}` : next ? next.name : t('{some} of {all} stars', { some: Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0), all: ALL_MISSIONS.length * 3 });
     const lit = lampBurns(campaign);
@@ -252,23 +252,39 @@ export class Screens {
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>${t('Continue')}<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">${t('New game')}</button>
         ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">${t('Night watch')}<small>${kept.watch ? t('Go on, turn {turn}', { turn: kept.watch.battle.turn }) : kept.today !== null ? many(kept.today, 'Tonight: {n} turn', 'Tonight: {n} turns') : t('A new place every night')}</small></button>` : ''}
-        ${campaign?.stars[RIDDLES[0]!.after] !== undefined ? `<button type="button" data-go="riddles">${t('Riddles')}<small>${kept.riddles > 0 ? t('{some} of {all} solved', { some: kept.riddles, all: RIDDLES.length }) : t('One turn each')}</small></button>` : ''}
+        ${campaign?.stars[RIDDLES[0]!.after] !== undefined ? `<button type="button" data-go="riddles">${t('Riddles')}<small>${kept.waits ? t('One for today') : kept.riddles > 0 ? t('{some} of {all} solved', { some: kept.riddles, all: RIDDLES.length }) : t('One turn each')}</small></button>` : ''}
         <button type="button" data-go="settings">${t('Settings')}</button>
       </div>
       <button type="button" class="tongue" data-go="language" lang="${OTHER.id}">${OTHER.name}</button>`, actions);
   }
 
   /** Small boards to be solved in one turn. They open as the story goes on. */
-  riddles(campaign: Campaign, solved: readonly string[], actions: { play: (riddle: Riddle) => void; back: () => void }): void {
+  riddles(campaign: Campaign, solved: readonly string[], today: { day: string; crew: readonly CrewKind[]; tries: number | null; streak: number } | null, actions: { play: (riddle: Riddle) => void; today: () => void; back: () => void }): void {
     this.cover(campaign);
     const next = RIDDLES.find((one) => !solved.includes(one.id) && isKnown(campaign, one));
     this.show('riddles', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('Riddles')}</h2><span class="purse">${ICONS.star}${solved.length}/${RIDDLES.length}</span></header>
       <p class="lead">${t('Nothing may be left standing when the turn is over, and nobody may fall. Try as often as you like.')}</p>
+      ${today ? `<button type="button" class="card today" data-go="today" ${today.tries === null ? 'data-first' : ''}><span class="faces">${today.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span><span><b>${t('The riddle of the day')}</b><small>${new Date(`${today.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}${today.streak > 1 ? ` · ${many(today.streak, '{n} day in a row', '{n} days in a row')}` : ''}</small></span>${today.tries === null ? '' : `<em aria-label="${t('solved')}">${ICONS.star}</em>`}</button>` : ''}
       <ol>${RIDDLES.map((one, i) => {
         const [known, done] = [isKnown(campaign, one), solved.includes(one.id)];
-        return `<li><button type="button" class="card ${done ? 'has' : ''}" data-go="play" data-value="${one.id}" ${known ? '' : 'disabled'} ${one === next ? 'data-first' : ''}><i>${known ? i + 1 : ICONS.lock}</i><span><b>${known ? one.name : t('Later')}</b><small>${known ? riddleCrew(one).map((kind) => CREW[kind].name).join(', ') : t('After “{name}”', { name: missionById(one.after)!.name })}</small></span>${done ? `<em aria-label="${t('solved')}">${ICONS.star}</em>` : ''}</button></li>`;
-      }).join('')}</ol>`, { back: actions.back, play: (id: string) => actions.play(RIDDLES.find((one) => one.id === id)!) });
+        return `<li><button type="button" class="card ${done ? 'has' : ''}" data-go="play" data-value="${one.id}" ${known ? '' : 'disabled'} ${one === next && (today === null || today.tries !== null) ? 'data-first' : ''}><i>${known ? i + 1 : ICONS.lock}</i><span><b>${known ? one.name : t('Later')}</b><small>${known ? riddleCrew(one).map((kind) => CREW[kind].name).join(', ') : t('After “{name}”', { name: missionById(one.after)!.name })}</small></span>${done ? `<em aria-label="${t('solved')}">${ICONS.star}</em>` : ''}</button></li>`;
+      }).join('')}</ol>`, { back: actions.back, today: actions.today, play: (id: string) => actions.play(RIDDLES.find((one) => one.id === id)!) });
+  }
+
+  solvedToday(riddle: Pick<Riddle, 'map' | 'theme'>, tries: number, streak: number, actions: { share: () => Promise<string>; back: () => void }): void {
+    this.set({ theme: riddle.theme });
+    const page = this.show('result won', `
+      ${this.cast(riddleCrew(riddle), () => 'glad')}<div class="slip">
+      <h2>${t('The riddle of the day')}</h2><p class="lead">${many(tries, 'Solved at the first try.', 'Solved after {n} tries.')}${streak > 1 ? ` ${many(streak, '{n} day in a row', '{n} days in a row')}.` : ''}</p><p class="rest">${t('There is a new one tomorrow. Mondays are easy, Sundays are not.')}</p>
+      <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('All riddles')}</button><button type="button" data-go="share">${t('Tell somebody')}</button></div></div>`, { back: actions.back, share: () => this.tell(page, actions.share) });
+  }
+
+  /** Where there is nothing to share with, the text is copied, and the button says so. */
+  private tell(page: HTMLElement, share: () => Promise<string>): void {
+    void share().then((how) => {
+      if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = `${t('Tell somebody')}<small role="status">${t('Copied')}</small>`;
+    });
   }
 
   solved(riddle: Riddle, count: number, actions: { next?: () => void; back: () => void }): void {
@@ -663,9 +679,7 @@ export class Screens {
       <h2>${!best ? t('The watch is over') : tonight ? t('Your best tonight') : t('Your longest watch')}</h2><p class="lead">${many(turns, 'You held for {b}{n}{/b} turn', 'You held for {b}{n}{/b} turns', BOLD)}${beaten > 0 ? ` ${many(beaten, 'and beat {b}{n}{/b} creature', 'and beat {b}{n}{/b} creatures', BOLD)}` : ''}.</p>${fellTo(fates)}
       <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${tonight ? t('Try again') : t('Another place')}</button><button type="button" data-go="share">${t('Tell somebody')}</button><button type="button" data-go="back">${t('Leave')}</button></div></div>`, {
       ...actions, rewind: goBack(actions.rewind),
-      share: () => void actions.share().then((how) => {
-        if (how === 'copied') page.querySelector('[data-go=share]')!.innerHTML = `${t('Tell somebody')}<small role="status">${t('Copied')}</small>`;
-      }),
+      share: () => this.tell(page, actions.share),
     }, null);
   }
 

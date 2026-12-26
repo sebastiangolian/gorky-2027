@@ -11,9 +11,12 @@ export const boast = (day: string | null, turns: number, streak = 0): string => 
   return t('Saltlight, the watch of {date}: I held {held}. Can you hold longer?', { date, held });
 };
 
+/** The same for the riddle of a day. It gives nothing away. */
+export const boastRiddle = (day: string, tries: number): string =>
+  t('Saltlight, the riddle of {date}: solved {tries}. Can you do it?', { date: new Date(`${day}T12:00:00`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' }), tries: many(tries, 'at the first try', 'after {n} tries') });
+
 /** Opens the share sheet of the phone, or copies the text where there is none. Says what happened. */
-export const share = async (day: string | null, turns: number, streak = 0): Promise<'shared' | 'copied' | 'failed'> => {
-  const text = boast(day, turns, streak);
+export const share = async (text: string): Promise<'shared' | 'copied' | 'failed'> => {
   try {
     if (navigator.share) {
       await navigator.share({ text, url: PLAY });

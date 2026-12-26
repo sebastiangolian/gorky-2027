@@ -15,6 +15,8 @@ export interface Luggage {
   daily: DailyRecord | null;
   feats: FeatId[];
   riddles: string[];
+  /** The last riddle of the day. */
+  today: DailyRecord | null;
 }
 
 export const pack = (luggage: Luggage): string => {
@@ -30,7 +32,7 @@ export const unpack = (text: string): Luggage | null => {
     const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Partial<Record<keyof Luggage, unknown>>;
     const campaign = readCampaign(value.campaign);
-    return campaign && { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats), riddles: readRiddles(value.riddles) };
+    return campaign && { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats), riddles: readRiddles(value.riddles), today: readDaily(value.today) };
   } catch {
     return null;
   }

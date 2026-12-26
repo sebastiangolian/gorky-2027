@@ -19,6 +19,12 @@ import { BattleView } from './render/view';
 import type { Weather } from './render/weather';
 import { Hud, type Forecast, type HudState } from './ui/hud';
 
+/** What helps with a riddle after two tries, and how often it did not work out. That is counted here. */
+export interface Tried {
+  readonly hint: string;
+  failed: number;
+}
+
 export interface PlayOptions {
   battle: Battle;
   theme: Theme;
@@ -27,7 +33,7 @@ export interface PlayOptions {
   par?: number | undefined;
   rewinds: number;
   /** A riddle is one turn that can be tried as often as one likes: every step can be undone, and a turn that did not work out as well. */
-  riddle?: { hint: string } | undefined;
+  riddle?: Tried | undefined;
   /** The starts of the last turns, if the battle was begun before. */
   turns?: readonly Battle[] | undefined;
   sound: (name: string) => void;
@@ -114,8 +120,6 @@ export class Play {
   /** What the creatures' turn would do, step by step. */
   private ahead: readonly Event[] = [];
   private over = false;
-  /** How often a riddle did not work out. */
-  private failed = 0;
   /** This battle has been left. Whatever is still being shown must not touch the game any more. */
   private gone = false;
   /** The cell chosen with the arrow keys. Nobody sees it until the first arrow. */
@@ -167,7 +171,7 @@ export class Play {
   begin(met = false): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
-    if (this.battle === this.turns.at(-1)) this.tip = this.options.tips?.[this.battle.turn] ?? null;
+    if (this.battle === this.turns.at(-1)) this.tip = this.told(this.battle.turn);
     // A tap too many on the talk is not meant for the board.
     this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
@@ -688,7 +692,7 @@ export class Play {
   /** What there is to say about this turn. Whoever has tried a riddle twice hears a little more. */
   private told(turn: number): string | null {
     const { riddle, tips } = this.options;
-    return riddle && this.failed > 1 ? riddle.hint : tips?.[turn] ?? null;
+    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[turn] ?? null;
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
@@ -959,7 +963,7 @@ export class Play {
       if (this.gone) return;
       this.busy = false;
       this.later = null;
-      this.failed += 1;
+      this.options.riddle!.failed += 1;
       this.undos.pop();
       this.tip = this.told(1);
       this.restore(before);

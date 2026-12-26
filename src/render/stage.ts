@@ -55,6 +55,9 @@ export class Stage {
   /** Where there is more room across, the board lies on its side. */
   sideways = false;
   shake = 0;
+  /** How far the picture is tilted, and how far it is going to be: a ship lies in the water. Positive is down on the right side of the board. */
+  private lean = 0;
+  leans = 0;
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
     this.renderer = new WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
@@ -181,6 +184,11 @@ export class Stage {
     this.camera.setViewOffset(w, h, shot.left, shot.top, w, h);
     this.camera.updateProjectionMatrix();
     this.stand({ ...shot, distance: shot.distance * (1 - this.zoom * 0.07) }, dx, dy);
+    if (this.lean === 0) return;
+    // Where the board lies on its side, its right side is far away or near.
+    this.camera.rotateZ(this.lean * (1 - shot.angle));
+    this.camera.rotateX(this.lean * shot.angle * 0.4);
+    this.camera.updateMatrixWorld();
   }
 
   /** The camera is still on its way. */
@@ -208,6 +216,8 @@ export class Stage {
   update(dt: number, seen = true): void {
     // Leaning in takes its time, but nobody waits for the way back.
     this.zoom += (this.zoomGoal - this.zoom) * Math.min(1, dt * (this.zoomGoal ? 5 : 11));
+    this.lean += (this.leans - this.lean) * Math.min(1, dt * 4);
+    if (Math.abs(this.lean) < 0.0004 && this.leans === 0) this.lean = 0;
     const time = shared.uTime.value;
     const shake = this.shake;
     if (this.way) {

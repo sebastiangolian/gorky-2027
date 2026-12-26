@@ -2,7 +2,7 @@ import type { AttackId } from './attacks';
 import { attackOf } from './board';
 import { createFoe, open } from './battle';
 import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds';
-import type { Battle, Goal, Terrain, Unit } from './state';
+import type { Battle, Goal, Heel, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
 const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit' };
@@ -18,6 +18,7 @@ export interface MissionMap {
   /** Who comes as well on the hardest setting. */
   grimmer?: Record<number, FoeKind[]>;
   flood?: number;
+  heel?: Heel;
   /** What stands on the letter W and has to be kept whole. */
   ward?: WardKind;
 }
@@ -45,7 +46,7 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
   const w = mission.map[0]!.length;
   const battle: Battle = {
     w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: together(mission.waves, grim ? mission.grimmer : undefined), gates: [],
-    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim,
+    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}),
   };
   mission.map.forEach((row, y) => {
     if (row.length !== w) throw new Error(`Row ${y} is ${row.length} cells wide instead of ${w}`);

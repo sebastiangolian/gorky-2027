@@ -91,6 +91,7 @@ export const EFFECTS: Record<string, Effect> = {
   bump: all(tone({ from: 130, to: 55, long: 0.14, loud: 0.35 }), hiss({ from: 1100, to: 480, long: 0.09, loud: 0.3 })),
   splash: all(hiss({ from: 900, to: 380, long: 0.5, loud: 0.3, sharp: 0.6, attack: 0.02 }), hiss({ from: 3600, to: 1400, long: 0.35, loud: 0.1, after: 0.05 })),
   sink: all(...[0.1, 0.22, 0.31, 0.43].map((after, i) => tone({ from: 240 + i * 60, to: 480 + i * 80, long: 0.08, loud: 0.12, after }))),
+  heel: all(tone({ from: 92, to: 61, long: 0.9, loud: 0.3, kind: 'sawtooth', attack: 0.2 }), tone({ from: 640, to: 420, long: 0.5, loud: 0.05, after: 0.15, attack: 0.1 }), hiss({ from: 300, to: 1100, long: 1.2, loud: 0.3, sharp: 0.5, attack: 0.4 })),
   flood: hiss({ from: 260, to: 900, long: 1.1, loud: 0.34, sharp: 0.5, attack: 0.35 }),
   boom: all(tone({ from: 120, to: 28, long: 0.7, loud: 0.6 }), hiss({ from: 1400, to: 90, long: 0.65, loud: 0.5, kind: 'lowpass' })),
   lamp: all(hiss({ from: 2600, to: 900, long: 0.16, loud: 0.08 }), tone({ from: 392, long: 0.5, loud: 0.09, after: 0.05, attack: 0.05 }), tone({ from: 587, long: 0.6, loud: 0.07, after: 0.12, attack: 0.05 })),

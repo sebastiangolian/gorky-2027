@@ -2,7 +2,7 @@ import { Random } from '../core/random';
 import type { Theme } from '../render/themes';
 import { noiseOf } from './effects';
 
-export type Mood = 'shore' | 'danger' | 'works' | 'chapel' | 'ebb' | 'rig' | 'boss' | 'dawn';
+export type Mood = 'shore' | 'danger' | 'works' | 'chapel' | 'ebb' | 'rig' | 'sail' | 'boss' | 'dawn';
 
 interface Score {
   /** Seconds for one chord. */
@@ -33,12 +33,13 @@ export const SCORES: Record<Mood, Score> = {
   chapel: { bar: 7.2, chords: [[0, 7, 15], [-4, 3, 12], [-7, 5, 8], [-2, 5, 14]], scale: [12, 14, 15, 19, 20], tune: 0.12, drum: [0], bell: [0, 3], sea: 0.035 },
   ebb: { bar: 6.8, chords: [[0, 7, 14], [-2, 7, 12], [3, 10, 14], [-5, 2, 12]], scale: [14, 17, 19, 24, 26], tune: 0.2, drum: [0, 5], sea: 0, wind: 0.05 },
   rig: { bar: 4.8, chords: [[0, 7, 12], [0, 8, 13], [-1, 6, 14], [0, 5, 15]], scale: [12, 13, 17, 19], tune: 0.1, drum: [0, 2, 4, 6], clank: [3, 7], sea: 0.012, wind: 0.018, hum: 0.032 },
+  sail: { bar: 5.2, chords: [[0, 7, 15], [3, 10, 15], [-2, 5, 14], [-5, 7, 12]], scale: [12, 14, 15, 17, 19, 22], tune: 0.24, drum: [0, 3, 6], sea: 0.045, wind: 0.02 },
   boss: { bar: 3.6, chords: [[0, 7, 13], [1, 8, 13], [-4, 6, 12], [-1, 5, 14]], scale: [12, 13, 18, 19, 24], tune: 0.24, drum: [0, 2, 3, 6], sea: 0.02 },
   dawn: { bar: 7, chords: [[0, 7, 16], [5, 12, 21], [-3, 9, 16], [7, 14, 19]], scale: [12, 14, 16, 19, 21, 24], tune: 0.42, drum: [], sea: 0.05 },
 };
 
 /** What a place sounds like while there is something to be afraid of. */
-export const MOODS: Record<Theme, Mood> = { pier: 'danger', town: 'danger', tower: 'danger', works: 'works', mine: 'works', chapel: 'chapel', ebb: 'ebb', rig: 'rig', stage: 'rig' };
+export const MOODS: Record<Theme, Mood> = { pier: 'danger', town: 'danger', tower: 'danger', works: 'works', mine: 'works', chapel: 'chapel', ebb: 'ebb', rig: 'rig', stage: 'rig', deck: 'sail' };
 
 const pitch = (note: number): number => 73.42 * 2 ** (note / 12);
 

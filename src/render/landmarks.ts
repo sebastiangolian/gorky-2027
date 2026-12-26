@@ -262,6 +262,33 @@ const pipes = (s: Shapes, x: number, y: number): void => {
 };
 
 /** Puts the things up and tells which cells they take. */
+/** Where the Petrel is steered from: white, with a light in every window, the funnel behind it and the mast on top. */
+const wheelhouse = (s: Shapes, x: number, y: number): void => {
+  s.box(0x7e2a24, 7, 0.5, 3, { at: [x, -0.36, y], shade: 0.5 }).box(0xb58a58, 7, 0.09, 3, { at: [x, -0.045, y], drawn: 'boards' });
+  s.box(0xece2cb, 4.4, 0.95, 1.7, { at: [x, 0.47, y - 0.1], shade: 0.3, drawn: 'boards' }).box(0xb23a2c, 4.44, 0.14, 1.74, { at: [x, 0.2, y - 0.1], shade: 0.2 }).box(0x2f6b74, 4.7, 0.1, 2, { at: [x, 0.99, y - 0.1] });
+  s.box(0xece2cb, 2.6, 0.62, 1.1, { at: [x, 1.35, y - 0.25], shade: 0.3 }).box(0x2f6b74, 2.9, 0.1, 1.4, { at: [x, 1.7, y - 0.2] });
+  for (const dx of [-0.9, -0.3, 0.3, 0.9]) s.box(0x3a2a22, 0.5, 0.4, 0.04, { at: [x + dx, 1.38, y + 0.31], shade: 0 }).box(LAMPLIGHT, 0.42, 0.32, 0.05, { at: [x + dx, 1.38, y + 0.315], shade: 0, glow: 2.1 });
+  for (const dx of [-1.75, -1.05, 1.05, 1.75]) s.tube(0xc9973f, 0.19, 0.19, 0.05, 12, { at: [x + dx, 0.56, y + 0.76], turn: [Math.PI / 2, 0, 0] }).tube(LAMPLIGHT, 0.13, 0.13, 0.06, 12, { at: [x + dx, 0.56, y + 0.765], turn: [Math.PI / 2, 0, 0], shade: 0, glow: 2 });
+  s.box(0x6d4a2c, 0.5, 0.74, 0.05, { at: [x, 0.38, y + 0.76] }).ball(0xc9973f, 0.04, 1, { at: [x + 0.16, 0.38, y + 0.8] });
+  s.tube(0xd9772e, 0.36, 0.4, 1.5, 12, { at: [x + 1.55, 1.7, y - 0.55], shade: 0.4 }).tube(0xf0e6d0, 0.375, 0.375, 0.2, 12, { at: [x + 1.55, 2.0, y - 0.55] }).tube(SOOT, 0.38, 0.38, 0.22, 12, { at: [x + 1.55, 2.42, y - 0.55] });
+  s.tube(0x6d4a2c, 0.05, 0.07, 1.8, 7, { at: [x - 0.7, 2.55, y - 0.4] }).box(0x6d4a2c, 1, 0.05, 0.05, { at: [x - 0.7, 3.0, y - 0.4] }).ball(LAMPLIGHT, 0.11, 1, { at: [x - 0.7, 3.42, y - 0.4], shade: 0, glow: 2.6 });
+  for (const side of [-1, 1]) s.ring(0xe9ece6, 0.2, 0.06, { at: [x + side * 2.05, 0.5, y + 0.82] }).box(0xb23a2c, 0.1, 0.13, 0.13, { at: [x + side * 2.05, 0.7, y + 0.83], shade: 0 }).box(0xb23a2c, 0.1, 0.13, 0.13, { at: [x + side * 2.05, 0.3, y + 0.83], shade: 0 });
+};
+
+/** Her bow, and what they took from Number Nine lashed to it. */
+const bow = (s: Shapes, x: number, h: number): void => {
+  const rows = [6.7, 6, 4.9, 3.3, 1.3];
+  rows.forEach((wide, i) => {
+    const y = h - 0.27 + i * 0.5;
+    s.box(0x7e2a24, wide, 0.5, 0.5, { at: [x, -0.38 + i * 0.015, y], shade: 0.5 }).box(0xb58a58, wide - 0.1, 0.08, 0.49, { at: [x, -0.06 + i * 0.015, y], drawn: 'boards' });
+    for (const side of [-1, 1]) s.box(0xb23a2c, 0.12, 0.2, 0.62, { at: [x + side * (wide / 2 - 0.06), 0.06 + i * 0.015, y + 0.06], turn: [0, side * -0.16 * i, 0] });
+  });
+  // The drill: they never could leave anything behind that was worth money.
+  s.cone(0xaab6bb, 0.46, 1.3, 12, { at: [x + 0.1, 0.36, h + 0.75], turn: [Math.PI / 2, 0, -1.2], shade: 0.4 }).tube(0x4f5f68, 0.5, 0.5, 0.26, 12, { at: [x - 0.6, 0.38, h + 0.5], turn: [Math.PI / 2, 0, -1.2], shade: 0.3 });
+  for (const [dx, r] of [[-0.3, 0.42], [0.02, 0.31], [0.34, 0.2]] as const) s.ring(0x6b7a83, r, 0.035, { at: [x + dx, 0.37, h + 0.61 + dx * 0.36], turn: [0, 1.2, 0] });
+  for (const dx of [-0.45, 0.12]) s.box(0xe3d6b4, 0.06, 0.05, 1.3, { at: [x + dx, 0.8 - (dx + 0.45) * 0.35, h + 0.65], turn: [0, 0.35, 0], shade: 0 });
+};
+
 type Sight = (s: Shapes, place: { w: number; h: number; mid: number }, random: Random) => { x: number; y: number }[];
 
 const cells = (xs: readonly number[], ys: readonly number[]): { x: number; y: number }[] => xs.flatMap((x) => ys.map((y) => ({ x, y })));
@@ -425,6 +452,13 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       return seabed(s, place, random);
     },
   ],
+  deck: [
+    (s, { h, mid }) => {
+      wheelhouse(s, mid, -2.1);
+      bow(s, mid, h);
+      return [...BACK, ...cells(ALONG, [-1, h, h + 1, h + 2])];
+    },
+  ],
   stage: [
     (s, place, random) => {
       derrick(s, 1.1, -2.4);
@@ -480,7 +514,7 @@ export const viewFor = (theme: Theme, { w, terrain, gates, goal }: Pick<Battle, 
 const [GRAVES, HULL] = [2, 4];
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 0 };
 
 /** The long table of the night shift. The men are drawn, see NightShift. */
 const mess: Sight = (s, { h, mid }) => {

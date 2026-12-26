@@ -78,6 +78,18 @@ const pushes = (events: readonly Event[], b: Battle): Pushed[] => {
   return [...tracks.values()].filter(({ from, to }) => !same(from, to));
 };
 
+/** The one cell that everything on a tilting deck slides. */
+const slides = (events: readonly Event[]): Pushed[] => {
+  const [first] = events;
+  if (first?.t !== 'heel') return [];
+  const done = new Set<number>();
+  return events.flatMap((event) => {
+    if ((event.t !== 'push' && event.t !== 'roll') || done.has(event.id)) return [];
+    done.add(event.id);
+    return [{ from: step(event.to, first.dir, -1), to: event.to, crash: false }];
+  });
+};
+
 /** One mission as the player sees it: taps go in, commands go to the rules, events go to the view. */
 /** How many turns can be gone back to after a defeat. */
 const KEPT = 5;
@@ -319,7 +331,9 @@ export class Play {
     const { swept, moves } = carried(events);
     this.swept = swept;
     this.spent = idle(this.battle, events);
-    this.thrown = pushes(moves.filter(({ id }) => unitById(this.battle, id)?.side === 'crew'), this.battle);
+    const tilt = events.findIndex(({ t }) => t === 'heel');
+    // Before the deck tilts one sees where everything goes, also those who go over the side.
+    this.thrown = [...pushes(moves.filter((event) => unitById(this.battle, event.id)?.side === 'crew' && (tilt < 0 || events.indexOf(event) < tilt)), this.battle), ...(tilt < 0 ? [] : slides(events.slice(tilt)))];
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (!this.options.riddle && unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;

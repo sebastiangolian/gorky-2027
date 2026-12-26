@@ -143,7 +143,7 @@ export class App {
 
   private readonly frame = (now: number): void => {
     requestAnimationFrame(this.frame);
-    const moving = this.play?.busy === true || now - this.touched < 1500;
+    const moving = this.play?.busy === true || this.stage.travels || now - this.touched < 1500;
     if (!due(now - this.last, moving)) return;
     // A slow phone shows fewer pictures, not a slower game. Only a real pause is cut short.
     const dt = Math.min(0.15, (now - this.last) / 1000);

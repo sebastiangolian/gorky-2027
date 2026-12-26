@@ -134,13 +134,13 @@ test('three in a column each keep their label in their own cell', async ({ page 
     play.view.show(play.battle);
     play.refresh();
   });
-  /** How far the lower edge of every label is from the feet of its owner, in cells, and whether two of them touch. */
+  /** How far the lower edge of every bar is from the feet of its owner, in cells, and whether two of them touch. */
   const labels = () => page.evaluate(() => {
     const play = window.app.play!;
     const [one, next] = [0, 1].map((x) => play.view.screen({ x, y: 4 }));
-    const boxes = [...document.querySelectorAll('.label.foe, .label.crew')].map((label) => label.getBoundingClientRect()).sort((a, b) => a.bottom - b.bottom);
+    const boxes = [...document.querySelectorAll('.label .pips')].map((bar) => bar.getBoundingClientRect()).sort((a, b) => a.bottom - b.bottom);
     const feet = play.battle.units.map((unit) => play.view.screen(unit).y);
-    return boxes.length === 3 && boxes.every((box, i) => Math.abs(box.bottom - feet[i]!) < (next!.x - one!.x) * 0.5 && (i === 0 || box.top >= boxes[i - 1]!.bottom - 3));
+    return boxes.length === 3 && boxes.every((box, i) => Math.abs(box.bottom - feet[i]!) < (next!.x - one!.x) * 0.6 && (i === 0 || box.top >= boxes[i - 1]!.bottom - 3));
   });
   await expect.poll(labels).toBe(true);
 });

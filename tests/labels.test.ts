@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import type { Box } from '../src/ui/balloon';
+import { arrange, type Stand, type Tag } from '../src/ui/labels';
+
+const CELL = 46;
+const tag = (w: number, h: number, bar = false): Tag => ({ w, h, bar, x: 0, y: 0 });
+/** Somebody in a cell of a board, with a face at this height above the feet. */
+const stand = (x: number, y: number, tall: number, face: number, tags: Tag[], first = false): Stand => {
+  const [cx, cy] = [100 + x * CELL, 100 + y * 40];
+  return { x: cx, y: cy, across: CELL / 2, deep: 19, body: { left: cx - 17, right: cx + 17, top: cy + 8 - tall, bottom: cy + 8 }, face: { left: cx - 7, right: cx + 7, top: cy + 2 - face, bottom: cy + 14 - face }, first, tags };
+};
+const boxOf = ({ x, y }: Stand, one: Tag): Box => ({ left: x + one.x, right: x + one.x + one.w, top: y + one.y, bottom: y + one.y + one.h });
+/** A pixel or two at the edge hide nothing. */
+const touch = (one: Box, two: Box): boolean => one.left < two.right - 2 && two.left < one.right - 2 && one.top < two.bottom - 2 && two.top < one.bottom - 2;
+
+describe('bars and signs', () => {
+  // A small creature with its face near the ground, a tall friend right in front of it, and another creature in front of him.
+  const crowd = (): Stand[] => [
+    stand(1, 0, 30, 14, [tag(18, 7, true), tag(16, 18), tag(16, 15)]),
+    stand(1, 1, 46, 36, [tag(42, 7, true), tag(19, 15)], true),
+    stand(1, 2, 30, 14, [tag(18, 7, true), tag(16, 18)]),
+    stand(0, 1, 30, 14, [tag(16, 18)]),
+  ];
+
+  it('leave every face free, and do not lie on each other', () => {
+    const stands = crowd();
+    arrange(stands, 390);
+    const boxes = stands.flatMap((one) => one.tags.map((each) => boxOf(one, each)));
+    for (const [i, box] of boxes.entries()) {
+      for (const { face } of stands) expect(touch(box, face!)).toBe(false);
+      for (const other of boxes.slice(i + 1)) expect(touch(box, other)).toBe(false);
+    }
+  });
+
+  it('stay within the cell of whom they are about, or beside their body', () => {
+    const stands = crowd();
+    arrange(stands, 390);
+    for (const one of stands) {
+      for (const each of one.tags) {
+        const { left, right, top, bottom } = boxOf(one, each);
+        expect(left).toBeGreaterThanOrEqual(one.x - one.across - 0.01);
+        expect(right).toBeLessThanOrEqual(one.x + one.across + 0.01);
+        expect(top).toBeGreaterThanOrEqual(Math.min(one.body.top, one.y - one.deep) - 0.01);
+        expect(bottom).toBeLessThanOrEqual(one.y + one.deep + 0.01);
+      }
+    }
+  });
+
+  it('stay where they are when somebody moves a little', () => {
+    const stands = crowd();
+    arrange(stands, 390);
+    const before = stands.flatMap(({ tags }) => tags.map(({ spot }) => spot));
+    arrange(stands.map((one) => ({ ...one, body: { ...one.body, top: one.body.top - 1 }, face: { ...one.face!, top: one.face!.top - 1, bottom: one.face!.bottom - 1 } })), 390);
+    expect(stands.flatMap(({ tags }) => tags.map(({ spot }) => spot))).toEqual(before);
+  });
+});

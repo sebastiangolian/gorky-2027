@@ -13,6 +13,7 @@ import type { Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
 import { drawn } from './drawn';
 import { spot, type Box, type Seen } from './balloon';
+import { arrange, type Stand, type Tag } from './labels';
 import { attackIcon, ICONS } from './icons';
 
 /** What will happen to a unit, shown above its head before the player decides. */
@@ -79,18 +80,17 @@ const pips = (hp: number, most: number): string => Array.from({ length: most }, 
 interface Label {
   root: HTMLElement;
   html: string;
-  /** How far above the feet it stands, in pixels. */
-  lift?: number;
-}
-
-interface Stand {
+  tags: Shown[];
+  /** Where its owner stood on the board when the places were chosen. */
   x: number;
   y: number;
-  top: number;
-  /** In cells. */
-  wide: number;
-  label?: Label;
-  high: number;
+}
+
+/** A bar or a sign on the screen. Now is where it is on the way to its place. */
+interface Shown extends Tag {
+  element: HTMLElement;
+  now: { x: number; y: number } | null;
+  written: string;
 }
 
 /** In the watch the sea comes a row at a time, so people need to know when. */
@@ -150,6 +150,8 @@ export class Hud {
   private readonly rewind: HTMLButtonElement;
   private readonly labels: HTMLElement;
   private readonly shown = new Map<number, Label>();
+  /** How wide a cell was when places were chosen for the labels. */
+  private cell = 0;
   private readonly banner: HTMLElement;
   /** Why nothing happened. Whoever sees the red button does not need it. */
   private readonly refused: HTMLElement;
@@ -264,28 +266,50 @@ export class Hud {
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
 
+  /** Nothing is written over anybody from an attack until everything rests. */
+  set hushed(on: boolean) {
+    this.labels.classList.toggle('hushed', on);
+  }
+
+  /** The label with this number, with this in it. A bar and signs, each of which finds its own place. */
+  private written(id: number, name: string, html: string): Label {
+    let label = this.shown.get(id);
+    if (!label) {
+      label = { root: make('div', `label ${name}`, this.labels), html: '', tags: [], x: NaN, y: NaN };
+      this.shown.set(id, label);
+    }
+    if (html !== label.html) {
+      const [bars, signs] = [true, false].map((is) => label!.tags.filter(({ bar }) => bar === is));
+      label.root.innerHTML = label.html = html;
+      label.tags = [...label.root.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.childElementCount > 0).map((element) => {
+        const bar = !element.classList.contains('signs');
+        // What takes the place of another one stays there, if it can.
+        const old = (bar ? bars : signs)!.shift();
+        return { element, written: '', w: 0, h: 0, bar, x: old?.x ?? 0, y: old?.y ?? 0, now: old?.now ?? null, ...(old?.spot === undefined ? {} : { spot: old.spot }) };
+      });
+      // Places are looked for again.
+      label.x = NaN;
+    }
+    return label;
+  }
+
   /** Health and intentions of everybody, each in the own cell. */
   label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, within, taught, focus, marks, turn, doomed, wet }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
     const all = [...views];
-    /** Whoever and whatever stands on the board: the feet, how high it reaches, and the label with its height. */
-    const stands: Stand[] = [];
-    const placed: { x: number; y: number; high: number; label: Label }[] = [];
+    const stands: (Stand & { label: Label; on: { x: number; y: number } })[] = [];
     const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
     // How high a cell looks: the board is seen from above and in front.
     const deep = Math.max(...[new Vector3(0, 0, 5), new Vector3(1, 0, 4)].map((at) => Math.abs(stage.toScreen(at).y - here!.y)));
+    // Labels shrink with the cells.
+    const size = Math.min(1, Math.max(0.74, cell / 46));
     let boss = '';
     for (const view of all) {
-      const { unit } = view;
+      const { unit, at, figure } = view;
       seen.add(unit.id);
-      let label = this.shown.get(unit.id);
-      if (!label) {
-        label = { root: make('div', `label ${unit.side}`, this.labels), html: '' };
-        this.shown.set(unit.id, label);
-      }
       const coming = forecast.get(unit.id);
       // One sign for every attack that is coming.
       const hits = unit.intents.map((intent) => attackOf(unit, intent.attack).damage).filter((damage) => damage > 0);
@@ -310,85 +334,63 @@ export class Hud {
       // A wrench in the works is worth knowing about: nobody has to step aside.
       const stuck = unit.stuck === turn ? `<b class="stuck">${ICONS.close}</b>` : '';
       const held = unit.held === undefined ? '' : `<b class="held" title="${t('Held!')}">${ICONS.rope}</b>`;
-      const html = `<span class="signs">${stuck}${held}${wet.has(unit.id) ? `<b class="wet">${ICONS.sea}</b>` : ''}${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
-      if (html !== label.html) {
-        label.root.innerHTML = html;
-        label.html = html;
-        // What the crew loses lies on top of everything else.
-        label.root.classList.toggle('grave', unit.side === 'crew' && news !== '');
-      }
+      const sea = wet.has(unit.id) ? `<b class="wet">${ICONS.sea}</b>` : '';
+      // What happens one after the other stays together. Everything else may stand on both sides of a face.
+      const signs = coming?.late && plans ? [`${stuck}${held}${sea}`, `${plans}<i>›</i>${news}`, dark] : [`${stuck}${held}${sea}${news}`, `${plans}${dark}`];
+      const label = this.written(unit.id, unit.side, `${bar}${signs.map((some) => (some ? `<span class="signs">${some}</span>` : '')).join('')}`);
+      // What the crew loses lies on top of everything else.
+      label.root.classList.toggle('grave', unit.side === 'crew' && news !== '');
       label.root.classList.toggle('marked', marked === unit.id);
-      stands.push({ ...stage.toScreen(view.at.clone()), top: stage.over(view.at, view.figure.top, view.figure.near).y, wide: unit.size, label, high: (bar ? 10 : 0) + (news || plans || dark || stuck || held || wet.has(unit.id) ? 21 : 0) });
+      const { x, y } = stage.toScreen(at.clone());
+      const foot = stage.over(at, 0, figure.near);
+      const { gaze } = figure;
+      const wide = figure.wide * cell * 1.15;
+      stands.push({
+        x, y, label, on: { x: at.x, y: at.z }, across: (cell * unit.size) / 2, deep: (deep * unit.size) / 2 - 1, first: unit.side === 'crew' && news !== '', tags: label.tags,
+        body: { left: foot.x - wide, right: foot.x + wide, top: stage.over(at, figure.top, figure.near).y, bottom: foot.y },
+        face: gaze.w > 0 ? { left: foot.x + (gaze.x - gaze.w / 2) * cell, right: foot.x + (gaze.x + gaze.w / 2) * cell, top: foot.y - (gaze.y + gaze.h / 2) * cell, bottom: foot.y - (gaze.y - gaze.h / 2) * cell } : null,
+      });
     }
     for (const prop of props) {
       const goes = doomed.has(prop.id);
-      // Lamps are as high as people, everything else is lower.
-      const thing: Stand = { ...stage.toScreen(new Vector3(prop.x, 0, prop.y)), top: stage.toScreen(new Vector3(prop.x, prop.kind === 'lamp' ? 1.05 : 0.7, prop.y)).y, wide: 1, high: 0 };
-      stands.push(thing);
       if (!goes && (prop.hp === undefined || prop.maxHp === undefined)) continue;
       seen.add(prop.id);
-      let label = this.shown.get(prop.id);
-      if (!label) {
-        label = { root: make('div', 'label ward', this.labels), html: '' };
-        this.shown.set(prop.id, label);
-      }
-      if (goes) {
-        // It blows up before it can roll.
-        const html = `<span class="signs"><b class="threat">${ICONS.burst}</b></span>`;
-        if (html !== label.html) label.root.innerHTML = label.html = html;
-        const above = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
-        placed.push({ x: above.x, y: above.y, high: 100, label });
-        continue;
-      }
       const coming = forecast.get(prop.id);
       const left = coming && !coming.threat ? Math.max(0, prop.hp! - coming.loss) : prop.hp!;
       const kind = coming?.threat ? 'threat' : 'friend';
-      const news = !coming ? '' : coming.dies ? `<b class="${kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`;
-      const html = `<span class="signs">${news}</span><span class="pips">${pips(left, prop.maxHp!)}</span>`;
-      if (html !== label.html) {
-        label.root.innerHTML = html;
-        label.html = html;
-        label.root.classList.toggle('grave', news !== '');
-      }
-      thing.label = label;
-      thing.high = news ? 31 : 10;
+      const news = !coming ? '' : `<span class="signs">${coming.dies ? `<b class="${kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`}</span>`;
+      // A barrel may blow up before it can roll.
+      const label = this.written(prop.id, 'ward', goes ? `<span class="signs"><b class="threat">${ICONS.burst}</b></span>` : `<span class="pips">${pips(left, prop.maxHp!)}</span>${news}`);
+      label.root.classList.toggle('grave', news !== '');
+      const { x, y } = stage.toScreen(new Vector3(prop.x, 0, prop.y));
+      const { y: top } = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
+      stands.push({ x, y, label, on: prop, across: cell / 2, deep: deep / 2 - 1, first: news !== '', tags: label.tags, face: null, body: { left: x - cell * 0.36, right: x + cell * 0.36, top, bottom: y + deep * 0.15 } });
     }
     // The shadow of what is under a ring. It lies on the ground, so whoever stands there stands in front of it.
     for (const { x, y, foe } of marks) {
       const id = -1 - (x + y * 100);
       seen.add(id);
-      let label = this.shown.get(id);
-      if (!label) {
-        label = { root: make('div', 'label', this.labels), html: '' };
-        this.shown.set(id, label);
-      }
-      const html = all.some(({ unit }) => unit.x === x && unit.y === y) ? '' : `<img class="shade" src="${portrait(foe)}" alt="">`;
-      if (html !== label.html) label.root.innerHTML = label.html = html;
+      const { root } = this.written(id, '', all.some(({ unit }) => unit.x === x && unit.y === y) ? '' : `<img class="shade" src="${portrait(foe)}" alt="">`);
       const foot = stage.toScreen(new Vector3(x, 0, y));
-      placed.push({ x: foot.x, y: foot.y, high: 50, label });
+      root.style.transform = `translate(${foot.x.toFixed(1)}px, ${foot.y.toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
-    // Labels shrink with the cells.
-    const size = Math.min(1, Math.max(0.68, cell / 46));
-    // A label never leaves its owner, so that nobody has to ask whose it is: it stands on the lower edge of the cell, or right above whoever is in front and the label they carry.
-    stands.sort((one, two) => two.y - one.y);
-    for (const one of stands) {
-      const { label } = one;
-      if (!label) continue;
-      const edge = deep * (one.wide / 2 - 0.04);
-      let lift = -edge;
-      for (const other of stands) {
-        const down = other.y - one.y;
-        // From here on they are further away.
-        if (down <= edge) break;
-        if (down < edge + deep * 1.1 && Math.abs(other.x - one.x) < cell * (one.wide / 2 + 0.1)) lift = Math.max(lift, one.y - other.top - 2);
+    // Places are chosen again only when somebody has moved or something else is said, not when somebody breathes or the camera leans in.
+    if (Math.abs(cell / this.cell - 1) > 0.12 || stands.some(({ on, label }) => !(Math.abs(label.x - on.x) + Math.abs(label.y - on.y) < 0.2))) {
+      this.cell = cell;
+      for (const { on, label } of stands) Object.assign(label, { x: on.x, y: on.y });
+      for (const { label: { tags } } of stands) for (const tag of tags) Object.assign(tag, { w: tag.element.offsetWidth * size, h: tag.element.offsetHeight * size });
+      arrange(stands, stage.size.w);
+    }
+    for (const { x, y, label } of stands) {
+      label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)})`;
+      for (const tag of label.tags) {
+        // Somebody who walks by does not make it jump.
+        const { x: from, y: on } = tag.now ?? tag;
+        tag.now = Math.abs(tag.x - from) + Math.abs(tag.y - on) < 0.3 ? { x: tag.x, y: tag.y } : { x: from + (tag.x - from) * 0.3, y: on + (tag.y - on) * 0.3 };
+        const written = `translate(${(tag.now.x / size).toFixed(1)}px, ${(tag.now.y / size).toFixed(1)}px)`;
+        if (written !== tag.written) tag.element.style.transform = tag.written = written;
       }
-      lift = Math.min(lift, cell * 0.4);
-      // Somebody who walks by does not make it jump.
-      label.lift = label.lift === undefined ? lift : label.lift + (lift - label.lift) * 0.3;
-      one.top = Math.min(one.top, one.y - lift - one.high * size);
-      placed.push({ x: one.x, y: one.y - label.lift, high: 100, label });
     }
-    for (const { x, y, high, label } of placed) label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, ${-high}%)`;
     if (this.boss.innerHTML !== boss) this.boss.innerHTML = boss;
     for (const [id, label] of this.shown) {
       if (seen.has(id)) continue;
@@ -402,9 +404,10 @@ export class Hud {
     const element = make('div', `float ${kind}`, this.labels);
     element.textContent = text;
     element.style.left = `${place.x}px`;
-    element.style.top = `${place.y}px`;
-    // All of it stays in the picture.
-    const half = element.offsetWidth / 2 + 4;
+    // Under the head line, up to where it rises.
+    element.style.top = `${Math.max(place.y, this.top.getBoundingClientRect().bottom + element.offsetHeight * 1.9)}px`;
+    // All of it stays in the picture, also while it is a little larger.
+    const half = element.offsetWidth * 0.625 + 6;
     element.style.left = `${Math.max(half, Math.min(this.labels.clientWidth - half, place.x))}px`;
     element.addEventListener('animationend', () => element.remove());
     // Animations never end on a hidden page.

@@ -44,6 +44,12 @@ export interface Figure {
   pose: (mood: Mood) => void;
   /** How far in front of the middle of its place it stands. */
   near: number;
+  /** Half as wide as it stands on the ground, in cells. */
+  wide: number;
+  /** Where its face is, in cells from the feet as one sees it, and how large. From behind it has no width. */
+  gaze: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** Shows it through whoever stands in front of it, 0 to 1. */
+  peek: (clear: number) => void;
   /** Where the hand with the tool is when seen from behind: 1 on the right, -1 on the left. */
   hand: () => number;
   /** Frees what is not shared with others of its kind. */

@@ -134,7 +134,7 @@ export type Event =
   /** A barrel has come to rest against what hangs on the side of the ship, and goes off there. */
   | { t: 'lodge'; id: number }
   | { t: 'die'; id: number; drowned: boolean }
-  | { t: 'boom'; at: Cell }
+  | { t: 'boom'; at: Cell; /** A creature, not a barrel. */ thorns?: boolean }
   | { t: 'prop'; prop: Prop }
   | { t: 'gone'; id: number }
   | { t: 'pickup'; id: number; prop: number }

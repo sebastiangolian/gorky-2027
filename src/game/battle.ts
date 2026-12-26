@@ -140,7 +140,7 @@ class Turn {
   }
 
   private blast(centre: Cell, fire: number): void {
-    this.say({ t: 'boom', at: { x: centre.x, y: centre.y } });
+    this.say({ t: 'boom', at: { x: centre.x, y: centre.y }, ...(fire > 0 ? {} : { thorns: true }) });
     if (fire > 0) {
       for (const cell of [centre, ...DIRS.map((dir) => step(centre, dir))]) this.ignite(cell, fire);
       this.say({ t: 'fire', fire: this.b.fire });
@@ -430,6 +430,8 @@ class Turn {
     const { b } = this;
     // Whoever falls in this half of the turn does not bring the sea any sooner than it was announced.
     const due = floodIn(b) === 0;
+    // A flare that goes out in a moment has been there all turn: whoever stood in its light does not heal in the dark after it.
+    const seen = new Set(b.units.filter((unit) => isLit(b, unit, this.light)).map(({ id }) => id));
     this.say({ t: 'phase', side: 'foe', turn: b.turn });
     for (const { id } of b.units.filter((unit) => unit.side === 'foe')) {
       const intents = unitById(b, id)?.intents ?? [];
@@ -450,7 +452,7 @@ class Turn {
     this.check();
     if (b.result !== 'playing') return;
     this.emerge();
-    this.heal();
+    this.heal(seen);
     this.check(true);
     if (b.result !== 'playing') return;
 
@@ -646,11 +648,11 @@ class Turn {
     this.say({ t: 'marks', marks: [] });
   }
 
-  private heal(): void {
+  private heal(seen: ReadonlySet<number>): void {
     for (const unit of this.b.units) {
       if (unit.side !== 'foe') continue;
       const heals = FOES[unit.kind as FoeKind].heals ?? 0;
-      if (heals > 0 && unit.hp < unit.maxHp && !isLit(this.b, unit, this.light)) {
+      if (heals > 0 && unit.hp < unit.maxHp && !seen.has(unit.id) && !isLit(this.b, unit, this.light)) {
         const amount = Math.min(heals, unit.maxHp - unit.hp);
         unit.hp += amount;
         this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });

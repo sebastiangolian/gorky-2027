@@ -108,14 +108,18 @@ svg { width: 24px; height: 24px; flex: none; }
 .end.ready { background: var(--amber); color: #2a1a04; border-color: var(--amber); animation: beat 1.4s infinite; }
 @keyframes beat { 50% { box-shadow: 0 0 0 5px rgb(255 190 92 / 25%); } }
 
-.label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 42px; will-change: transform; transform-origin: 0 0; }
+.label { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
+/* Each finds its own place in the cell, see labels.ts. */
+.label > * { position: absolute; left: 0; top: 0; }
 .label.crew, .label.ward { z-index: 1; }
 .label.grave { z-index: 2; }
 /* Somebody was tapped: the others step back. */
 .labels.focus .label:not(.marked) { opacity: 0.4; }
-.pips { display: flex; gap: 1px; max-width: 42px; padding: 1.5px; border-radius: 3px; background: rgb(3 10 14 / 82%); }
-.pips i { width: 4.5px; height: 6px; border-radius: 1px; background: #34454b; }
-.pips.full i { height: 4px; }
+/* While blows fall one looks at faces. What is lost is said by the numbers that fly up. */
+.labels.hushed .label { opacity: 0; }
+.pips { display: flex; gap: 1px; max-width: 42px; padding: 1px; border-radius: 3px; background: rgb(3 10 14 / 82%); }
+.pips i { width: 4.5px; height: 5px; border-radius: 1px; background: #34454b; }
+.pips.full i { height: 3px; }
 .label .long { width: 26px; }
 .label .life { gap: 2px; }
 .label.crew .pips .on, .label.crew .long i { background: var(--green); }
@@ -130,19 +134,18 @@ svg { width: 24px; height: 24px; flex: none; }
 .boss em { font-size: 14px; }
 .long { width: 64px; height: 8px; border-radius: 4px; background: rgb(3 10 14 / 82%); padding: 1.5px; }
 .long i { display: block; height: 100%; border-radius: 3px; }
-/* Always at the left end, so that the face stays free. */
-.signs { display: flex; gap: 2px; align-items: flex-end; align-self: stretch; }
-.signs b { min-width: 19px; height: 18px; padding: 0 3px; border-radius: 5px; font: 800 13px/18px system-ui; text-align: center; color: #1c0905; display: grid; place-items: center; }
-.signs svg { width: 15px; height: 15px; stroke-width: 2.2; }
-.signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 21px; line-height: 15px; padding-bottom: 5px; }
+.signs { display: flex; gap: 1px; align-items: flex-end; }
+.signs b { min-width: 16px; height: 15px; padding: 0 2px; border-radius: 4px; font: 800 12px/15px system-ui; text-align: center; color: #1c0905; display: grid; place-items: center; }
+.signs svg { width: 13px; height: 13px; stroke-width: 2.2; }
+.signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 18px; line-height: 13px; padding-bottom: 4px; }
 /* It will hit nobody. */
-.signs .plan.spent { background: #4a5c66; color: #dbe6e9; min-width: 14px; height: 15px; padding: 0 0 3px; font-size: 15px; line-height: 12px; }
+.signs .plan.spent { background: #4a5c66; color: #dbe6e9; min-width: 13px; height: 13px; padding: 0 0 2px; font-size: 14px; line-height: 11px; }
 .signs .wet { background: #1d7384; color: #e8fbff; }
 .signs .held { background: #54702a; color: #fff3c4; }
 .signs .stuck { background: #4a5c66; color: #ffd27a; }
 /* What waits under a ring. */
-.shade { width: 25px; height: 25px; object-fit: contain; filter: brightness(0) drop-shadow(0 0 1px #d9b3ff) drop-shadow(0 0 2px #c98bff); opacity: 0.85; }
-.signs .dark { margin-left: auto; background: #1c3a4a; color: var(--cold); }
+.shade { width: 25px; height: 25px; transform: translate(-50%, -50%); object-fit: contain; filter: brightness(0) drop-shadow(0 0 1px #d9b3ff) drop-shadow(0 0 2px #c98bff); opacity: 0.85; }
+.signs .dark { background: #1c3a4a; color: var(--cold); }
 .signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
 .signs .threat { background: #fff; color: #a51f0c; }
 .signs .friend { background: #fff; color: #a51f0c; box-shadow: 0 0 0 2.5px var(--red); animation: pulse 0.45s infinite alternate; }
@@ -154,7 +157,9 @@ svg { width: 24px; height: 24px; flex: none; }
 .float.hurt { color: #ffd9a0; }
 .float.weak { color: var(--cold); font-size: 18px; }
 .float.heal, .float.good { color: var(--green); }
-.float.good { font-size: 16px; }
+.float.good { font-size: 18px; animation-name: gain; animation-duration: 1.3s; }
+/* Good news waits above the head until it has been read. */
+@keyframes gain { 15% { transform: translate(-50%, -130%) scale(1.15); } 30%, 75% { transform: translate(-50%, -140%); opacity: 1; } to { transform: translate(-50%, -190%); opacity: 0; } }
 @keyframes rise { 20% { transform: translate(-50%, -110%) scale(1.25); } to { transform: translate(-50%, -230%); opacity: 0; } }
 .toast { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; animation: toast 3.4s both; }
 /* The health of a great creature stands there. */
@@ -617,7 +622,7 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .folk u { display: flex; align-items: center; gap: 3px; font: 700 13px/1 system-ui; text-decoration: none; color: #d5e2e0; }
 .folk u svg { width: 15px; height: 15px; color: var(--amber); }
 .folk u.out, .folk u.out svg { color: #ff9a80; }
-.signs i { font: 800 14px/18px system-ui; color: #fff; text-shadow: 0 0 3px #000; }
+.signs i { font: 800 13px/15px system-ui; color: #fff; text-shadow: 0 0 3px #000; }
 @media (orientation: portrait) and (max-height: 640px) {
   .watched .stack { display: grid; grid-template-columns: 1.4fr 1fr; }
   .watched .stack .turns, .watched .stack .spent, .watched .stack [data-go=again] { grid-column: 1 / -1; }

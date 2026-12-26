@@ -387,6 +387,78 @@ test('a finger on the head of a creature means the creature, not the cell behind
   expect(wrong).toEqual([]);
 });
 
+test('a finger on the ground of a blue cell walks there, whatever stands in front of it', async ({ page }) => {
+  await open(page, veteran({ met: ['drudge', 'shuck'] }));
+  await go(page, 'The Salt Road');
+  const wrong = await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const drudge = play.battle.units.find(({ kind }) => kind === 'drudge')!;
+    // Mara stands beside a dark lamp, and a creature in front of other free cells.
+    play.battle = { ...play.battle, terrain: play.battle.terrain.map(() => 'floor'), marks: [], props: [{ id: 900, kind: 'lamp', x: 2, y: 5, lit: false }], units: [{ ...mara, x: 3, y: 5, move: 5 }, { ...drudge, x: 4, y: 4, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+    const sent: string[] = [];
+    play.send = async (command) => { sent.push(JSON.stringify(command)); };
+    const cell = play.screen({ x: 1, y: 4 }).x - play.screen({ x: 0, y: 4 }).x;
+    const missed: string[] = [];
+    // The middle of the cell behind the lamp, and free ground on both sides of what stands there.
+    for (const [x, y, aside] of [[2, 4, 0], [2, 4, 0.42], [2, 4, -0.42], [4, 3, 0.44], [4, 3, -0.44]] as const) {
+      play.select(mara.id);
+      const place = play.screen({ x, y });
+      play.tap(place.x + aside * cell, place.y);
+      if (sent.pop() !== JSON.stringify({ do: 'move', id: mara.id, to: { x, y } })) missed.push(`${x},${y} ${aside}`);
+      play.cancel();
+      play.cancel();
+    }
+    return missed;
+  });
+  expect(wrong).toEqual([]);
+});
+
+test('signs go while blows fall, and come back when everything rests', async ({ page }) => {
+  await open(page, veteran({ met: ['drudge', 'shuck'] }));
+  await go(page, 'The Salt Road');
+  const seen = () => page.evaluate(() => [...document.querySelectorAll('.label')].filter((label) => label.childElementCount > 0).map((label) => getComputedStyle(label).opacity));
+  expect(new Set(await seen())).toEqual(new Set(['1']));
+  const [during, walking] = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const look = async (): Promise<string[]> => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return [...document.querySelectorAll('.label')].map((label) => getComputedStyle(label).opacity);
+    };
+    const blow = play.send({ do: 'end' });
+    const first = await look();
+    await blow;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const walk = play.send({ do: 'move', id: mara.id, to: { x: mara.x, y: mara.y - 1 } });
+    const second = await look();
+    await walk;
+    return [first, second];
+  });
+  expect(new Set(during)).toEqual(new Set(['0']));
+  expect(new Set(walking)).toEqual(new Set(['1']));
+  await settled(page);
+  expect(new Set(await seen())).toEqual(new Set(['1']));
+});
+
+test('whoever stands behind a great creature is seen through it', async ({ page }) => {
+  await open(page, veteran({ met: ['toll', 'shuck'] }));
+  await go(page, 'The Drowned Chapel');
+  const through = (y: number) => page.evaluate(async (row) => {
+    const play = window.app.play!;
+    const toll = play.battle.units.find(({ size }) => size === 2)!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    play.battle = { ...play.battle, props: [], marks: [], units: [{ ...toll, kind: 'undertow', id: 700 + row, x: 2, y: 4, intents: [] }, { ...toll, kind: 'shuck', id: 800 + row, x: 2, y: row, size: 1, hp: 3, maxHp: 3, intents: [] }, mara] };
+    play.view.show(play.battle);
+    play.refresh();
+    await new Promise((done) => setTimeout(done, 1500));
+    return play.view.units.get(800 + row)!.through;
+  }, y);
+  expect(await through(3)).toBeGreaterThan(0.9);
+  expect(await through(1)).toBeLessThan(0.1);
+});
+
 test('things are explained once, when they first appear', async ({ page }) => {
   await open(page);
   await newGame(page);

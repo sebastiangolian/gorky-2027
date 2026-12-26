@@ -6,7 +6,7 @@ import { INK } from '../ui/drawn';
  * break up instead of fading. The graphics card draws every one from its age, so a chain of barrels
  * costs two draw calls, and lines stay sharp at any size.
  */
-const KINDS = ['star', 'ball', 'cloud', 'rim', 'crown', 'drop', 'ripple', 'bubble', 'shard'] as const;
+const KINDS = ['star', 'ball', 'cloud', 'rim', 'crown', 'drop', 'ripple', 'bubble', 'shard', 'spike'] as const;
 export type Cel = (typeof KINDS)[number];
 
 export interface Drawn {
@@ -20,7 +20,7 @@ export interface Drawn {
   /** With gravity the speed in cells a second, without it how far it drifts in its whole life. */
   go?: readonly [x: number, y: number, z: number];
   gravity?: number;
-  /** Stars: how many points. Clouds: 1 begins as fire. Shards: the height of the ground they come to rest on. */
+  /** Stars: how many points. Clouds: 1 begins as fire. Balls: 1 has the colour it is given, not that of fire. Shards: the height of the ground they come to rest on. */
   extra?: number;
 }
 
@@ -59,7 +59,7 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
       }
       if (kind == STAR) turn = seed * 6.0 + k * (seed - 0.5);
       vec4 seen = viewMatrix * modelMatrix * vec4(at, 1.0);
-      if (kind == DROP) {
+      if (kind == DROP || kind == SPIKE) {
         // A drop points where it flies.
         vec2 to = (viewMatrix * vec4(way.xyz - vec3(0.0, fall * age, 0.0), 0.0)).xy;
         turn = atan(to.y, to.x);
@@ -158,7 +158,7 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
         vec2 l = lobes(p, 0.35 + 0.65 * grow, 0.55 + 0.45 * grow);
         d = eaten(p, l.x, (k - 0.6) * 2.2);
         float heat = length(p - vec2(-0.05, -0.06));
-        color = l.y < 0.0 ? ${paint('#ff9a3c')} : ${paint('#e8552d')};
+        color = extra > 0.5 ? color * (l.y < 0.0 ? 1.0 : 0.45) : l.y < 0.0 ? ${paint('#ff9a3c')} : ${paint('#e8552d')};
         if (heat < 0.62 - k * 0.5 && l.y < 0.0) color = ${paint('#ffe27a')};
         if (heat < 0.42 - k * 0.8) color = ${paint('#fff8df')};
         line *= min(1.0, (1.0 - k) * 6.0);
@@ -201,6 +201,10 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
         if (length(p - vec2(-0.26, 0.28)) < 0.15) color = vec3(1.0);
         // It bursts: three pieces of its skin fly apart.
         if (k > 0.84) { r = 0.9 + (k - 0.84) * 1.6; d = max(abs(length(p) - r) - 0.03, 0.35 - abs(sin(atan(p.y, p.x) * 1.5 + 1.0))); }
+      } else if (kind == SPIKE) {
+        d = max(-p.x - 0.8, dot(vec2(p.x - 1.05, abs(p.y)), vec2(0.196, 0.981)));
+        if (p.y < -0.02) color *= 0.55;
+        line *= min(1.0, (1.0 - k) * 6.0);
       } else {
         d = -9.0;
         for (int i = 0; i < 5; i++) {

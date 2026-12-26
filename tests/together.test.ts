@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Event } from '../src/game/state';
-import { together } from '../src/render/view';
+import { together, veiled, type Outline } from '../src/render/view';
 import { attack, scene } from './helpers';
 
 const names = (events: readonly Event[], from = 0) => together(events, from).map((chain) => chain.map((i) => { const event = events[i]!; return `${event.t}${'id' in event ? event.id : ''}`; }));
@@ -26,5 +26,22 @@ describe('what happens at the same moment', () => {
     expect(names(events, 8)).toEqual([['hurt4'], ['hurt5']]);
     // Whoever is hurt again later waits for the first time to be over.
     expect(names([hurt(1), hurt(2), hurt(1, 'fire')])).toEqual([['hurt1', 'hurt1'], ['hurt2']]);
+  });
+});
+
+describe('somebody behind somebody else', () => {
+  const at = (near: number, top: number, wide = 0.35, x = 0): { outline: Outline } => ({ outline: { x, wide, near, foot: -near * 0.85, top: top - near * 0.85 } });
+
+  it('is hidden by whoever stands in front, and not the other way round', () => {
+    const [small, great] = [at(1, 0.6), at(2, 2, 0.9)];
+    expect(veiled(small.outline, [small, great])).toBe(1);
+    expect(veiled(great.outline, [small, great])).toBe(0);
+  });
+
+  it('loses only the feet to a person in the next cell, and nothing to one beside', () => {
+    const [small, person] = [at(1, 0.6), at(2, 1)];
+    expect(veiled(small.outline, [small, person])).toBeGreaterThan(0.1);
+    expect(veiled(small.outline, [small, person])).toBeLessThan(0.4);
+    expect(veiled(small.outline, [small, at(2, 2, 0.35, 1)])).toBe(0);
   });
 });

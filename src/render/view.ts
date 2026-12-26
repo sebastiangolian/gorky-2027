@@ -17,8 +17,8 @@ import { LightField } from './lightField';
 import { shared } from './materials';
 import { NightShift } from './shift';
 import { itemSprite, Strip, type Item } from './shots';
-import type { Stage } from './stage';
-import type { Theme } from './themes';
+import { PITCH, type Stage } from './stage';
+import { isBlue, type Theme } from './themes';
 import { WeatherView, type Weather } from './weather';
 
 export interface UnitView {
@@ -51,7 +51,36 @@ export interface UnitView {
   /** How deep it is in the water while it swims. */
   afloat: number;
   lit: boolean;
+  /** 0 to 1: how clearly it is seen through those in front of it. */
+  through: number;
+  readonly outline: Outline;
+  readonly head: Outline;
 }
+
+/** What somebody takes up in the picture, in cells: the middle, half the width, the feet and the top. Whoever is nearer stands in front. */
+export interface Outline {
+  x: number;
+  wide: number;
+  foot: number;
+  top: number;
+  near: number;
+}
+
+/** How much of somebody is hidden behind the others, 0 to 1. */
+export const veiled = (one: Outline, all: { values: () => Iterable<{ readonly outline: Outline }> }): number => {
+  const [across, up] = [5, 6];
+  let hidden = 0;
+  for (let i = 0; i < across * up; i++) {
+    const x = one.x + (((i % across) + 0.5) / across - 0.5) * 2 * one.wide;
+    const y = one.foot + ((Math.floor(i / across) + 0.5) / up) * (one.top - one.foot);
+    for (const { outline } of all.values()) {
+      if (outline.near <= one.near || Math.abs(x - outline.x) > outline.wide || y > outline.top || y < outline.foot) continue;
+      hidden += 1;
+      break;
+    }
+  }
+  return hidden / (across * up);
+};
 
 /** What the view tells the rest of the game while events play: sounds, numbers, vibration. */
 export interface Signals {
@@ -130,7 +159,7 @@ export class BattleView {
     this.board = new BoardView(battle, theme);
     this.shift = wardOf(battle)?.kind === 'stove' ? new NightShift(battle) : null;
     if (this.shift) this.root.add(this.shift.root);
-    this.overlay = new Overlay(battle.w, battle.h);
+    this.overlay = new Overlay(battle.w, battle.h, isBlue(theme));
     this.field = new LightField(battle);
     this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.flames.root);
     stage.scene.add(this.root);
@@ -237,7 +266,7 @@ export class BattleView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
-      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, beaten: false, knock: null, afloat: 0, lit: true,
+      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, beaten: false, knock: null, afloat: 0, lit: true, through: 0, outline: { x: 0, wide: figure.wide, foot: 0, top: 0, near: 0 }, head: { x: 0, wide: 0, foot: 0, top: 0, near: 0 },
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -520,13 +549,19 @@ export class BattleView {
           break;
         }
         signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : view.unit.kind === 'choir' ? 'use-hymn' : 'shatter');
+        if (view.unit.side === 'foe' && FOES[view.unit.kind as FoeKind].bursts && !event.drowned) {
+          // Nothing of it is left to fall over: the blast comes at once, or has been.
+          this.removeUnit(view);
+          break;
+        }
         void this.fall(view, event.drowned, () => signals.sound('shatter'));
         await this.wait(view.unit.kind === 'choir' ? 1.7 : FOES[view.unit.kind as FoeKind]?.boss ? 1.5 : view.unit.side === 'crew' ? 0.6 : 0.2);
         break;
       }
       case 'boom':
         this.source = new Vector3(event.at.x, 0, event.at.y);
-        effects.boom(new Vector3(event.at.x, 0, event.at.y));
+        if (event.thorns) effects.burst(this.source);
+        else effects.boom(this.source);
         signals.sound('boom');
         await this.wait(0.22);
         break;
@@ -612,7 +647,9 @@ export class BattleView {
         if (prop) {
           const at = new Vector3(prop.x, 0.5, prop.y);
           effects.spark({ at, color: 0xffd98a, count: 18, size: 0.16, up: 2 });
-          signals.float(at, this.battle.goal.kind === 'watch' ? t('Uses back') : t('+{n} salvage', { n: 1 }), 'good');
+          // Over the head of whoever opened it: the face is glad as well.
+          const finder = this.units.get(event.id);
+          signals.float(finder ? finder.at.clone().setY(finder.figure.top) : at, this.battle.goal.kind === 'watch' ? t('Uses back') : t('+{n} salvage', { n: 1 }), 'good');
         }
         signals.sound('pickup');
         await this.wait(0.2);
@@ -761,6 +798,9 @@ export class BattleView {
       const color = event.attack === 'mirror' ? 0xffd766 : event.attack === 'hymn' ? 0xb79bff : 0x5fcbe0;
       effects.strip('beam', start, end.clone().setY(start.y * 0.8), color, view.unit.size === 2 ? 0.75 : 0.2, 0.5);
       effects.light(end, color, 1.6, 4);
+    } else if (attack.last) {
+      effects.burst(view.at);
+      view.figure.root.visible = false;
     } else if (attack.shape === 'around' || attack.shape === 'ring') {
       const reach = attack.shape === 'ring' ? 3 : view.unit.size === 2 ? 2.2 : 1.6;
       effects.ring(view.at.clone().setY(0.25), event.attack === 'foghorn' || event.attack === 'peal' ? 0xffe0a0 : 0xe8f1ef, reach, 0.5);
@@ -980,6 +1020,7 @@ export class BattleView {
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
     const { front } = this.stage;
+    this.reveal(dt);
     this.shift?.update(this.still ? 1 : time, front);
     for (const { root, update } of this.props.values()) {
       root.rotation.y = front;
@@ -997,8 +1038,35 @@ export class BattleView {
     this.stage.shake = this.still ? 0 : this.effects.shake;
   }
 
-  /** The unit drawn under a point of the screen, body included, and how far the point is from the middle of the body. */
-  unitUnder(x: number, y: number): { unit: Unit; far: number } | null {
+  /** Whom the explanation or the card is about. It has to be seen, also where others lose no more than their feet. */
+  about: number | null = null;
+
+  /** Whoever is covered by somebody taller is seen through them. Not at the first touch, and not all at once: people walk past each other. */
+  private reveal(dt: number): void {
+    const { front } = this.stage;
+    const [cos, sin] = [Math.cos(front), Math.sin(front)];
+    for (const { at, figure, outline, head } of this.units.values()) {
+      const { gaze } = figure;
+      outline.x = at.x * cos - at.z * sin;
+      outline.near = head.near = at.x * sin + at.z * cos + figure.near;
+      outline.foot = at.y * Math.cos(PITCH) - outline.near * Math.sin(PITCH);
+      outline.top = outline.foot + figure.top * Math.cos(PITCH);
+      head.x = outline.x + gaze.x;
+      head.wide = gaze.w / 2;
+      head.foot = outline.foot + gaze.y - gaze.h / 2;
+      head.top = head.foot + gaze.h;
+    }
+    for (const view of this.units.values()) {
+      // The face counts as much as all the rest: somebody without feet is still somebody.
+      const hidden = Math.max(veiled(view.outline, this.units), view.head.wide > 0 ? veiled(view.head, this.units) : 0);
+      const goal = Math.min(1, Math.max(0, (hidden - (view.unit.id === this.about ? 0.05 : 0.3)) / 0.12));
+      view.through += (goal - view.through) * Math.min(1, dt * 6);
+      view.figure.peek(view.through);
+    }
+  }
+
+  /** Whoever is nearest to a point of the screen, if a finger there can mean them. */
+  unitUnder(x: number, y: number): Unit | null {
     let best: { unit: Unit; far: number } | null = null;
     for (const view of this.units.values()) {
       const foot = this.stage.toScreen(view.at.clone());
@@ -1010,16 +1078,44 @@ export class BattleView {
       if (far > tall * (view.unit.size === 2 ? 0.52 : 0.28) + 6) continue;
       if (!best || far < best.far) best = { unit: view.unit, far };
     }
-    return best;
+    return best?.unit ?? null;
   }
 
-  /** Is this point of the screen on a lamp, from its foot to its light? */
-  onLamp(lamp: Cell, x: number, y: number): boolean {
+  /** Whoever is drawn at this point of the screen, and not only near it. Of two the one in front. */
+  drawnAt(x: number, y: number): Unit | null {
+    let front: UnitView | null = null;
+    for (const view of this.units.values()) {
+      const { at, figure, outline } = view;
+      const foot = this.stage.over(at, 0, figure.near);
+      const wide = figure.wide * this.across * 1.15;
+      const tall = foot.y - this.stage.over(at, figure.top, figure.near).y;
+      // A body is round at the top. Below it are the feet, and a finger is not that exact.
+      const [off, up] = [Math.abs(x - foot.x) / wide, (foot.y - y) / tall];
+      if (up < -0.06 || off > 1 || up > 1 - 0.35 * off * off || (front && front.outline.near >= outline.near)) continue;
+      front = view;
+    }
+    return front?.unit ?? null;
+  }
+
+  /** How wide a cell is on the screen, in pixels. */
+  private get across(): number {
+    const [one, next] = [0, 1].map((x) => this.screen({ x, y: 4 }));
+    return Math.hypot(next!.x - one!.x, next!.y - one!.y);
+  }
+
+  /** Near the middle of this cell, so that no other can be meant? */
+  inside(cell: Cell, x: number, y: number): boolean {
+    const middle = this.screen(cell);
+    return Math.hypot(x - middle.x, y - middle.y) < this.across * 0.24;
+  }
+
+  /** Is this point of the screen on a lamp, from its foot to its light? Exactly there, or as near as a finger gets. */
+  onLamp(lamp: Cell, x: number, y: number, exact: boolean): boolean {
     const foot = this.screen(lamp);
     const top = this.stage.over(new Vector3(lamp.x, 0, lamp.y), LAMP_HEIGHT, 0.16);
     const tall = Math.hypot(top.x - foot.x, top.y - foot.y);
     const along = Math.min(1, Math.max(0, ((x - foot.x) * (top.x - foot.x) + (y - foot.y) * (top.y - foot.y)) / Math.max(1, tall * tall)));
-    return Math.hypot(x - foot.x - (top.x - foot.x) * along, y - foot.y - (top.y - foot.y) * along) < tall * 0.3 + 4;
+    return Math.hypot(x - foot.x - (top.x - foot.x) * along, y - foot.y - (top.y - foot.y) * along) < tall * (exact ? 0.2 : 0.3) + (exact ? 0 : 4);
   }
 
   /** The top of a figure on the screen. */

@@ -252,14 +252,15 @@ export class Overlay {
   private readonly cells: Float32Array;
   private readonly skin: ShaderMaterial;
 
-  constructor(private readonly w: number, private readonly h: number) {
+  /** On a blue floor the blue of the cells has to be another one. */
+  constructor(private readonly w: number, private readonly h: number, blue: boolean) {
     this.cells = new Float32Array(128);
     this.skin = new ShaderMaterial({
       transparent: true, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      uniforms: { uTime: shared.uTime, uCells: { value: this.cells }, uW: { value: w } },
+      uniforms: { uTime: shared.uTime, uCells: { value: this.cells }, uW: { value: w }, uWalk: { value: new Color(...(blue ? [0.44, 0.88, 1] : [0.22, 0.68, 1]) as [number, number, number]) }, uEdge: { value: blue ? 1 : 0 } },
       vertexShader: 'varying vec2 vG; void main() { vG = position.xz + 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
-        varying vec2 vG; uniform float uTime, uW; uniform float uCells[128];
+        varying vec2 vG; uniform float uTime, uW, uEdge; uniform vec3 uWalk; uniform float uCells[128];
         bool has(float bits, float bit) { return mod(floor(bits / bit), 2.0) > 0.5; }
         void main() {
           vec2 cell = floor(vG), p = fract(vG) - 0.5;
@@ -276,7 +277,11 @@ export class Overlay {
           if (has(bits, 32.0)) c = mix(c, vec4(0.55, 1.0, 0.6, 1.0), max(corner, inside * 0.12));
           if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.36 + (0.3 + 0.2 * beat) * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
           if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, 0.24)); }
-          if (has(bits, 1.0)) c = mix(c, vec4(0.22, 0.68, 1.0, 1.0), max(inside * 0.26, frame * 0.85));
+          if (has(bits, 1.0)) {
+            c = mix(c, vec4(uWalk, 1.0), max(inside * 0.26, frame * (0.85 + 0.12 * uEdge)));
+            // There it also has a line of ink along the inner side, as everything that is drawn has.
+            c = mix(c, vec4(0.03, 0.05, 0.1, 1.0), uEdge * 0.8 * smoothstep(0.35, 0.36, edge) * (1.0 - smoothstep(0.385, 0.4, edge)));
+          }
           // The blue frame of a place to walk to, with a red cross: no shelter there.
           if (has(bits, 2048.0)) c = mix(c, vec4(1.0, 0.36, 0.26, 1.0), inside * step(edge, 0.2) * step(abs(q.x - q.y), 0.055) * 0.95);
           if (has(bits, 256.0)) c = mix(c, vec4(0.95, 0.92, 0.78, 1.0), inside * step(edge, 0.3) * step(0.25, edge) * step(0.12, min(q.x, q.y)) * 0.9);
@@ -291,7 +296,7 @@ export class Overlay {
             c = mix(c, vec4(0.09, 0.03, 0.05, 1.0), inside * (1.0 - frame) * ink * 0.72);
           }
           // Red, but still a place to walk to: the blue frame stays.
-          if (has(bits, 1.0) && has(bits, 8.0)) c = mix(c, vec4(0.4, 0.8, 1.0, 1.0), frame);
+          if (has(bits, 1.0) && has(bits, 8.0)) c = mix(c, vec4(max(uWalk, vec3(0.4, 0.8, 1.0)), 1.0), frame);
           if (has(bits, 2.0)) c = mix(c, vec4(1.0, 0.76, 0.3, 1.0), max(frame * 0.8, inside * 0.2));
           if (has(bits, 4.0)) c = mix(c, vec4(1.0, 0.95, 0.75, 1.0), has(bits, 8.0) && !has(bits, 2.0) ? corner : max(frame, inside * (0.22 + 0.16 * beat)));
           if (has(bits, 512.0)) c = mix(c, vec4(1.0), inside * step(0.3, edge) * step(0.2, min(q.x, q.y)));

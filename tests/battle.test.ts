@@ -150,9 +150,26 @@ describe('creatures', () => {
     b.props.push({ id: 99, kind: 'lamp', x: 1, y: 0, lit: true });
     expect(find(play(b, END), 'choir').hp).toBe(3);
   });
+
+  it('of the choir do not heal in a turn that began for them in the light, also when it goes out before they would', () => {
+    const b = scene(['C....', '.....', '....M']);
+    find(b, 'choir').hp = 3;
+    // The last turn of a flare: it is bright while the player looks, and out a moment later.
+    b.glows.push({ x: 0, y: 0, turns: 1 });
+    const after = play(b, END);
+    expect(find(after, 'choir').hp).toBe(3);
+    expect(after.glows).toEqual([]);
+    expect(find(play(after, END), 'choir').hp).toBe(5);
+  });
 });
 
 describe('a creature', () => {
+  it('that goes off with a bang says that it was no barrel', () => {
+    const b = scene(['M.b..']);
+    find(b, 'burr').hp = 1;
+    expect(attack(b, 'mara', 'harpoon', { x: 2, y: 0 }).events.filter(({ t }) => t === 'boom')).toEqual([{ t: 'boom', at: { x: 2, y: 0 }, thorns: true }]);
+  });
+
   it('that blows itself up hurts people once', () => {
     const b = play(declare(scene(['bR']), 'burr', 'burst', { dir: 1 }), END);
     expect(find(b, 'rook').hp).toBe(6);

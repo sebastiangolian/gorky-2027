@@ -230,6 +230,27 @@ export class Effects {
     this.front.add('star', { at: heart, size: 1.25, life: 0.12, color: 0xffd45e, extra: 11 });
   }
 
+  /** A creature that blows itself up: the blast of a barrel, half as large and in its own red, and its thorns fly in all directions. */
+  burst(at: Vector3): void {
+    this.light(at.clone().setY(0.6), 0xff6a4a, 2.2, 4.5);
+    this.shake = Math.max(this.shake, 0.2);
+    const heart = at.clone().setY(0.36);
+    this.behind.add('ripple', { at: at.clone().setY(0.04), size: 1.45, life: 0.42, wait: 0.03, color: 0xff9a86 });
+    const turn = Math.random() * 6;
+    for (let i = 0; i < 4; i++) {
+      const way = turn + (i / 4) * Math.PI * 2;
+      const [x, z] = [Math.cos(way), Math.sin(way)];
+      this.behind.add('cloud', { at: new Vector3(at.x + x * 0.2, 0.3, at.z + z * 0.2), size: some(0.22, 0.32), life: some(0.55, 0.75), wait: 0.1 + i * 0.03, color: 0xb9756e, go: [x * 0.6, some(0.4, 0.7), z * 0.6] });
+    }
+    this.front.add('ball', { at: heart, size: 0.66, life: 0.36, wait: 0.05, color: 0xe5483a, go: [0, 0.12, 0], extra: 1 });
+    for (let i = 0; i < 12; i++) {
+      const way = turn + (i / 12) * Math.PI * 2;
+      const fast = some(2.4, 3.4);
+      this.front.add('spike', { at: new Vector3(at.x + Math.cos(way) * 0.34, 0.42, at.z + Math.sin(way) * 0.3), size: some(0.17, 0.25), life: some(0.42, 0.58), wait: 0.06, color: i % 3 ? 0xf08a4c : 0xeef3ea, go: [Math.cos(way) * fast, some(1.2, 2.8), Math.sin(way) * fast], gravity: PULL });
+    }
+    this.front.add('star', { at: heart, size: 0.85, life: 0.12, color: 0xff8a5c, extra: 11 });
+  }
+
   /** A crown of water around whatever falls in, drops, and rings that run over the surface. The place says how high the water stands. */
   splash(at: Vector3, size = 1, wait = 0): void {
     for (const [i, wide] of [0.8, 1.15].entries()) this.behind.add('ripple', { at, size: wide * size, life: 0.75, wait: wait + 0.05 + i * 0.17, color: 0xbfe9ee });

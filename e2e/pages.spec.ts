@@ -328,6 +328,12 @@ test('on a lying phone whoever is hurt can be treated without scrolling, and the
 test('what is left of the salvage makes the boat house a home', async ({ page }) => {
   const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp'.split(' ');
   const { crew } = veteran();
+  // Wider than any font a phone comes with.
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style');
+    style.textContent = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; letter-spacing: 0.02em; }';
+    document.head.append(style);
+  }));
   await open(page, veteran({ salvage: 14, stars: Object.fromEntries(story.map((id) => [id, 2])), crew: { ...crew, edda: { hp: 6, upgrades: [] } } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: /^Camp/ }).tap();
@@ -335,7 +341,7 @@ test('what is left of the salvage makes the boat house a home', async ({ page })
   await page.getByRole('button', { name: /^Biscuits ?9$/ }).tap();
   await expect(page.getByRole('status')).toHaveText('Edda I wrote down biscuits. Nobody said anything about a cat.');
   await expect(page.locator('.purse')).toContainText('5');
-  await expect(page.getByRole('button', { name: /^An armchair ?6$/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^Armchair ?6$/ })).toBeDisabled();
   for (const [width, height] of [[320, 568], [390, 844], [740, 360]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(250);

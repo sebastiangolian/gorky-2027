@@ -82,6 +82,9 @@ export const together = (events: readonly Event[], from: number): number[][] => 
   return [...chains.values()];
 };
 
+/** How high the water stands. The ground is at 0. */
+const SEA = -0.4;
+
 export class BattleView {
   readonly units = new Map<number, UnitView>();
   readonly effects = new Effects();
@@ -253,7 +256,7 @@ export class BattleView {
     this.stage.look({ x: view.at.x, y: view.at.z });
     await this.wait(0.45);
     this.act(view, 'raise', 1.1);
-    this.effects.ring(view.at.clone().setY(0.2), 0xffb060, 0.4, 3.2, 0.9);
+    this.effects.ring(view.at.clone().setY(0.2), 0xffb060, 3.2, 0.9);
     this.effects.shake = 0.22;
     await this.wait(1.15);
     this.stage.look(null);
@@ -288,6 +291,21 @@ export class BattleView {
       view.figure.skin.own.uSunk.value = 1;
     }
     this.removeUnit(view);
+  }
+
+  /** Whoever falls in goes under, comes up once for air, and is hauled out. A creature does not come up again, see fall. */
+  private async dip(id: number): Promise<void> {
+    const view = this.units.get(id);
+    if (view?.unit.side !== 'crew') return this.wait(0.12);
+    const from = view.at.y;
+    for (let k = 0; k < 1 && !this.stopped;) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / 0.5);
+      view.at.y = from + (SEA - from) * Math.min(1, k * 5);
+      view.sunk = 0.3 + 0.5 * Math.sin(Math.min(1, k * 1.5) * Math.PI);
+    }
+    this.effects.splash(view.at.clone(), 0.6);
+    view.sunk = 0;
   }
 
   private act(view: UnitView, action: Action, length: number): void {
@@ -449,9 +467,11 @@ export class BattleView {
           }
           break;
         }
-        await this.glide(view, new Vector3(event.to.x + half, 0, event.to.y + half), 0.13, event.drag ? 0.05 : 0.12);
+        const wet = view.at.y < 0;
+        await this.glide(view, new Vector3(event.to.x + half, 0, event.to.y + half), wet ? 0.2 : 0.13, wet ? 0.3 : event.drag ? 0.05 : 0.12);
         if (this.carriesDark(view)) this.shadow();
-        if (terrain(this.battle, event.to) !== 'water') effects.puff(view.at.clone().setY(0), event.drag ? 3 : 4, 0.34);
+        if (wet) effects.drip(view.at);
+        else if (terrain(this.battle, event.to) !== 'water') effects.puff(view.at.clone().setY(0), event.drag ? 3 : 4, 0.34);
         break;
       }
       case 'bump': {
@@ -467,9 +487,9 @@ export class BattleView {
         break;
       }
       case 'splash':
-        effects.splash(new Vector3(event.at.x, 0, event.at.y));
+        effects.splash(new Vector3(event.at.x, SEA, event.at.y));
         signals.sound('splash');
-        await this.wait(0.12);
+        await this.dip(event.id);
         break;
       case 'die': {
         const view = this.units.get(event.id);
@@ -532,12 +552,12 @@ export class BattleView {
           }
         };
         signals.sound('sink');
-        effects.splash(new Vector3(event.to.x < this.battle.w / 2 ? this.battle.w - 1.5 : 0.5, 0, view.at.z));
+        effects.splash(new Vector3(event.to.x < this.battle.w / 2 ? this.battle.w - 1.5 : 0.5, SEA, view.at.z), 1.5);
         await swim(0, 1);
         view.unit = { ...view.unit, x: event.to.x, y: event.to.y };
         view.at.set(event.to.x + half, 0, event.to.y + half);
         view.turn = view.turnGoal = event.to.x < this.battle.w / 2 ? Math.PI / 2 : -Math.PI / 2;
-        effects.splash(view.at.clone());
+        effects.splash(view.at.clone().setY(SEA), 1.5);
         signals.sound('splash');
         await swim(1, 0);
         break;
@@ -555,7 +575,7 @@ export class BattleView {
           view.root.position.lerpVectors(from, to, k);
         }
         if (terrain(this.battle, event.to) === 'water') {
-          effects.splash(to);
+          effects.splash(to.setY(SEA));
           signals.sound('splash');
         }
         this.battle = { ...this.battle, props: this.battle.props.map((prop) => (prop.id === event.id ? { ...prop, x: event.to.x, y: event.to.y } : prop)) };
@@ -582,7 +602,7 @@ export class BattleView {
         const ground = [...this.battle.terrain];
         for (const cell of event.cells) {
           ground[cell.y * this.battle.w + cell.x] = event.terrain;
-          if (event.terrain === 'water') effects.splash(new Vector3(cell.x, 0, cell.y));
+          if (event.terrain === 'water') effects.splash(new Vector3(cell.x, SEA, cell.y), 1, Math.random() * 0.15);
         }
         this.battle = { ...this.battle, terrain: ground };
         this.board.rebuild(this.battle);
@@ -607,7 +627,7 @@ export class BattleView {
         const at = new Vector3(event.unit.x, 0, event.unit.y);
         effects.spray({ at, color: 0xdfe8e6, count: 24, up: 3.4, speed: 1.4, size: 0.13 });
         effects.puff(at, 6, 0.46);
-        effects.ring(at.clone().setY(0.05), 0xb58cff, 0.2, 0.9);
+        effects.ring(at.clone().setY(0.05), 0xb58cff, 0.9);
         signals.sound('emerge');
         await this.glide(view, this.place(event.unit), 0.32);
         if (this.carriesDark(view)) this.shadow();
@@ -697,7 +717,7 @@ export class BattleView {
       const item = ({ flare: 'flare', oil: 'oil', wave: 'water', spoil: 'brine' } as const)[event.attack];
       await this.fly(item, start, target, { size: wet ? 1.7 : 0.8, high: 1.4, seconds: 0.36, ...(event.attack === 'oil' ? { spin: 7 } : {}) });
       effects.light(target.clone().setY(0.6), wet ? 0x7fd0e0 : 0xff7050, 2.2, 3);
-      if (wet) event.cells.forEach((cell) => effects.splash(new Vector3(cell.x, 0.2, cell.y)));
+      if (wet) event.cells.forEach((cell) => effects.splash(new Vector3(cell.x, terrain(this.battle, cell) === 'water' ? SEA : 0.03, cell.y)));
       else {
         effects.pow(target.clone().setY(0.3), 0xffb43c, 1.1);
         effects.spark({ at: target, color: 0xffa060, count: 16, size: 0.16, speed: 2.2, up: 2.4 });
@@ -714,7 +734,7 @@ export class BattleView {
       effects.light(end, color, 1.6, 4);
     } else if (attack.shape === 'around' || attack.shape === 'ring') {
       const reach = attack.shape === 'ring' ? 3 : view.unit.size === 2 ? 2.2 : 1.6;
-      effects.ring(view.at.clone().setY(0.25), event.attack === 'foghorn' || event.attack === 'peal' ? 0xffe0a0 : 0xe8f1ef, 0.3, reach, 0.5);
+      effects.ring(view.at.clone().setY(0.25), event.attack === 'foghorn' || event.attack === 'peal' ? 0xffe0a0 : 0xe8f1ef, reach, 0.5);
       effects.shake = Math.max(effects.shake, view.unit.size === 2 ? 0.25 : 0.1);
     } else if (last) {
       effects.spray({ at: end, color: 0xe8f1ef, count: 5, size: 0.07 });
@@ -751,8 +771,7 @@ export class BattleView {
     sprite.material.dispose();
     if (!line) return;
     this.root.remove(line.mesh);
-    line.mesh.geometry.dispose();
-    line.mesh.material.dispose();
+    line.dispose();
     this.effects.strip('rope', from, to, rope!, 0.055, 0.3);
   }
 
@@ -762,9 +781,9 @@ export class BattleView {
     const seconds = 2.4;
     signals.sound('use-surge');
     effects.shake = 0.5;
-    const around = (side: number): Vector3 => new Vector3(view.at.x + Math.cos(side * 2.1) * 0.9, 0, view.at.z + Math.sin(side * 2.1) * 0.8);
+    const around = (side: number): Vector3 => new Vector3(view.at.x + Math.cos(side * 2.1) * 0.5, SEA, view.at.z + Math.sin(side * 2.1) * 0.5);
     view.hit = 1;
-    for (let [k, waves, dived] = [0, 0, false]; k < 1 && !this.stopped;) {
+    for (let [k, waves, bubbles, dived] = [0, 0, 0, false]; k < 1 && !this.stopped;) {
       await this.wait(0);
       k = Math.min(1, k + this.lastStep / seconds);
       this.animate(view, this.lastStep);
@@ -773,15 +792,19 @@ export class BattleView {
       view.sunk = k < 0.35 ? 0 : Math.min(1, ((k - 0.35) / 0.4) ** 2);
       if (!dived && k >= 0.35) {
         dived = true;
+        effects.splash(new Vector3(view.at.x, SEA, view.at.z + 0.3), 2.1);
         signals.sound('sink');
         effects.shake = 0.7;
       }
       if (k > 0.3 && k < 0.8 && (k - 0.3) * 14 > waves) {
-        effects.splash(around(waves));
+        effects.splash(around(waves), 0.8);
         if (waves % 3 === 0) signals.sound('splash');
         waves += 1;
       }
-      if (k >= 0.75) effects.bubble(new Vector3(view.at.x + Math.sin(k * 40) * 0.5, -0.3, view.at.z + 0.4));
+      if (k >= 0.72 && (k - 0.72) * 40 > bubbles) {
+        bubbles += 1;
+        effects.bubble(new Vector3(view.at.x + Math.sin(bubbles * 2.4) * 0.5, -0.3, view.at.z + 0.2 + Math.cos(bubbles * 1.7) * 0.4));
+      }
     }
     this.removeUnit(view);
   }
@@ -820,6 +843,11 @@ export class BattleView {
           bang += 1;
           this.effects.bubble(new Vector3(view.at.x + Math.sin(bang * 2.7) * 0.22, -0.3, view.at.z + 0.24));
         }
+        if (!dust && k > 0.66) {
+          // The water closes over it.
+          dust = true;
+          this.effects.splash(new Vector3(view.at.x, SEA, view.at.z), big ? 1 : 0.5);
+        }
       } else {
         // A big one cracks here and there before it goes to pieces.
         const whole = voice ? 0.62 : big ? 0.45 : 0;
@@ -831,7 +859,7 @@ export class BattleView {
         }
         if (voice && k < whole && k * 7 > bang) {
           bang += 1;
-          this.effects.ring(view.at.clone().setY(0.3), 0xb79bff, 0.2, 1 + bang * 0.35, 0.8);
+          this.effects.ring(view.at.clone().setY(0.3), 0xb79bff, 1 + bang * 0.35, 0.8);
           this.effects.spark({ at: this.chest(view), color: 0xffd9a0, count: 9, speed: 0.4, up: 2.4, size: 0.2, gravity: -1, life: 1, spread: 0.3 });
         }
         if (voice && !dust && k >= whole) {
@@ -893,7 +921,7 @@ export class BattleView {
     if (swims(unit)) {
       view.afloat += ((terrain(this.battle, { x: Math.round(view.at.x), y: Math.round(view.at.z) }) === 'water' ? (unit.size === 2 ? 0.02 : 0.24) : 0) - view.afloat) * Math.min(1, dt * 12);
       figure.skin.own.uSunk.value = view.sunk > 0 || view.afloat > 0.02 ? 1 : 0;
-    }
+    } else if (unit.side === 'crew') figure.skin.own.uSunk.value = view.sunk > 0 ? 1 : 0;
     const time = shared.uTime.value + unit.id * 1.7;
     figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front + (view.action === 'spin' && !this.still ? spun(k) * Math.PI * 2 : 0), fall: view.fall, sunk: Math.max(view.sunk, view.afloat) });
     if (unit.side === 'crew') {
@@ -924,8 +952,10 @@ export class BattleView {
     this.flames.update(this.still ? 1 : time, front);
     this.effects.burn(this.fires, dt);
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
-    this.effects.update(dt);
+    // Whoever hurries sees them sooner over, or the smoke of one blast would hide the next. Not three times as fast: nobody could see them.
+    this.effects.update(dt * Math.sqrt(this.speed));
     this.effects.scale = this.stage.scale;
+    this.effects.turned = front;
     this.field.update(dt);
     this.stage.lightning = this.weather.update(dt, this.still);
     this.stage.shake = this.still ? 0 : this.effects.shake;

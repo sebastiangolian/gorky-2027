@@ -124,4 +124,9 @@ export class Strip {
   thin(k: number): void {
     this.mesh.material.uniforms.uThin!.value = k;
   }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
 }

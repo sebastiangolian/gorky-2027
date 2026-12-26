@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { go, open, settled, veteran } from './helpers';
+import { go, open, settled, tapCell, veteran } from './helpers';
 
 /** Every page, in the order a player opens them. */
 const PAGES: [string, (page: Page) => Promise<void>][] = [
@@ -421,4 +421,34 @@ test('a riddle can be tried as often as one likes, and stays solved', async ({ p
   await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('1 of 18 solved');
   // Nothing of it is a battle to go on with.
   await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
+});
+
+test('the riddle in which a friend has to be pushed can be solved with a finger', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', ({ message }) => errors.push(message));
+  await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1, toll: 1, raking: 1, engine: 1, cottage: 1, choir: 1, cisterns: 1, causeway: 1, lamp: 1, ebb: 1, wrecks: 1 } }));
+  await page.getByRole('button', { name: /^Riddles/ }).tap();
+  await page.getByRole('button', { name: /A friendly push/ }).tap();
+  await settled(page);
+  const walk = async (who: string, x: number, y: number) => {
+    await page.getByRole('button', { name: new RegExp(`^${who},`) }).tap();
+    await tapCell(page, x, y);
+    await settled(page);
+  };
+  const strike = async (skill: RegExp, x: number, y: number) => {
+    await page.locator('.attacks').getByRole('button', { name: skill }).tap();
+    await tapCell(page, x, y);
+    await page.getByRole('button', { name: 'Go', exact: true }).tap();
+    await page.waitForFunction(() => !window.app.play || !window.app.play.busy);
+  };
+  await walk('Mara', 4, 4);
+  // The text stays while there is something to do.
+  await expect(page.locator('.hint')).toContainText('Unless it drowns');
+  await strike(/^Boat hook/, 5, 4);
+  await walk('Rook', 3, 3);
+  await strike(/^Arc welder/, 3, 2);
+  await walk('Edda', 6, 1);
+  await strike(/^Life line/, 2, 1);
+  await expect(page.locator('.lead')).toContainText('Solved');
+  expect(errors).toEqual([]);
 });

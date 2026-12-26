@@ -45,16 +45,16 @@ export const RIDDLES: readonly Riddle[] = ([
     map: ['.~~~...', '.d.s...', '.......', '.M.R...', '.......', '.......'],
   },
   {
-    id: 'powder', name: 'Powder store', theme: 'works', after: 'boilers',
-    text: 'Four of them, and a lot of barrels.',
-    hint: 'A barrel goes off when somebody is pushed into it. What burns when the turn ends counts too.',
-    map: ['...ws%.', '..o.o~.', '...dd.#', 'oo....L', '.R.M...', '~......'],
-  },
-  {
     id: 'corner', name: 'Around the corner', theme: 'mine', after: 'boilers',
     text: 'Mara stands far away from everything. Or does she?',
     hint: 'One push from below, and the barrel does the rest. Rook looks after the fourth one.',
     map: ['.^..#..', '.ow%#..', '.dw....', '..,~s.R', '.....L.', 'M..,~..'],
+  },
+  {
+    id: 'powder', name: 'Powder store', theme: 'works', after: 'boilers',
+    text: 'Four of them, and a lot of barrels.',
+    hint: 'A barrel goes off when somebody is pushed into it. What burns when the turn ends counts too.',
+    map: ['...ws%.', '..o.o~.', '...dd.#', 'oo....L', '.R.M...', '~......'],
   },
   {
     id: 'fuse', name: 'Short fuse', theme: 'chapel', after: 'raking',
@@ -63,28 +63,28 @@ export const RIDDLES: readonly Riddle[] = ([
     map: ['^...#.o', 's~l....', '..wb...', '...b~#J', '.M.....', '.~.....'],
   },
   {
+    id: 'edge', name: 'At the water’s edge', theme: 'pier', after: 'raking',
+    text: 'The one at the back is the strongest. Not in the water.',
+    hint: 'Look at what lies between Mara and the big one, if she stands in the right place.',
+    map: ['.......', '~~w.b.L', '...b...', '.M..J..', '.~~d~..', '....~.o'],
+  },
+  {
     id: 'company', name: 'Bad company', theme: 'stage', after: 'raking',
     text: 'Nobody said that only the crew may strike.',
     hint: 'A creature that is dragged away takes its attack along. End the turn and see whom it hits.',
     map: ['...~#..', '~so....', '..b..sL', '~.s..J.', 'M......', '...%o..'],
   },
   {
-    id: 'edge', name: 'At the water’s edge', theme: 'pier', after: 'raking',
-    text: 'The one at the back is the strongest. Not in the water.',
-    hint: 'The harpoon drags the big one through the water. After that one cut is enough.',
-    map: ['.......', '~~w.b.L', '...b...', '.M..J..', '.~~d~..', '....~.o'],
+    id: 'mirror', name: 'In one line', theme: 'chapel', after: 'cottage',
+    text: 'Two people, three creatures and one beam.',
+    hint: 'The mirror hits everything in a line. Which line has two of them in it?',
+    map: ['..~.~%~', '...w.w.', '.......', 'H.s^L..', '.M.~.^.', '%...~..'],
   },
   {
     id: 'fog', name: 'Fog signal', theme: 'tower', after: 'cottage', extra: { hessel: ['foghorn'] },
     text: 'Hessel has brought the foghorn. Where does he blow it?',
     hint: 'One blast can throw two of them into the water. The boat hook does it once more.',
     map: ['.......', '.~.....', '~.s~.~.', 'Md.d...', '~..~..L', '.H....~'],
-  },
-  {
-    id: 'mirror', name: 'In one line', theme: 'chapel', after: 'cottage',
-    text: 'The mirror hits everything in a line. Look for the right line.',
-    hint: 'Hessel has to walk first, right to the edge. Mara pushes the third one onto the spikes.',
-    map: ['..~.~%~', '...w.w.', '.......', 'H.s^L..', '.M.~.^.', '%...~..'],
   },
   {
     id: 'oil', name: 'Slow burn', theme: 'works', after: 'cottage',
@@ -95,20 +95,14 @@ export const RIDDLES: readonly Riddle[] = ([
   {
     id: 'five', name: 'Five at once', theme: 'ebb', after: 'cottage',
     text: 'Five creatures, three people, one turn.',
-    hint: 'The arc welder for one, the harpoon through the water for the big one, and oil for the other three.',
+    hint: 'One dies of the arc welder, one drowns, and three burn.',
     map: ['.......', '...L.R.', '..s....', 'd~.ww..', '.M.H.w.', '..~....'],
   },
   {
     id: 'chain', name: 'Chain reaction', theme: 'mine', after: 'cottage',
     text: 'Two people, four creatures. The barrels stand where they stand for a reason.',
-    hint: 'The oil goes to the left, far from Rook. He has work to do at the top.',
+    hint: 'A barrel stands in the way of Rook. The oil clears it, and he can bear that.',
     map: ['%.s.L..', ',...#..', '....b,.', 'b.oHo,.', 's.R...%', '.....%.'],
-  },
-  {
-    id: 'line', name: 'At the end of the line', theme: 'stage', after: 'ebb',
-    text: 'The life line does no damage. It does not have to.',
-    hint: 'Whatever is dragged over water stays in it. Rook and Mara take the other two.',
-    map: ['.....R.', '.~.D..~', '.M.s...', '..w....', '.dL....', '^......'],
   },
   {
     id: 'tide', name: 'Neither can swim', theme: 'ebb', after: 'ebb',
@@ -117,16 +111,22 @@ export const RIDDLES: readonly Riddle[] = ([
     map: ['.w.....', '.~.d...', '.......', 'L.s~...', 'MR..D..', '.......'],
   },
   {
-    id: 'glass', name: 'Glass and powder', theme: 'mine', after: 'ebb', extra: { edda: ['keg'] },
-    text: 'Crystals next to a flare shine, and creatures next to the crystals lose 1.',
-    hint: 'Edda rolls the keg in between, and Juno aims the flare at it.',
-    map: ['..^~.c.', '....lw.', '.~.w...', '~..s...', 'J...cD.', '....c.^'],
+    id: 'line', name: 'At the end of the line', theme: 'stage', after: 'ebb',
+    text: 'The life line does no damage. It does not have to.',
+    hint: 'Whatever is dragged over water stays in it. Rook and Mara take the other two.',
+    map: ['.....R.', '.~.D..~', '.M.s...', '..w....', '.dL....', '^......'],
   },
   {
     id: 'hands', name: 'Hands full', theme: 'rig', after: 'ebb',
     text: 'Everybody has exactly one thing to do.',
     hint: 'The arc welder for the one on the right. The other two have water on their way to somebody.',
     map: ['.w...R.', '.~.d...', 'M....s.', 'L......', '....D..', '......~'],
+  },
+  {
+    id: 'glass', name: 'Glass and powder', theme: 'mine', after: 'ebb', extra: { edda: ['keg'] },
+    text: 'Crystals next to a flare shine, and creatures next to the crystals lose 1.',
+    hint: 'A flare sets off barrels too. Where would one do the most harm?',
+    map: ['..^~.c.', '....lw.', '.~.w...', '~..s...', 'J...cD.', '....c.^'],
   },
   {
     id: 'friend', name: 'A friendly push', theme: 'ebb', after: 'wrecks',

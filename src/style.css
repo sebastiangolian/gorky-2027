@@ -392,7 +392,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .riddles li button { min-height: 72px; padding: 8px 10px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
 .riddles li i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #0d2128; font-style: normal; font-weight: 700; font-size: 15px; }
 .riddles li i svg { width: 18px; height: 18px; }
-.riddles li .has i { color: var(--amber); }
+.riddles li em { margin-left: auto; width: 20px; height: 20px; color: var(--amber); }
+.riddles .lead { text-shadow: 0 0 4px #07131a, 0 0 10px #07131a, 0 0 18px #07131a; }
 .riddles li span { min-width: 0; }
 .riddles li b { display: block; font-size: 15px; line-height: 1.2; }
 .riddles li small { font-weight: 400; font-size: 13px; color: var(--dim); }
@@ -523,7 +524,8 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 /* Who fell to what, and the turns a lost battle can go back to. */
 .shelf { margin-top: auto; }
 /* The room ends where the list begins, or the cat would lie under it. */
-@media (orientation: portrait), (min-height: 621px) { .home .scene { bottom: calc(292px + env(safe-area-inset-bottom)); } }
+@media (orientation: portrait) { .home .scene { bottom: calc(292px + env(safe-area-inset-bottom)); } }
+@media (orientation: landscape) and (min-height: 621px) { .home .page { max-width: 1400px; } .home .scene { right: 40%; } .shelf { width: 38%; margin: auto 0 auto auto; } .home header { max-width: 56%; } }
 .shelf p { margin: 0; }
 .says { display: flex; align-items: center; gap: 10px; }
 .says img { width: 46px; height: 46px; border-radius: 10px; background: #12303a; flex: none; }

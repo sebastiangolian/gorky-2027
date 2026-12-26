@@ -267,7 +267,7 @@ export class Screens {
       <p class="lead">${t('Nothing may be left standing when the turn is over, and nobody may fall. Try as often as you like.')}</p>
       <ol>${RIDDLES.map((one, i) => {
         const [known, done] = [isKnown(campaign, one), solved.includes(one.id)];
-        return `<li><button type="button" class="card ${done ? 'has' : ''}" data-go="play" data-value="${one.id}" ${known ? '' : 'disabled'} ${one === next ? 'data-first' : ''}><i>${done ? ICONS.star : known ? i + 1 : ICONS.lock}</i><span><b>${known ? one.name : t('Later')}</b><small>${known ? riddleCrew(one).map((kind) => CREW[kind].name).join(', ') : t('After “{name}”', { name: missionById(one.after)!.name })}</small></span></button></li>`;
+        return `<li><button type="button" class="card ${done ? 'has' : ''}" data-go="play" data-value="${one.id}" ${known ? '' : 'disabled'} ${one === next ? 'data-first' : ''}><i>${known ? i + 1 : ICONS.lock}</i><span><b>${known ? one.name : t('Later')}</b><small>${known ? riddleCrew(one).map((kind) => CREW[kind].name).join(', ') : t('After “{name}”', { name: missionById(one.after)!.name })}</small></span>${done ? `<em aria-label="${t('solved')}">${ICONS.star}</em>` : ''}</button></li>`;
       }).join('')}</ol>`, { back: actions.back, play: (id: string) => actions.play(RIDDLES.find((one) => one.id === id)!) });
   }
 
@@ -634,7 +634,7 @@ export class Screens {
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}</ul>
-      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
+      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
@@ -669,12 +669,12 @@ export class Screens {
     }, null);
   }
 
-  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }): void {
+  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }, riddle = false): void {
     this.show('choice menu', `
       <h2>${t('Paused')}</h2>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Continue')}</button>${this.switches(settings)}
-      <button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="again">${t('Start this mission again')}</button><button type="button" data-go="leave">${t('Leave')}</button></div>`, {
-      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions)), help: () => this.help(() => this.pause(settings, actions)),
+      <button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="again">${riddle ? t('Start this riddle again') : t('Start this mission again')}</button><button type="button" data-go="leave">${t('Leave')}</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions, riddle)), help: () => this.help(() => this.pause(settings, actions, riddle)),
     }, actions.go);
   }
 

@@ -195,7 +195,7 @@ export class Hud {
         const info = attackOf(selected, id);
         const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
         const off = locked || selected.acted || left === 0;
-        const what = info.damage > 0 ? many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('barrel') : t('light');
+        const what = info.damage > 0 ? many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
           ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${left}</em>`}</button>`;
       }).join('')
@@ -213,7 +213,7 @@ export class Hud {
     this.end.classList.toggle('ready', state.done && !busy);
     this.undo.disabled = busy || !state.canUndo;
     this.rewind.innerHTML = `${ICONS.rewind}${Number.isFinite(state.rewinds) ? `<em>${state.rewinds}</em>` : ''}`;
-    this.rewind.setAttribute('aria-label', t('Take back a turn, {n} left', { n: state.rewinds }));
+    this.rewind.setAttribute('aria-label', Number.isFinite(state.rewinds) ? t('Take back a turn, {n} left', { n: state.rewinds }) : t('Start again'));
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
 
@@ -260,7 +260,7 @@ export class Hud {
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
       // It matters when somebody aims. At other times the creature is grey, and that says enough.
-      const dark = (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
+      const dark = !coming?.dies && (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
       // A wrench in the works is worth knowing about: nobody has to step aside.
       const stuck = unit.stuck === turn ? `<b class="stuck">${ICONS.close}</b>` : '';
       const html = `<span class="signs">${stuck}${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;

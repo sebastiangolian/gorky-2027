@@ -314,7 +314,7 @@ export class Play {
     this.thrown = pushes(moves.filter(({ id }) => unitById(this.battle, id)?.side === 'crew'), this.battle);
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
-      if (unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
+      if (!this.options.riddle && unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
       const later = unitById(after, unit.id);
       const loss = unit.hp - (later?.hp ?? 0);
       const strikes = events.findIndex((event) => event.t === 'attack' && event.id === unit.id);
@@ -413,7 +413,8 @@ export class Play {
     } else if (this.read) hint = this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
-    else if (this.tip !== null) hint = { title: '', text: this.tip };
+    // The text of a riddle stays until there is nothing left to do.
+    else if (this.tip !== null && !(this.options.riddle && this.done)) hint = { title: '', text: this.tip };
     else if (unit) {
       const text = this.advice(unit);
       // This is about everybody, not about whoever happens to be chosen.
@@ -675,10 +676,16 @@ export class Play {
     this.rewinds -= 1;
     this.undos.length = 0;
     this.options.sound('undo');
-    this.tip = this.options.tips?.[this.turns.at(-1)!.turn] ?? null;
+    this.tip = this.told(this.turns.at(-1)!.turn);
     this.tipping = false;
     this.restore(this.turns.at(-1)!);
     if (!this.options.riddle) this.hud.announce(t('Turn taken back'), 'calm');
+  }
+
+  /** What there is to say about this turn. Whoever has tried a riddle twice hears a little more. */
+  private told(turn: number): string | null {
+    const { riddle, tips } = this.options;
+    return riddle && this.failed > 1 ? riddle.hint : tips?.[turn] ?? null;
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
@@ -751,6 +758,8 @@ export class Play {
     if (attack.damage === 0) return null;
     const { events } = run(this.battle, command);
     const touched = events.some((event) => (event.t === 'hurt' || event.t === 'push') && unitById(this.battle, event.id)?.side === 'foe');
+    // In a riddle a push that helps a friend along may be the way to solve it.
+    if (this.options.riddle && events.some((event) => event.t === 'push' && event.id === friend.id)) return null;
     return touched ? null : friend;
   }
 
@@ -887,7 +896,7 @@ export class Play {
   async send(command: Command): Promise<void> {
     if (this.busy || this.over || !allowed(this.battle, command)) return;
     // It has been on the panel. What is being aimed may stand there now.
-    if (this.tipping) this.tip = null;
+    if (this.tipping && !this.options.riddle) this.tip = null;
     this.tipping = false;
     const before = this.battle;
     const { battle, events } = run(before, command);
@@ -949,8 +958,7 @@ export class Play {
       this.later = null;
       this.failed += 1;
       this.undos.pop();
-      // Whoever has tried twice hears a little more.
-      this.tip = this.failed > 1 ? this.options.riddle!.hint : this.options.tips?.[1] ?? null;
+      this.tip = this.told(1);
       this.restore(before);
       return;
     }

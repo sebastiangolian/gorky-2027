@@ -148,7 +148,7 @@ export const partsOf = (kind: CrewKind): Parts => {
   const bust = (draw: string): Part => ({ box: [-62, -106, 124, 158], draw, scale: head, joint: [100, 134] });
   const striped = kind === 'tam' ? f(`M${x(-12)} 6H${x(12)}V15H${x(-12)}zM${x(-11)} 23H${x(11)}V31H${x(-11)}z`, '#3f69a3') : '';
   return {
-    still: bust(headOf(kind, 'still')), blink: bust(headOf(kind, 'blink')), talk: bust(headOf(kind, 'talk')), nape: bust(napes[kind]),
+    still: bust(headOf(kind, 'still')), blink: bust(headOf(kind, 'blink')), talk: bust(headOf(kind, 'talk')), ouch: bust(headOf(kind, 'ouch')), nape: bust(napes[kind]),
     front: { box: [-66, -112, 132, 182], draw: torsos[kind](false) }, back: { box: [-66, -112, 132, 182], draw: torsos[kind](true) },
     upper: { box: [-24, -20, 48, 68], draw: s(`M${x(-12)} -4C${x(-13)} -15 ${x(13)} -15 ${x(12.5)} -3L${x(10.5)} ${a(35)}Q0 ${a(41)} ${x(-10.5)} ${a(35)}z`, coat) + f(`M${x(4)} -11Q${x(12.5)} -10 ${x(12.5)} -3L${x(10.5)} ${a(35)}L${x(3)} ${a(38)}z`, dark) + striped },
     fore: { box: [-24, -16, 48, 72], draw: s(`M${x(-10)} -3Q0 -11 ${x(10)} -3L${x(9.5)} ${a(23)}H${x(-9.5)}z`, coat) + f(`M${x(3)} -7L${x(10)} -3L${x(9.5)} ${a(23)}H${x(3)}z`, dark) + s(`M${x(-8)} ${a(24)}H${x(8)}Q${x(12)} ${a(38)} ${x(3)} ${a(42)}Q${x(-9)} ${a(43)} ${x(-8)} ${a(24)}z`, skin, 2.8) + l(`M${x(-1)} ${a(33)}L${x(-1)} ${a(40)}M${x(4)} ${a(33)}L${x(4)} ${a(39)}`, 1.3) + s(`M${x(-11)} ${a(18)}H${x(11)}V${a(26)}H${x(-11)}z`, cuff, 2.4) },

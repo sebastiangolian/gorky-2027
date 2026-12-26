@@ -172,7 +172,7 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
   };
 
   const effort = action !== 'idle' && action !== 'hurt' && k > 0.12 && k < 0.8;
-  const face = back ? 'nape' : fall > 0.1 || (action === 'hurt' && k < 0.8) ? 'blink' : effort ? 'talk' : time % 3.9 < 0.13 ? 'blink' : 'still';
+  const face = back ? 'nape' : fall > 0.1 ? 'blink' : action === 'hurt' && k < 0.8 ? 'ouch' : effort ? 'talk' : time % 3.9 < 0.13 ? 'blink' : 'still';
   const [nx, ny] = on(2, neck);
   // From behind, the hand with the tool is the one farther from us on the paper.
   if (back) {

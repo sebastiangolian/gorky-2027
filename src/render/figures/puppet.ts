@@ -19,6 +19,8 @@ export interface Part {
   scale?: number;
   /** Where the joint is in the drawing, before scaling. */
   joint?: readonly [number, number];
+  /** Never reaches over the edge of what it lies on, so it needs no line around it. */
+  inside?: boolean;
 }
 export type Parts = Record<string, Part>;
 
@@ -36,6 +38,7 @@ const GAP = 2;
 /** Room around a drawing for that line. */
 const ROOM = 8;
 const SHEET = 1024;
+const LAYERS = ['line', 'paint'] as const;
 
 const roomy = ({ box: [x, y, w, h] }: Part): Part['box'] => [x - ROOM, y - ROOM, w + 2 * ROOM, h + 2 * ROOM];
 
@@ -53,18 +56,23 @@ const bolder = (draw: string): string => draw.replace(/stroke-width="([\d.]+)"/g
 
 /** Puts all pictures of a figure on one sheet. */
 export const layOut = (parts: Parts, fine = FINE): { svg: string; width: number; height: number; paint: Record<string, Spot>; line: Record<string, Spot> } => {
-  const cells = Object.entries(parts).flatMap(([name, part]) => (['line', 'paint'] as const).map((layer) => ({ name, part, layer, w: roomy(part)[2] + 2 * GAP, h: roomy(part)[3] + 2 * GAP })));
+  const cells = Object.entries(parts).flatMap(([name, part]) => LAYERS.filter((layer) => layer === 'paint' || !part.inside).map((layer) => ({ name, part, layer, w: roomy(part)[2] + 2 * GAP, h: roomy(part)[3] + 2 * GAP })));
   cells.sort((a, b) => b.h - a.h);
   const wide = SHEET / fine;
-  let [x, y, row] = [0, 0, 0];
+  // From the highest to the lowest: each goes into the first row that still has room for it.
+  const rows: { x: number; y: number }[] = [];
+  let bottom = 0;
   const placed = cells.map((cell) => {
-    if (x + cell.w > wide) [x, y, row] = [0, y + row, 0];
-    const at = { ...cell, x, y };
-    x += cell.w;
-    row = Math.max(row, cell.h);
+    let row = rows.find(({ x }) => x + cell.w <= wide);
+    if (!row) {
+      rows.push(row = { x: 0, y: bottom });
+      bottom += cell.h;
+    }
+    const at = { ...cell, x: row.x, y: row.y };
+    row.x += cell.w;
     return at;
   });
-  const high = Math.ceil(y + row);
+  const high = Math.ceil(bottom);
   const spots: Record<'line' | 'paint', Record<string, Spot>> = { line: {}, paint: {} };
   const svg = placed.map(({ name, part, layer, x: cx, y: cy }) => {
     const [bx, by, bw, bh] = roomy(part);
@@ -161,6 +169,8 @@ export interface Pen {
   readonly side: number;
   /** Adds a picture in front of the ones before it. Here y grows upwards, and a positive angle lifts what points forwards. */
   put(name: string, x: number, y: number, angle?: number, tint?: number, wide?: number, high?: number): void;
+  /** Adds a picture on the one just before it, with the same joint and size, such as a face on a head. They stay together whatever happens. */
+  over(name: string, angle?: number): void;
   /** Moves, turns and scales everything that is put after it. */
   base(x: number, y: number, angle?: number, scale?: number): void;
   /** From here on forwards means where the figure is turned to: across the screen, up or down. Effort is how much it leans that way. */
@@ -171,6 +181,8 @@ interface Placed {
   name: string;
   tint: number;
   matrix: readonly [a: number, b: number, c: number, d: number, e: number, f: number];
+  /** How many before it the one is that it lies on. */
+  up: 0 | 1;
 }
 
 class Hand implements Pen {
@@ -193,7 +205,13 @@ class Hand implements Pen {
     const { at } = this;
     const [c, d] = [Math.cos(angle), Math.sin(angle)];
     const [cos, sin] = [at.cos * c - at.sin * d, at.cos * d + at.sin * c];
-    this.list.push({ name, tint, matrix: [cos * wide, sin * wide, sin * high, -cos * high, at.x + x * at.cos - y * at.sin, at.y + x * at.sin + y * at.cos] });
+    this.list.push({ name, tint, matrix: [cos * wide, sin * wide, sin * high, -cos * high, at.x + x * at.cos - y * at.sin, at.y + x * at.sin + y * at.cos], up: 0 });
+  }
+
+  over(name: string, angle = 0): void {
+    const { tint, matrix: [a, b, c, d, e, g] } = this.list.at(-1)!;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    this.list.push({ name, tint, matrix: [a * cos - c * sin, b * cos - d * sin, c * cos + a * sin, d * cos + b * sin, e, g], up: 1 });
   }
 }
 
@@ -206,7 +224,7 @@ export const onPaper = (parts: Parts, pose: (pen: Pen) => void, [x, y, w, h]: re
     const { scale = 1, joint: [jx, jy] = [0, 0] } = part;
     return `<g transform="matrix(${[a, -b, c, -d, e, -g].map((n) => n.toFixed(3)).join(' ')}) scale(${scale}) translate(${-jx} ${-jy})">${draw(part)}</g>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${x} ${-y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${layer((part) => shadowOf(part.draw, part.scale ?? 1))}${layer((part) => bolder(part.draw))}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${x} ${-y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${layer((part) => (part.inside ? '' : shadowOf(part.draw, part.scale ?? 1)))}${layer((part) => bolder(part.draw))}</svg>`;
 };
 
 const QUADS = 64;
@@ -275,7 +293,10 @@ export class Puppet extends Hand {
 
   /** Writes what was put into the picture. Lie is 0 to 1: how far the figure lies on its back. Apart is 0 to 1: how far it has gone to pieces. */
   show(lie = 0, apart = 0): void {
-    const count = this.list.length;
+    // All lines first: one line goes around the whole figure, not around each of its parts.
+    let lined = 0;
+    for (const { name } of this.list) if (!this.parts[name]!.inside) lined += 1;
+    let [line, paint] = [0, lined];
     const unit = this.size / UNITS;
     const [fc, fs] = [Math.cos(lie * 1.5), Math.sin(lie * 1.5)];
     // Lying in the middle of its place, not across the next one.
@@ -285,17 +306,21 @@ export class Puppet extends Hand {
     const high = unit * (1 + 0.1 * squeeze - 0.24 * squeeze * (1 - squeeze));
     this.list.forEach((item, i) => {
       const [bx, by, bw, bh] = roomy(this.parts[item.name]!);
-      // Every drawing flies off on its own, falls and stays on the ground until it is gone.
       const [ma, mb, mc, md, me, mf] = item.matrix;
-      const [cx, cy] = [me + (bx + bw / 2) * ma + (by + bh / 2) * mc, mf + (bx + bw / 2) * mb + (by + bh / 2) * md];
-      const luck = ((i * 7919) % 13) / 13 - 0.5;
+      // Every drawing flies off on its own, falls and stays on the ground until it is gone. A face goes with its head.
+      const whole = i - item.up;
+      const [hx, hy, hw, hh] = roomy(this.parts[this.list[whole]!.name]!);
+      const [cx, cy] = [me + (hx + hw / 2) * ma + (hy + hh / 2) * mc, mf + (hx + hw / 2) * mb + (hy + hh / 2) * md];
+      const luck = ((whole * 7919) % 13) / 13 - 0.5;
       const spin = (luck * 4 - cx * 0.006) * Math.min(1, apart * 1.6);
       const [sc, ss] = [Math.cos(spin), Math.sin(spin)];
       const small = apart > 0.7 ? 1 - (apart - 0.7) * 2.4 : 1;
       const dx = (cx * 1.5 + luck * 170) * apart;
       const dy = Math.max(26 - cy, (270 + luck * 180) * apart - 700 * apart * apart) * (apart > 0 ? 1 : 0);
-      // All lines first: one line goes around the whole figure, not around each of its parts.
-      for (const [at, spot] of [[i, this.sheet.line[item.name]!], [i + count, this.sheet.paint[item.name]!]] as const) {
+      for (const layer of LAYERS) {
+        const spot = this.sheet[layer][item.name];
+        if (!spot) continue;
+        const at = layer === 'line' ? line++ : paint++;
         for (let c = 0; c < 4; c++) {
           const px = bx + (c & 1 ? bw : 0);
           const py = by + (c & 2 ? bh : 0);
@@ -308,7 +333,7 @@ export class Puppet extends Hand {
         }
       }
     });
-    this.geometry.setDrawRange(0, count * 12);
+    this.geometry.setDrawRange(0, paint * 6);
     for (const data of [this.place, this.spot, this.tint]) data.needsUpdate = true;
     this.list.length = 0;
     this.base(0, 0);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CREW, FOES, type CrewKind, type FoeKind } from '../src/game/kinds';
 import { BEASTS } from '../src/render/figures/beasts';
-import type { Action } from '../src/render/figures/figure';
+import { FACES, type Action } from '../src/render/figures/figure';
 import { crewPicture } from '../src/render/figures/crew';
 import { foePicture } from '../src/render/figures/foes';
 import { THINGS } from '../src/render/figures/things';
@@ -31,6 +31,24 @@ describe('drawn figures', () => {
     for (const action of ['idle', 'strike', 'shoot', 'throw', 'raise', 'hurt', 'burst'] as Action[]) {
       for (const k of [0, 0.2, 0.5, 1]) expect(foePicture(kind, { action, k, walk: k, stride: k, tense: 1, time: k * 7 })).not.toMatch(/NaN|undefined/);
     }
+  });
+
+  it.each(creatures)('%s shows when it is hit, from every side from which one sees its face', (kind) => {
+    for (const turn of [0, 1.4]) {
+      const [still, mean, hurt] = FACES.map((face) => foePicture(kind, { face, turn }));
+      for (const picture of [still, mean, hurt]) expect(picture).not.toMatch(/NaN|undefined/);
+      expect(hurt).not.toBe(still);
+      expect(hurt).not.toBe(mean);
+      // Pictures for the notebook and for stories do not ask for a face, whatever the creature does in them.
+      expect(foePicture(kind, { turn })).toBe(still);
+      expect(foePicture(kind, { turn, action: 'strike', k: 0.5, tense: 1 })).toBe(foePicture(kind, { turn, action: 'strike', k: 0.5, tense: 1, face: 'still' }));
+    }
+  });
+
+  it('stops the drill of the Auger when something is stuck in it', () => {
+    const drills = (stuck: boolean): number => new Set([1, 1.07, 1.14, 1.21].map((time) => foePicture('auger', { time, stuck, tense: 1 }).match(/<g/g)!.length + foePicture('auger', { time, stuck, tense: 1 }).split('#c3d0d4')[1]!.slice(0, 600))).size;
+    expect(drills(true)).toBe(1);
+    expect(drills(false)).toBeGreaterThan(1);
   });
 
   it.each(people)('%s has a picture for everything they do, from both sides', (kind) => {

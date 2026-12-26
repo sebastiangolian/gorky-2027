@@ -4,6 +4,10 @@ import type { SurfaceUniforms } from '../materials';
 
 export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst' | 'spin';
 
+/** What a creature shows: nothing in particular, that it is about to strike, that it has been hit. */
+export const FACES = ['still', 'mean', 'hurt'] as const;
+export type Face = (typeof FACES)[number];
+
 export interface Mood {
   time: number;
   /** 0 standing, 1 walking. */
@@ -15,8 +19,12 @@ export interface Mood {
   k: number;
   /** What the action is done with. */
   using?: AttackId | undefined;
+  /** Of creatures. The crew know by themselves. */
+  face?: Face;
   /** A creature about to attack is restless. */
   tense: number;
+  /** Something is caught in its works. */
+  stuck?: boolean;
   /** 0 to 1: looks up at the player. */
   look?: number;
   /** Which way it is turned, seen from the camera: 0 to the player, a quarter turn to the right. */

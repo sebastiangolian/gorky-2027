@@ -7,8 +7,8 @@ import type { Feeling } from '../game/missions';
  * the middle, turned a little to the right, where the words are.
  */
 
-/** The eyes shut for a moment, or the mouth open in the middle of a word. */
-export type Expression = 'still' | 'blink' | 'talk';
+/** The eyes shut for a moment, the mouth open in the middle of a word, or both pressed and open because it hurts. */
+export type Expression = 'still' | 'blink' | 'talk' | 'ouch';
 
 export const INK = '#17121a';
 
@@ -38,6 +38,11 @@ export const eye = ({ x, y, size: z, iris, skin, lid: usual = 0.25 }: Eye, look:
   const lid = usual + LIDS[feeling];
   const at = (dx: number, dy: number): string => `${(x + dx * z).toFixed(1)} ${(y + dy * z).toFixed(1)}`;
   if (look === 'blink') return f(`M${at(-10, 0)}Q${at(-1, -9)} ${at(10, -1)}Q${at(1, 9)} ${at(-10, 0)}z`, skin) + l(`M${at(-11, 0)}Q${at(-1, 7)} ${at(10.5, 0)}`, 3 * z) + l(`M${at(-8, -6)}Q${at(0, -9)} ${at(8, -6)}`, 1.2);
+  // Pressed towards the nose. The near eye is the larger one of a face that looks to the right.
+  if (look === 'ouch') {
+    const side = x < 108 ? 1 : -1;
+    return l(`M${at(-9 * side, -7)}L${at(7 * side, 0)}L${at(-9 * side, 6.5)}`, 3.8 * z);
+  }
   const top = -9 + lid * 7;
   return f(`M${at(-10, 1)}Q${at(-3, top - 3)} ${at(9, -1)}Q${at(3, 9)} ${at(-10, 1)}z`, '#fdf8ec')
     + `<circle cx="${(x + 1 * z).toFixed(1)}" cy="${(y + 0.4 * z).toFixed(1)}" r="${(4.7 * z).toFixed(1)}" fill="${iris}" stroke="${INK}" stroke-width="1.1"/><circle cx="${(x + 1.4 * z).toFixed(1)}" cy="${(y + 0.4 * z).toFixed(1)}" r="${(2.3 * z).toFixed(1)}" fill="${INK}"/><circle cx="${(x + 3 * z).toFixed(1)}" cy="${(y - 1.6 * z).toFixed(1)}" r="${(1.3 * z).toFixed(1)}" fill="#fff"/>`
@@ -62,6 +67,7 @@ export const lips = (feeling: Feeling, x: number, y: number, w: number, usual: s
   return usual;
 };
 
+const opens = (look: Expression): boolean => look === 'talk' || look === 'ouch';
 /** An open mouth in the middle of a word. Only whoever is glad smiles while talking. */
 const speaks = (feeling: Feeling, x: number, y: number, w: number, h: number): string => {
   const [red, teeth] = ['#5a1a20', '#fdf8ec'];
@@ -100,7 +106,7 @@ const mara = (look: Expression, feeling: Feeling): Bust => {
     eye({ x: 95, y: 90, size: 0.98, iris: '#3f7a58', skin, lid: 0.42 }, look, feeling), eye({ x: 121, y: 89, size: 0.82, iris: '#3f7a58', skin, lid: 0.42 }, look, feeling),
     brows(feeling, f('M82 80Q92 73 106 80L105 84Q92 79 83 84z', hair), f('M113 80Q122 73 131 77L131 81Q122 78 114 84z', hair)),
     l('M111 90Q117 101 118 106Q115 111 108 109', 2.3), l('M81 106Q84 110 89 111M125 107Q127 106 128 103', 1.2, shade),
-    look === 'talk' ? speaks(feeling, 107, 120, 10, 7) : lips(feeling, 107, 121, 11, l('M96 121Q106 124 117 118', 2.6) + l('M102 127Q107 129 111 126', 1.4, shade)),
+    opens(look) ? speaks(feeling, 107, 120, 10, 7) : lips(feeling, 107, 121, 11, l('M96 121Q106 124 117 118', 2.6) + l('M102 127Q107 129 111 126', 1.4, shade)),
     // A scar through the brow, from a rope.
     l('M124 74L127 83', 1.8, '#f2cfae'),
     s('M58 62C56 40 74 24 100 23C126 22 142 34 141 54C124 46 84 48 58 62z', '#27435a', 3.4), f('M100 23C126 22 142 34 141 54L126 49C128 38 118 28 100 23z', '#1b3144'), s('M60 64C84 48 124 46 142 56L141 65C122 56 86 58 62 73z', '#1b3144', 3),
@@ -122,7 +128,7 @@ const rook = (look: Expression, feeling: Feeling): Bust => {
     eye({ x: 92, y: 84, size: 1, iris: '#8a5a24', skin, lid: 0.5 }, look, feeling), eye({ x: 122, y: 83, size: 0.86, iris: '#8a5a24', skin, lid: 0.5 }, look, feeling),
     brows(feeling, f('M76 74Q90 66 106 74L105 80Q90 74 78 80z', beard), f('M112 74Q124 66 135 71L135 77Q124 73 113 80z', beard)),
     s('M106 82Q113 94 121 98Q123 107 112 108Q100 109 99 102Q100 98 104 96', skin, 2.6), f('M100 103Q108 109 119 104Q116 109 110 108Q102 109 100 103z', shade),
-    look === 'talk' ? speaks(feeling, 110, 121, 13, 9) : lips(feeling, 110, 119, 15, f('M94 118Q110 124 126 116L124 121Q110 128 97 122z', '#fdf8ec') + l('M92 117Q110 124 128 115M97 122Q110 128 124 121', 2), '#8d5a45'),
+    opens(look) ? speaks(feeling, 110, 121, 13, 9) : lips(feeling, 110, 119, 15, f('M94 118Q110 124 126 116L124 121Q110 128 97 122z', '#fdf8ec') + l('M92 117Q110 124 128 115M97 122Q110 128 124 121', 2), '#8d5a45'),
     s('M86 114Q98 104 111 110Q124 103 135 111Q124 116 112 115Q98 119 86 114z', beard, 2.2),
     // The mask, pushed up, and its strap.
     s('M60 66C82 56 120 56 142 64L141 74C120 66 84 66 60 77z', '#5b4631', 2.8), s('M60 60C54 30 74 10 104 10C134 10 150 28 144 58C120 48 86 48 60 60z', '#5d6a73', 3.6), f('M104 10C134 10 150 28 144 58L128 53C134 34 124 18 104 10z', '#434e56'),
@@ -147,7 +153,7 @@ const juno = (look: Expression, feeling: Feeling): Bust => {
     l('M112 91Q118 99 118 103Q115 107 109 105', 2.2), f('M106 106Q113 108 118 104Q114 109 108 108z', shade),
     ...[[86, 104], [91, 107], [85, 109], [123, 103], [127, 106]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.200" fill="#b8683f"/>`),
     // A grin that begins on one side.
-    look === 'talk' ? speaks(feeling, 108, 117, 11, 8) : lips(feeling, 108, 116, 13, l('M95 114Q107 122 121 112', 2.6) + l('M121 109Q124 111 122 115M103 124Q108 126 112 123', 1.5)),
+    opens(look) ? speaks(feeling, 108, 117, 11, 8) : lips(feeling, 108, 116, 13, l('M95 114Q107 122 121 112', 2.6) + l('M121 109Q124 111 122 115M103 124Q108 126 112 123', 1.5)),
     // Short hair that has been under water too often.
     s('M58 80C48 56 58 32 80 26C78 18 90 12 98 18C108 8 124 12 124 22C138 24 146 40 138 54C142 60 138 70 131 74C130 64 126 58 120 54C116 62 106 66 96 62C92 70 84 72 78 68C76 76 72 80 70 88C64 88 60 84 58 80z', hair, 3.4), f('M80 26C78 18 90 12 98 18C108 8 124 12 124 22C110 20 96 26 84 40C78 48 70 50 64 60C62 44 68 32 80 26z', light), l('M96 62Q104 50 102 38M78 68Q80 54 88 46M120 54Q124 44 120 34', 2),
   ].join('')];
@@ -165,7 +171,7 @@ const hessel = (look: Expression, feeling: Feeling): Bust => {
     eye({ x: 95, y: 91, size: 0.92, iris: '#5b86ab', skin, lid: 0.55 }, look, feeling), eye({ x: 122, y: 90, size: 0.8, iris: '#5b86ab', skin, lid: 0.55 }, look, feeling), l('M85 100Q93 104 102 100M115 99Q122 102 128 98', 1.3, shade),
     // The beard, longer than any on the island.
     s('M60 98C54 126 62 156 82 172C92 180 104 184 112 176C134 160 144 128 140 98C134 108 128 110 122 109C114 104 100 104 92 110C80 114 68 110 60 98z', beard, 3.4), f('M60 98C54 126 62 156 82 172C92 180 104 184 112 176C96 170 84 156 78 138C74 126 72 118 70 108z', grey), l('M84 128Q86 146 96 160M104 142Q106 156 110 164M124 126Q124 142 118 154M72 126Q74 138 80 146', 1.8, '#8d9096'),
-    look === 'talk' ? speaks(feeling, 110, 124, 11, 8) : lips(feeling, 110, 125, 9, l('M101 124Q110 128 119 122', 2.4)),
+    opens(look) ? speaks(feeling, 110, 124, 11, 8) : lips(feeling, 110, 125, 9, l('M101 124Q110 128 119 122', 2.4)),
     s('M84 118Q94 104 110 111Q126 103 138 115Q126 122 111 117Q98 124 84 118z', beard, 2.4), l('M94 115Q102 111 108 114M116 113Q124 110 130 114', 1.2, '#8d9096'),
     s('M107 86Q114 98 124 103Q126 113 114 114Q101 114 100 106Q101 101 105 99', skin, 2.6), f('M101 108Q110 114 122 109Q118 114 112 114Q103 114 101 108z', shade), l('M118 104Q121 105 121 108', 1.3),
     brows(feeling, s('M78 82Q88 70 107 80Q104 86 97 84Q88 81 80 87Q76 86 78 82z', beard, 2.2), s('M112 80Q124 70 137 78Q138 83 133 84Q124 79 115 85Q111 84 112 80z', beard, 2.2)),
@@ -190,7 +196,7 @@ const edda = (look: Expression, feeling: Feeling): Bust => {
     eye({ x: 93, y: 93, size: 0.92, iris: '#6f7d38', skin, lid: 0.3 }, look, feeling), eye({ x: 121, y: 92, size: 0.8, iris: '#6f7d38', skin, lid: 0.3 }, look, feeling), l('M80 96Q77 98 76 101M134 95Q136 97 136 99', 1.3, shade),
     brows(feeling, f('M80 78Q91 71 104 77L103 81Q91 76 82 82z', grey), f('M112 77Q122 71 132 76L131 80Q122 76 113 81z', grey)),
     '<circle cx="93" cy="93" r="14.500" fill="#dff3f5" fill-opacity=".16" stroke="#17121a" stroke-width="4.600"/><circle cx="93" cy="93" r="14.500" fill="none" stroke="#e0b04a" stroke-width="2"/><ellipse cx="122" cy="92" rx="12.500" ry="14" fill="#dff3f5" fill-opacity=".16" stroke="#17121a" stroke-width="4.600"/><ellipse cx="122" cy="92" rx="12.500" ry="14" fill="none" stroke="#e0b04a" stroke-width="2"/>', l('M107.500 91Q109 88 110 91M79 90L66 86', 2.6), l('M86 86L91 82M116 85L120 81', 2, '#fff'),
-    s('M106 98Q110 104 116 105Q118 111 110 112Q101 112 101 106', skin, 2.4), look === 'talk' ? speaks(feeling, 107, 124, 11, 8) : lips(feeling, 107, 124, 13, l('M94 122Q107 131 121 120', 2.6) + l('M92 119Q92 123 96 124M122 117Q124 120 121 123', 1.5) + l('M102 133Q108 135 113 132', 1.4, shade)),
+    s('M106 98Q110 104 116 105Q118 111 110 112Q101 112 101 106', skin, 2.4), opens(look) ? speaks(feeling, 107, 124, 11, 8) : lips(feeling, 107, 124, 13, l('M94 122Q107 131 121 120', 2.6) + l('M92 119Q92 123 96 124M122 117Q124 120 121 123', 1.5) + l('M102 133Q108 135 113 132', 1.4, shade)),
     s('M60 78C54 50 72 28 100 28C128 28 146 48 140 76C136 62 126 54 112 52C100 66 76 68 60 78z', hair, 3.4), f('M112 52C126 54 136 62 140 76C146 48 128 28 100 28C116 34 122 44 112 52z', grey), l('M72 66Q80 46 98 38M88 62Q96 50 108 44M128 58Q124 46 116 40', 1.8, grey),
     // A pencil, for whoever owes something.
     s('M44 84L84 70L86 75L46 89L40 89z', '#e8a33a', 2.2), f('M44 84L46 89L40 89z', INK),
@@ -208,7 +214,7 @@ const tam = (look: Expression, feeling: Feeling): Bust => {
     eye({ x: 93, y: 98, size: 1.2, iris: '#4f8f58', skin, lid: 0 }, look, feeling), eye({ x: 122, y: 97, size: 1.02, iris: '#4f8f58', skin, lid: 0 }, look, feeling),
     brows(feeling, f('M80 83Q92 75 104 81L103 84Q92 80 82 87z', '#9c6f22'), f('M113 80Q123 75 132 82L131 85Q123 80 113 84z', '#9c6f22')), l('M110 104Q115 109 114 112Q110 114 107 112', 2.2),
     ...[[84, 113], [89, 116], [83, 118], [90, 111], [122, 112], [127, 114], [124, 117]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.300" fill="#c47a4c"/>`),
-    look === 'talk' ? speaks(feeling, 108, 125, 10, 8) : lips(feeling, 108, 124, 11, l('M97 123Q108 130 119 121', 2.6) + f('M104 126.500L111 126.500L110 131L105 131z', '#fdf8ec') + l('M104 126.500V131H110.500V126', 1.4)),
+    opens(look) ? speaks(feeling, 108, 125, 10, 8) : lips(feeling, 108, 124, 11, l('M97 123Q108 130 119 121', 2.6) + f('M104 126.500L111 126.500L110 131L105 131z', '#fdf8ec') + l('M104 126.500V131H110.500V126', 1.4)),
     s('M52 84C48 70 56 58 68 58L88 60C86 72 78 80 72 82C70 90 64 96 58 96C54 94 52 90 52 84z', hair, 2.8), f('M52 84C48 70 56 58 68 58C62 66 60 76 58 88z', light), s('M112 60C122 58 136 62 139 74C140 82 137 88 133 90C131 80 122 76 112 72z', hair, 2.8),
     // His father's cap. He will grow into it.
     s('M42 62C32 34 60 12 98 10C138 8 164 28 154 54C120 40 78 44 42 62z', '#2c4a66', 3.6), f('M98 10C138 8 164 28 154 54L136 49C144 32 128 16 98 10z', '#1d3349'), s('M42 62C78 42 122 40 154 54L152 66C120 54 80 58 46 74z', '#1d3349', 3), s('M96 62C122 56 148 62 164 78C140 74 118 74 98 76z', '#101c27', 3), s('M92 24Q102 17 111 25Q111 39 101 44Q92 38 92 24z', '#dba63c', 2.4), '<circle cx="101.500" cy="31" r="3.600" fill="#fff0c4" stroke="#17121a" stroke-width="1.600"/>',
@@ -217,7 +223,7 @@ const tam = (look: Expression, feeling: Feeling): Bust => {
 
 const PEOPLE: Record<CrewKind, (look: Expression, feeling: Feeling) => Bust> = { mara, rook, juno, hessel, edda, tam };
 
-export const headOf = (kind: CrewKind, look: Expression): string => PEOPLE[kind](look, 'calm')[1];
+export const headOf = (kind: CrewKind, look: Expression): string => PEOPLE[kind](look, look === 'ouch' ? 'worried' : 'calm')[1];
 
 const made = new Map<string, string>();
 /** The drawing as the address of a picture. Close shows only the face, for small places. */

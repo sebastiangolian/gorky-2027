@@ -11,7 +11,7 @@ import { Arrows } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
 import { Flames } from './fire';
-import { spun, type Action, type Figure } from './figures/figure';
+import { spun, type Action, type Face, type Figure } from './figures/figure';
 import { foeFigure } from './figures/foes';
 import { LightField } from './lightField';
 import { shared } from './materials';
@@ -44,6 +44,10 @@ export interface UnitView {
   fall: number;
   /** 0 to 1: how far it has gone under. */
   sunk: number;
+  /** It is over with this one, and its face says so until it is gone. */
+  beaten: boolean;
+  /** Where it was knocked against something. */
+  knock: Vector3 | null;
   /** How deep it is in the water while it swims. */
   afloat: number;
   lit: boolean;
@@ -82,6 +86,12 @@ export const together = (events: readonly Event[], from: number): number[][] => 
   return [...chains.values()];
 };
 
+/** How flat a blow presses somebody, after so many seconds: at once, then back and a little beyond. */
+const squash = (since: number): number => {
+  const after = Math.max(0, since - 0.04);
+  return Math.min(1, since / 0.04) * Math.exp(-after * 5.5) * Math.cos(after * 13);
+};
+
 /** How high the water stands. The ground is at 0. */
 const SEA = -0.4;
 
@@ -98,6 +108,8 @@ export class BattleView {
   private readonly shift: NightShift | null;
   private fires: Cell[] = [];
   private readonly flames = new Flames();
+  /** Where the blow or the blast came from that hurts everybody who is hurt next. */
+  private source: Vector3 | null = null;
   private readonly timers: { left: number; done: () => void }[] = [];
   private stopped = false;
   /** 1 is normal. The player can make the creatures' turn faster. */
@@ -225,7 +237,7 @@ export class BattleView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
       unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
-      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, afloat: 0, lit: true,
+      crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, beaten: false, knock: null, afloat: 0, lit: true,
     };
     this.units.set(unit.id, view);
     this.root.add(figure.root);
@@ -282,6 +294,8 @@ export class BattleView {
   /** Down through the ground, like water through a sieve. */
   private async leave(view: UnitView): Promise<void> {
     this.effects.puff(view.at.clone(), 5, 0.5);
+    // It does not want to strike any more.
+    view.unit = { ...view.unit, intents: [] };
     let k = 0;
     while (k < 1 && !this.stopped) {
       await this.wait(0);
@@ -409,15 +423,16 @@ export class BattleView {
         if (!view) return;
         view.unit = { ...view.unit, hp: event.hp };
         view.hit = 1;
-        this.act(view, 'hurt', 0.45);
-        const at = this.chest(view);
-        if (view.unit.side === 'foe') effects.salt(at, event.dark ? 6 : 14);
-        else effects.spray({ at, color: 0xb5362a, count: 9, size: 0.08 });
-        if (event.dark) effects.pow(at, 0xa9dcff, 0.65);
-        else effects.pow(at, view.unit.side === 'crew' ? 0xff7a52 : 0xffe07a, 0.95 + Math.min(4, event.amount) * 0.16);
+        this.act(view, 'hurt', 0.5);
+        const edge = this.edge(view, event.cause === 'crash' ? view.knock : event.cause === undefined || event.cause === 'explosion' ? this.source : null);
+        // What flies about starts there too, and the number above the head: everybody should see the face.
+        if (view.unit.side === 'foe') effects.salt(edge, event.dark ? 6 : 14);
+        else effects.spray({ at: edge, color: 0xb5362a, count: 9, size: 0.08 });
+        if (event.dark) effects.pow(edge, 0xa9dcff, 0.45);
+        else effects.pow(edge, view.unit.side === 'crew' ? 0xff7a52 : 0xffe07a, (0.5 + Math.min(4, event.amount) * 0.08) * (view.unit.size === 2 ? 1.5 : 1));
         effects.shake = Math.max(effects.shake, view.unit.side === 'crew' ? 0.14 : 0.06);
         signals.sound(event.dark ? 'clink' : view.unit.side === 'crew' ? 'ouch' : 'crack');
-        signals.float(at, `−${event.amount}`, event.dark ? 'weak' : 'hurt');
+        signals.float(view.at.clone().setY(view.figure.height), `−${event.amount}`, event.dark ? 'weak' : 'hurt');
         await this.wait(next?.t === 'push' || next?.t === 'die' ? 0.12 : 0.24);
         break;
       }
@@ -434,6 +449,7 @@ export class BattleView {
       case 'stuck': {
         const view = this.units.get(event.id);
         if (!view) return;
+        view.unit = { ...view.unit, stuck: this.battle.turn + 1 };
         effects.spark({ at: this.chest(view), color: 0xffd27a, count: 26, speed: 2.2, up: 2, size: 0.16 });
         signals.sound('bump');
         signals.float(this.chest(view), t('Stuck!'), 'good');
@@ -481,6 +497,9 @@ export class BattleView {
         const by = step({ x: 0, y: 0 }, event.dir);
         signals.sound('bump');
         await this.glide(view, home.clone().add(new Vector3(by.x * 0.32, 0, by.y * 0.32)), 0.07);
+        view.knock = home.clone().add(new Vector3(by.x * 0.5, 0, by.y * 0.5));
+        const other = event.into === undefined ? undefined : this.units.get(event.into);
+        if (other) other.knock = view.knock;
         effects.pow(view.at.clone().add(new Vector3(by.x * 0.3, 0.5, by.y * 0.3)), 0xffffff, 0.6);
         effects.shake = Math.max(effects.shake, 0.1);
         await this.glide(view, home, 0.1);
@@ -506,6 +525,7 @@ export class BattleView {
         break;
       }
       case 'boom':
+        this.source = new Vector3(event.at.x, 0, event.at.y);
         effects.boom(new Vector3(event.at.x, 0, event.at.y));
         signals.sound('boom');
         await this.wait(0.22);
@@ -665,6 +685,14 @@ export class BattleView {
     return view.at.clone().setY(view.figure.height * 0.6);
   }
 
+  /** The side of somebody that a blow comes from, as one sees it. Without a source it comes from the ground. A star there leaves the face alone. */
+  private edge({ at, figure, unit }: UnitView, from: Vector3 | null): Vector3 {
+    const { front } = this.stage;
+    const [dx, dz] = from ? [from.x - at.x, from.z - at.z] : [0, 0];
+    const turn = Math.hypot(dx, dz) < 0.3 ? 0 : Math.atan2(dx, dz) - front;
+    return new Vector3(Math.sin(turn) * 0.48 * unit.size, figure.height * (0.5 - 0.6 * Math.cos(turn)), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
+  }
+
   /** Where shots leave: the end of whatever points at the target. */
   private muzzle(view: UnitView): Vector3 {
     const { figure, at, turnGoal } = view;
@@ -679,6 +707,7 @@ export class BattleView {
     if (!view) return;
     const { effects, signals } = this;
     const attack = attackOf(view.unit, event.attack);
+    this.source = view.at.clone();
     const last = event.cells.at(-1);
     if ('dir' in event.aim && attack.shape !== 'around' && attack.shape !== 'ring') view.turnGoal = FACING[event.aim.dir];
     else if ('dx' in event.aim && (event.aim.dx || event.aim.dy)) view.turnGoal = Math.atan2(event.aim.dx, event.aim.dy);
@@ -783,6 +812,7 @@ export class BattleView {
     effects.shake = 0.5;
     const around = (side: number): Vector3 => new Vector3(view.at.x + Math.cos(side * 2.1) * 0.5, SEA, view.at.z + Math.sin(side * 2.1) * 0.5);
     view.hit = 1;
+    view.beaten = true;
     for (let [k, waves, bubbles, dived] = [0, 0, 0, false]; k < 1 && !this.stopped;) {
       await this.wait(0);
       k = Math.min(1, k + this.lastStep / seconds);
@@ -814,6 +844,7 @@ export class BattleView {
     const big = view.unit.size === 2;
     const crew = view.unit.side === 'crew';
     const voice = view.unit.kind === 'choir' && !drowned;
+    view.beaten = true;
     const seconds = voice ? 1.9 : drowned ? 1 : big ? 1.5 : crew ? 1.1 : 0.7;
     const burst = (): void => {
       const at = this.chest(view);
@@ -894,10 +925,12 @@ export class BattleView {
 
   private animate(view: UnitView, dt: number): void {
     const { figure, unit } = view;
-    view.since += dt;
+    // A face in pain needs its time, also when somebody hurries.
+    view.since += view.action === 'hurt' ? dt / Math.sqrt(this.speed) : dt;
     const k = view.since / view.length;
     if (k >= 1) view.action = 'idle';
-    view.calm = view.walk > 0 || view.action !== 'idle' ? 0 : view.calm + dt;
+    // Whoever is hit turns round at once: a pain that one sees from behind is none.
+    view.calm = view.action === 'hurt' ? 1 : view.walk > 0 || view.action !== 'idle' ? 0 : view.calm + dt;
     // Between orders people turn to the player, or one would see nothing but backs: they always walk away from the camera.
     const rests = unit.side === 'crew' && view.calm > 0.3;
     const { front } = this.stage;
@@ -912,10 +945,10 @@ export class BattleView {
     figure.root.position.copy(view.at);
     figure.root.rotation.y = front;
     // A blow squeezes the body for a moment, as in a cartoon.
-    const squeeze = this.still ? 0 : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
+    const squeeze = this.still ? 0 : view.action === 'hurt' ? squash(view.since) * (unit.size === 2 ? 0.1 : 0.2) : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
     const size = unit.kind === 'undertow' ? 1.08 : unit.kind === 'wake' ? 1.2 : 1;
-    figure.root.scale.set(size * (1 + squeeze * 0.8), size * (1 - squeeze), size * (1 + squeeze * 0.8));
-    figure.skin.own.uHit.value = view.hit * 0.85;
+    figure.root.scale.set(size * (1 + squeeze * 0.75), size * (1 - squeeze), size * (1 + squeeze * 0.75));
+    figure.skin.own.uHit.value = view.hit ** 3 * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     figure.skin.own.uOurs.value = unit.side === 'crew' ? 1 : 0;
     if (swims(unit)) {
@@ -923,7 +956,10 @@ export class BattleView {
       figure.skin.own.uSunk.value = view.sunk > 0 || view.afloat > 0.02 ? 1 : 0;
     } else if (unit.side === 'crew') figure.skin.own.uSunk.value = view.sunk > 0 ? 1 : 0;
     const time = shared.uTime.value + unit.id * 1.7;
-    figure.pose({ time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: unit.intents.length > 0 ? 1 : 0, look: view.look, turn: view.turn - front + (view.action === 'spin' && !this.still ? spun(k) * Math.PI * 2 : 0), fall: view.fall, sunk: Math.max(view.sunk, view.afloat) });
+    const tense = unit.intents.length > 0;
+    // The last note of the Choir is not a cry.
+    const face: Face = view.beaten ? (view.action === 'shoot' ? 'still' : 'hurt') : view.action === 'hurt' && k < 0.8 ? 'hurt' : tense || view.action !== 'idle' ? 'mean' : 'still';
+    figure.pose({ face, stuck: (unit.stuck ?? 0) >= this.battle.turn, time: this.still ? unit.id : time, walk: view.walk, stride: view.stride, action: view.action, using: view.action === 'idle' ? undefined : view.using, k: Math.min(1, k), tense: tense ? 1 : 0, look: view.look, turn: view.turn - front + (view.action === 'spin' && !this.still ? spun(k) * Math.PI * 2 : 0), fall: view.fall, sunk: Math.max(view.sunk, view.afloat) });
     if (unit.side === 'crew') {
       const lantern = shared.uLantern.value[CREW_LIGHT[unit.kind as CrewKind]]!;
       lantern.set(view.at.x, 0.75, view.at.z, unit.hp > 0 ? 1 : 0);

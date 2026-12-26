@@ -122,6 +122,8 @@ export class Play {
   private cursor: Cell | null = null;
   /** The explanation on the panel until the next command. */
   private lesson: string | null = null;
+  /** It is about the dark, so the creatures in it are marked. */
+  private darkness = false;
   /** The creature the explanation is about. */
   private meant: number | null = null;
   /** Something on the board that was tapped to read about it. */
@@ -213,6 +215,7 @@ export class Play {
     const waits = this.tip !== null && this.options.learned.includes('walk');
     const next = LESSONS.find((lesson) => (lesson.urgent || (this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
     this.lesson = next ? t(next.text) : null;
+    this.darkness = next?.id === 'dark';
     this.meant = next?.who?.(this.battle)?.id ?? null;
     if (next) {
       this.options.learned.push(next.id);
@@ -1113,7 +1116,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn });
   }
 
   /** For tests: the middle of a cell on the screen. */

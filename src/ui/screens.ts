@@ -117,7 +117,7 @@ export const beside = (campaign: Campaign, mission: Mission): string | null => {
 
 /** Who fell when, and to what. It is what one can learn from a defeat. */
 const fellTo = (fates: readonly Fate[]): string =>
-  fates.length > 0 ? `<ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b> ${t('turn {turn}', { turn })}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
+  fates.length > 0 ? `<h3 class="who-fell">${t('Who fell, and to what')}</h3><ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b> ${t('turn {turn}', { turn })}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
 
 export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
   calm: { name: t('Calm'), text: t('More health, everyone rests between missions, three turns can be taken back.') },
@@ -238,11 +238,13 @@ export class Screens {
     const { tonight, kept, today, streak, record, other, best } = state;
     const date = new Date(`${tonight.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
     const marks = [today !== null ? many(today, 'Tonight: {n} turn', 'Tonight: {n} turns') : '', record > 0 ? many(record, 'Longest: {n} turn', 'Longest: {n} turns') : '', streak > 1 ? many(streak, '{n} night in a row', '{n} nights in a row') : ''].filter(Boolean);
+    // Whoever has never held one is told what it is about.
+    const known = record > 0 || best > 0 || today !== null;
     // Tonight's place, as it will be there.
     this.set({ theme: tonight.place.theme });
     this.show('choice watches', `
-      <h2>${t('Night watch')}</h2>
-      <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date[0]!.toUpperCase()}${date.slice(1)}. ${t('The same place and the same tools for everybody.')}</small>
+      <h2>${t('Night watch')}</h2>${known ? '' : `<p class="lead">${t('Creatures keep coming, all night. How many turns can you hold?')}</p>`}
+      <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date[0]!.toUpperCase()}${date.slice(1)}. ${t('Every player has the same place and the same tools tonight.')}</small>
         <ul>${tonight.gifts.map(({ who, name, text }) => `<li><img src="${portrait(who)}" alt=""><span><b>${CREW[who].name}</b> ${name}<small>${text}</small></span></li>`).join('')}</ul>
         ${marks.length > 0 ? `<p class="marks">${marks.join(' · ')}</p>` : ''}
         <button type="button" class="yes" data-go="tonight" data-first>${kept ? t('Go on, turn {turn}', { turn: kept.battle.turn }) : today !== null ? t('Again') : t('Take the watch')}</button></section>
@@ -485,8 +487,8 @@ export class Screens {
       <nav class="people">${people.map((kind) => {
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
-      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}, ${CREW[who].role.toLowerCase()}</b><small>${t('{hp} of {most} health', { hp, most })}${ahead ? ` · ${ahead.crew.includes(who) ? t('goes next') : t('stays at home next')}` : ''}</small></div>
-        <button type="button" class="yes" data-go="treat" ${hp >= most || campaign.salvage < TREAT_COST ? 'disabled' : ''}>${hp >= most ? t('Healthy') : `${t('Treat')} ${ICONS.salvage}${TREAT_COST}`}</button></div>
+      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${ahead.crew.includes(who) ? t('goes next') : t('stays at home next')}</span>` : ''}</small></div>
+        ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div>
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
@@ -556,7 +558,7 @@ export class Screens {
     this.picked = id;
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, rest: string | null, fallen: readonly CrewKind[], actions: { go: () => void }, where?: Where): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void }, where?: Where): void {
     this.set(where);
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
@@ -564,7 +566,7 @@ export class Screens {
       ${this.cast(mission.crew, (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}</ul>
-      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0${amount}`).join('\u00a0· ')}</small>` : ''}</p>${rest === null ? '' : `<p class="rest">${rest}</p>`}
+      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button></div></div>`, actions);
   }
 
@@ -589,7 +591,7 @@ export class Screens {
     const { tonight } = where;
     this.set({ ...where, dark: !best });
     const page = this.show('result watched', `
-      ${this.cast(crew, () => (best ? 'glad' : 'worried'))}<div class="slip">
+      ${this.cast(crew, () => (best ? 'calm' : 'worried'))}<div class="slip">
       <h2>${!best ? t('The watch is over') : tonight ? t('Your best tonight') : t('Your longest watch')}</h2><p class="lead">${many(turns, 'You held for {b}{n}{/b} turn', 'You held for {b}{n}{/b} turns', BOLD)}${beaten > 0 ? ` ${many(beaten, 'and beat {b}{n}{/b} creature', 'and beat {b}{n}{/b} creatures', BOLD)}` : ''}.</p>${fellTo(fates)}
       <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${tonight ? t('Try again') : t('Another place')}</button><button type="button" data-go="share">${t('Tell somebody')}</button><button type="button" data-go="back">${t('Leave')}</button></div></div>`, {
       ...actions, rewind: goBack(actions.rewind),

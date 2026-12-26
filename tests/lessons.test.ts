@@ -110,7 +110,7 @@ describe('how somebody fell', () => {
   it('names the attack, the turn, and the sea only when it was the sea', () => {
     const b = declare(scene(['s....', 'M....', '.....', '.....'], { flood: 5 }), 'shuck', 'pinch', { dir: 2 });
     find(b, 'mara').hp = 1;
-    expect(fates(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Pinch 1', sea: false }]);
+    expect(fates(b, run(b, { do: 'end' }).events)).toEqual([{ kind: 'mara', turn: 1, how: 'Shuck 1', sea: false }]);
     const low = scene(['s....', '.....', '.....', 'M....'], { flood: 1 });
     find(low, 'mara').hp = 1;
     expect(fates(low, run(low, { do: 'end' }).events)).toMatchObject([{ kind: 'mara', sea: true }]);

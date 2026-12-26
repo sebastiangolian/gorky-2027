@@ -286,6 +286,11 @@ svg { width: 24px; height: 24px; flex: none; }
 .about > div, .health > div, .list .card > div { flex: 1; min-width: 0; }
 /* The feet stand on the edge of the card. */
 .health img { width: 62px; height: 99px; margin: -4px -4px -14px -6px; }
+.health i { font-style: normal; font-weight: 400; color: var(--dim); font-size: 14px; }
+.health i::before { content: ' · '; }
+.health small span { display: block; }
+.well { display: flex; align-items: center; gap: 5px; margin: 0; color: var(--green); font-weight: 600; font-size: 14px; }
+.well svg { width: 17px; height: 17px; }
 .about b { font: 600 19px/1.2 var(--serif); }
 .stars { display: flex; gap: 2px; margin-top: 4px; }
 .stars i { color: #35525a; }
@@ -420,6 +425,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .camp .people button { padding: 3px 6px 5px; }
   .camp .health { grid-column: 1; align-self: start; flex-direction: column; align-items: stretch; gap: 4px; padding-block: 6px 9px; }
   .health img { display: none; }
+  .health small span { display: inline; }
+  .health small span + span::before { content: ' · '; }
   .camp .list { grid-column: 2; grid-row: 2 / 4; }
   .choice .page { justify-content: flex-start; }
   .levels .page { max-width: 860px; }
@@ -440,6 +447,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .result .stack .turns, .result .stack .spent, .result .stack > .big:only-child { grid-column: 1 / -1; }
   .result .page { max-width: 820px; display: grid; grid-template-columns: 4fr 7fr; gap: 0 16px; align-items: safe end; }
   .slip { gap: 8px; padding: 12px 14px; }
+  .who-fell { display: none; }
+  .watches .lead { position: absolute; right: 16px; top: 22px; font-size: 16px; }
   .slip .fell { font-size: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
   .result .earned { gap: 5px; margin: 0; font-size: 16px; }
   .result .earned svg { width: 24px; height: 24px; }
@@ -468,9 +477,16 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 
 @media (max-width: 350px) {
   .health img { width: 44px; height: 70px; margin-block: 0 -8px; }
+  .health i { display: block; }
+  .fell { font-size: 14px; gap: 1px; }
+  .watches .lead { font-size: 16px; }
+  .watches .lead + .tonight > small { font-size: 13px; }
+  .watches .page { gap: 7px; }
+  .health i::before { content: none; }
 }
 
 /* Who fell to what, and the turns a lost battle can go back to. */
+.who-fell { margin: 0 0 -6px; font-size: 15px; }
 .fell { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--dim); font-size: 15px; }
 .fell b { color: var(--ink, #f3ead4); }
 .turns { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }

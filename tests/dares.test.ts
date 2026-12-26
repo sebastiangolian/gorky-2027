@@ -92,6 +92,19 @@ describe('a dare follows from the battle', () => {
     expect(play(dares(lit, { kind: 'lamps' }), { do: 'end' }).dare!.state).toBe('failed');
   });
 
+  it('believes a battle from before anybody wrote down who dealt the last blow, and one with nobody in it stays as it is', () => {
+    const b = { ...scene(['~t..M'], { goal: { kind: 'clear' } }), waves: {} };
+    const dare = dares(b, { kind: 'last', who: 'mara' });
+    expect(play(dare, { do: 'end' })).toMatchObject({ result: 'won', dare: { state: 'won' } });
+    // The sea had the last one, not she. A break does not make anybody forget that.
+    const kept = new Map<string, string>();
+    const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) };
+    saveBattle('mission', { mission: 'legs', theme: 'stage', rewinds: 1, battle: { ...dare, dare: { ...taken(DARES.legs![1]!), did: [] } } }, storage);
+    const back = loadBattle('mission', storage)!.battle;
+    expect(back.dare!.did).toEqual([]);
+    expect(play(back, { do: 'end' }).dare!.state).toBe('failed');
+  });
+
   it('asks who dealt the last blow', () => {
     const b = scene(['.....', '.Ms..', '.....'], { goal: { kind: 'clear' } });
     find(b, 'shuck').hp = 1;

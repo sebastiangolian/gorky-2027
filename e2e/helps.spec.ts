@@ -36,6 +36,19 @@ test('what waits from another mission is on the card, on the board and in what s
   expect(errors).toEqual([]);
 });
 
+test('what would make a dare harder stays away from it, and the card says so', async ({ page }) => {
+  await open(page, veteran({ stars: { ...veteran().stars, rope: 2 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^10\. The Cisterns/ }).tap();
+  await expect(page.locator('.parcels')).toContainText('Waits here: a pump');
+  await page.getByRole('button', { name: /^Dare/ }).tap();
+  await page.getByRole('button', { name: /^Let the sea have 6 creatures/ }).tap();
+  await expect(page.locator('.parcels')).toContainText('Not with this dare: a pump');
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => { const { helps, flood, dare } = window.app.play!.battle; return [helps, flood, dare?.id]; })).toEqual([undefined, 1, 'cisterns-drown']);
+});
+
 test('after a defeat somebody says what they know now, and after a win nobody does', async ({ page }) => {
   await open(page, veteran());
   await go(page, 'The Raking Floors');

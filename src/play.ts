@@ -6,7 +6,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews } from './lessons';
+import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, parting, reasons, redCells, roughNews, sumUp, toll } from './lessons';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { helpsOn, type Help } from './game/helps';
@@ -41,6 +41,8 @@ export interface PlayOptions {
   riddle?: Tried | undefined;
   /** The starts of the last turns, if the battle was begun before. */
   turns?: readonly Battle[] | undefined;
+  /** What the last steps can be taken back to, if it was begun before. */
+  undos?: readonly Battle[] | undefined;
   /** Nobody has won this before. */
   first: boolean;
   /** What is shown once more is heard faintly. */
@@ -63,7 +65,7 @@ export interface PlayOptions {
   /** Later, when the last blow has been shown. */
   onEnd: (battle: Battle) => void;
   /** Called after everything that changes the battle, so that it can be kept. */
-  onChange: (battle: Battle, rewinds: number, turns: readonly Battle[]) => void;
+  onChange: (battle: Battle, rewinds: number, turns: readonly Battle[], undos: readonly Battle[]) => void;
   /** After every command, before it is shown. */
   onPlayed: (before: Battle, command: Command, events: readonly Event[], after: Battle) => FeatId[];
 }
@@ -151,7 +153,7 @@ export class Play {
   private looked: number | null = null;
   /** The creature being introduced, if that is why it is looked at. */
   private fresh: number | null = null;
-  private readonly undos: Battle[] = [];
+  private readonly undos: Battle[];
   private turns: Battle[];
   private rewinds: number;
   private forecast = new Map<number, Forecast>();
@@ -208,6 +210,8 @@ export class Play {
     // A turn nothing has been done in yet is the battle itself.
     const kept = options.turns ?? [];
     this.turns = kept.length === 0 ? [options.battle] : JSON.stringify(kept.at(-1)) === JSON.stringify(options.battle) ? [...kept.slice(0, -1), options.battle] : [...kept];
+    // The same goes for the first step of a turn.
+    this.undos = (options.undos ?? []).map((one) => (JSON.stringify(one) === JSON.stringify(this.turns.at(-1)) ? this.turns.at(-1)! : one));
     this.rewinds = options.rewinds;
     this.hud = new Hud(parent, {
       select: (id) => this.select(id),
@@ -249,7 +253,7 @@ export class Play {
       if (fresh) void this.greet();
     }
     // Kept only now: a page closed during the conversation starts with the conversation again.
-    this.options.onChange(this.battle, this.rewinds, this.turns);
+    this.options.onChange(this.battle, this.rewinds, this.turns, this.undos);
     this.offer();
   }
 
@@ -438,13 +442,13 @@ export class Play {
         continue;
       }
       const later = unitById(after, unit.id);
-      const loss = unit.hp - (later?.hp ?? 0);
+      const { loss, heal } = toll(unit, later, events);
       const strikes = events.findIndex((event) => event.t === 'attack' && event.id === unit.id);
       const late = !later && strikes >= 0 && strikes < events.findIndex((event) => event.t === 'die' && event.id === unit.id);
-      if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true, late });
+      if (loss > 0 || heal > 0) coming.set(unit.id, { loss, dies: !later, heal, threat: true, late });
     }
     this.watch(coming, after, true);
-    if (battle === this.battle) this.parting = !events.some(({ t: what }) => what === 'leave') ? null : after.result === 'won' ? t('Nobody is left that attacks. The others go into the water by themselves when the turn ends, and the mission is won.') : t('Nobody is left that attacks. The others go into the water by themselves when the turn ends.');
+    if (battle === this.battle) this.parting = parting(battle, events, after);
     const doomed = new Set(battle.heel ? events.slice(0, tilt < 0 ? undefined : tilt).flatMap((event) => (event.t === 'gone' && battle.props.some(({ id, kind }) => id === event.id && kind === 'barrel') ? [event.id] : [])) : []);
     return { coming, events, swept, thrown: all, doomed };
   }
@@ -501,8 +505,8 @@ export class Play {
     marks.danger = [...(marks.danger ?? []), ...darkened(events).map((lamp) => at(battle, lamp))];
     for (const unit of battle.units) {
       const later = unitById(after, unit.id);
-      const change = (later?.hp ?? 0) - unit.hp;
-      if (change !== 0) this.forecast.set(unit.id, { loss: Math.max(0, -change), heal: Math.max(0, change), dies: !later, threat: false });
+      const { loss, heal } = toll(unit, later, events);
+      if (loss > 0 || heal > 0) this.forecast.set(unit.id, { loss, heal, dies: !later, threat: false });
     }
     this.watch(this.forecast, after, false);
     if (command.do === 'move') marks.chosen = [at(battle, command.to)];
@@ -529,7 +533,7 @@ export class Play {
   private feelings(): Record<number, Feeling> {
     return Object.fromEntries(this.crew().map((unit): [number, Feeling] => {
       const coming = this.forecast.get(unit.id);
-      if (this.battle.result === 'won' || (coming && coming.heal > 0)) return [unit.id, 'glad'];
+      if (this.battle.result === 'won' || (coming && coming.heal > 0 && coming.loss === 0)) return [unit.id, 'glad'];
       if (coming?.dies) return [unit.id, 'surprised'];
       if ((coming && coming.loss > 0) || unit.hp <= unit.maxHp / 3) return [unit.id, 'worried'];
       return [unit.id, this.attack && unit.id === this.unit?.id ? 'stern' : 'calm'];
@@ -611,13 +615,13 @@ export class Play {
     const what = coming?.threat ? reasons(this.battle, this.ahead, unit.id) : '';
     if (coming?.threat && this.swept.has(unit.id) && !coming.dies) {
       const said = { n: coming.loss };
-      const sum = what.includes(',') ? ` ${t('Would lose {n}: {what}.', { n: coming.loss, what })}` : '';
+      const sum = what.includes(',') || coming.heal > 0 ? ` ${sumUp(coming, what)}` : '';
       // Over a wall it costs more. That has to be known before, not found out.
       const over = this.ahead.some((event) => event.t === 'hurt' && event.id === unit.id && event.cause === 'sea' && event.amount > SEA_DAMAGE);
       return `${sum ? over ? t('Goes with the sea over what is in the way, to where the arrow points.') : t('Goes with the sea to where the arrow points.') : over ? t('Goes with the sea over what is in the way, to where the arrow points, for {n} health.', said) : t('Goes with the sea to where the arrow points, for {n} health.', said)}${sum} ${this.next(unit)}`;
     }
     // One number needs no sum.
-    const sum = what.includes(',') ? t('Would lose {n}: {what}.', { n: coming!.loss, what }) : '';
+    const sum = coming?.threat ? sumUp(coming, what) : '';
     return `${sum ? `${sum} ` : ''}${this.next(unit)}`;
   }
 
@@ -722,8 +726,8 @@ export class Play {
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? t('on the crystals') : t('on the spikes')) : crash ? t('with the crash') : moved ? (moved.drag ? t('and dragged') : t('and pushed')) : '';
       const also = how && ` ${how}`;
-      const text = dies && other.side === 'foe' && FOES[other.kind as FoeKind].pulls ? t('{name} swims off', { name: who }) : drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${spikes ? also : crash ? ` ${t('in the crash')}` : ''}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${also}`;
-      parts.push(other.side === 'crew' && heal === 0 ? red(text) : text);
+      const text = dies && other.side === 'foe' && FOES[other.kind as FoeKind].pulls ? t('{name} swims off', { name: who }) : drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${spikes ? also : crash ? ` ${t('in the crash')}` : ''}` : loss > 0 ? `${who} −${loss}${also}${heal > 0 ? ` +${heal}` : ''}` : `${who} +${heal}`;
+      parts.push(other.side === 'crew' && loss > 0 ? red(text) : text);
       if (dies) ends.add(parts.at(-1)!);
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
@@ -936,6 +940,18 @@ export class Play {
     return riddle && riddle.failed > 1 ? riddle.hint : tips?.[battle.turn] ?? roughNews(battle) ?? growthNews(battle);
   }
 
+  /** What it takes to go back to them after a break. */
+  get kept(): { rewinds: number; turns: readonly Battle[] } {
+    return { rewinds: this.rewinds, turns: this.turns };
+  }
+
+  /** It was lost before the page was closed: nobody moves any more, but a turn can still be taken back. */
+  lies(): void {
+    this.busy = false;
+    this.over = true;
+    this.refresh();
+  }
+
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
   get chances(): { turns: number[]; best: number; left: number } | null {
     if (this.rewinds === 0) return null;
@@ -961,7 +977,7 @@ export class Play {
     this.battle = battle;
     this.recheck();
     this.seen = 0;
-    this.options.onChange(battle, this.rewinds, this.turns);
+    this.options.onChange(battle, this.rewinds, this.turns, this.undos);
     this.view.show(battle);
     this.settle();
     if (card) {
@@ -1207,7 +1223,7 @@ export class Play {
     if (command.do === 'gift') this.turns[this.turns.length - 1] = battle;
     const words = this.words(before, command, events, battle);
     // Kept before the animation, so that closing the page does not undo a turn.
-    this.options.onChange(battle, this.rewinds, this.turns);
+    this.options.onChange(battle, this.rewinds, this.turns, this.undos);
     // Whoever has beaten one of them does not need to be introduced to the next.
     for (const event of events) {
       const gone = event.t === 'die' ? unitById(before, event.id) : undefined;

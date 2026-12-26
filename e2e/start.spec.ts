@@ -524,7 +524,9 @@ test('whoever stands behind a great creature is seen through it', async ({ page 
     play.battle = { ...play.battle, props: [], marks: [], units: [{ ...toll, kind: 'undertow', id: 700 + row, x: 2, y: 4, intents: [] }, { ...toll, kind: 'shuck', id: 800 + row, x: 2, y: row, size: 1, hp: 3, maxHp: 3, intents: [] }, mara] };
     play.view.show(play.battle);
     play.refresh();
-    await new Promise((done) => setTimeout(done, 1500));
+    // It comes with the frames, and a slow machine has few of them.
+    const until = performance.now() + 1500;
+    for (let frames = 0; frames < 30 || performance.now() < until; frames++) await new Promise(requestAnimationFrame);
     return play.view.units.get(800 + row)!.through;
   }, y);
   expect(await through(3)).toBeGreaterThan(0.9);
@@ -1074,15 +1076,26 @@ test('a lost battle says who fell to what, and goes on from the turn one chooses
     }
   });
   await expect(page.getByRole('heading', { name: 'The dark closes in' })).toBeVisible();
-  // It was not the water.
-  await expect(page.locator('.lead')).toHaveText('Nobody is left standing.');
+  // Rings were the end of it, but the water had taken most before.
+  await expect(page.locator('.lead')).toHaveText('The sea was faster.');
   await expect(page.locator('.fell li').first()).toContainText(/turn \d/);
   const turns = page.getByRole('group', { name: 'Take back' }).getByRole('button');
   await expect(turns).toHaveText(['1', '2', '3']);
+  // Closing the page does not take that away, and nobody loses twice.
+  const campaign = () => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign);
+  const lost = await campaign();
+  expect(lost).toMatchObject({ lost: 'cisterns', ended: { of: 'cisterns' } });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.getByRole('heading', { name: 'The dark closes in' })).toBeVisible();
+  await expect(page.locator('.fell li').first()).toContainText(/turn \d/);
+  await expect(turns).toHaveText(['1', '2', '3']);
+  expect(await campaign()).toEqual(lost);
   await page.getByRole('button', { name: 'Back to the start of turn 2' }).tap();
   await settled(page);
   expect(await page.evaluate(() => [window.app.play!.battle.turn, window.app.play!.battle.units.filter(({ side }) => side === 'crew').length])).toEqual([2, 4]);
   await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
+  expect(await campaign()).not.toHaveProperty('ended');
 });
 
 test('after a quiet turn of the watch one of three things can be chosen, also after the page was closed', async ({ page }) => {
@@ -1181,13 +1194,30 @@ test('a turn can still be taken back to its start after the page was closed in t
     return { start, now: JSON.stringify(play.battle) };
   });
   expect(starts.now).not.toBe(starts.start);
-  await page.reload();
-  await page.getByRole('button', { name: /^Night watch/ }).tap();
-  await page.getByRole('button', { name: /^Another place/ }).tap();
-  await settled(page);
-  expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(starts.now);
+  const again = async (): Promise<void> => {
+    await page.reload();
+    await page.getByRole('button', { name: /^Night watch/ }).tap();
+    await page.getByRole('button', { name: /^Another place/ }).tap();
+    await settled(page);
+  };
+  const now = () => page.evaluate(() => JSON.stringify(window.app.play!.battle));
+  await again();
+  expect(await now()).toBe(starts.now);
+  // A step as well, without the clock.
+  const undo = page.getByRole('button', { name: 'Undo move' });
+  await undo.tap();
+  expect(await now()).toBe(starts.start);
+  await expect(undo).toBeDisabled();
+  await page.evaluate(async (step) => {
+    const play = window.app.play!;
+    const { units } = JSON.parse(step) as typeof play.battle;
+    const one = units.find(({ side }) => side === 'crew')!;
+    await play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y } });
+  }, starts.now);
+  expect(await now()).toBe(starts.now);
+  await again();
   await page.evaluate(() => window.app.play!.rewind());
-  expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(starts.start);
+  expect(await now()).toBe(starts.start);
 });
 
 test('a blow that will hit nobody is a grey cross, and the sea says where it throws people', async ({ page }) => {
@@ -1266,7 +1296,7 @@ test('a balloon after one\'s own order waits for the salvage, and hides nobody w
     Math.random = () => 0;
     await play.send({ do: 'move', id: mara.id, to: { x: 2, y: 4 } });
     const early = document.querySelectorAll('.bark').length;
-    for (let i = 0; i < 60 && !document.querySelector('.bark'); i++) await new Promise((done) => setTimeout(done, 100));
+    for (const late = performance.now() + 60_000; !document.querySelector('.bark') && performance.now() < late;) await new Promise((done) => setTimeout(done, 100));
     const box = document.querySelector('.bark')?.getBoundingClientRect();
     return { early, over: document.querySelectorAll('.float').length, box: box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom }, foe: play.screen({ x: 2, y: 3 }) };
   });

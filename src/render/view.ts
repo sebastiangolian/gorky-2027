@@ -97,6 +97,9 @@ export interface Signals {
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
 const CREW_LIGHT: Record<CrewKind, number> = { mara: 0, rook: 1, juno: 2, hessel: 3, edda: 4, tam: 5 };
 
+/** Creatures with dark skin all over. */
+const DUSKY: ReadonlySet<string> = new Set<FoeKind>(['murk', 'wickeater', 'burr', 'brood', 'angler']);
+
 /** How each attack looks. */
 const MOTION: Partial<Record<AttackId, Action>> = {
   anchor: 'spin', harpoon: 'shoot', rivet: 'shoot', arc: 'shoot', spit: 'shoot', quill: 'shoot', lure: 'shoot', hymn: 'shoot', surge: 'shoot', wave: 'raise', spoil: 'raise', mirror: 'raise', foghorn: 'raise', shout: 'raise', sling: 'throw', peal: 'raise',
@@ -136,6 +139,8 @@ export class BattleView {
   private readonly root = new Group();
   private readonly props = new Map<number, PropView>();
   private readonly board: BoardView;
+  /** The ground is about as dark as some creatures. */
+  private readonly gloomy: boolean;
   private readonly overlay: Overlay;
   private readonly field: LightField;
   private readonly weather: WeatherView;
@@ -170,7 +175,8 @@ export class BattleView {
     this.board = new BoardView(battle, theme);
     this.shift = wardOf(battle)?.kind === 'stove' ? new NightShift(battle) : null;
     if (this.shift) this.root.add(this.shift.root);
-    const { floor, hour } = lookOf(theme, battle);
+    const { floor, hour, gloomy = false } = lookOf(theme, battle);
+    this.gloomy = gloomy;
     stage.hour = hour ?? null;
     this.overlay = new Overlay(battle.w, battle.h, isBlue(floor));
     this.field = new LightField(battle);
@@ -1058,6 +1064,7 @@ export class BattleView {
     figure.root.scale.set(size * (1 + squeeze * 0.75), size * (1 - squeeze), size * (1 + squeeze * 0.75));
     figure.skin.own.uHit.value = view.hit ** 3 * 0.85;
     figure.skin.own.uCrust.value = view.crust;
+    figure.skin.own.uRim.value = this.gloomy && DUSKY.has(unit.kind) ? view.crust : 0;
     figure.skin.own.uOurs.value = unit.side === 'crew' ? 1 : 0;
     if (swims(unit)) {
       view.afloat += ((terrain(this.battle, { x: Math.round(view.at.x), y: Math.round(view.at.z) }) === 'water' ? (unit.size === 2 ? 0.02 : 0.24) : 0) - view.afloat) * Math.min(1, dt * 12);

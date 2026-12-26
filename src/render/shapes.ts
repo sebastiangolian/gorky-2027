@@ -112,6 +112,12 @@ const creases = (geometry: BufferGeometry, into: number[]): void => {
   }
 };
 
+/** Shapes that are done. The graphics card never sees them, only what they are put into. */
+export interface Piece {
+  readonly geometry: BufferGeometry;
+  readonly edges: readonly number[];
+}
+
 /** Collects simple shapes and turns them into one mesh with coloured, flat faces. */
 export class Shapes {
   private readonly parts: BufferGeometry[] = [];
@@ -226,6 +232,18 @@ export class Shapes {
         thin: true,
       });
     }
+    return this;
+  }
+
+  /** Everything in here as one piece that can be put into other shapes, as often as they are built. */
+  piece(): Piece | null {
+    return this.empty ? null : { geometry: this.build(), edges: this.edges };
+  }
+
+  put(piece: Piece | null): this {
+    if (!piece) return this;
+    this.parts.push(piece.geometry);
+    for (const end of piece.edges) this.edges.push(end);
     return this;
   }
 

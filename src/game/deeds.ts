@@ -2,7 +2,8 @@ import type { AttackId } from './attacks';
 import { run } from './battle';
 import { unitById, wardOf } from './board';
 import { byTheirOwn } from './dares';
-import { seaWon } from './falls';
+import { harmIn, type Harm } from './falls';
+import { seaWon } from './hindsight';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import type { Battle, Command, Event, Unit } from './state';
 
@@ -43,7 +44,7 @@ export type DeedKind =
   | 'broken'
   /** A lamp had gone out shortly before the end. */
   | 'out'
-  /** The rising sea took them. */
+  /** The rising sea took more health than anything else. */
   | 'sea';
 
 export interface Deed {
@@ -70,6 +71,8 @@ export interface Deeds {
   opened: CrewKind[];
   struck: CrewKind[];
   hurt: boolean;
+  /** What has cost the crew health since the battle began. Unknown in one that was begun in an older version. */
+  harm?: Harm;
   /** The last turn in which a lamp went out. */
   out?: number;
 }
@@ -80,15 +83,22 @@ const HARD = 2;
 const SHORTLY = 2;
 
 /** Nobody knows what happened before a battle that was begun in an older version. */
-const none = (b: Battle): Deeds => ({ done: [], opened: [], struck: [], hurt: b.turn > 1 });
+const none = (b: Battle): Deeds => ({ done: [], opened: [], struck: [], hurt: b.turn > 1, ...(b.turn > 1 ? {} : { harm: {} }) });
 
 const kindOf = (unit: Unit): CrewKind => unit.kind as CrewKind;
 /** Guests are not in the camp afterwards. */
 const isCrew = (unit: Unit | undefined): unit is Unit => unit?.side === 'crew' && !CREW[kindOf(unit)].guest;
 const lampsOut = (before: Battle, after: Battle): number[] => before.props.filter(({ id, kind, lit }) => kind === 'lamp' && lit && after.props.some((prop) => prop.id === id && !prop.lit)).map(({ id }) => id);
 
+const added = (one: Harm, two: Harm): Harm => {
+  const sum = { ...one };
+  for (const [what, amount] of Object.entries(two) as [keyof Harm, number][]) sum[what] = (sum[what] ?? 0) + amount;
+  return sum;
+};
+
 /** What there is to say about a lost battle. */
-const defeat = (before: Battle, events: readonly Event[], after: Battle, { out }: Deeds): Deed[] => {
+const defeat = (before: Battle, after: Battle, deeds: Deeds): Deed[] => {
+  const { out } = deeds;
   if (wardOf(after)?.hp === 0) return [{ what: 'broken' }];
   if (after.units.some(({ side }) => side === 'crew')) return [];
   const lost: Deed[] = [{ what: 'all' }];
@@ -97,7 +107,7 @@ const defeat = (before: Battle, events: readonly Event[], after: Battle, { out }
   const [first, second] = falls;
   if (falls.length === after.fallen.length && falls.length > 2 && first!.turn < second!.turn) lost.push({ what: 'first', to: first!.kind });
   if (out !== undefined && before.turn - out <= SHORTLY) lost.push({ what: 'out' });
-  if (seaWon(before, events)) lost.push({ what: 'sea' });
+  if (seaWon({ falls, deeds })) lost.push({ what: 'sea' });
   return lost;
 };
 
@@ -162,12 +172,13 @@ export const witness = (before: Battle, command: Command, events: readonly Event
   };
   const out = lampsOut(before, after).length > 0 ? before.turn : old.out;
   if (out !== undefined) deeds.out = out;
+  if (old.harm) deeds.harm = added(old.harm, harmIn(before, events));
   if (hopes.length > 0) deeds.hopes = hopes;
   if (after.result === 'won') {
     for (const kind of deeds.opened) if (!deeds.struck.includes(kind) && crew.some((unit) => unit.kind === kind)) fresh.push({ what: 'chests', by: kind });
     if (!deeds.hurt) fresh.push({ what: 'whole' });
   }
-  if (after.result === 'lost') fresh.push(...defeat(before, events, after, deeds));
+  if (after.result === 'lost') fresh.push(...defeat(before, after, deeds));
   // Once is enough to be talked about.
   for (const deed of fresh) if (!deeds.done.some((one) => one.what === deed.what && one.by === deed.by && one.to === deed.to && one.with === deed.with)) deeds.done.push(deed);
   return deeds;
@@ -178,7 +189,7 @@ const KINDS: Record<DeedKind, true> = { saved: true, cover: true, line: true, sh
 /** Out of a saved battle, which can be damaged. Then nobody knows what happened before, and the battle goes on. */
 export const readDeeds = (value: unknown): Deeds | undefined => {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { done, hopes, opened, struck, hurt, out } = value as Partial<Record<keyof Deeds, unknown>>;
+  const { done, hopes, opened, struck, hurt, out, harm } = value as Partial<Record<keyof Deeds, unknown>>;
   if (![done, opened, struck].every(Array.isArray) || typeof hurt !== 'boolean') return undefined;
   const people = (list: unknown): CrewKind[] => CREW_KINDS.filter((kind) => (list as unknown[]).includes(kind));
   const deeds = <D extends Deed>(list: unknown): D[] => (list as unknown[]).filter((one): one is D => {
@@ -188,5 +199,6 @@ export const readDeeds = (value: unknown): Deeds | undefined => {
   return {
     done: deeds(done), opened: people(opened), struck: people(struck), hurt,
     ...(Array.isArray(hopes) ? { hopes: deeds<Hope>(hopes).filter(({ lamps }) => lamps === undefined || Array.isArray(lamps)) } : {}), ...(typeof out === 'number' ? { out } : {}),
+    ...(typeof harm === 'object' && harm !== null && Object.values(harm).every((one) => typeof one === 'number') ? { harm: harm as Harm } : {}),
   };
 };

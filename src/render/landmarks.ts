@@ -690,13 +690,15 @@ export interface Look extends Palette {
   hour?: Hour;
   drawn?: Drawn;
   stands?: 'timbers' | 'pillars';
+  /** So dark that dark creatures need a pale line around them, as long as no light falls on them. */
+  gloomy?: true;
   /** Cells around the board that lie under water. */
   under?: (x: number, y: number, board: { w: number; h: number }) => boolean;
 }
 const SHORES: Record<number, Partial<Look>> = {
   [FLAT]: { floor: [0xc99a6e, 0xd3a578, 0xbd8f64], ground: 0x946b50, hour: { far: 0x2a1620, sky: 0xb58496, earth: 0x2a1a26, moon: 0xffa56e, mist: 0x7c5058, thick: 0.4 } },
   [GRAVES]: { floor: [0x99947a, 0xa39d82, 0x8f8a70], ground: 0x59645a, drawn: 'sunken', stands: 'timbers', hour: { far: 0x061512, sky: 0x5f9c92, earth: 0x14221f, moon: 0xa6e2d2, mist: 0x4a7a70, thick: 0.8 } },
-  [CHANNEL]: { floor: [0xa19391, 0xab9d9a, 0x968986], ground: 0x5c5662, water: 0x14527e, stands: 'pillars', under: (x, y, { w }) => x >= w || (y <= BEND.y && x >= BEND.x), hour: { far: 0x090a1e, sky: 0x7079ae, earth: 0x171a2e, moon: 0xa3abe0, mist: 0x363f66, thick: 0.45 } },
+  [CHANNEL]: { floor: [0xa19391, 0xab9d9a, 0x968986], ground: 0x5c5662, water: 0x14527e, stands: 'pillars', under: (x, y, { w }) => x >= w || (y <= BEND.y && x >= BEND.x), hour: { far: 0x090a1e, sky: 0x7079ae, earth: 0x171a2e, moon: 0xa3abe0, mist: 0x363f66, thick: 0.45 }, gloomy: true },
 };
 export const lookOf = (theme: Theme, battle: Battle): Look => ({ ...PALETTES[theme], ...(theme === 'ebb' ? SHORES[viewFor(theme, battle)] : {}) });
 /** The deck of the Petrel without the drill. */

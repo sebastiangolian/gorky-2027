@@ -61,6 +61,13 @@ button:not(:disabled):active { transform: translateY(2px); }
   .attacks:has(> :nth-child(3)) svg { display: none; }
   .attacks small { white-space: nowrap; }
 }
+/* "Olej do lamp" in one line, and where that is not enough two lines that leave the number below them whole. */
+@media (max-width: 350px) {
+  .attacks:has(> :nth-child(3)) button { padding: 0 3px 0 8px; }
+  .attacks b { font-size: 12.5px; line-height: 1; letter-spacing: -0.02em; }
+  .attacks small { display: block; font-size: 11.5px; line-height: 1.15; }
+  .attacks em { top: -11px; }
+}
 
 /* Three skills beside the board of a lying phone: names and numbers need the room more than the signs do. */
 @media (orientation: landscape) and (max-height: 620px) {

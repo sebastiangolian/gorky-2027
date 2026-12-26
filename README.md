@@ -38,7 +38,7 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 - **An Eel** holds on to whoever it bites. They cannot walk until it is dead or pushed away.
 - **Purple rings** show where something comes up. Stand there to keep it down, for 1 health.
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
-- Moves can be undone. One whole turn in a mission can be taken back. After a defeat one can choose which of the last five.
+- Moves can be undone. One whole turn in a mission can be taken back. After a defeat one can choose which of the last five, also when the page was closed in between.
 - **How dark the night is** (Calm, Steady, Grim) can be changed in the settings at any time. Stars won on Grim shine cold.
 
 Three chapters with twenty-three missions and seven side missions, five people and a boy, five bosses, 33 upgrades and three difficulties. After

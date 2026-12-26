@@ -268,7 +268,7 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
 export const lose = (campaign: Campaign, mission: Mission, how?: Ending): Campaign => ({ ...campaign, lost: mission.id, clean: 0, ...(how ? { ended: { of: mission.id, how } } : {}) });
 
 /** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row, and what there was to talk about. */
-export const unlose = (campaign: Campaign, { lost, clean, fire, ended }: Campaign): Campaign => {
+export const unlose = (campaign: Campaign, { lost, clean, fire, ended }: Pick<Campaign, 'lost' | 'clean' | 'fire' | 'ended'>): Campaign => {
   const after = { ...campaign, clean: clean ?? 0 };
   delete after.lost;
   delete after.fire;

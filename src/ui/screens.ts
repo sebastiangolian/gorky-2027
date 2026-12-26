@@ -5,6 +5,7 @@ import { DARE_COUNT, DARES, sent, taskOf, type Dare } from '../game/dares';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, WAY_MISSIONS, missionById, type Feeling, type Line, type Mission } from '../game/missions';
 import { NOTES } from '../game/notes';
+import { viewFor } from '../render/landmarks';
 import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
 import type { Theme } from '../render/themes';
@@ -20,13 +21,14 @@ import { place, type Look, type Place } from './places';
 import { passage } from './passage';
 import { seabed } from './seabed';
 import { listed, LOCALE, many, OTHER, small, t, told } from '../core/lang';
-import { isKnown, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
+import { isKnown, riddleBattle, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
 import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
-import { HELPS, helpsIn, type Help } from '../game/helps';
+import { away, HELPS, helpsIn, type Help } from '../game/helps';
 import { heard, listen, speakers, waiting, type Talk } from '../game/fireside';
 import { forgetful } from '../travel';
 import { GRIM } from '../game/battle';
+import type { Battle } from '../game/state';
 import type { Fate } from '../lessons';
 
 /** What the page for moving the game needs. */
@@ -80,6 +82,11 @@ export interface Where extends Look {
 const OWN: Partial<Record<string, Place>> = { wrecks: 'graveyard' };
 /** The place of a mission. */
 export const whereOf = ({ id, scene, theme, weather }: Mission): Where => ({ theme: scene ?? OWN[id] ?? theme, weather });
+
+/** The views of the sea bed, as `landmarks.ts` counts them, and their pictures. */
+const SEA_BED: readonly Place[] = ['ebb', 'rock', 'graveyard', 'channel', 'wreck'];
+/** The place of a battle that belongs to no mission. Nobody waits on the rock for a riddle. */
+export const pictured = (theme: Theme, battle: Battle): Where => (theme === 'ebb' ? { theme: SEA_BED[viewFor(theme, battle)]!, done: true } : { theme });
 
 /** The last mission of a chapter. */
 export const endsChapter = (mission: Mission): boolean => [MISSIONS, EBB_MISSIONS, WAY_MISSIONS].some((chapter) => chapter.at(-1) === mission);
@@ -265,8 +272,8 @@ export class Screens {
     const page = document.createElement('section');
     page.className = 'page';
     page.classList.toggle('deaf', wait > 0);
-    // Counted from the moment when it can be seen.
-    if (wait > 0) requestAnimationFrame(() => setTimeout(() => page.classList.remove('deaf'), wait));
+    // Counted from the moment when it can be seen: the first frame only draws it, and on a slow phone it can take a second until it is on the screen and the next one begins.
+    if (wait > 0) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => page.classList.remove('deaf'), wait)));
     page.innerHTML = html;
     this.root.append(page);
     page.addEventListener('click', (event) => {
@@ -313,8 +320,8 @@ export class Screens {
       }).join('')}</ol>`, { back: actions.back, today: actions.today, play: (id: string) => actions.play(RIDDLES.find((one) => one.id === id)!) });
   }
 
-  solvedToday(riddle: Pick<Riddle, 'map' | 'theme'>, tries: number, streak: number, actions: { share: () => Promise<string>; back: () => void }): void {
-    this.set({ theme: riddle.theme });
+  solvedToday(riddle: Pick<Riddle, 'map' | 'theme' | 'extra' | 'heel'>, tries: number, streak: number, actions: { share: () => Promise<string>; back: () => void }): void {
+    this.set(pictured(riddle.theme, riddleBattle(riddle)));
     const page = this.show('result won', `
       ${this.cast(riddleCrew(riddle), () => 'glad')}<div class="slip">
       <h2>${t('The riddle of the day')}</h2><p class="lead">${many(tries, 'Solved at the first try.', 'Solved after {n} tries.')}${streak > 1 ? ` ${many(streak, '{n} day in a row', '{n} days in a row')}.` : ''}</p><p class="rest">${t('There is a new one tomorrow. Mondays are easy, Sundays are not.')}</p>
@@ -329,7 +336,7 @@ export class Screens {
   }
 
   solved(riddle: Riddle, count: number, actions: { next?: () => void; back: () => void }): void {
-    this.set({ theme: riddle.theme });
+    this.set(pictured(riddle.theme, riddleBattle(riddle)));
     this.show('result won', `
       ${this.cast(riddleCrew(riddle), () => 'glad')}<div class="slip">
       <h2>${riddle.name}</h2><p class="lead">${count === RIDDLES.length ? t('Solved, and that was the last one.') : t('Solved. {some} of {all}.', { some: count, all: RIDDLES.length })}</p>
@@ -511,14 +518,16 @@ export class Screens {
     /** Missions of a chapter that has not begun are not named. */
     const charted = (mission: Mission): boolean => sheets.some(({ missions: all }) => all.includes(mission));
     /** One line on the card, and the rest on its back: what waits there counts for more than what can still be had, and that for more than what is of use later. */
-    const parcels = (mission: Mission): string => {
-      const there = helpsIn(campaign, mission);
-      const open = HELPS.filter((one) => one.to === mission.id && !there.includes(one));
+    const parcels = (mission: Mission, dare?: Dare): string => {
+      // The one that would be in the way of the dare is not on the board.
+      const gone = away(campaign, mission, dare);
+      const there = helpsIn(campaign, mission, dare);
+      const open = HELPS.filter((one) => one.to === mission.id && !there.includes(one) && !gone.includes(one));
       const later = HELPS.filter(({ from }) => from === mission.id);
       // What has been used up there is no news.
-      if (there.length + open.length === 0 && later.every(({ to }) => campaign.stars[to] !== undefined)) return '';
+      if (there.length + open.length + gone.length === 0 && later.every(({ to }) => campaign.stars[to] !== undefined)) return '';
       const names = (helps: readonly Help[]): string => listed(helps.map(({ name }) => small(name)));
-      const line = there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Could wait here: {names}', { names: names(open) }) : t('Of use later: {names}', { names: names(later) });
+      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Could wait here: {names}', { names: names(open) }) : t('Of use later: {names}', { names: names(later) });
       return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="helps" data-value="${mission.id}" aria-label="${line}">${ICONS.parcel}<span>${line}</span></button>`;
     };
     const describe = (mission: Mission): void => {
@@ -531,7 +540,7 @@ export class Screens {
       page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? t('{n} are hurt', { n: hurt.length }) : hurt[0] ? t('{name} is hurt', { name: CREW[hurt[0]].name }) : talk ? t('Somebody by the fire') : canSpend(campaign) ? t('Salvage to spend') : '';
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: chestsIn(mission) + 4 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('every chest') : t('the chest')}</span></small>${parcels(mission)}<span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+      about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: chestsIn(mission) + 4 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('every chest') : t('the chest')}</span></small>${parcels(mission, dare)}<span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
         <span class="goes" role="img" aria-label="${t('Goes: {names}', { names: crew.map((kind) => CREW[kind].name).join(', ') })}${hurt.length > 0 ? `. ${t('Hurt: {who}', { who: hurt.map((kind) => `${CREW[kind].name}, ${t('{hp} of {most} health', health(kind)!)}`).join('; ') })}` : ''}">${crew.map((kind) => `<span><img src="${portrait(kind)}" alt="">${bar(kind)}</span>`).join('')}</span></span></div>
         <div class="start"><button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>${offered.length > 0 ? `<button type="button" class="dared" data-go="dares" data-value="${mission.id}" aria-pressed="${dare !== undefined}"${won(mission.id) > 0 ? ` aria-label="${t('Dare')}, ${t('{some} of {all} dares won here', { some: won(mission.id), all: offered.length })}"` : ''}><span>${offered.map((one) => (hasDared(campaign, one) ? `<b>${ICONS.flag}</b>` : ICONS.flag)).join('')}</span>${t('Dare')}</button>` : ''}</div>`;
     };

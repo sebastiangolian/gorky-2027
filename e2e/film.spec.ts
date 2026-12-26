@@ -191,8 +191,11 @@ test('one tap too many on a talk does not start the next mission', async ({ page
     const next = (): void => document.querySelector<HTMLElement>('[data-go=tell]')!.click();
     next();
     const still = document.querySelector('.notes') !== null;
-    await new Promise((done) => setTimeout(done, 500));
-    next();
+    // On a slow machine the page is seen later, and only then the time runs.
+    for (const late = performance.now() + 60_000; document.querySelector('.notes') && performance.now() < late;) {
+      await new Promise((done) => setTimeout(done, 100));
+      document.querySelector<HTMLElement>('[data-go=tell]')?.click();
+    }
     return [still, document.querySelector('.notes') !== null];
   });
   expect(found).toEqual([true, false]);

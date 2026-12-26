@@ -62,7 +62,7 @@ const readDared = (value: unknown): Dared | undefined => {
   const dare = { id, kind, n: count(value.n) ? Math.floor(value.n) : now?.n ?? NaN, ...(who ? { who } : {}), ...(guards ? { guards } : {}), pays: now?.pays ?? (value.pays === 2 ? 2 : 1) };
   if (Number.isNaN(dare.n) || !isWhole(dare)) return undefined;
   const did = Array.isArray(value.did) ? CREW_KINDS.filter((one) => (value.did as unknown[]).includes(one)) : [];
-  return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(did.length > 0 ? { did } : {}) };
+  return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(Array.isArray(value.did) ? { did } : {}) };
 };
 /** What the rules do not need can be missing or damaged. A battle must not stop over it. */
 const mended = ({ dare, deeds, falls, tally, helps, ...battle }: Battle): Battle => {
@@ -143,6 +143,8 @@ export interface Interrupted {
   rewinds: number;
   /** The starts of the last turns, to go back to. Older versions did not keep them. */
   turns?: readonly Battle[] | undefined;
+  /** What the last steps of this turn can be taken back to. */
+  undos?: readonly Battle[] | undefined;
 }
 
 /** Kept side by side: starting one must not throw away the others. */
@@ -164,20 +166,44 @@ export const moveOldWatch = (storage: Pick<Storage, 'getItem' | 'setItem' | 'rem
   }
 };
 
+const isSound = (battle: Battle): boolean => battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length;
+/** It goes on, and somebody is there to go on with it. */
+const goesOn = (battle: Battle): boolean => battle.result === 'playing' && isSound(battle) && battle.units.some((unit) => unit.side === 'crew');
+
 export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> = kept()): Interrupted | null => {
   try {
     const value: unknown = JSON.parse(storage.getItem(BATTLE_KEYS[kind]) ?? 'null');
     if (!isRecord(value) || value.version !== BATTLE_VERSION || !isRecord(value.battle) || !count(value.rewinds)) return null;
-    const { battle, turns } = value as unknown as Interrupted;
-    const isWhole = (battle: Battle): boolean => battle.result === 'playing' && battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length && battle.units.some((unit) => unit.side === 'crew');
-    if (!isWhole(battle)) return null;
-    return { ...(value as unknown as Interrupted), battle: mended(battle), turns: Array.isArray(turns) && turns.every(isWhole) ? turns.map(mended) : undefined };
+    const { battle, turns, undos } = value as unknown as Interrupted;
+    if (!goesOn(battle)) return null;
+    return { ...(value as unknown as Interrupted), battle: mended(battle), turns: Array.isArray(turns) && turns.every(goesOn) ? turns.map(mended) : undefined, undos: Array.isArray(undos) && undos.every(goesOn) ? undos.map(mended) : undefined };
   } catch {
     return null;
   }
 };
 
-export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = kept()): void => {
+/** A mission that has been lost, but not for good: a turn can still be taken back. It lies where a mission that goes on would, so whatever begins next takes its place, and an older version sees nothing there. */
+export interface Defeat extends Interrupted {
+  mission: string;
+  turns: readonly Battle[];
+  /** From before it was written down as lost. */
+  before: Campaign;
+}
+
+export const loadDefeat = (storage: Pick<Storage, 'getItem'> = kept()): Defeat | null => {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(BATTLE_KEYS.mission) ?? 'null');
+    if (!isRecord(value) || value.version !== BATTLE_VERSION || typeof value.mission !== 'string' || !isRecord(value.battle) || !count(value.rewinds) || value.rewinds === 0) return null;
+    const { battle, turns } = value as unknown as Defeat;
+    const before = readCampaign(value.before);
+    if (!before || battle.result !== 'lost' || !isSound(battle) || !Array.isArray(turns) || turns.length === 0 || !turns.every(goesOn)) return null;
+    return { ...(value as unknown as Defeat), battle: mended(battle), turns: turns.map(mended), before };
+  } catch {
+    return null;
+  }
+};
+
+export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'> | Omit<Defeat, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = kept()): void => {
   try {
     if (battle) storage.setItem(BATTLE_KEYS[kind], JSON.stringify({ version: BATTLE_VERSION, ...battle }));
     else storage.removeItem(BATTLE_KEYS[kind]);

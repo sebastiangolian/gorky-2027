@@ -1,14 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { Mesh } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { run } from '../src/game/battle';
-import { ALL_MISSIONS } from '../src/game/missions';
+import { ALL_MISSIONS, missionById } from '../src/game/missions';
+import { RIDDLES, riddleBattle } from '../src/game/riddles';
 import { createBattle } from '../src/game/setup';
+import type { Battle } from '../src/game/state';
 import { Random } from '../src/core/random';
+import { BoardView } from '../src/render/board';
 import { gate } from '../src/render/gate';
 import { landmarks, lookOf, viewFor } from '../src/render/landmarks';
 import { floor, rubble, wall } from '../src/render/scenery';
 import { Shapes } from '../src/render/shapes';
 import { PITCH } from '../src/render/stage';
 import { PALETTES, type Theme } from '../src/render/themes';
+import { setting } from '../src/ui/places';
+import { pictured, whereOf } from '../src/ui/screens';
 
 it.each(Object.keys(PALETTES) as Theme[])('missions in the same kind of place (%s) look different', (theme) => {
   const views = ALL_MISSIONS.filter((mission) => mission.theme === theme).map((mission) => viewFor(theme, createBattle(mission, [], 1)));
@@ -29,6 +35,21 @@ it('the green ship lies where her chests are looked for', () => {
   const view = (id: string) => viewFor('ebb', createBattle(ALL_MISSIONS.find((mission) => mission.id === id)!, [], 1));
   expect(view('constance')).toBe(4);
   for (const { id, theme } of ALL_MISSIONS) if (theme === 'ebb' && id !== 'constance') expect(view(id)).not.toBe(4);
+});
+
+it('a battle of no mission has the picture of its own view of the sea bed', () => {
+  for (const mission of ALL_MISSIONS.filter(({ theme }) => theme === 'ebb')) expect(pictured('ebb', createBattle(mission, [], 1)).theme, mission.id).toBe(whereOf(mission).theme);
+  // Nobody waits on the rock in a riddle.
+  const riddle = RIDDLES.find(({ theme }) => theme === 'ebb')!;
+  expect(pictured('ebb', riddleBattle(riddle))).toEqual({ theme: 'rock', done: true });
+  expect(pictured('mine', createBattle(missionById('engine')!, [], 1))).toEqual({ theme: 'mine' });
+});
+
+it('where it rains nobody sees the moon', () => {
+  for (const mission of ALL_MISSIONS.filter(({ weather }) => weather)) {
+    const { theme, ...look } = whereOf(mission);
+    if (theme !== 'cover') expect(setting(theme, look), mission.id).not.toContain('class="moon"');
+  }
 });
 
 describe('on the sea bed', () => {
@@ -111,4 +132,41 @@ it('salt and the white creatures stand out on the floors where salt is made', ()
   }
   // Two places, not one.
   expect(PALETTES.works.floor).not.toEqual(PALETTES.pans.floor);
+});
+
+describe('the board when the ground changes', () => {
+  const numbers = (view: BoardView): number[][] => {
+    const all: number[][] = [];
+    view.root.traverse((one) => {
+      if (!(one instanceof Mesh) || one.name === 'ink') return;
+      const { array, count } = one.geometry.getAttribute('position');
+      all.push([count, ...Array.from({ length: Math.floor(array.length / 97) }, (_, i) => array[i * 97]!)]);
+    });
+    return all;
+  };
+  const flooded = (b: Battle): Battle => ({ ...b, terrain: b.terrain.map((kind, i) => (kind !== 'wall' && i >= b.w * (b.h - 2) ? 'water' : kind)) });
+
+  it.each(['cisterns', 'tide', 'patience', 'wrecks', 'causeway'])('%s: looks as if it had been drawn anew', (id) => {
+    const { theme } = missionById(id)!;
+    const start = createBattle(missionById(id)!, [], 1);
+    const spilled: Battle = { ...start, terrain: start.terrain.map((kind, i) => (kind === 'rubble' ? 'floor' : kind === 'floor' && i % 5 === 0 ? 'brine' : kind)) };
+    for (const after of [flooded(start), spilled, flooded(spilled)]) {
+      const view = new BoardView(start, theme);
+      const before = numbers(view);
+      view.rebuild(after);
+      expect(numbers(view)).toEqual(numbers(new BoardView(after, theme)));
+      // And back again, as after the clock.
+      view.rebuild(start);
+      expect(numbers(view)).toEqual(before);
+    }
+  });
+
+  it.each(['cisterns', 'tide', 'patience', 'legs'])('%s: only what is new is drawn when the sea takes a row, because a slow phone needs long for all of it', (id) => {
+    const start = createBattle(missionById(id)!, [], 1);
+    const view = new BoardView(start, missionById(id)!.theme);
+    const add = vi.spyOn(Shapes.prototype, 'add');
+    view.rebuild(flooded(start));
+    expect(add.mock.calls.length).toBeLessThan(60);
+    add.mockRestore();
+  });
 });

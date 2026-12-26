@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { fallsIn, seaWon } from '../src/game/falls';
+import { fallsIn } from '../src/game/falls';
 import type { Battle, Event } from '../src/game/state';
-import { about, blasts, carried, fates, forgotten, growthNews, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
+import { about, blasts, carried, fates, forgotten, growthNews, idle, inVain, LESSONS, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
 import { FOES } from '../src/game/kinds';
 import { PL } from '../src/lang/pl';
 import { declare, find, scene } from './helpers';
@@ -210,17 +210,36 @@ describe('how somebody fell', () => {
     // A battle from an older version knows only who fell before.
     expect(fates({ fallen: ['rook', 'juno'], falls: second.falls!.slice(1) })).toEqual([{ kind: 'rook', how: '' }, { kind: 'juno', turn: 2, how: 'ring, 1 damage' }]);
   });
+});
 
-  it('is blamed on the sea only when it did most of it, or took the last one by itself', () => {
-    const ended = (b: Battle): boolean => seaWon(b, run(b, { do: 'end' }).events);
-    // A blow of 2 and the sea with 2 more: half is not most.
-    const both = declare(scene(['.....', '.....', '.....', 'sM...'], { flood: 1 }), 'shuck', 'pinch', { dir: 1 });
-    find(both, 'mara').hp = 4;
-    expect(run(both, { do: 'end' }).battle.falls).toMatchObject([{ kind: 'mara', sea: false }]);
-    expect(ended(both)).toBe(false);
-    find(both, 'shuck').intents = [];
-    find(both, 'mara').hp = 2;
-    expect(ended(both)).toBe(true);
+describe('the end of the turn, before it comes', () => {
+  /** A creature that goes by itself, and maybe one that strikes. */
+  const stage = (map: string[]): Battle => ({ ...scene(map, { goal: { kind: 'clear' } }), waves: {} });
+  const says = (b: Battle): string | null => { const { battle, events } = run(b, { do: 'end' }); return parting(b, events, battle); };
+
+  it('nobody is left that attacks only when nobody attacks in this turn either', () => {
+    const calm = stage(['.....', '~t..M']);
+    expect(says(calm)).toContain('the mission is won');
+    // The sea takes the last one that strikes, but not before it has struck.
+    const last = declare({ ...stage(['.....', '~t...', 'sM...']), flood: 1 }, 'shuck', 'pinch', { dir: 1 });
+    expect(run(last, { do: 'end' }).events.map(({ t }) => t)).toEqual(expect.arrayContaining(['attack', 'leave']));
+    expect(says(last)).toBeNull();
+  });
+
+  it('whoever is thrown onto bandages is told what it costs, and what comes back', () => {
+    const b = declare(scene(['T....', '.....', '.M...', '.....']), 'toll', 'crush', { dir: 2 });
+    b.props.push({ id: 900, kind: 'medicine', x: 1, y: 3, lit: false });
+    const cost = (hp: number, damage = 2): { loss: number; heal: number } => {
+      const now = { ...b, units: b.units.map((unit) => (unit.kind === 'mara' ? { ...unit, hp } : { ...unit, mods: { crush: { damage } } })) };
+      const { battle, events } = run(now, { do: 'end' });
+      return toll(find(now, 'mara'), battle.units.find(({ kind }) => kind === 'mara'), events);
+    };
+    // Without the sum it would look as if she were healed, or as if nothing happened.
+    expect([cost(6), cost(6, 3), cost(2)]).toEqual([{ loss: 2, heal: 3 }, { loss: 3, heal: 3 }, { loss: 2, heal: 0 }]);
+    expect(sumUp({ loss: 2, heal: 3, dies: false }, 'Crush 2')).toBe('Then gets 3 back.');
+    expect(sumUp({ loss: 4, heal: 3, dies: false }, 'Crush 2, Peal 2')).toBe('Would lose 4: Crush 2, Peal 2. Then gets 3 back.');
+    expect(sumUp({ loss: 3, heal: 0, dies: true }, 'Pinch 2, sea 1')).toBe('Will fall: Pinch 2, sea 1.');
+    expect(sumUp({ loss: 2, heal: 0, dies: false }, 'Pinch 2')).toBe('');
   });
 });
 

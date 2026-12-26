@@ -2,7 +2,7 @@ import type { Group, Material } from 'three';
 import type { AttackId } from '../../game/attacks';
 import type { SurfaceUniforms } from '../materials';
 
-export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst';
+export type Action = 'idle' | 'strike' | 'shoot' | 'throw' | 'raise' | 'hurt' | 'burst' | 'spin';
 
 export interface Mood {
   time: number;
@@ -45,3 +45,8 @@ export interface Figure {
 /** Fast out, slow back: the shape of a blow. */
 export const blow = (k: number): number => (k < 0.28 ? -Math.sin((k / 0.28) * Math.PI * 0.5) * 0.35 : k < 0.45 ? -0.35 + ((k - 0.28) / 0.17) * 1.35 : Math.cos(((k - 0.45) / 0.55) * Math.PI * 0.5));
 export const bump = (k: number): number => Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
+/** Once around: 0 to 1, between winding up and standing still again. */
+export const spun = (k: number): number => {
+  const now = Math.min(1, Math.max(0, (k - 0.22) / 0.6));
+  return now * now * (3 - 2 * now);
+};

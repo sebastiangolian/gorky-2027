@@ -87,6 +87,19 @@ const pose = (pen: Pen, kind: CrewKind, back: boolean, mood: Mood): void => {
     if (!hold.steady) tool = mix(tool, at - 90, aim);
     lean -= kick * 12;
     shift = -kick * 9;
+  } else if (action === 'spin') {
+    // Once around, with the arm straight out.
+    const wind = Math.min(1, k / 0.2) * (1 - Math.min(1, Math.max(0, k - 0.2) / 0.1));
+    const out = Math.min(1, Math.max(0, k - 0.2) / 0.1) * Math.min(1, (1 - k) / 0.15);
+    near[0] = mix(mix(near[0]!, 20, wind), 88 + rise * 0.6, out);
+    near[1] = mix(mix(near[1]!, 40, wind), 92 + rise * 0.6, out);
+    far[0] = mix(far[0]!, -50, out);
+    far[1] = mix(far[1]!, -20, out);
+    tool = mix(mix(tool, -60, wind), rise * 0.7, out);
+    lean += wind * 10 - out * 12;
+    legs[0] = [out * 24, out * 14];
+    legs[1] = [-out * 24, -out * 34];
+    hop -= wind * 8;
   } else if (action === 'throw') {
     const b = blow(k);
     const wind = Math.min(1, Math.max(0, -b) * 2.9);

@@ -11,8 +11,10 @@ import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Feeling } from './game/missions';
+import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
+import { Reel } from './reel';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
 import type { Theme } from './render/themes';
@@ -38,7 +40,10 @@ export interface PlayOptions {
   riddle?: Tried | undefined;
   /** The starts of the last turns, if the battle was begun before. */
   turns?: readonly Battle[] | undefined;
-  sound: (name: string) => void;
+  /** Nobody has won this before. */
+  first: boolean;
+  /** What is shown once more is heard faintly. */
+  sound: (name: string, faintly?: boolean) => void;
   /** What is special about this mission, by turn. */
   tips?: Partial<Record<number, string>>;
   /** Lessons that have been shown. New ones are added. */
@@ -159,6 +164,8 @@ export class Play {
   /** What the creatures' turn would do, step by step. */
   private ahead: readonly Event[] = [];
   private over = false;
+  /** The last blow is being shown once more. */
+  private reel: Reel | null = null;
   /** This battle has been left. Whatever is still being shown must not touch the game any more. */
   private gone = false;
   /** The cell chosen with the arrow keys. Nobody sees it until the first arrow. */
@@ -184,7 +191,7 @@ export class Play {
   /** The screen the board was last fitted to, where the panel began, and how many rows are seen. */
   private fitted = { w: 0, h: 0, top: Infinity, bottom: -Infinity, rows: 0 };
 
-  constructor(readonly stage: Stage, parent: HTMLElement, private readonly options: PlayOptions) {
+  constructor(readonly stage: Stage, private readonly parent: HTMLElement, private readonly options: PlayOptions) {
     this.battle = options.battle;
     // A turn nothing has been done in yet is the battle itself.
     const kept = options.turns ?? [];
@@ -204,7 +211,7 @@ export class Play {
     });
     this.hud.goalText = options.goalText;
     this.view = new BattleView(stage, this.battle, options.theme, {
-      sound: options.sound,
+      sound: (name) => options.sound(name, this.reel !== null),
       float: (place, text, kind) => this.hud.float(place, stage, text, kind),
     }, options.weather);
     this.selected = this.crew()[0]?.id ?? null;
@@ -1167,9 +1174,18 @@ export class Play {
         this.hud.announce(t('Nobody is left'), 'calm');
         await this.view.wait(1.1);
       }
-      if (battle.result === 'won') await this.view.cheer();
+      const moment = this.view.still ? null : momentOf(before, command, events, this.options.first);
+      if (moment && !this.gone) {
+        this.reel = new Reel(this.parent, this.stage, this.view, moment);
+        await this.reel.ended;
+      } else if (battle.result === 'won') await this.view.cheer();
       else await this.view.wait(0.5);
-      if (!this.gone) this.options.onEnd(battle);
+      if (this.gone) return;
+      this.options.onEnd(battle);
+      // Behind the page everything goes back to where the battle ended.
+      await this.reel?.leave(battle);
+      if (this.reel && !this.gone) this.resize(this.stage.size.w, this.stage.size.h);
+      this.reel = null;
       return;
     }
     if (command.do === 'end') {
@@ -1261,6 +1277,7 @@ export class Play {
   }
 
   key(key: string): void {
+    this.reel?.skip();
     if (this.over) return;
     if (this.busy) {
       if (key === 'Enter' || key === ' ') this.view.speed = 3;
@@ -1328,6 +1345,7 @@ export class Play {
     this.view.about = about;
     this.hud.hushed = this.blows && (this.busy || this.over);
     this.view.update(dt);
+    this.reel?.update(dt);
     this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, about, { lit: this.lit, spent: this.busy ? NOBODY : this.spent, within: this.within, taught: this.darkness && this.lesson !== null && !this.busy, focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || (this.pending && this.pending.do !== 'end') ? NOBODY : this.wet });
   }
 
@@ -1338,6 +1356,7 @@ export class Play {
 
   dispose(): void {
     this.gone = true;
+    this.reel?.dispose();
     this.view.dispose();
     this.hud.dispose();
   }

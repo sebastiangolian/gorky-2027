@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { riddleOf } from '../src/game/today';
-import { go, open, settled, tapCell, veteran } from './helpers';
+import { go, open, seen, settled, tapCell, veteran } from './helpers';
 
 /** Every page, in the order a player opens them. */
 const PAGES: [string, (page: Page) => Promise<void>][] = [
@@ -269,6 +269,7 @@ test('after the last film the game says what is left to do', async ({ page }) =>
   });
   // It is driven off, not killed.
   await expect.poll(() => page.evaluate(() => [...window.app.play!.view.units.values()].filter(({ unit }) => unit.kind === 'wake').length)).toBe(0);
+  await seen(page);
   await page.getByRole('button', { name: 'Go on' }).tap();
   while ((await page.getByRole('heading', { name: 'The light is burning' }).count()) === 0) {
     await page.getByRole('button', { name: 'Skip' }).tap({ timeout: 2000 }).catch(() => undefined);
@@ -548,7 +549,7 @@ test('the riddle of the day counts tries and days, and can be told about', async
   await page.getByRole('button', { name: /^Riddles/ }).tap();
   await page.locator('.today').tap();
   await settled(page);
-  await page.evaluate(async (steps) => {
+  const solve = page.evaluate(async (steps) => {
     for (const step of steps) {
       const { battle } = window.app.play!;
       const [who, what, where = ''] = step.split(' ');
@@ -557,6 +558,8 @@ test('the riddle of the day counts tries and days, and can be told about', async
       await window.app.play!.send((step === 'end' ? { do: 'end' } : what === 'to' ? { do: 'move', id, to: { x, y } } : { do: 'attack', id, attack: what, at: { x, y } }) as never);
     }
   }, riddleOf(day).way.split('; '));
+  await seen(page);
+  await solve;
   await expect(page.locator('.lead')).toHaveText('Solved after 3 tries. 5 days in a row.');
   await expect(page.getByRole('button', { name: 'Tell somebody' })).toBeVisible();
   await page.getByRole('button', { name: 'All riddles' }).tap();

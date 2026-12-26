@@ -33,6 +33,16 @@ interface Shot {
 /** How long the camera takes to a new place, in seconds. */
 const TRAVEL = 1.1;
 
+/** A part of the board seen from close by, for some seconds, in which the camera comes nearer still. */
+export interface Close {
+  cells: readonly Cell[];
+  /** Where it all ends, and where the camera goes. */
+  goal: Cell;
+  /** How much of the height of the screen can be seen. */
+  share: number;
+  seconds: number;
+}
+
 /** How steeply the camera looks down. */
 export const PITCH = 1.02;
 
@@ -46,7 +56,8 @@ export class Stage {
   private moonlight = 1.25;
   private shot: Shot = { x: 3, z: 4, distance: 20, angle: 0, left: 0, top: 0 };
   /** The camera is on its way from one place to another. */
-  private way: { from: Shot; to: Shot; since: number } | null = null;
+  private way: { from: Shot; to: Shot; since: number; seconds: number } | null = null;
+  private close: Close | null = null;
   private readonly focus = new Vector3();
   private zoom = 0;
   private zoomGoal = 0;
@@ -120,17 +131,53 @@ export class Stage {
     // Where people have somewhere to go it never does: the way in one's head would be gone.
     if (!known || turns) this.sideways = known && board.rows < board.h ? (this.sideways ? lying * 0.75 <= upright : lying < upright * 0.75) : lying < upright * 0.87;
     const { distance, angle } = this.sideways ? { distance: lying, angle: 1 } : { distance: upright, angle: 0 };
-    // About a thirtieth of a cell, so that small boards are not drowned in ink.
-    const cell = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * distance);
-    const line = Math.min(2.6, Math.max(1.1, cell * 0.036));
-    shared.uInk.value.set((line * 2) / w, (line * 2) / h);
+    this.ink(distance);
     const box = this.extent(distance, angle);
     // Shift the picture so that the board is in the middle of the free part.
     const to = { x: cx, z: (board.rows - 1) / 2, distance, angle, left: (box.left + box.right) / 2 - (free.left + free.right) / 2, top: (box.top + box.bottom) / 2 - (free.top + free.bottom) / 2 };
     const goes = travel || (known && this.way !== null);
-    this.way = goes ? { from: this.shot, to, since: 0 } : null;
+    this.way = goes ? { from: this.shot, to, since: 0, seconds: TRAVEL } : null;
     if (!goes) this.shot = to;
+    this.full = distance;
+    if (this.close) this.approach(this.close);
     this.place(this.shot, 0, 0);
+  }
+
+  /** About a thirtieth of a cell, so that small boards are not drowned in ink. */
+  private ink(distance: number): void {
+    const { w, h } = this.size;
+    const cell = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * distance);
+    const line = Math.min(2.6, Math.max(1.1, cell * 0.036));
+    shared.uInk.value.set((line * 2) / w, (line * 2) / h);
+  }
+
+  /** From how far away the whole board is seen. */
+  private full = 20;
+
+  /** Goes close, or back to where the next fit puts it. A phone that is turned meanwhile stays close. */
+  near(close: Close | null): void {
+    this.close = close;
+    this.way = null;
+    if (close) this.approach(close);
+  }
+
+  private approach({ cells, goal, share, seconds }: Close): void {
+    const { w, h } = this.size;
+    const { sideways, board } = this;
+    const middle = (key: 'x' | 'y'): number => (Math.min(...cells.map((cell) => cell[key])) + Math.max(...cells.map((cell) => cell[key]))) / 2;
+    const long = (key: 'x' | 'y'): number => Math.max(...cells.map((cell) => cell[key])) - Math.min(...cells.map((cell) => cell[key]));
+    const [across, deep] = sideways ? [long('y'), long('x')] : [long('x'), long('y')];
+    const open = 2 * Math.tan((this.camera.fov * Math.PI) / 360);
+    // Room for whole figures, and for what flies about.
+    const distance = Math.min(this.full, Math.max((across + 3.4) / (open * (w / h)), (deep * Math.sin(PITCH) + 2.2) / (open * share)));
+    // What lies outside the board is not what this is about.
+    const inside = (value: number, size: number): number => Math.min(size - 1.5, Math.max(0.5, value));
+    const over = (x: number, z: number, far: number): Shot => ({ x: inside(x, board.w), z: inside(z, board.h), distance: far, angle: sideways ? 1 : 0, left: 0, top: 0 });
+    // People stand on the ground, so the middle of the picture is a little above it.
+    const [x, z] = [middle('x') + (sideways ? 0.35 : 0), middle('y') - (sideways ? 0 : 0.35)];
+    this.shot = over(x, z, distance * 1.04);
+    this.way = { from: this.shot, to: over(x + (goal.x - x) * 0.3, z + (goal.y - z) * 0.3, distance * 0.9), since: 0, seconds };
+    this.ink(distance);
   }
 
   /** How near the camera can come with all of the rows, heads in the last one included, in the free part. */
@@ -221,8 +268,8 @@ export class Stage {
     const time = shared.uTime.value;
     const shake = this.shake;
     if (this.way) {
-      const { from, to } = this.way;
-      this.way.since += dt / TRAVEL;
+      const { from, to, seconds } = this.way;
+      this.way.since += dt / seconds;
       const k = Math.min(1, this.way.since);
       const share = k * k * (3 - 2 * k);
       const between = (key: keyof Shot): number => from[key] + (to[key] - from[key]) * share;

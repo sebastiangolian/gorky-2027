@@ -6,6 +6,8 @@ export class Sound {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private effects: GainNode | null = null;
+  /** For what is heard a second time. */
+  private faint: GainNode | null = null;
   private music: Music | null = null;
   private mood: Mood = 'shore';
   private wantsSound = true;
@@ -47,6 +49,9 @@ export class Sound {
     this.effects = context.createGain();
     this.effects.gain.value = this.wantsSound ? 1 : 0;
     this.effects.connect(this.master);
+    this.faint = context.createGain();
+    this.faint.gain.value = 0.35;
+    this.faint.connect(this.effects);
     this.music = new Music(context, this.master);
     this.music.mood = this.mood;
     this.music.on = this.wantsMusic;
@@ -64,8 +69,9 @@ export class Sound {
     if (this.music) this.music.mood = mood;
   }
 
-  readonly play = (name: string): void => {
-    const { context, effects } = this;
+  readonly play = (name: string, faintly = false): void => {
+    const { context } = this;
+    const effects = faintly ? this.faint : this.effects;
     if (!context || !effects || !this.wantsSound || context.state !== 'running') return;
     const effect = EFFECTS[name];
     if (!effect) return;

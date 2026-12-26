@@ -292,6 +292,7 @@ export const PL = {
   'Hurt: {who}': 'Ranni: {who}',
   Go: 'Ruszaj',
   Skip: 'Pomiń',
+  'Once more': 'Jeszcze raz',
   'Back to the chart': 'Wróć do mapy',
   'The boat house': 'Szopa',
   '{some} of {all} things': 'Rzeczy: {some} z {all}',

@@ -140,8 +140,13 @@ export class BattleView {
   /** Where the blow or the blast came from that hurts everybody who is hurt next. */
   private source: Vector3 | null = null;
   private readonly timers: { left: number; done: () => void }[] = [];
-  private stopped = false;
-  /** 1 is normal. The player can make the creatures' turn faster. */
+  private gone = false;
+  private cutting = false;
+  /** Whatever is being shown ends at once. */
+  private get stopped(): boolean {
+    return this.gone || this.cutting;
+  }
+  /** 1 is normal. The player can make the creatures' turn faster, and what is shown once more is slower. */
   speed = 1;
   private calm = false;
   /** Calm pictures for people who asked their device for less motion. */
@@ -167,7 +172,7 @@ export class BattleView {
   }
 
   dispose(): void {
-    this.stopped = true;
+    this.gone = true;
     for (const { done } of this.timers.splice(0)) done();
     this.stage.scene.remove(this.root);
     for (const view of this.units.values()) this.removeUnit(view);
@@ -220,6 +225,23 @@ export class BattleView {
       this.signals.sound('thaw');
     }
     this.relight(battle);
+  }
+
+  /** Cuts off whatever is being shown, and goes on from this board, as calm as if nothing had been. */
+  async cut(battle: Battle): Promise<void> {
+    this.cutting = true;
+    for (const { done } of this.timers.splice(0)) done();
+    // Whatever was waiting sees that it is over, and clears its things away.
+    await new Promise((done) => setTimeout(done));
+    this.cutting = false;
+    if (this.gone) return;
+    this.show(battle);
+    for (const view of this.units.values()) {
+      Object.assign(view, { hit: 0, walk: 0, knock: null, beaten: false, action: 'idle', using: undefined });
+      this.animate(view, 1);
+    }
+    // Long enough for the last smoke to be gone.
+    this.effects.update(9);
   }
 
   /** Before the deck tilts one feels to which side. */
@@ -966,7 +988,7 @@ export class BattleView {
   private animate(view: UnitView, dt: number): void {
     const { figure, unit } = view;
     // A face in pain needs its time, also when somebody hurries.
-    view.since += view.action === 'hurt' ? dt / Math.sqrt(this.speed) : dt;
+    view.since += view.action === 'hurt' ? dt / Math.sqrt(Math.max(1, this.speed)) : dt;
     const k = view.since / view.length;
     if (k >= 1) view.action = 'idle';
     // Whoever is hit turns round at once: a pain that one sees from behind is none.
@@ -1027,10 +1049,10 @@ export class BattleView {
       update(dt);
     }
     this.flames.update(this.still ? 1 : time, front);
-    this.effects.burn(this.fires, dt);
+    this.effects.burn(this.fires, dt * Math.min(1, this.speed));
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
     // Whoever hurries sees them sooner over, or the smoke of one blast would hide the next. Not three times as fast: nobody could see them.
-    this.effects.update(dt * Math.sqrt(this.speed));
+    this.effects.update(dt * Math.min(this.speed, Math.sqrt(this.speed)));
     this.effects.scale = this.stage.scale;
     this.effects.turned = front;
     this.field.update(dt);

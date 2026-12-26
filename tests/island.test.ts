@@ -39,4 +39,8 @@ test('the chart of the way home has its places, and the lightship is gone after 
   expect(over).not.toContain('class="place far"');
   expect(over).toContain('class="glow"');
   expect(start).not.toContain('class="glow"');
+  // She is never in two places.
+  const ships = (count: number) => passage({ ...newCampaign('steady'), stars: stars(count) }).match(/#c8402f/g)?.length ?? 0;
+  const one = ships(STORY.length - 5);
+  expect([ships(STORY.length - 3), ships(STORY.length - 2), ships(STORY.length - 1)]).toEqual([one, one, 0]);
 });

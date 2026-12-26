@@ -37,8 +37,8 @@ export interface Unit {
   stuck?: number;
   /** Does not slide when the deck tilts. */
   grip?: boolean;
-  /** The creature that has got hold of this person, who cannot walk until it lets go. */
-  held?: number;
+  /** The creatures that have got hold of this person, who cannot walk until all of them have let go. */
+  held?: number[];
 }
 
 export interface Prop {

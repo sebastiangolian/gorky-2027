@@ -292,8 +292,8 @@ class Turn {
       this.hurt(other, attack.damage, attack.blunt);
       if (other.hp <= 0) continue;
       if (attack.hold && other.side === 'crew') {
-        other.held = unit.id;
-        this.say({ t: 'held', id: other.id, by: unit.id });
+        if (!other.held) this.say({ t: 'held', id: other.id, by: unit.id });
+        other.held = [...new Set([...(other.held ?? []), unit.id])];
       }
       if (attack.pull) this.push(other, opposite(hit.dir), Math.max(0, Math.abs(other.x - unit.x) + Math.abs(other.y - unit.y) - 1), true);
       else if (attack.push) this.push(other, hit.dir, attack.push);
@@ -325,9 +325,15 @@ class Turn {
   /** Nobody holds on to somebody they cannot reach any more, or from the bottom of the sea. Whoever is free can walk. */
   loosen(): void {
     for (const unit of this.b.units) {
-      if (unit.held === undefined) continue;
-      const holder = unitById(this.b, unit.held);
-      if (holder && Math.abs(holder.x - unit.x) + Math.abs(holder.y - unit.y) === 1) continue;
+      if (!unit.held) continue;
+      const left = unit.held.filter((id) => {
+        const holder = unitById(this.b, id);
+        return holder && Math.abs(holder.x - unit.x) + Math.abs(holder.y - unit.y) === 1;
+      });
+      if (left.length > 0) {
+        unit.held = left;
+        continue;
+      }
       delete unit.held;
       unit.moved = false;
       this.say({ t: 'held', id: unit.id, by: null });
@@ -451,7 +457,7 @@ class Turn {
     b.turn += 1;
     this.loosen();
     for (const foe of b.units.filter((unit) => unit.side === 'foe')) {
-      const { path, intents } = foe.stuck === b.turn ? { path: [], intents: [] } : plan(b, foe, b.units.some(({ held }) => held === foe.id) ? 0 : foe.move);
+      const { path, intents } = foe.stuck === b.turn ? { path: [], intents: [] } : plan(b, foe, b.units.some(({ held }) => held?.includes(foe.id)) ? 0 : foe.move);
       this.move(foe, path);
       foe.intents = intents;
       const way = intents.map(({ aim }) => aim).find((aim) => 'dir' in aim);
@@ -517,7 +523,8 @@ class Turn {
         this.hurt(other, JAM_DAMAGE, true, 'explosion');
         return;
       }
-      if (['wall', 'rubble'].includes(terrain(b, to)) || other || blockAt(b, to)) return;
+      // A chest stops it too, or nobody could open that.
+      if (['wall', 'rubble'].includes(terrain(b, to)) || other || b.props.some((prop) => same(prop, to))) return;
       barrel.x = to.x;
       barrel.y = to.y;
       this.say({ t: 'roll', id: barrel.id, to: { x: to.x, y: to.y } });

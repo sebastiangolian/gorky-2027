@@ -99,8 +99,16 @@ export class BattleView {
   private stopped = false;
   /** 1 is normal. The player can make the creatures' turn faster. */
   speed = 1;
+  private calm = false;
   /** Calm pictures for people who asked their device for less motion. */
-  still = false;
+  get still(): boolean {
+    return this.calm;
+  }
+  set still(still: boolean) {
+    if (still === this.calm) return;
+    this.calm = still;
+    this.lean();
+  }
 
   constructor(private readonly stage: Stage, public battle: Battle, theme: Theme, private readonly signals: Signals, weather: Weather = 'calm') {
     this.weather = new WeatherView(weather, battle.w, battle.h, () => signals.sound('thunder'));
@@ -417,7 +425,7 @@ export class BattleView {
       case 'held': {
         const view = this.units.get(event.id);
         if (!view) return;
-        view.unit = { ...view.unit, held: event.by ?? undefined };
+        view.unit = { ...view.unit, held: event.by === null ? undefined : [event.by] };
         signals.float(this.chest(view), event.by === null ? t('Free!') : t('Held!'), event.by === null ? 'good' : 'hurt');
         if (event.by === null) return;
         signals.sound('bump');

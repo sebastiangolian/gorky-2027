@@ -334,7 +334,11 @@ export class Play {
     this.spent = idle(this.battle, events);
     const tilt = events.findIndex(({ t }) => t === 'heel');
     // Before the deck tilts one sees where everything goes, also those who go over the side.
-    this.thrown = [...pushes(moves.filter((event) => unitById(this.battle, event.id)?.side === 'crew' && (tilt < 0 || events.indexOf(event) < tilt)), this.battle), ...(tilt < 0 ? [] : slides(events.slice(tilt)))];
+    const thrown = pushes(moves.filter((event) => unitById(this.battle, event.id)?.side === 'crew' && (tilt < 0 || events.indexOf(event) < tilt)), this.battle);
+    // Whom the sea takes after the tilt, it leaves somewhere else than where they slid.
+    const washed = tilt < 0 ? [] : this.crew().filter(({ id }) => swept.has(id) && unitById(after, id));
+    const slid = tilt < 0 ? [] : slides(events.slice(tilt)).filter(({ from }) => !washed.some((unit) => same(unit, from)));
+    this.thrown = [...thrown, ...slid, ...washed.map((unit) => { const { x, y } = unitById(after, unit.id)!; return { from: { x: unit.x, y: unit.y }, to: { x, y }, crash: false }; }).filter(({ from, to }) => !same(from, to))];
     for (const unit of this.battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (!this.options.riddle && unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
@@ -463,7 +467,7 @@ export class Play {
 
   private next(unit: Unit): string {
     const lamp = !unit.acted && lampsBy(this.battle, unit).length > 0;
-    const holder = unit.held === undefined ? undefined : unitById(this.battle, unit.held);
+    const holder = unit.held && unitById(this.battle, unit.held[0]!);
     if (holder && !unit.acted) return t('{foe} holds on: no walking. Kill it or push it away.', { foe: FOES[holder.kind as FoeKind].name });
     if (!unit.moved && !unit.acted) {
       if (!this.walkers().some(({ id }) => id === unit.id)) return lamp ? t('No way out from here. Choose an attack, or tap the lamp.') : t('No way out from here. Choose an attack.');
@@ -651,7 +655,7 @@ export class Play {
   }
 
   private get idle(): boolean {
-    return this.crew().every((unit) => !unit.moved && !unit.acted);
+    return this.crew().every((unit) => (!unit.moved || unit.held !== undefined) && !unit.acted);
   }
 
   /** The clock is rare and next to nothing undoes it, so it asks. */

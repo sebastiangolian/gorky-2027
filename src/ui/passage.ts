@@ -9,22 +9,25 @@ import { box, rods, SHADE, shape } from './sketch';
 const crate = (x: number, y: number, lean: number): string => `<g transform="rotate(${lean} ${x} ${y})">${box(x - 2.6, y - 4, 5.2, 4.6, '#9b7448')}<path class="thin" d="M${x - 2.6} ${y - 1.7}h5.200"/></g>`;
 const lightship = (x: number, y: number, lit: boolean): string => shape(`M${x - 9} ${y - 2}h18l-2.600 5h-13z`, '#c8402f') + box(x - 4.4, y - 5, 8.8, 3, '#f0ead8') + rods('steel', `M${x - 1.6} ${y - 5}l1-7M${x + 1.6} ${y - 5}l-1-7`) + `<rect x="${x - 1.5}" y="${y - 15.400}" width="3" height="3.400" class="${lit ? 'lit' : 'dim'}"/>` + shape(`M${x - 2.4} ${y - 15.400}h4.800l-2.400-2.600z`, '#c8402f');
 
-const PLACES: Record<string, (done: boolean, x: number, y: number) => string> = {
+/** What is still to come at a place, or what is left there. */
+const PLACES: Record<string, (x: number, y: number, has: (id: string) => boolean) => string> = {
   // The buoy at the end of the channel.
-  castoff: (_, x, y) => shape(`M${x + 7.5} ${y - 1}h6l1 3.600h-8z`, '#c0412f') + rods('steel', `M${x + 8.6} ${y - 1}l1.500-6M${x + 12.4} ${y - 1}l-1.500-6`) + `<circle cx="${x + 10.5}" cy="${y - 8.200}" r="1.500" class="lit"/>`,
-  cargo: (_, x, y) => crate(x + 11, y + 2, -12) + crate(x + 17.5, y - 2.5, 16) + shape(`M${x + 9} ${y - 6}q2.400-2 4.800 0v4h-4.800z`, '#a8483a'),
-  // She is gone after the night in which she went down, and her lamp shines from below.
-  lightship: (done, x, y) => (done ? `<ellipse cx="${x - 15}" cy="${y - 2}" rx="8" ry="3" class="glow"/><ellipse cx="${x - 15}" cy="${y - 2}" rx="3" ry="1.200" class="glow"/>` : lightship(x - 15, y, false)),
-  patience: (done, x, y) => (done ? [[10, 0], [13, -4], [16, 1]].map(([dx, dy]) => `<circle cx="${x + dx!}" cy="${y + dy!}" r="1" class="bubble"/>`).join('') : `<g transform="rotate(16 ${x + 15} ${y})">${lightship(x + 15, y, true)}</g>`),
-  wake: (done, x, y) => (done ? '' : shape(`M${x - 18} ${y + 3}q-.5-8 3-12q-5-1-8-5q6-1 10 2q3-4 9-4q-2 5-7 7q-2 5-1.500 12z`, '#41407a')) + `<path class="foam" d="M${x - 23} ${y + 4}q3-2 6 0t6 0t5-.6"/>`,
+  castoff: (x, y) => shape(`M${x + 7.5} ${y - 1}h6l1 3.600h-8z`, '#c0412f') + rods('steel', `M${x + 8.6} ${y - 1}l1.500-6M${x + 12.4} ${y - 1}l-1.500-6`) + `<circle cx="${x + 10.5}" cy="${y - 8.200}" r="1.500" class="lit"/>`,
+  cargo: (x, y) => crate(x + 11, y + 2, -12) + crate(x + 17.5, y - 2.5, 16) + shape(`M${x + 9} ${y - 6}q2.400-2 4.800 0v4h-4.800z`, '#a8483a'),
+  // She drifts from one place to the next, and after her last night her lamp shines from below.
+  lightship: (x, y, has) => (has('lightship') ? wave(x - 18, y - 2) + wave(x - 14, y + 2) : lightship(x - 15, y, false)),
+  patience: (x, y, has) => (has('patience')
+    ? `<ellipse cx="${x + 15}" cy="${y}" rx="8" ry="3" class="glow"/><ellipse cx="${x + 15}" cy="${y}" rx="3" ry="1.200" class="glow"/>` + [[11, -4], [15, -7], [18, -3]].map(([dx, dy]) => `<circle cx="${x + dx!}" cy="${y + dy!}" r="1" class="bubble"/>`).join('')
+    : has('lightship') ? `<g transform="rotate(16 ${x + 15} ${y})">${lightship(x + 15, y, true)}</g>` : wave(x + 11, y - 2) + wave(x + 15, y + 2)),
+  wake: (x, y, has) => (has('wake') ? '' : shape(`M${x - 18} ${y + 3}q-.5-8 3-12q-5-1-8-5q6-1 10 2q3-4 9-4q-2 5-7 7q-2 5-1.500 12z`, '#41407a')) + `<path class="foam" d="M${x - 23} ${y + 4}q3-2 6 0t6 0t5-.6"/>`,
 };
 
 export const passage = (campaign: Campaign): string => {
   const next = nextMission(campaign);
   const over = !next;
   const open = WAY_MISSIONS.filter((mission) => isOpen(campaign, mission));
-  const sunk = campaign.stars.patience !== undefined;
-  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(...at(mission), PLACES[mission.id]!(mission.id === 'wake' ? over : sunk, ...at(mission)))}</g>`;
+  const has = (id: string): boolean => campaign.stars[id] !== undefined;
+  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(...at(mission), PLACES[mission.id]!(...at(mission), has))}</g>`;
   const boat = next && WAY_MISSIONS.includes(next) ? at(next) : null;
   return `<svg viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true" class="${over ? 'over' : ''}">${SHADE}
     <path class="main" d="M-3-4H103V154H-3z"/>

@@ -508,3 +508,12 @@ test('riddles that were solved stay open in a new game', async ({ page }) => {
   await expect(page.locator('.riddles ol button:enabled')).toHaveCount(1);
   await expect(page.locator('.riddles ol button:enabled')).toContainText('Cold bath');
 });
+
+test('sea legs are only offered to a crew that is about to sail', async ({ page }) => {
+  await open(page, veteran());
+  await page.evaluate(() => (window.app as unknown as { camp: () => void }).camp());
+  await expect(page.locator('.list')).toContainText('Long hook');
+  await expect(page.locator('.list')).not.toContainText('Sea legs');
+  await page.evaluate(() => { const app = window.app as unknown as { campaign: { stars: Record<string, number> }; camp: () => void }; app.campaign.stars.nine = 1; app.camp(); });
+  await expect(page.locator('.list')).toContainText('Sea legs');
+});

@@ -23,7 +23,7 @@ export interface Daily {
 export const createDaily = (day: string): Daily => {
   const seed = Number(day.replaceAll('-', ''));
   const random = Random.for(seed, 3);
-  const gifts = DAILY_CREW.map((who) => random.pick(UPGRADES.filter((upgrade) => upgrade.who === who && !upgrade.needs)));
+  const gifts = DAILY_CREW.map((who) => random.pick(UPGRADES.filter((upgrade) => upgrade.who === who && !upgrade.needs && !upgrade.after)));
   const fresh = newCampaign('steady');
   for (const { id, who } of gifts) fresh.crew[who] = { hp: 99, upgrades: [id] };
   return { day, seed, place: createWatch(seed, DAILY_CREW), crew: DAILY_CREW.map((who) => fighter(fresh, who)), gifts };

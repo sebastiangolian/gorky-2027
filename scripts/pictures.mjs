@@ -46,6 +46,16 @@ await Promise.all([
   picture('chart', async (page) => {
     await page.getByRole('button', { name: /^Continue/ }).tap();
   }),
+  picture('riddles', async (page) => {
+    await page.evaluate(() => { window.app.campaign.stars = { ...window.app.campaign.stars, engine: 2, cottage: 3 }; window.app.riddles = ['sea', 'shoulder', 'bath', 'corner']; window.app.riddling(); });
+  }),
+  picture('riddle', (page) => page.evaluate(async () => {
+    const { RIDDLES } = await import('/src/game/riddles.ts');
+    window.app.riddle(RIDDLES.find(({ id }) => id === 'five'));
+  })),
+  picture('home', async (page) => {
+    await page.evaluate(() => { Object.assign(window.app.campaign, { home: ['rug', 'lanterns', 'photo', 'chair', 'gramophone'], salvage: 11 }); window.app.home(); });
+  }),
   picture('meeting', async (page) => {
     await page.evaluate(async () => {
       const { missionById } = await import('/src/game/missions.ts');

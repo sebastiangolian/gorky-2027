@@ -153,6 +153,8 @@ export class Play {
   private swept: ReadonlySet<number> = new Set();
   /** Creatures whose attacks will hit nothing. */
   private spent: ReadonlySet<number> = new Set();
+  /** The creatures that the chosen attack can reach. */
+  private within: ReadonlySet<number> = new Set();
   /** What the creatures' turn would do, step by step. */
   private ahead: readonly Event[] = [];
   private over = false;
@@ -315,13 +317,18 @@ export class Play {
     const marks: Marks = {};
     this.forecast = new Map();
     this.lit = new Set();
+    this.within = NOBODY;
     if (!this.busy && !this.over) {
       const coming = this.foresee();
       Object.assign(marks, redCells(battle, this.ahead, this.looked === this.fresh ? null : this.looked));
       const row = floodRow(battle);
       if (row !== null && floodIn(battle) <= 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
-      else if (unit && this.attack) marks.aim = targets(battle, unit, this.attack).map((cell) => at(battle, cell));
+      else if (unit && this.attack) {
+        const cells = targets(battle, unit, this.attack);
+        marks.aim = cells.map((cell) => at(battle, cell));
+        this.within = new Set(cells.flatMap((cell) => unitAt(battle, cell)?.id ?? []));
+      }
       else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) {
         const cells = reachable(battle, unit).filter(({ path: way }) => way.length > 0);
         marks.walk = cells.map((cell) => at(battle, cell));
@@ -1169,9 +1176,9 @@ export class Play {
     const half = Math.hypot(next!.x - one!.x, next!.y - one!.y) * 0.4;
     const others = [...this.view.units.values()].filter((view) => view !== speaker).map(({ at, figure, unit }) => {
       const [head, feet] = [stage.over(at, figure.top, figure.near), stage.toScreen(at.clone())];
-      // Whoever strikes or is struck next carries a number above the head.
+      // Whoever strikes or is struck next carries a number, at the feet.
       const matters = unit.intents.length > 0 || this.forecast.has(unit.id);
-      return { left: feet.x - half * unit.size, right: feet.x + half * unit.size, top: head.y - (matters ? 24 : 4), bottom: feet.y + 4, weight: matters ? 4 : 2 };
+      return { left: feet.x - half * unit.size, right: feet.x + half * unit.size, top: head.y - 4, bottom: feet.y + (matters ? half : 4), weight: matters ? 4 : 2 };
     });
     // Chests and lamps matter less, but there is often room beside them as well.
     for (const { x, y } of this.battle.props) {
@@ -1179,11 +1186,12 @@ export class Play {
       others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + 4, weight: 0.3 });
     }
     const free = this.hud.free(stage.size.w, stage.size.h);
-    const head = stage.toScreen(speaker.at.clone().setY(1.45));
+    const [head, feet] = [1.45, -0.1].map((y) => stage.toScreen(speaker.at.clone().setY(y)));
     const heard = this.hud.bark(told(text), {
-      head: { x: head.x, y: head.y - (this.forecast.has(id) && !this.busy ? 34 : 0) },
-      feet: stage.toScreen(speaker.at.clone().setY(-0.1)),
-      room: { left: 6, right: free.right - 2, top: free.top - 26, bottom: free.bottom + 4 },
+      head: head!,
+      // What the speaker is about to lose stays in sight.
+      feet: { x: feet!.x, y: feet!.y + (this.forecast.has(id) && !this.busy ? half : 0) },
+      room: { left: 6, right: free.right - 2, top: free.top - 10, bottom: free.bottom + 4 },
       others, needed,
     });
     // What was left out for want of room can be said another time.
@@ -1256,7 +1264,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || (this.pending && this.pending.do !== 'end') ? NOBODY : this.wet });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, within: this.within, taught: this.darkness && this.lesson !== null && !this.busy, focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || (this.pending && this.pending.do !== 'end') ? NOBODY : this.wet });
   }
 
   /** For tests: the middle of a cell on the screen. */

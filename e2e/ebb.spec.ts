@@ -120,33 +120,27 @@ test('the chart and the camp say who goes, and a talk goes on wherever it is tap
   expect(errors).toEqual([]);
 });
 
-test('a creature right behind somebody is not covered by a label', async ({ page }) => {
+test('three in a column each keep their label in their own cell', async ({ page }) => {
   await open(page, ashore(1));
   await go(page, "The Ships' Graveyard");
-  /** Is there a label under the feet of Rook? */
-  const under = () => page.evaluate(() => {
-    const play = window.app.play!;
-    const feet = play.view.screen(play.battle.units.find(({ kind }) => kind === 'rook')!);
-    return [...document.querySelectorAll('.label.crew')].some((one) => { const box = one.getBoundingClientRect(); return Math.abs(box.left + box.width / 2 - feet.x) < 12 && box.top > feet.y - 6; });
-  });
-  expect(await under()).toBe(false);
+  // A creature right behind Rook, a friend right in front, and all of them hurt.
   await page.evaluate(() => {
     const play = window.app.play!;
-    const { x, y } = play.battle.units.find(({ kind }) => kind === 'rook')!;
-    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
-    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one === shuck ? { ...shuck, x, y: y - 1 } : one)) };
+    const { units } = play.battle;
+    const rook = units.find(({ kind }) => kind === 'rook')!;
+    const shuck = units.find(({ kind }) => kind === 'shuck')!;
+    const friend = units.find(({ kind, side }) => side === 'crew' && kind !== 'rook')!;
+    play.battle = { ...play.battle, marks: [], units: [{ ...shuck, hp: 1, y: rook.y - 1 }, { ...rook, hp: 3 }, { ...friend, hp: 3, y: rook.y + 1 }].map((one) => ({ ...one, x: rook.x })) };
     play.view.show(play.battle);
     play.refresh();
   });
-  await expect.poll(under).toBe(true);
-  // With a friend right in front there is no room below either: it lies across the boots of Rook.
-  await page.evaluate(() => {
+  /** How far the lower edge of every label is from the feet of its owner, in cells, and whether two of them touch. */
+  const labels = () => page.evaluate(() => {
     const play = window.app.play!;
-    const { x, y } = play.battle.units.find(({ kind }) => kind === 'rook')!;
-    const friend = play.battle.units.find(({ kind, side }) => side === 'crew' && kind !== 'rook')!;
-    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one === friend ? { ...friend, x, y: y + 1 } : one)) };
-    play.view.show(play.battle);
-    play.refresh();
+    const [one, next] = [0, 1].map((x) => play.view.screen({ x, y: 4 }));
+    const boxes = [...document.querySelectorAll('.label.foe, .label.crew')].map((label) => label.getBoundingClientRect()).sort((a, b) => a.bottom - b.bottom);
+    const feet = play.battle.units.map((unit) => play.view.screen(unit).y);
+    return boxes.length === 3 && boxes.every((box, i) => Math.abs(box.bottom - feet[i]!) < (next!.x - one!.x) * 0.5 && (i === 0 || box.top >= boxes[i - 1]!.bottom - 3));
   });
-  await expect(page.locator('.label.across')).toHaveCount(1);
+  await expect.poll(labels).toBe(true);
 });

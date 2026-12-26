@@ -252,23 +252,24 @@ export class Screens {
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>${t('Continue')}<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">${t('New game')}</button>
         ${campaign?.stars.toll !== undefined ? `<button type="button" data-go="watch">${t('Night watch')}<small>${kept.watch ? t('Go on, turn {turn}', { turn: kept.watch.battle.turn }) : kept.today !== null ? many(kept.today, 'Tonight: {n} turn', 'Tonight: {n} turns') : t('A new place every night')}</small></button>` : ''}
-        ${campaign?.stars[RIDDLES[0]!.after] !== undefined ? `<button type="button" data-go="riddles">${t('Riddles')}<small>${kept.waits ? t('One for today') : kept.riddles > 0 ? t('{some} of {all} solved', { some: kept.riddles, all: RIDDLES.length }) : t('One turn each')}</small></button>` : ''}
+        ${campaign && (kept.waits || kept.riddles > 0 || isKnown(campaign, RIDDLES[0]!)) ? `<button type="button" data-go="riddles">${t('Riddles')}<small>${kept.waits ? t('One for today') : kept.riddles > 0 ? t('{some} of {all} solved', { some: kept.riddles, all: RIDDLES.length }) : t('One turn each')}</small></button>` : ''}
         <button type="button" data-go="settings">${t('Settings')}</button>
       </div>
       <button type="button" class="tongue" data-go="language" lang="${OTHER.id}">${OTHER.name}</button>`, actions);
   }
 
   /** Small boards to be solved in one turn. They open as the story goes on. */
-  riddles(campaign: Campaign, solved: readonly string[], today: { day: string; crew: readonly CrewKind[]; tries: number | null; streak: number } | null, actions: { play: (riddle: Riddle) => void; today: () => void; back: () => void }): void {
+  riddles(campaign: Campaign, solved: readonly string[], today: { day: string; crew: readonly CrewKind[]; solved: boolean; streak: number } | null, actions: { play: (riddle: Riddle) => void; today: () => void; back: () => void }): void {
     this.cover(campaign);
     const next = RIDDLES.find((one) => !solved.includes(one.id) && isKnown(campaign, one));
     this.show('riddles', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('Riddles')}</h2><span class="purse">${ICONS.star}${solved.length}/${RIDDLES.length}</span></header>
       <p class="lead">${t('Nothing may be left standing when the turn is over, and nobody may fall. Try as often as you like.')}</p>
-      ${today ? `<button type="button" class="card today" data-go="today" ${today.tries === null ? 'data-first' : ''}><span class="faces">${today.crew.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}</span><span><b>${t('The riddle of the day')}</b><small>${new Date(`${today.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}${today.streak > 1 ? ` · ${many(today.streak, '{n} day in a row', '{n} days in a row')}` : ''}</small></span>${today.tries === null ? '' : `<em aria-label="${t('solved')}">${ICONS.star}</em>`}</button>` : ''}
+      ${today ? `<button type="button" class="card today" data-go="today" ${today.solved ? '' : 'data-first'}><span class="faces">${today.crew.map((kind) => `<img src="${portrait(kind)}" alt="${CREW[kind].name}">`).join(' ')}</span><span><b>${t('The riddle of the day')}</b><small>${new Date(`${today.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })}${today.streak > 1 ? ` · ${many(today.streak, '{n} day in a row', '{n} days in a row')}` : ''}</small></span>${!today.solved ? '' : `<em aria-label="${t('solved')}">${ICONS.star}</em>`}</button>` : ''}
       <ol>${RIDDLES.map((one, i) => {
-        const [known, done] = [isKnown(campaign, one), solved.includes(one.id)];
-        return `<li><button type="button" class="card ${done ? 'has' : ''}" data-go="play" data-value="${one.id}" ${known ? '' : 'disabled'} ${one === next && (today === null || today.tries !== null) ? 'data-first' : ''}><i>${known ? i + 1 : ICONS.lock}</i><span><b>${known ? one.name : t('Later')}</b><small>${known ? riddleCrew(one).map((kind) => CREW[kind].name).join(', ') : t('After “{name}”', { name: missionById(one.after)!.name })}</small></span>${done ? `<em aria-label="${t('solved')}">${ICONS.star}</em>` : ''}</button></li>`;
+        const done = solved.includes(one.id);
+        const known = done || isKnown(campaign, one);
+        return `<li><button type="button" class="card ${done ? 'has' : ''}" data-go="play" data-value="${one.id}" ${known ? '' : 'disabled'} ${one === next && (today === null || today.solved) ? 'data-first' : ''}><i>${known ? i + 1 : ICONS.lock}</i><span><b>${known ? one.name : t('Later')}</b><small>${known ? riddleCrew(one).map((kind) => CREW[kind].name).join(', ') : t('After “{name}”', { name: missionById(one.after)!.name })}</small></span>${done ? `<em aria-label="${t('solved')}">${ICONS.star}</em>` : ''}</button></li>`;
       }).join('')}</ol>`, { back: actions.back, today: actions.today, play: (id: string) => actions.play(RIDDLES.find((one) => one.id === id)!) });
   }
 

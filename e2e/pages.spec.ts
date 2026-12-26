@@ -468,10 +468,18 @@ test('the riddle of the day counts tries and days, and can be told about', async
   await expect(page.locator('.today')).toContainText('4 days in a row');
   await page.locator('.today').tap();
   await settled(page);
-  await page.evaluate(() => window.app.play!.send({ do: 'end' }));
-  // Leaving does not make it the first try again.
+  // Neither leaving while it is shown nor a reload makes it the first try again.
+  await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
   await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.locator('.today').tap();
+  await settled(page);
+  await page.evaluate(() => { const { play } = window.app; play!.view.speed = 3; return play!.send({ do: 'end' }); });
+  // Whoever hurried that along does not hurry their own next step.
+  expect(await page.evaluate(() => window.app.play!.view.speed)).toBe(1);
+  await expect(page.locator('.hint')).toContainText('can begin');
+  await page.reload();
+  await page.getByRole('button', { name: /^Riddles/ }).tap();
   await page.locator('.today').tap();
   await settled(page);
   await page.evaluate(async (steps) => {
@@ -483,10 +491,20 @@ test('the riddle of the day counts tries and days, and can be told about', async
       await window.app.play!.send((step === 'end' ? { do: 'end' } : what === 'to' ? { do: 'move', id, to: { x, y } } : { do: 'attack', id, attack: what, at: { x, y } }) as never);
     }
   }, riddleOf(day).way.split('; '));
-  await expect(page.locator('.lead')).toHaveText('Solved after 2 tries. 5 days in a row.');
+  await expect(page.locator('.lead')).toHaveText('Solved after 3 tries. 5 days in a row.');
   await expect(page.getByRole('button', { name: 'Tell somebody' })).toBeVisible();
   await page.getByRole('button', { name: 'All riddles' }).tap();
   await expect(page.locator('.today em')).toBeVisible();
   // None of the eighteen was solved with it.
   await expect(page.locator('.riddles ol .has')).toHaveCount(0);
+});
+
+test('riddles that were solved stay open in a new game', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('saltlight-riddles', '["bath"]'); localStorage.setItem('saltlight-today', '{"day":"2026-01-05","best":1,"streak":1,"record":1}'); });
+  await open(page, veteran({ stars: {} }));
+  await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('One for today');
+  await page.getByRole('button', { name: /^Riddles/ }).tap();
+  await expect(page.getByRole('button', { name: /The riddle of the day/ })).toBeEnabled();
+  await expect(page.locator('.riddles ol button:enabled')).toHaveCount(1);
+  await expect(page.locator('.riddles ol button:enabled')).toContainText('Cold bath');
 });

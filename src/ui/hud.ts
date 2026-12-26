@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
+import { tiltsTo } from '../lessons';
 import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from '../game/kinds';
@@ -48,6 +49,8 @@ export interface HudState {
   feelings: Readonly<Record<number, Feeling>>;
   /** Nothing is left to do that would matter. */
   done: boolean;
+  /** The board lies on its side. */
+  sideways: boolean;
 }
 
 export interface HudActions {
@@ -59,6 +62,7 @@ export interface HudActions {
   rewind: () => void;
   end: () => void;
   pause: () => void;
+  tilt: () => void;
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, parent: HTMLElement, label?: string): HTMLElementTagNameMap[K] => {
@@ -84,11 +88,11 @@ const tideText = (b: Battle): string => {
 };
 
 /** On a ship: a small one that leans to the side the deck tilts to next, and the turns until then. */
-const tilt = (b: Battle): string => {
+const tilt = (b: Battle, sideways: boolean): { name: string; look: string; html: string } | null => {
   const { turns, dir } = heelIn(b);
-  if (turns > 9) return '';
+  if (turns > 9) return null;
   const when = turns === 0 ? t('deck tilts after this turn') : many(turns, 'deck tilts in 1 turn', 'deck tilts in {n} turns');
-  return `<i class="tilt ${dir === 1 ? 'right' : 'left'} ${turns === 0 ? 'now' : ''}" role="img" aria-label="${when}, ${dir === 1 ? t('to the right') : t('to the left')}">${SHIP}${turns === 0 ? '!' : turns}${ARROW}</i>`;
+  return { name: `${when}, ${tiltsTo(dir, sideways)}`, look: `tilt ${dir === 1 ? 'right' : 'left'} ${turns === 0 ? 'now' : ''}`, html: `<i>${SHIP}${turns === 0 ? '!' : turns}${ARROW}</i>` };
 };
 const SHIP = '<svg class="ship" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14h20l-3.500 6h-13zM7 13V8.500h7V13zM10 8V3.500l5 2.500-5 1.500z"/></svg>';
 const ARROW = '<svg class="way" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.500h5V1.500L11.500 6 6 10.500v-3H1z"/></svg>';
@@ -122,6 +126,7 @@ const TOAST = 3400;
 export class Hud {
   readonly root: HTMLElement;
   private readonly goal: HTMLElement;
+  private readonly tilt: HTMLButtonElement;
   private readonly turn: HTMLElement;
   private readonly boss: HTMLElement;
   private readonly who: HTMLElement;
@@ -150,7 +155,10 @@ export class Hud {
     pause.onclick = actions.pause;
     const middle = make('div', 'goal', this.top);
     this.goal = make('strong', '', middle);
-    this.turn = make('span', '', middle);
+    const line = make('div', '', middle);
+    this.tilt = make('button', 'tilt', line);
+    this.tilt.onclick = actions.tilt;
+    this.turn = make('span', '', line);
     this.boss = make('div', 'boss', middle);
     this.boss.setAttribute('aria-hidden', 'true');
     this.rewind = make('button', 'round rewind', this.top, t('Take back a turn'));
@@ -191,7 +199,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
@@ -200,14 +208,22 @@ export class Hud {
     const words = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
     const star = state.par && battle.turn <= state.par ? ` · ${t('★ until {n}', { n: state.par })}` : '';
     // A line ends between two things, not in the middle of one.
-    this.turn.innerHTML = tilt(battle) + `${words}${star}`.split(' · ').map((part) => `<span>${part}</span>`).join(' · ');
+    this.turn.innerHTML = `${words}${star}`.split(' · ').map((part) => `<span>${part}</span>`).join(' · ');
+
+    const ship = tilt(battle, state.sideways);
+    this.tilt.hidden = ship === null;
+    if (ship) {
+      this.tilt.className = ship.look;
+      this.tilt.innerHTML = ship.html;
+      this.tilt.setAttribute('aria-label', ship.name);
+    }
 
     // On a phone that lies there is room for whoever it is about.
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.classList.toggle('blank', !hint || (!hint.title && !hint.text));
     this.hint.innerHTML = hint
-      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : state.vain ? `aria-label="${t('{name}, hits nobody', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
@@ -391,14 +407,15 @@ export class Hud {
   }
 
   /** Something waits for the button itself. */
-  nudge(): void {
+  nudge(reason: 'harm' | 'vain'): void {
     const button = this.hint.querySelector<HTMLElement>('.yes');
     if (!button) return;
     button.classList.remove('nudge');
     void button.offsetWidth;
     button.classList.add('nudge');
     // Only a change is read out, so the same words end in another space the next time.
-    const why = t('Nothing was done: it would hurt your own side. The button "{name}" does it anyway.', { name: button.textContent! });
+    const name = button.textContent!;
+    const why = reason === 'harm' ? t('Nothing was done: it would hurt your own side. The button "{name}" does it anyway.', { name }) : t('Nothing was done: it would hit nobody. The button "{name}" does it anyway.', { name });
     this.refused.textContent = this.refused.textContent === why ? `${why}\u00a0` : why;
   }
 

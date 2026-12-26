@@ -1,4 +1,4 @@
-import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
+import { buy, giveBack, canSpend, healthOf, isBegun, isOffered, isOpen, lampBurns, maxHp, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
@@ -506,12 +506,13 @@ export class Screens {
     draw(0);
   }
 
-  /** All there was to see and hear around a mission, one after the other. */
-  private retell(mission: Mission, done: () => void): void {
+  /** All there was to see and hear around a mission, one after the other. What comes after it only when it has been won. */
+  private retell(mission: Mission, won: boolean, done: () => void): void {
     const { films, goal, crew, theme, weather } = mission;
     // A film says what the lines without a speaker say otherwise.
     const spoken = (lines: readonly Line[], shown: unknown): readonly Line[] => (shown ? lines.filter(([who]) => who !== null) : lines);
     const after = (): void => {
+      if (!won) return done();
       const talk = (): void => this.talk(spoken(mission.after, films?.after), done, done, { ...whereOf(mission), done: true, dawn: bringsDawn(mission) });
       if (films?.after) this.film(films.after, talk, done, done);
       else talk();
@@ -602,7 +603,7 @@ export class Screens {
       const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage + harder}`).join(', ');
       return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}</p><q>${told(note)}</q> <cite>${CREW[who].name}</cite></div></li>`;
     };
-    const seen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] !== undefined);
+    const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
     const page = this.show('notes', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: FOE_KINDS.length })}</span></header>
       <div class="paper"><h3>${t('What comes up at night')}</h3>
@@ -614,7 +615,7 @@ export class Screens {
       tell: (id: string) => {
         const mission = missionById(id)!;
         const far = page.scrollTop;
-        this.retell(mission, () => {
+        this.retell(mission, campaign.stars[id] !== undefined, () => {
           this.notes(campaign, actions, feats);
           this.root.querySelector('.page')!.scrollTop = far;
         });
@@ -687,7 +688,7 @@ export class Screens {
     const { tonight } = where;
     this.set({ ...where, dark: !best });
     const page = this.show('result watched', `
-      ${this.cast(crew, () => (best ? 'calm' : 'worried'))}<div class="slip">
+      ${this.cast(crew, () => (best ? 'tired' : 'worried'))}<div class="slip">
       <h2>${!best ? t('The watch is over') : tonight ? t('Your best tonight') : t('Your longest watch')}</h2><p class="lead">${many(turns, 'You held for {b}{n}{/b} turn', 'You held for {b}{n}{/b} turns', BOLD)}${beaten > 0 ? ` ${many(beaten, 'and beat {b}{n}{/b} creature', 'and beat {b}{n}{/b} creatures', BOLD)}` : ''}.</p>${fellTo(fates)}
       <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${tonight ? t('Try again') : t('Another place')}</button><button type="button" data-go="share">${t('Tell somebody')}</button><button type="button" data-go="back">${t('Leave')}</button></div></div>`, {
       ...actions, rewind: goBack(actions.rewind),

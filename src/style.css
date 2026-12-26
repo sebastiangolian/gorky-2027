@@ -41,8 +41,11 @@ svg { width: 24px; height: 24px; flex: none; }
 .goal strong { display: block; text-wrap: balance; font: 600 17px/1.2 var(--serif); letter-spacing: 0.01em; }
 .goal span { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 .goal span span { white-space: nowrap; }
-.tilt { display: inline-flex; align-items: center; gap: 3px; height: 21px; margin-right: 7px; padding: 0 7px 0 5px; border-radius: 11px; background: #f3ead2; color: #17121a; font: 800 14px/21px system-ui; vertical-align: middle; position: relative; top: -1px; text-shadow: none; }
-.tilt.now { background: var(--amber); }
+.tilt[hidden] { display: none; }
+/* As high as a finger needs it, but the line of text stays as it was. */
+.tilt { height: 44px; margin: -14px 1px -14px -6px; padding: 0 6px; vertical-align: middle; position: relative; top: -1px; }
+.tilt i { display: inline-flex; align-items: center; gap: 3px; height: 21px; padding: 0 7px 0 5px; font-style: normal; border-radius: 11px; background: #f3ead2; color: #17121a; font: 800 14px/21px system-ui; text-shadow: none; }
+.tilt.now i { background: var(--amber); }
 .tilt svg { fill: currentColor; }
 .tilt .ship { width: 17px; height: 17px; transform: rotate(-16deg); }
 .tilt.right .ship { transform: rotate(16deg); }

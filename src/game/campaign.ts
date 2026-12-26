@@ -132,6 +132,8 @@ export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
   const i = STORY.indexOf(mission);
   return i <= 0 || campaign.stars[STORY[i - 1]!.id] !== undefined;
 };
+/** Whoever has stood on this board before, also without winning, has heard the talk in front of it. */
+export const isBegun = ({ stars, lost, learned }: Campaign, { id }: Pick<Mission, 'id'>): boolean => stars[id] !== undefined || lost === id || learned.includes(`begun-${id}`);
 export const nextMission = (campaign: Campaign): Mission | undefined => STORY.find((mission) => campaign.stars[mission.id] === undefined);
 /** The first chapter is over. From here on it is light on the island. */
 export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;

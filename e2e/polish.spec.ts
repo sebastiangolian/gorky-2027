@@ -70,7 +70,6 @@ test('the same thing that happens to many is said once', async ({ page }) => {
   await tap(page, /^Graj dalej/);
   await page.getByRole('button', { name: /^5\./ }).tap();
   await tap(page, 'Jeszcze raz');
-  await tap(page, 'Pomiń');
   await settled(page);
   await page.evaluate(() => {
     const play = window.app.play! as unknown as { battle: Battle; selected: number; view: { show: (battle: Battle) => void }; refresh: () => void; choose: (attack: string) => void };

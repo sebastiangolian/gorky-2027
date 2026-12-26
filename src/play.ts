@@ -6,7 +6,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
+import { about, aboutTilt, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Feeling } from './game/missions';
@@ -118,12 +118,16 @@ export class Play {
   /** What is special about this mission, until it has been read: a new creature is introduced first. */
   private tip: string | null = null;
   private tipping = false;
+  /** A creature nobody knows can still be introduced in this turn: something more urgent came first. */
+  private owed = false;
   /** How many things have been explained in this turn. */
   private taught = 0;
   /** A tap made while somebody was still walking. The last one counts, and is carried out when they stand. */
   private later: (() => void) | null = null;
   private selected: number | null = null;
   private attack: AttackId | null = null;
+  /** The player has picked somebody in this turn. */
+  private picked = false;
   /** A command that waits for the second tap. */
   private pending: Command | null = null;
   private looked: number | null = null;
@@ -138,7 +142,7 @@ export class Play {
   /** Creatures that what is being aimed brings into the light, where they take full damage. */
   private lit = new Set<number>();
   /** Where the creatures' turn would throw people. */
-  private thrown: Pushed[] = [];
+  private thrown: Track[] = [];
   /** Barrels on a ship that somebody sets off before they can roll. */
   private doomed: ReadonlySet<number> = new Set();
   /** People who fall into the sea and are hauled out again. */
@@ -163,7 +167,7 @@ export class Play {
   /** The creature the explanation is about. */
   private meant: number | null = null;
   /** Something on the board that was tapped to read about it. */
-  private read: { title: string; text: string } | null = null;
+  private read: { title: string; text: string } | 'tilt' | null = null;
   /** The clock was tapped and waits for a yes. */
   private asking = false;
   /** The creatures are having their turn. */
@@ -188,6 +192,7 @@ export class Play {
       rewind: () => this.askRewind(),
       end: () => this.end(),
       pause: options.onPause,
+      tilt: () => this.tilt(),
     });
     this.hud.goalText = options.goalText;
     this.view = new BattleView(stage, this.battle, options.theme, {
@@ -203,7 +208,7 @@ export class Play {
   begin(met = false): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
-    if (this.battle === this.turns.at(-1)) this.tip = this.told(this.battle.turn);
+    if (this.battle === this.turns.at(-1)) this.tip = this.told(this.battle);
     // A tap too many on the talk is not meant for the board.
     this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
@@ -223,9 +228,14 @@ export class Play {
     if (gifts?.length) this.options.onGifts?.(gifts, (gift) => void this.send({ do: 'gift', gift }));
   }
 
-  /** One explanation at a time, and none on top of a new creature. */
-  private explain(): void {
-    this.introduce();
+  /** One text at a time: first what cannot wait, then a creature nobody knows, one in a turn, then everything else. */
+  private explain(begins = true): void {
+    if (begins) this.owed = true;
+    // The page with the gifts lies on top. Afterwards it can be read.
+    if (this.battle.gifts?.length) return;
+    if (this.options.learned.includes('walk') && this.teach(true)) return;
+    if (this.owed) this.introduce();
+    this.owed = false;
     if (this.looked === null) this.teach();
   }
 
@@ -245,11 +255,11 @@ export class Play {
   }
 
   /** Picks the next thing to explain, if there is one on the board. */
-  private teach(): void {
+  private teach(urgent = false): boolean {
     const scene = this.scene();
     // The mission itself comes first, and more than two new things in one turn nobody remembers.
     const waits = this.tip !== null && this.options.learned.includes('walk');
-    const next = LESSONS.find((lesson) => (lesson.urgent || (this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
+    const next = LESSONS.find((lesson) => (lesson.urgent || (!urgent && this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
     this.lesson = next ? t(next.text) : null;
     this.darkness = next?.id === 'dark';
     this.meant = next?.who?.(this.battle)?.id ?? null;
@@ -257,6 +267,7 @@ export class Play {
       this.options.learned.push(next.id);
       this.taught += 1;
     }
+    return next !== undefined;
   }
 
   private async meet(boss: Unit): Promise<void> {
@@ -277,8 +288,6 @@ export class Play {
   /** Shows one creature the player has not seen before, but not before the player knows how to walk. */
   private introduce(): void {
     if (!this.options.learned.includes('walk')) return;
-    // The first red cells matter more than the name of whoever made them.
-    if (!this.options.learned.includes('red') && this.anybodyHit()) return;
     // Nobody needs to know what will be gone in a moment.
     const { goal, turn } = this.battle;
     if (goal.kind === 'survive' && turn >= goal.turns) return;
@@ -321,7 +330,7 @@ export class Play {
       if (!this.pending || this.pending.do === 'end') {
         this.forecast = coming;
         // Where people would be thrown or dragged.
-        marks.pushed = this.thrown;
+        marks.pushed = this.dimmed(this.thrown);
       }
       const looked = this.looked === null ? undefined : unitById(battle, this.looked);
       // Where the creature could go after its attack.
@@ -405,6 +414,13 @@ export class Play {
     return this.crew().some(({ id }) => coming.get(id)?.dies);
   }
 
+  /** On a crowded deck the arrows of the others step back once somebody has been picked. Those that the order changes stay as they are. */
+  private dimmed(tracks: readonly Track[]): Track[] {
+    if (!this.battle.heel || !this.unit || !(this.picked || this.attack || this.pending)) return [...tracks];
+    const known = (one: Track): boolean => this.thrown.some(({ id, from, to }) => id === one.id && same(from, one.from) && same(to, one.to));
+    return tracks.map((one) => (one.id !== this.unit!.id && known(one) ? { ...one, faint: true } : one));
+  }
+
   private aimAt(command: Command, marks: Marks): void {
     const { battle } = this;
     const { battle: after, events } = run(battle, command);
@@ -412,7 +428,7 @@ export class Play {
     // Where the deck would take everybody after that. A slide can finish what a push begins.
     const then = after.result === 'playing' && (after.heel || puts(battle, command)) ? this.outlook(after) : null;
     // Whoever is pushed by a creature before they slide has two arrows. Whoever only comes out with this attack stands nowhere yet, and has none.
-    if (then) marks.pushed = [...marks.pushed, ...then.thrown.filter(({ id }, _, all) => all.some((one) => one.id === id && one.slides) && (unitById(battle, id) || after.props.some((prop) => prop.id === id)))];
+    if (then) marks.pushed = [...marks.pushed, ...this.dimmed(then.thrown).filter(({ id }, _, all) => all.some((one) => one.id === id && one.slides) && (unitById(battle, id) || after.props.some((prop) => prop.id === id)))];
     // The signs on the barrels are about the same board as the arrows.
     this.doomed = then?.doomed ?? NOBODY;
     // Something that is only put down changes nothing until the turn ends.
@@ -472,8 +488,8 @@ export class Play {
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
-    } else if (this.read) hint = this.read;
+      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}${this.fresh !== foe.id && unit && !unit.acted ? this.short(unit, foe) : ''}`, picture: portrait(foe.kind) };
+    } else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     // The text of a riddle stays until there is nothing left to do.
@@ -484,13 +500,17 @@ export class Play {
       hint = { title: text === t('Everybody is done. End the turn.') ? '' : `${CREW[unit.kind as CrewKind].name}.`, text };
     }
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
-    const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
-    return { battle, harm: this.harms, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done };
+    return { battle, harm: this.harms, vain: this.vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** What is being aimed hurts friends, or what they guard. */
   private get harms(): boolean {
     return this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
+  }
+
+  /** Nobody would be hit, and the action would be gone. */
+  private get vain(): boolean {
+    return this.pending !== null && inVain(this.battle, this.pending);
   }
 
   private get done(): boolean {
@@ -543,6 +563,20 @@ export class Play {
       if (terrain(this.battle, cell) === 'wall') return t('There is a wall in the way.');
     }
     return t('{name} cannot hit {foe} from here.', { name, foe: FOES[target.kind as FoeKind].name });
+  }
+
+  /** The attack that nearly gets to a creature, and what is missing. Nothing if one does get there. */
+  private short(unit: Unit, foe: Unit): string {
+    const cells = cellsOf(foe);
+    const blows = unit.attacks.filter((id) => attackOf(unit, id).damage > 0 && unit.charges[id] !== 0);
+    if (blows.length === 0 || blows.some((id) => targets(this.battle, unit, id).some((cell) => cells.some((one) => same(one, cell))))) return '';
+    /** How many steps are missing. A line has to be straight as well. */
+    const missing = (id: AttackId): number => {
+      const { shape, range } = attackOf(unit, id);
+      const straight = !['lob', 'around', 'ring'].includes(shape);
+      return Math.min(...cells.map((cell) => Math.max(straight ? Math.min(Math.abs(cell.x - unit.x), Math.abs(cell.y - unit.y)) : 0, walk(unit, cell) - range)));
+    };
+    return `<br>${t('Out of reach.')} ${this.why(unit, blows.reduce((best, id) => (missing(id) < missing(best) ? id : best)), foe)}`;
   }
 
   /** Those who have not walked yet and have somewhere to go. */
@@ -653,6 +687,7 @@ export class Play {
     // The arrows start from whoever is chosen.
     this.cursor = null;
     this.selected = id;
+    this.picked = true;
     this.settle();
     this.refresh();
   }
@@ -670,6 +705,16 @@ export class Play {
       const first = targets(this.battle, unit, attack)[0];
       if ((shape === 'around' || shape === 'ring') && first) this.pending = { do: 'attack', id: unit.id, attack, at: { x: first.x, y: first.y } };
     }
+    this.refresh();
+  }
+
+  /** The little ship at the top was tapped: when the deck tilts, where to, and what happens then. */
+  private tilt(): void {
+    if (this.over || this.waits(() => this.tilt())) return;
+    this.options.sound('tap');
+    const again = this.read === 'tilt';
+    this.settle();
+    if (!again) this.read = 'tilt';
     this.refresh();
   }
 
@@ -754,16 +799,16 @@ export class Play {
     this.rewinds -= 1;
     this.undos.length = 0;
     this.options.sound('undo');
-    this.tip = this.told(this.turns.at(-1)!.turn);
+    this.tip = this.told(this.turns.at(-1)!);
     this.tipping = false;
     this.restore(this.turns.at(-1)!);
     if (!this.options.riddle) this.hud.announce(t('Turn taken back'), 'calm');
   }
 
   /** What there is to say about this turn. Whoever has tried a riddle twice hears a little more. */
-  private told(turn: number): string | null {
+  private told(battle: Battle): string | null {
     const { riddle, tips } = this.options;
-    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[turn] ?? null;
+    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[battle.turn] ?? roughNews(battle);
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
@@ -841,11 +886,11 @@ export class Play {
     return touched ? null : friend;
   }
 
-  /** A second tap on what is being aimed at. It may only be meant for a creature nearby, so what hurts friends needs the red button, except in a riddle, where every step can be undone. */
+  /** A second tap on what is being aimed at. It may only be meant for a creature nearby, so what hurts friends or nobody at all needs the button, except in a riddle, where every step can be undone. */
   private again(): void {
-    if (this.harms && !this.options.riddle) {
+    if ((this.harms || this.vain) && !this.options.riddle) {
       this.options.sound('tap');
-      this.hud.nudge();
+      this.hud.nudge(this.harms ? 'harm' : 'vain');
     } else if (this.pending) void this.send(this.pending);
   }
 
@@ -985,7 +1030,7 @@ export class Play {
   async send(command: Command): Promise<void> {
     if (this.busy || this.over || !allowed(this.battle, command)) return;
     // It has been on the panel. What is being aimed may stand there now.
-    if (this.tipping && !this.options.riddle) this.tip = null;
+    if (this.tipping && !this.options.riddle && command.do !== 'gift') this.tip = null;
     this.tipping = false;
     const before = this.battle;
     const { battle, events } = run(before, command);
@@ -1051,7 +1096,7 @@ export class Play {
       this.busy = false;
       this.later = null;
       this.undos.pop();
-      this.tip = this.told(1);
+      this.tip = this.told(before);
       this.restore(before);
       return;
     }
@@ -1073,19 +1118,19 @@ export class Play {
       this.hud.announce(t('Turn {turn}', { turn: battle.turn }), 'ours');
       this.selected = this.crew()[0]?.id ?? null;
       this.taught = 0;
+      this.picked = false;
       this.seen = 0;
-      this.tip = this.options.tips?.[battle.turn] ?? this.tip;
+      this.tip = this.told(battle) ?? this.tip;
       this.tipping = false;
-      this.introduce();
       if (this.anybodyFalls()) this.options.sound('heart');
     } else if (this.unit?.acted ?? true) {
       // Go on to whoever still has something to do.
       this.selected = (this.unit && !this.unit.moved ? this.unit : this.crew().find((unit) => !unit.acted) ?? this.unit ?? this.crew()[0])?.id ?? null;
     }
-    // One explanation at a time, and none on top of a new creature.
-    if (this.looked === null) this.teach();
+    this.explain(command.do === 'end' || command.do === 'gift');
     this.refresh();
-    if (words && command.do !== 'end' && this.looked === null) void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2, events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew'));
+    if (words && command.do !== 'end' && this.looked !== null) this.options.said.delete(words.text);
+    else if (words && command.do !== 'end') void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2, events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew'));
     const { later } = this;
     this.later = null;
     later?.();
@@ -1182,6 +1227,7 @@ export class Play {
   }
 
   resize(w: number, h: number, travel = false): void {
+    const { sideways } = this.stage;
     const free = this.hud.free(w, h);
     const rows = this.rows();
     const { fitted } = this;
@@ -1194,6 +1240,8 @@ export class Play {
     const known = fitted.w > 0 && fitted.w > fitted.h === w > h;
     this.fitted = { w, h, top: free.top, bottom: free.bottom, rows };
     this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known, turns: this.battle.goal.kind === 'watch' });
+    // The sides of the board have other names now.
+    if (this.stage.sideways !== sideways) this.hud.draw(this.state());
   }
 
   /** The rows that are still above the water, or have somebody in them. */

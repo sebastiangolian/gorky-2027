@@ -43,12 +43,13 @@ export const newGame = async (page: Page): Promise<void> => {
   await settled(page);
 };
 
-/** From the title straight into a mission. */
+/** From the title straight into a mission. Somebody who has begun it before hears no talk. */
 export const go = async (page: Page, mission: string): Promise<void> => {
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: new RegExp(`^(\\d+\\.|On the way:) ${mission}`) }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
-  await skip(page);
+  await page.waitForFunction(() => document.querySelector('.screens .skip') || (window.app.play && !document.querySelector('.screens.open')));
+  if ((await page.locator('.screens .skip').count()) > 0) await skip(page);
   await settled(page);
 };
 

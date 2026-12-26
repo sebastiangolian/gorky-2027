@@ -1,8 +1,8 @@
-import { t, type Phrase } from './core/lang';
+import { many, t, type Phrase } from './core/lang';
 import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, swims, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
-import { floodIn, floodRow, heelIn, run } from './game/battle';
+import { floodIn, floodRow, heelIn, rougher, run } from './game/battle';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
@@ -51,11 +51,11 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
+  { id: 'ship', urgent: true, text: 'The little ship at the top says in how many turns the deck tilts, and to which side. Then everybody slides. Tap it to read more.', when: (b) => b.goal.kind === 'watch' && b.heel !== undefined && heelIn(b).turns > 0 },
   { id: 'heel', urgent: true, text: 'First the creatures strike, then the deck tilts. Everybody slides one cell, and whatever is round rolls on. The arrows show where to.', when: (b) => heelIn(b).turns === 0 },
   { id: 'overboard', urgent: true, text: 'The deck will throw somebody into the sea, where the rail is missing. Whoever falls in loses 2 health and climbs back. Next to something solid nobody slides.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) && tipped(run(b, { do: 'end' }).events).some((id) => b.units.some((unit) => unit.id === id && unit.side === 'crew')) },
   { id: 'brace', text: 'Whoever has something solid beside them does not slide when the deck tilts: a wall, cargo under a net, a lamp or somebody who stands firm.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) },
   { id: 'together', urgent: true, text: 'Wait here for the others. You win when everybody stands in the marked cells at the same time.', when: (b) => { const crew = b.units.filter(({ side }) => side === 'crew'); return b.goal.kind === 'exit' && crew.length > 1 && crew.some((unit) => terrain(b, unit) === 'exit'); } },
-  { id: 'rough', urgent: true, text: 'The sea gets rougher. From now on the deck tilts more often.', when: (b) => b.heel?.rises !== undefined && b.turn > b.heel.rises },
   { id: 'held', urgent: true, text: 'An Eel has got hold of somebody. They cannot walk, but they can strike. Kill it or push it away, and they are free at once.', when: (b) => b.units.some(({ held }) => held !== undefined) },
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
@@ -160,6 +160,20 @@ export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
     const sea = event.drowned || last?.cause === 'sea';
     return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? t('the sea') : ''), sea }];
   });
+
+/** What a tap on the little ship at the top says. On a board that lies on its side, its right is the top of the screen. */
+export const aboutTilt = (b: Battle, sideways: boolean): { title: string; text: string } => {
+  const { turns, dir } = heelIn(b);
+  const side = tiltsTo(dir, sideways);
+  return { title: turns === 0 ? t('After this turn the deck tilts {side}.', { side }) : many(turns, 'In 1 turn the deck tilts {side}.', 'In {n} turns the deck tilts {side}.', { side }), text: t('Everybody slides one cell that way, and overboard where the rail is missing. Whoever has something solid beside them stays.') };
+};
+export const tiltsTo = (dir: 1 | 3, sideways: boolean): string => (sideways ? (dir === 1 ? t('towards the top') : t('towards the bottom')) : dir === 1 ? t('to the right') : t('to the left'));
+
+/** What there is to say when the sea gets rougher, which it does more than once in a night. */
+export const roughNews = (b: Battle): string | null => {
+  const every = rougher(b);
+  return every === null ? null : many(every, 'The sea gets rougher. From now on the deck tilts every turn.', 'The sea gets rougher. From now on the deck tilts every {n} turns.');
+};
 
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {

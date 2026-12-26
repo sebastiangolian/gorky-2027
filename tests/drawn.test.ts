@@ -19,6 +19,17 @@ describe('portraits', () => {
     expect(new Set(mouths).size).toBe(FEELINGS.length);
   });
 
+  it.each(Object.keys(CREW) as CrewKind[])('%s can be tired and proud, without a smile', (kind) => {
+    const [tired, ...others] = (['tired', ...FEELINGS] as const).map((feeling) => decodeURIComponent(drawn(kind, 'still', false, feeling)));
+    expect(others).not.toContain(tired);
+    expect(tired).not.toMatch(/NaN|undefined/);
+    // The shut mouth is what a face at rest has and one that talks has not. For some of them it is a smile.
+    const strokes = (look: 'still' | 'talk'): string[] => decodeURIComponent(drawn(kind, look)).match(/ d="[^"]+"/g)!;
+    const mouth = strokes('still').filter((stroke) => !strokes('talk').includes(stroke));
+    expect(mouth.length).toBeGreaterThan(0);
+    for (const stroke of mouth) expect(tired).not.toContain(stroke);
+  });
+
   it('are used: nobody tells the whole story with one face', () => {
     const felt = ALL_MISSIONS.flatMap(({ before, after }) => [...before, ...after]).map(([, , feeling = 'calm']) => feeling);
     for (const feeling of FEELINGS) expect(felt.filter((one) => one === feeling).length).toBeGreaterThan(8);

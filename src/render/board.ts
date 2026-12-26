@@ -4,6 +4,7 @@ import { at, shining, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
 import { Puppet } from './figures/puppet';
 import { THINGS } from './figures/things';
+import { gate, THRESHOLD, threshold } from './gate';
 import { inked, LIGHT, penned, shared, surface } from './materials';
 import { floor, rail, rubble, surroundings, wall } from './scenery';
 import { Shapes } from './shapes';
@@ -129,6 +130,7 @@ export class BoardView {
     const ground = new Shapes(battle.w * 31 + battle.h);
     const tall = new Shapes(battle.w * 17 + battle.h);
     surroundings(ground, tall, battle, theme);
+    gate(tall, battle, theme);
     for (const mesh of this.meshes(ground, tall)) this.root.add(mesh);
     this.rebuild(battle);
   }
@@ -153,7 +155,8 @@ export class BoardView {
         if (kind === 'water') continue;
         // What one sees between the stones: shade, not the sea.
         ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
-        floor(ground, theme, x, y, random, kind === 'exit' ? 0xb99a5a : random.pick(palette.floor), kind === 'brine');
+        floor(ground, theme, x, y, random, kind === 'exit' ? THRESHOLD : random.pick(palette.floor), kind === 'brine');
+        if (kind === 'exit') threshold(ground, battle, x, y);
         if (kind === 'brine') {
           const pool = new Mesh(new PlaneGeometry(0.98, 0.98).rotateX(-Math.PI / 2), this.brineSkin);
           pool.position.set(x, 0.012, y);
@@ -237,6 +240,8 @@ export interface Pushed {
   crash: boolean;
   /** The deck does this, not an attack: one cell, or a long way for what is round. */
   slides?: 'slides' | 'rolls';
+  /** Known already, and about somebody else than the one who is being thought about. */
+  faint?: boolean;
 }
 
 const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted'] as const;
@@ -276,8 +281,9 @@ export class Overlay {
           if (has(bits, 256.0)) c = mix(c, vec4(0.95, 0.92, 0.78, 1.0), inside * step(edge, 0.3) * step(0.25, edge) * step(0.12, min(q.x, q.y)) * 0.9);
           if (has(bits, 128.0)) c = mix(c, vec4(1.0, 0.5, 0.36, 1.0), inside * 0.3 * step(edge, 0.12 + 0.05 * beat));
           if (has(bits, 8.0)) {
+            // On the green of a way out it takes more red.
             float stripe = smoothstep(0.42, 0.5, abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5) + 0.22);
-            c = mix(c, vec4(1.0, 0.24, 0.16, 1.0), max(frame * 0.95, inside * (0.2 + 0.32 * stripe)));
+            c = mix(c, vec4(1.0, 0.24, 0.16, 1.0), max(frame * 0.95, inside * ((has(bits, 32.0) ? 0.5 : 0.2) + 0.32 * stripe)));
             // Hatched with ink as well: not everybody sees red, but everybody sees dark lines.
             float slope = abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5);
             float ink = max(1.0 - smoothstep(0.05, 0.09, slope), smoothstep(0.355, 0.37, edge) * (1.0 - smoothstep(0.385, 0.4, edge)));

@@ -30,7 +30,7 @@ const outline = (long: number, more: number, { start, end, thin, wide, dashed }:
   else for (let x = neck - 0.08; x > start + 0.1; x -= 0.42) parts.push(bar(Math.max(from, x - 0.24 - more), x + more));
   return new ShapeGeometry(parts).rotateX(-Math.PI / 2);
 };
-const paint = (color: number): MeshBasicMaterial => new MeshBasicMaterial({ color, transparent: true, side: DoubleSide, depthTest: false, toneMapped: false });
+const paint = (color: number, opacity = 1): MeshBasicMaterial => new MeshBasicMaterial({ color, opacity, transparent: true, side: DoubleSide, depthTest: false, toneMapped: false });
 
 /** Drawn arrows on the ground: where an attack will push or drag things, and where a tilting deck takes them. */
 export class Arrows {
@@ -39,18 +39,21 @@ export class Arrows {
   private readonly crash = paint(0xff6a4a);
   private readonly deck = paint(0xf3ead2);
   private readonly ink = paint(0x17121a);
+  private readonly pale = [0x17121a, 0xff6a4a, 0xf3ead2, 0xffc24a].map((color) => paint(color, 0.38));
 
   set(pushed: readonly Pushed[]): void {
     for (const child of [...this.root.children]) {
       this.root.remove(child);
       (child as Mesh).geometry.dispose();
     }
-    for (const { from, to, crash, slides } of pushed) {
+    for (const { from, to, crash, slides, faint } of pushed) {
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       // Into something: the arrow ends at its edge.
       const long = Math.hypot(dx, dy) - (crash ? 0.42 : 0);
-      for (const [skin, more] of [[this.ink, 0.045], [crash ? this.crash : slides ? this.deck : this.skin, 0]] as const) {
+      const skins = [this.ink, this.crash, this.deck, this.skin];
+      for (const [kind, more] of [[0, 0.045], [crash ? 1 : slides ? 2 : 3, 0]] as const) {
+        const skin = (faint ? this.pale : skins)[kind]!;
         const arrow = new Mesh(outline(long, more, LOOKS[slides ?? 'thrown']), skin);
         arrow.position.set(from.x, 0.09, from.y);
         arrow.rotation.y = Math.atan2(-dy, dx);

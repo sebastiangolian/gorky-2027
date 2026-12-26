@@ -258,7 +258,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Every attack that hurts does 1 more damage tonight': 'Tej nocy każdy atak, który rani, zadaje o 1 więcej',
   'Dry coats': 'Suche płaszcze',
   '2 more health for everybody, for the whole night': 'Każdy ma o 2 zdrowia więcej do końca nocy',
-  'Dry boots': 'Suche buty',
+  'New soles': 'Nowe podeszwy',
   'Everybody walks 1 cell farther tonight': 'Tej nocy każdy chodzi o 1 pole dalej',
 
   // Tricks

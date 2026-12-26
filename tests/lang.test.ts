@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { LINES } from '../src/barks';
+import { form } from '../src/core/lang';
+import { ATTACKS } from '../src/game/attacks';
+import { UPGRADES } from '../src/game/campaign';
+import { FEATS } from '../src/game/feats';
+import { GIFTS } from '../src/game/gifts';
+import { CREW, FOES, WARDS } from '../src/game/kinds';
+import { ALL_MISSIONS } from '../src/game/missions';
+import { NOTES } from '../src/game/notes';
+import { MANY_PL, PL, TOLD_PL } from '../src/lang/pl';
+import { film, type FilmId } from '../src/ui/film';
+import { meetingOf } from '../src/ui/meetings';
+
+/** Everything that stands in the tables of the game, in English. */
+const TABLES: Record<string, string[]> = {
+  people: Object.values(CREW).map(({ role }) => role),
+  creatures: Object.values(FOES).flatMap(({ name, text }) => [name, text]),
+  wards: Object.values(WARDS).flatMap(({ name, lost }) => [name, lost]),
+  attacks: Object.values(ATTACKS).flatMap(({ name, text }) => [name, text]),
+  upgrades: UPGRADES.flatMap(({ name, text, mod }) => [name, text, ...(mod?.[1].text ? [mod[1].text] : [])]),
+  gifts: Object.values(GIFTS).flatMap(({ name, text }) => [name, text]),
+  tricks: Object.values(FEATS).flatMap(({ name, text }) => [name, text]),
+  notes: Object.values(NOTES).map(([, note]) => note),
+  films: (['opening', 'ebb', 'bell', 'voices', 'dawn', 'home'] satisfies FilmId[]).flatMap((id) => film(id).map(({ text }) => text)),
+  meetings: (['toll', 'choir', 'undertow', 'auger'] as const).map((kind) => meetingOf(kind)!.text),
+  missions: ALL_MISSIONS.flatMap(({ name, goalText, before, after, tips = {} }) => [name, goalText, ...[...before, ...after].map(([, text]) => text), ...Object.values(tips).map((tip) => tip!)]),
+  remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
+};
+const holes = (text: string): string[] => [...text.matchAll(/\{[\w/]+\}/g)].map(([hole]) => hole).sort();
+
+describe('the game in Polish', () => {
+  it.each(Object.entries(TABLES))('has a translation for all %s', (_, texts) => {
+    expect(texts.length).toBeGreaterThan(2);
+    expect(texts.filter((text) => !TOLD_PL[text])).toEqual([]);
+  });
+
+  it('translates nothing that is not in the game any more', () => {
+    const used = new Set(Object.values(TABLES).flat());
+    expect(Object.keys(TOLD_PL).filter((text) => !used.has(text))).toEqual([]);
+  });
+
+  it('keeps every name and number of a sentence', () => {
+    for (const [text, polish] of Object.entries(PL)) expect(holes(polish), text).toEqual(holes(text));
+    for (const [text, forms] of Object.entries(MANY_PL)) for (const polish of forms) {
+      // "one mission" and "this can be done once" say the number in words.
+      const said = holes(polish);
+      if (said.length > 0) expect(said, text).toEqual(holes(text));
+      else expect(polish).toBe(forms[0]);
+    }
+  });
+
+  it('has nothing left in English, and nothing empty', () => {
+    const same = (texts: Readonly<Record<string, string>>): string[] => Object.entries(texts).filter(([text, polish]) => polish.trim() === '' || (text === polish && text.length > 6)).map(([text]) => text);
+    expect(same(PL)).toEqual([]);
+    expect(same(TOLD_PL)).toEqual([]);
+    for (const text of [...Object.values(PL), ...Object.values(TOLD_PL), ...Object.values(MANY_PL).flat()]) expect(text.replace(/\{[\w/]+\}/g, '')).not.toMatch(/\b(the|and|you|with|turns?|health)\b/i);
+  });
+
+  it('counts as one does in Polish', () => {
+    expect([1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 112, 122].map(form)).toEqual([0, 1, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 1]);
+    expect(form(0)).toBe(2);
+  });
+});

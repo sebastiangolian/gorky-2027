@@ -1,3 +1,4 @@
+import { spoken } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import { STORY, type Mission } from './missions';
@@ -22,7 +23,8 @@ export interface Upgrade {
 
 const life = (who: CrewKind): Upgrade => ({ id: `${who}-life`, who, name: 'Thick coat', text: '+2 health', cost: 3, hp: 2 });
 
-export const UPGRADES: readonly Upgrade[] = [
+/** What an upgrade changes about an attack is kept in battles, so that stays in English until it is shown. */
+export const UPGRADES: readonly Upgrade[] = ([
   { id: 'mara-anchor', who: 'mara', name: 'Anchor swing', text: 'New attack: hits and pushes everything around her', cost: 3, learns: 'anchor' },
   { id: 'mara-hook', who: 'mara', name: 'Long hook', text: 'Boat hook pushes 2', cost: 3, mod: ['hook', { push: 2 }] },
   { id: 'mara-harpoon', who: 'mara', name: 'Barbed head', text: 'Harpoon: 3 damage', cost: 4, mod: ['harpoon', { damage: 3 }] },
@@ -51,7 +53,7 @@ export const UPGRADES: readonly Upgrade[] = [
   { id: 'edda-rope', who: 'edda', name: 'Spare coil', text: 'Life line: 5 uses', cost: 3, mod: ['rope', { charges: 5 }] },
   { id: 'edda-keg2', who: 'edda', name: 'Back room', text: 'Powder keg: 3 uses', cost: 4, needs: 'edda-keg', mod: ['keg', { charges: 3 }] },
   life('edda'),
-];
+] as Upgrade[]).map((upgrade) => spoken(upgrade, 'name', 'text'));
 
 export interface Member {
   hp: number;

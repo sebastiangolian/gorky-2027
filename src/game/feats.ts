@@ -1,3 +1,4 @@
+import { table } from '../core/lang';
 import { same } from '../core/grid';
 import { run } from './battle';
 import { unitById } from './board';
@@ -5,7 +6,7 @@ import { FOES, type FoeKind } from './kinds';
 import type { Battle, Command, Event, Unit } from './state';
 
 /** Tricks worth telling about. They change nothing in the game, and once done they stay done. */
-export const FEATS = {
+const TRICKS = {
   drown: { name: 'Man the pumps', text: 'Drown two creatures in one turn.' },
   own: { name: 'Bad neighbours', text: 'Let creatures finish two of their own in one turn.' },
   chain: { name: 'Mind the barrels', text: 'Set off three barrels with one attack.' },
@@ -20,7 +21,8 @@ export const FEATS = {
   watch: { name: 'The long night', text: 'Hold a night watch for 15 turns.' },
 } as const;
 
-export type FeatId = keyof typeof FEATS;
+export type FeatId = keyof typeof TRICKS;
+export const FEATS = table<FeatId, { name: string; text: string }>(TRICKS, 'name', 'text');
 export const FEAT_IDS = Object.keys(FEATS) as FeatId[];
 
 /** What has to be remembered from one command to the next. */

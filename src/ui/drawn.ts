@@ -34,7 +34,7 @@ interface Eye {
 }
 
 const LIDS: Record<Feeling, number> = { calm: 0, glad: 0.12, worried: -0.05, stern: 0.2, surprised: -0.55 };
-const eye = ({ x, y, size: z, iris, skin, lid: usual = 0.25 }: Eye, look: Expression, feeling: Feeling): string => {
+export const eye = ({ x, y, size: z, iris, skin, lid: usual = 0.25 }: Eye, look: Expression, feeling: Feeling): string => {
   const lid = usual + LIDS[feeling];
   const at = (dx: number, dy: number): string => `${(x + dx * z).toFixed(1)} ${(y + dy * z).toFixed(1)}`;
   if (look === 'blink') return f(`M${at(-10, 0)}Q${at(-1, -9)} ${at(10, -1)}Q${at(1, 9)} ${at(-10, 0)}z`, skin) + l(`M${at(-11, 0)}Q${at(-1, 7)} ${at(10.5, 0)}`, 3 * z) + l(`M${at(-8, -6)}Q${at(0, -9)} ${at(8, -6)}`, 1.2);
@@ -46,13 +46,13 @@ const eye = ({ x, y, size: z, iris, skin, lid: usual = 0.25 }: Eye, look: Expres
 };
 
 /** Brows are half of a face. The first is the near one. Each turns around its outer end. */
-const brows = (feeling: Feeling, near: string, far: string): string => {
+export const brows = (feeling: Feeling, near: string, far: string): string => {
   const [up, turn] = { calm: [0, 0], glad: [-2.5, -3], worried: [-1.5, -15], stern: [2.5, 11], surprised: [-7, -5] }[feeling]!;
   return `<g transform="translate(0 ${up}) rotate(${turn} 82 81)">${near}</g><g transform="translate(0 ${up}) rotate(${-turn!} 133 79)">${far}</g>`;
 };
 
 /** A shut mouth that says how somebody feels. The usual one belongs to the person. */
-const lips = (feeling: Feeling, x: number, y: number, w: number, usual: string, line = INK): string => {
+export const lips = (feeling: Feeling, x: number, y: number, w: number, usual: string, line = INK): string => {
   if (feeling === 'glad') return s(`M${x - w} ${y - 3}Q${x} ${y + 2} ${x + w} ${y - 5}Q${x + w * 0.5} ${y + 9} ${x - w * 0.1} ${y + 9}Q${x - w * 0.8} ${y + 7} ${x - w} ${y - 3}z`, '#fdf8ec', 2.4) + l(`M${x - w - 2} ${y - 6}Q${x - w - 3} ${y - 2} ${x - w + 1} ${y - 1}M${x + w - 1} ${y - 8}Q${x + w + 3} ${y - 5} ${x + w} ${y - 2}`, 1.6);
   if (feeling === 'worried') return l(`M${x - w * 0.8} ${y + 4}Q${x - 1} ${y - 4} ${x + w * 0.75} ${y + 2}`, 2.6, line) + l(`M${x - w * 0.3} ${y + 7}Q${x} ${y + 5.5} ${x + w * 0.3} ${y + 6.5}`, 1.4, line);
   if (feeling === 'stern') return l(`M${x - w * 0.85} ${y + 1.5}L${x + w * 0.4} ${y}Q${x + w * 0.7} ${y - 0.5} ${x + w * 0.85} ${y + 2.5}`, 2.8, line);
@@ -231,9 +231,9 @@ export const drawn = (kind: CrewKind, look: Expression = 'still', close = false,
 
 /** The same drawing made of salt. */
 export const salted = (svg: string): string =>
-  svg.replace(/fill="#([0-9a-f]{6})"/g, (whole, color: string) => {
+  svg.replace(/(fill|stroke)="#([0-9a-f]{6})"/g, (whole, what: string, color: string) => {
     if (whole.includes(INK)) return whole;
     const [r, g, b] = [0, 2, 4].map((at) => parseInt(color.slice(at, at + 2), 16) / 255) as [number, number, number];
     const light = 0.62 + 0.36 * (r * 0.3 + g * 0.55 + b * 0.15);
-    return `fill="rgb(${[light * 240, light * 250, light * 248].map(Math.round).join(' ')})"`;
+    return `${what}="rgb(${[light * 240, light * 250, light * 248].map(Math.round).join(' ')})"`;
   });

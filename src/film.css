@@ -18,6 +18,8 @@
 :is(.film, .scene) svg .thin { fill: none; stroke-width: 0.4; }
 :is(.film, .scene) svg .foam { fill: none; stroke: #b9dfe2; stroke-width: 0.45; opacity: 0.55; }
 :is(.film, .scene) svg .grain { fill: none; }
+:is(.film, .scene) svg .puff { stroke-width: 0.4; stroke-opacity: 0.5; }
+:is(.film, .scene) svg .edge { fill: none; stroke: #fff; stroke-width: 0.7; stroke-opacity: 0.3; }
 :is(.film, .scene) svg .swell { fill: none; stroke: #04121c; stroke-width: 0.4; opacity: 0.4; }
 :is(.film, .scene) svg .ripple { fill: none; stroke: #8f7a52; }
 :is(.film, .scene) svg .steel { fill: none; stroke: #b0603a; stroke-width: 1.3; }

@@ -1,6 +1,18 @@
-import { f, l, s } from './drawn';
+import type { Feeling } from '../game/missions';
+import { brows, eye, f, INK, l, lips, s, type Expression } from './drawn';
 
-/** People of the town, for the films. A sheet is 200 wide and 320 high with the feet 10 above its lower edge, like the pictures of the crew. */
+/**
+ * People of the town, for the films. A sheet is 200 wide and 320 high with the feet 10 above its lower
+ * edge, like the pictures of the crew. Heads are drawn like the portraits: 200 wide, turned a little to the right.
+ */
+
+interface Arms {
+  /** Behind the body, and in front of everything, the face too. */
+  far: string;
+  near: string;
+  /** What only this gesture needs in front of the body. */
+  more?: string;
+}
 
 interface Person {
   coat: string;
@@ -8,60 +20,107 @@ interface Person {
   skirt: boolean;
   tall: number;
   head: string;
+  hat?: string;
   front: string;
+  /** What only this one does. */
+  does: (coat: string, dark: string) => Arms;
+  /** Turned to the left. */
+  left?: boolean;
+  /** How far the body and the head bend forwards. */
+  bend?: number;
 }
 
-const face = (skin: string, eyes: string): string => s('M-22 -30Q-25 6 -14 20Q0 31 14 20Q26 4 23 -30Q0 -46 -22 -30z', skin) + f(`M-9 -8a3 4 0 1 0 .1 0zM11 -8a3 4 0 1 0 .1 0z`, '#17121a') + l('M-15 -17Q-10 -21 -4 -18M6 -18Q12 -21 17 -17', 2.6, eyes) + l('M2 -6Q8 2 1 5', 2);
+const HAND = '#dba27e';
+const hand = (x: number, y: number): string => s(`M${x - 9} ${y}a9 9.500 0 1 1 18 0a9 9.500 0 1 1 -18 0z`, HAND, 4);
+/** A sleeve from the shoulder over the elbow to the wrist, and the hand it ends in. */
+const arm = (d: string, sleeve: string, [x, y]: readonly [number, number]): string => hand(x, y) + l(d, 28, INK) + l(d, 19, sleeve);
+const HIP = (coat: string): string => arm('M-28 -156L-54 -126L-38 -100', coat, [-30, -94]);
+const WAVE = (dark: string): string => arm('M26 -156L58 -172L62 -206', dark, [64, -220]);
+
+/** What people in a crowd do, one after the other. */
+const CROWD: readonly Person['does'][] = [
+  (coat, dark) => ({ far: WAVE(dark), near: arm('M-28 -156L-42 -124L-38 -98', coat, [-38, -86]) }),
+  (coat, dark) => ({ far: arm('M26 -156L44 -124L16 -110', dark, [8, -108]), near: arm('M-28 -156L-46 -122L-14 -108', coat, [-2, -106]) }),
+  // A hand over the eyes, to see better.
+  (coat, dark) => ({ far: arm('M26 -156L52 -128L38 -102', dark, [32, -96]), near: arm('M-28 -156L-58 -186L-30 -218', coat, [-18, -224]) }),
+];
+
+/** A bare head: the ear, the face and what it says. Hair, beards and hats come over it. */
+const head = (skin: string, shade: string, hair: string, feeling: Feeling, look: Expression = 'still', iris = '#6a4a2a', lid = 0.3, size = 1): string =>
+  s('M68 62C62 92 68 114 84 128C94 136 106 136 114 128C128 116 134 98 133 78L128 54H74z', skin, 5) + f('M69 62C64 92 69 113 85 126C92 132 99 133 104 132C92 124 85 112 83 98C81 84 82 74 88 60z', shade) + s('M73 88C61 80 56 92 60 102C63 111 72 111 77 105z', skin, 3.6)
+  + eye({ x: 95, y: 90, size: 1.15 * size, iris, skin, lid }, look, feeling) + eye({ x: 121, y: 89, size: 0.98 * size, iris, skin, lid }, look, feeling)
+  + brows(feeling, l('M83 77Q93 70 105 75', 5, hair), l('M114 74Q122 70 130 74', 4.4, hair)) + l('M110 92Q118 101 117 106Q113 110 108 107', 3);
+const glad = lips('glad', 107, 116, 12, '');
 
 /** What the evening choir wears: white, with a blue collar. */
-const SURPLICE = { coat: '#f2f3ee', dark: '#c6d0d3', skirt: true, front: s('M-22 -90Q0 -72 22 -90L27 -72Q0 -52 -27 -72z', '#7f97c4', 2.6) + s('M-7 -72L0 -56L8 -72Q0 -68 -7 -72z', '#c9973f', 2) + l('M-12 -44Q-18 0 -26 32M12 -44Q16 0 22 34', 2, '#93a7ad') };
+const SURPLICE = { coat: '#f2f3ee', dark: '#c6d0d3', skirt: true, front: s('M-22 -90Q4 -72 26 -90L29 -72Q4 -52 -27 -72z', '#7f97c4', 3) + s('M-3 -70L5 -52L13 -70Q5 -66 -3 -70z', '#c9973f', 2.4) + l('M-12 -44Q-18 0 -26 32M14 -44Q18 0 24 34', 2.4, '#93a7ad') };
+
+const TOQUE = s('M66 46C34 30 48 -6 80 2C90 -20 124 -16 130 4C156 4 156 34 134 42Q98 28 66 46z', '#f5efe0', 5) + f('M80 34C60 34 52 18 58 8C42 14 44 34 66 46Q74 40 84 38z', '#cfc7b2') + s('M66 64Q100 44 134 58L134 38Q98 26 64 44z', '#fbf7ea', 4.4) + l('M96 24V6M114 24L118 8', 2.6);
+const MOUSTACHE = s('M84 112Q96 101 108 109Q121 101 132 110Q125 121 108 115Q93 123 84 112z', '#6a4326', 3.2);
+const BAKER: Person = {
+  coat: '#e8e2d2', dark: '#c3b99f', skirt: false, tall: 1,
+  head: head('#e2a987', '#bf8260', '#5b3a22', 'glad') + glad + MOUSTACHE + s('M66 60Q60 74 65 88L75 84L78 60z', '#6a4326', 3.4),
+  hat: TOQUE,
+  front: s('M-22 -62H28L32 26H-28z', '#fbf7ea', 3.2) + l('M-22 -62L-14 -88M28 -62L18 -88M-10 -14H20', 3),
+  does: (coat, dark) => ({ far: WAVE(dark), near: HIP(coat) }),
+};
 
 const PEOPLE: readonly Person[] = [
-  // The baker.
+  BAKER,
+  // A girl with plaits. The last of the salt is on her hand.
   {
-    coat: '#e8e2d2', dark: '#c3b99f', skirt: false, tall: 1,
-    head: face('#e2a987', '#5b3a22') + s('M-15 9Q-8 3 1 8Q10 3 17 9Q10 16 1 12Q-8 16 -15 9z', '#6a4326', 2.4) + s('M-25 -30C-46 -52 -28 -74 -10 -66C-2 -80 22 -78 24 -64C42 -66 42 -42 25 -30Q0 -40 -25 -30z', '#f5efe0') + l('M-10 -40V-54M8 -41V-56', 2),
-    front: s('M-24 -62H24L30 26H-30z', '#fbf7ea', 2.6) + l('M-24 -62L-12 -88M24 -62L12 -88M-14 -14H16', 2.4),
+    coat: '#c4553f', dark: '#933a2c', skirt: true, tall: 0.78,
+    head: s('M70 98Q40 108 34 142L52 148Q60 126 82 116z', '#d9a23c', 4.4) + s('M50 140L32 134L28 160L46 164z', '#5b86ab', 3.4) + head('#eab794', '#cf9270', '#9c6f22', 'glad', 'still', '#4f8f58', 0.15, 1.12) + glad
+      + s('M66 92C46 42 74 22 102 22C134 22 148 50 134 82Q130 60 114 50Q94 68 76 66Q70 76 66 92z', '#d9a23c', 5) + l('M84 34Q78 46 80 58M106 26Q112 36 112 46', 2.6, '#a87420') + s('M126 96Q148 108 148 138L134 140Q132 122 120 112z', '#d9a23c', 4) + s('M133 134L150 132L154 156L138 158z', '#5b86ab', 3.4),
+    front: s('M-14 -92Q4 -78 18 -92L14 -76Q4 -70 -8 -76z', '#f3ead4', 3) + l('M4 -70V-20', 2.6),
+    does: (coat, dark) => ({ far: arm('M22 -154L46 -126L66 -136', dark, [80, -140]) + s('M68 -146L74 -160L80 -154L86 -166L94 -146Q80 -140 68 -146z', '#f6fbfb', 3), near: arm('M-24 -154L-40 -122L-30 -98', coat, [-24, -90]) }),
   },
-  // A girl with plaits.
+  // The harbour master, hat off.
   {
-    coat: '#c4553f', dark: '#933a2c', skirt: true, tall: 0.76,
-    head: s('M-22 -6Q-40 8 -34 40L-24 38Q-24 14 -14 4zM22 -6Q40 8 34 40L24 38Q24 14 14 4z', '#d9a23c') + face('#eab794', '#9c6f22') + s('M-27 -8C-34 -52 -8 -58 2 -56C24 -58 34 -38 27 -8Q18 -30 2 -34Q-16 -32 -27 -8z', '#d9a23c') + s('M-36 34L-22 32L-24 42L-34 44zM36 34L22 32L24 42L34 44z', '#5b86ab', 2.2) + l('M-5 15Q2 20 9 14', 2.4),
-    front: s('M-14 -92Q0 -78 14 -92L10 -76Q0 -70 -10 -76z', '#f3ead4', 2.4) + l('M0 -70V-20', 2.2),
+    coat: '#4f6d5c', dark: '#364d40', skirt: false, tall: 1.04,
+    head: head('#c98d66', '#a06744', '#5d4430', 'calm', 'still', '#5b86ab', 0.45) + s('M65 94C58 130 72 156 100 156C128 154 140 126 134 94Q128 108 118 105Q106 98 94 107Q76 112 65 94z', '#8d6a4a', 5) + f('M65 94C58 130 72 156 100 156C84 146 78 130 76 108z', '#6b4d34') + l('M95 120Q106 128 120 118', 3.4) + l('M90 136Q94 146 98 148M112 134Q112 144 108 148', 2.4, '#5d4430')
+      + s('M66 88C52 54 72 32 100 32C128 32 142 50 134 74Q122 54 104 55Q86 56 76 66Q74 78 66 88z', '#8d6a4a', 5),
+    hat: s('M46 62Q98 30 152 56Q148 70 100 64Q56 72 46 62z', '#2f3540', 4.4) + s('M66 56C58 14 78 4 100 4C124 4 142 14 134 52Q98 40 66 56z', '#3d4552', 5) + f('M66 40Q100 26 136 38V52Q98 40 66 56z', '#c9973f'),
+    front: l('M4 -84V18', 3) + s('M-14 -94L-24 -80L4 -52L26 -80L14 -94L4 -76z', '#364d40', 3.2) + s('M14 -30a4 4 0 1 0 .1 0zM14 -8a4 4 0 1 0 .1 0z', '#c9973f', 2.2),
+    does: (coat, dark) => ({ far: `<g transform="translate(-28 -292) rotate(18 90 30) scale(.8)">${PEOPLE[2]!.hat}</g>` + arm('M28 -156L62 -170L66 -206', dark, [68, -222]), near: HIP(coat) }),
   },
-  // The harbour master.
-  {
-    coat: '#4f6d5c', dark: '#364d40', skirt: false, tall: 1.06,
-    head: s('M-24 0Q-30 36 0 46Q30 36 25 0Q0 14 -24 0z', '#8d6a4a') + face('#c98d66', '#4a3322') + s('M-22 6Q0 -2 23 6Q24 38 0 42Q-24 38 -22 6z', '#8d6a4a') + l('M-6 17Q2 13 10 17', 2.6) + s('M-40 -28Q0 -44 40 -28Q36 -18 0 -24Q-36 -18 -40 -28z', '#2f3540') + s('M-25 -30C-30 -68 -12 -74 0 -74C14 -74 30 -66 25 -30Q0 -42 -25 -30z', '#3d4552') + f('M-26 -42Q0 -52 26 -42V-33Q0 -44 -26 -33z', '#c9973f'),
-    front: l('M0 -84V18', 2.6) + s('M-14 -94L-26 -80L-2 -52L22 -80L12 -94L0 -76z', '#364d40', 2.6) + s('M10 -30a4 4 0 1 0 .1 0zM10 -8a4 4 0 1 0 .1 0z', '#c9973f', 1.8),
-  },
-  // The evening choir: Anna, Per and Little Per.
+  // The evening choir: Anna, Per and Little Per between them.
   {
     ...SURPLICE, tall: 0.98,
-    head: s('M-12 -52a14 13 0 1 1 26 0z', '#7a4a30') + face('#e2a987', '#5b3a22') + s('M-27 -2C-36 -48 -12 -60 2 -58C26 -58 36 -42 27 -2Q24 -26 4 -36Q-18 -30 -27 -2z', '#7a4a30') + l('M-6 15Q2 20 10 14', 2.4),
+    head: s('M66 58C38 60 36 28 58 24C74 20 84 34 82 48z', '#7a4a30', 4.4) + head('#e2a987', '#bf8260', '#5b3a22', 'glad') + glad + s('M66 96C44 50 70 22 102 22C136 22 148 52 134 80Q128 58 108 48Q98 64 78 68Q68 78 66 96z', '#7a4a30', 5) + l('M80 40Q74 50 76 60M104 28Q112 36 114 46', 2.6, '#55301d'),
+    does: (coat, dark) => ({ far: arm('M24 -154L54 -142L76 -114', dark, [84, -104]), near: arm('M-28 -156L-46 -122L-14 -108', coat, [-2, -106]) }),
   },
   {
-    ...SURPLICE, tall: 1.06,
-    head: face('#d39a74', '#3a2a20') + s('M-16 8Q-8 1 1 6Q11 1 18 8Q10 15 1 10Q-8 15 -16 8z', '#4a3322', 2.4) + s('M-26 -14C-34 -52 -14 -62 0 -60C22 -62 34 -46 26 -14Q24 -30 14 -38Q-6 -30 -20 -36Q-25 -28 -26 -14z', '#4a3322'),
+    ...SURPLICE, tall: 1.06, left: true,
+    head: head('#d39a74', '#ae7450', '#3a2a20', 'calm') + l('M98 124Q107 130 116 123', 3.2) + s('M84 112Q96 101 108 109Q121 101 132 110Q125 120 108 115Q93 122 84 112z', '#4a3322', 3.2) + s('M66 88C46 44 72 20 102 20C134 20 148 44 134 74Q126 58 120 50Q98 60 84 54Q74 62 74 80z', '#4a3322', 5) + l('M88 30Q80 38 82 48M108 26Q118 32 120 44', 2.6, '#2c1c12'),
+    does: (coat, dark) => ({ far: arm('M26 -156L48 -180L66 -172', dark, [76, -166]), near: arm('M-28 -156L-46 -120L-10 -118', coat, [2, -120]) }),
   },
   {
-    ...SURPLICE, tall: 0.74,
-    head: face('#eab794', '#9c6f22') + s('M-26 -12C-38 -40 -26 -52 -18 -54C-14 -64 0 -58 4 -62C14 -64 20 -56 22 -52C36 -46 34 -26 26 -12Q22 -26 14 -34L6 -26L-2 -36L-12 -26Q-22 -26 -26 -12z', '#e0b04a') + l('M-5 14Q2 19 9 13', 2.4),
+    ...SURPLICE, tall: 0.76,
+    head: head('#eab794', '#cf9270', '#9c6f22', 'glad', 'still', '#5b86ab', 0.1, 1.12) + glad + s('M64 88C44 56 56 34 72 32C76 14 98 20 104 14C118 10 130 22 132 32C152 38 146 66 134 78Q128 62 118 52L108 62L98 50L86 62Q74 64 64 88z', '#e0b04a', 5) + l('M80 38Q76 48 80 56M106 24Q112 34 110 46', 2.6, '#a87420'),
+    does: (coat, dark) => ({ far: arm('M22 -154L40 -124L16 -110', dark, [8, -108]), near: arm('M-24 -154L-42 -122L-12 -110', coat, [0, -108]) }),
+  },
+  // The baker once more, and what somebody hears in the last picture of the first chapter.
+  {
+    ...BAKER, tall: 0.94, bend: 9,
+    head: head('#e2a987', '#bf8260', '#5b3a22', 'worried', 'blink') + s('M67 66C64 28 134 24 134 62Q100 54 67 66z', '#e2a987', 5) + MOUSTACHE + s('M66 60Q60 74 65 88L75 84L78 60z', '#6a4326', 3.4),
+    hat: `<g transform="rotate(-20 70 60) translate(4 -12) scale(.94)">${TOQUE}</g>`,
+    does: (coat) => ({ far: '', near: arm('M-26 -156L-40 -128L-36 -100', coat, [-36, -88]), more: arm('M28 -154L58 -170L8 -178', coat, [-6, -180]) + l('M66 -196L78 -204M70 -184L86 -184M66 -172L78 -164', 3.4, '#f2f6f3') }),
   },
 ];
 
 const COATS = [['#5b86ab', '#3d607e'], ['#c4703a', '#8f4c24'], ['#7c8b4e', '#56622f'], ['#8a6aa8', '#62487c'], ['#d3b36a', '#a08243'], ['#a8483a', '#772f26'], ['#4d8586', '#33595b']] as const;
-const plain = l('M0 -84V14', 2.4) + s('M-12 -92L-22 -80L0 -58L20 -80L12 -92L0 -78z', '#efe6d2', 2.4);
+const plain = l('M4 -84V14', 2.8) + s('M-12 -92L-20 -80L4 -58L22 -80L14 -92L4 -78z', '#efe6d2', 3);
 
-/** One of the people of the town, waking up. With a number for the coat they wear that one, and there are enough of them for a crowd. */
-export const townsperson = (which: number, worn?: number): string => {
+/** One of the people of the town, waking up. With a number for the coat they wear that one and do what people in a crowd do, and there are enough of them for one. */
+export const townsperson = (which: number, worn?: number, gesture = worn): string => {
   const one = PEOPLE[which % PEOPLE.length]!;
   const [coat, dark] = worn === undefined ? [one.coat, one.dark] : COATS[worn % COATS.length]!;
-  const { skirt, tall, head } = one;
-  const front = worn === undefined ? one.front : plain;
-  const legs = [-15, 15].map((x) => s(`M${x - 10} -66H${x + 10}V-14H${x - 10}z`, skirt ? '#f3ead4' : '#4a4640') + s(`M${x - 12} -18H${x + 11}Q${x + 22} -14 ${x + 21} 0H${x - 12}z`, '#3a2c26')).join('');
-  const arm = (side: 1 | -1): string => s(`M${side * 30} -170Q${side * 58} -150 ${side * 50} -98L${side * 34} -100Q${side * 38} -136 ${side * 24} -148z`, side > 0 ? dark : coat) + s(`M${side * 50} -100a10 10 0 1 1 ${side * -17} 0z`, '#dba27e', 2.6);
-  const trunk = skirt ? 'M-24 -174Q0 -184 24 -174L28 -110L48 -44Q0 -30 -48 -44L-28 -110z' : 'M-34 -174Q0 -188 34 -174L38 -50Q0 -40 -38 -50z';
-  const shade = skirt ? 'M12 -178L24 -174L28 -110L48 -44Q34 -40 22 -39z' : 'M16 -181L34 -174L38 -50Q28 -47 18 -46z';
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="320" viewBox="-100 -310 200 320" stroke-linecap="round" stroke-linejoin="round"><g transform="scale(${tall})">${arm(1)}${legs}${s(trunk, coat, 3.4)}${f(shade, dark)}<g transform="translate(0 -84)">${front}</g>${arm(-1)}<g transform="translate(2 -204) scale(1.12)">${head}</g></g></svg>`;
+  const { skirt, tall, head: face, hat = '', left = false, bend = 0 } = one;
+  const { far, near, more = '' } = (gesture === undefined ? one.does : CROWD[gesture % CROWD.length]!)(coat, dark);
+  const legs = [-15, 17].map((x) => s(`M${x - 10} -66H${x + 10}V-14H${x - 10}z`, skirt ? '#f3ead4' : '#4a4640', 4.4) + s(`M${x - 12} -18H${x + 11}Q${x + 24} -14 ${x + 23} 0H${x - 12}z`, '#3a2c26', 4.4)).join('');
+  const trunk = skirt ? 'M-24 -174Q0 -184 24 -174L28 -110L50 -44Q0 -28 -46 -46L-28 -110z' : 'M-34 -174Q0 -188 34 -174L38 -50Q0 -40 -38 -50z';
+  const shade = skirt ? 'M12 -176L22 -172L26 -110L47 -45Q34 -40 24 -39z' : 'M18 -179L32 -172L36 -52Q28 -47 20 -46z';
+  const bare = gesture === undefined && which % PEOPLE.length === 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="320" viewBox="-100 -310 200 320" stroke-linecap="round" stroke-linejoin="round"><g transform="scale(${left ? -tall : tall} ${tall})">${legs}<g transform="rotate(${bend} 0 -60)">${far}${s(trunk, coat, 5)}${f(shade, dark)}<g transform="translate(0 -84)">${one.front && worn === undefined ? one.front : plain}</g><g transform="translate(3 -208) scale(.88) translate(-100 -90)">${face}${bare ? '' : hat}</g>${near}${more}</g></g></svg>`;
 };

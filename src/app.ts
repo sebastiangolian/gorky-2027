@@ -8,6 +8,8 @@ import { dareById, sent, taken, tipsWith } from './game/dares';
 import { witness } from './game/deeds';
 import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
+import { helped, helpsIn, helpsOn, tipsAfter } from './game/helps';
+import { endingOf, hindsight } from './game/hindsight';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -44,6 +46,7 @@ interface Fight {
   riddle?: Tried;
   /** Nobody has won this before. */
   first?: boolean;
+  opening?: { who: CrewKind; text: string } | null;
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -468,7 +471,7 @@ export class App {
   start(mission: Mission, dareId?: string, begin = true): void {
     const campaign = this.campaign!;
     const dare = dareById(dareId);
-    const battle = createBattle(mission, sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
+    const battle = createBattle(helped(mission, helpsIn(campaign, mission)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
     this.enter(mission, dare ? { ...battle, dare: taken(dare) } : battle);
     if (begin) this.begin();
   }
@@ -478,8 +481,11 @@ export class App {
     const first = this.campaign!.stars[mission.id] === undefined;
     // Whoever tries again is still dared to do the same.
     const again = (): void => this.start(mission, battle.dare?.id);
-    this.fight(battle, { ...mission, tips: tipsWith(mission.tips, battle.dare) }, {
-      kind: 'mission', mission: mission.id, kept, first, again,
+    // What was learned here the last time counts for more than what has been brought: that is on the panel as well.
+    const [help] = helpsOn(battle);
+    const opening = hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
+    this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle.helps) }, {
+      kind: 'mission', mission: mission.id, kept, first, again, opening,
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;
@@ -497,7 +503,7 @@ export class App {
           const before = this.campaign!;
           const level = easier(before, mission);
           // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
-          this.keep(mourn(lose(before, mission), mission, after));
+          this.keep(mourn(lose(before, mission, endingOf(after)), mission, after));
           const chance = this.revival(() => this.keep(unlose(this.campaign!, before)));
           this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : after.deeds?.done.some(({ what }) => what === 'sea') ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew.filter((kind) => after.fallen.includes(kind) || after.units.some((unit) => unit.kind === kind)), fates(after), {
             rewind: chance, again, back: () => this.chart(),
@@ -590,7 +596,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
@@ -601,7 +607,7 @@ export class App {
     let rest: [number, readonly Battle[]] = [rewinds, turns ?? []];
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
-      riddle, first,
+      riddle, first, opening,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];

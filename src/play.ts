@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { same, spread, step, towards, walk, type Cell, type Dir } from './core/grid';
 import { remark, type Remark } from './barks';
-import { listed, many, t, told } from './core/lang';
+import { listed, many, small, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
@@ -9,8 +9,9 @@ import type { GiftId } from './game/gifts';
 import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews } from './lessons';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
+import { helpsOn, type Help } from './game/helps';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
-import type { Feeling } from './game/missions';
+import { missionById, type Feeling } from './game/missions';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -46,6 +47,8 @@ export interface PlayOptions {
   sound: (name: string, faintly?: boolean) => void;
   /** What is special about this mission, by turn. */
   tips?: Partial<Record<number, string>>;
+  /** What somebody says when the battle begins. */
+  opening?: { who: CrewKind; text: string } | null;
   /** Lessons that have been shown. New ones are added. */
   learned: string[];
   /** Creatures the player knows. New ones are introduced and added. */
@@ -116,6 +119,8 @@ const slides = (events: readonly Event[]): Track[] => {
 const KEPT = 5;
 /** So many turns at least lie between two reminders that somebody has done nothing. */
 const REMIND = 3;
+/** An opening line stays for so many milliseconds: longer than a joke, because it is news. */
+const GREETING = 5000;
 /** Two taps in less than so many milliseconds are one tap of an unsteady finger. They do not answer a warning that nobody can have read. */
 const TWICE = 450;
 
@@ -128,6 +133,8 @@ export class Play {
   /** What is special about this mission, until it has been read: a new creature is introduced first. */
   private tip: string | null = null;
   private tipping = false;
+  /** What waits here from another mission, until the first order: it is pointed at before anything else is explained. */
+  private news: readonly Help[] = [];
   /** A creature nobody knows can still be introduced in this turn: something more urgent came first. */
   private owed = false;
   /** How many things have been explained in this turn. */
@@ -228,19 +235,31 @@ export class Play {
   begin(met = false): void {
     if (this.gone || !this.busy) return;
     this.busy = false;
+    const fresh = this.battle.turn === 1 && this.battle === this.turns.at(-1);
     if (this.battle === this.turns.at(-1)) this.tip = this.told(this.battle);
+    if (fresh) this.news = helpsOn(this.battle);
     // A tap too many on the talk is not meant for the board.
     this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
     const boss = this.battle.units.find((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss);
-    if (boss && this.battle.turn === 1 && !met) void this.meet(boss);
+    if (boss && this.battle.turn === 1 && !met) void this.meet(boss).then(() => this.greet());
     else {
       this.explain();
       this.refresh();
+      if (fresh) void this.greet();
     }
     // Kept only now: a page closed during the conversation starts with the conversation again.
     this.options.onChange(this.battle, this.rewinds, this.turns);
     this.offer();
+  }
+
+  /** When the board is there, somebody says what is new here, or what they know since the last time. A tap before that is no reason to be silent, an order is. */
+  private async greet(): Promise<void> {
+    const { battle, options: { opening } } = this;
+    if (!opening || battle.turn > 1) return;
+    await this.view.wait(this.hud.opening ? 1 : 0.2);
+    const speaker = this.crew().find(({ kind }) => kind === opening.who);
+    if (speaker && !this.gone && !this.busy && this.battle === battle) this.bark({ id: speaker.id, text: opening.text, at: 0 }, true, GREETING);
   }
 
   private offer(): void {
@@ -254,6 +273,7 @@ export class Play {
     // The page with the gifts lies on top. Afterwards it can be read.
     if (this.battle.gifts?.length) return;
     if (this.options.learned.includes('walk') && this.teach(true)) return;
+    if (this.news.length > 0) return;
     const foe = this.owed ? this.stranger() : undefined;
     // What the player is aiming or reading lies on top. The card would count as read without having been seen, so it waits for the next order.
     if (foe && (this.attack || this.pending || this.asking || this.read || this.looked !== null)) return;
@@ -368,6 +388,7 @@ export class Play {
       // The explanation speaks of an amber frame.
       const meant = this.explaining && this.meant !== null ? unitById(battle, this.meant) : undefined;
       if (meant) marks.aim = [at(battle, meant)];
+      if (this.telling) marks.aim = this.news.flatMap(({ cells }) => cells.map((cell) => at(battle, cell)));
     }
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.view.mark(marks);
@@ -536,12 +557,14 @@ export class Play {
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${why ? ` ${why}` : info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
+      const bolt = info.boss ? helpsOn(battle).find(({ kind }) => kind === 'bolt') : undefined;
+      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${bolt ? ` ${bolt.text}` : ''}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${why ? ` ${why}` : info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
     } else if (this.read === 'dare') hint = battle.dare ? { title: `${taskOf(battle.dare)}.`, text: standing(battle.dare, battle, risk) } : null;
     else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.parting) hint = { title: '', text: this.parting };
     else if (this.lesson) hint = { title: '', text: this.lesson };
+    else if (this.news.length > 0) hint = { title: '', text: this.news.map((one) => `${missionById(one.from)!.name}: ${small(one.name)}.${this.news.length > 1 ? '' : ` ${one.text}`}`).join(' ') };
     // The text of a riddle stays until there is nothing left to do.
     else if (this.tip !== null && !(this.options.riddle && this.done) && !this.grave) hint = { title: '', text: this.tip };
     else if (unit) {
@@ -840,6 +863,11 @@ export class Play {
   /** An explanation is on the screen, and nothing else is being done or read. */
   private get explaining(): boolean {
     return this.lesson !== null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
+  }
+
+  /** What waits here is being pointed at. */
+  private get telling(): boolean {
+    return this.news.length > 0 && this.lesson === null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
   }
 
   /** Nobody has moved or acted in this turn. */
@@ -1165,6 +1193,7 @@ export class Play {
     // It has been on the panel. What is being aimed may stand there now.
     if (this.tipping && !this.options.riddle && command.do !== 'gift') this.tip = null;
     this.tipping = false;
+    this.news = [];
     const before = this.battle;
     const { battle, events } = run(before, command);
     if (command.do === 'move' || this.options.riddle) this.undos.push(before);
@@ -1315,7 +1344,7 @@ export class Play {
     if (!touched && !this.busy && this.battle === battle) this.bark(words, needed);
   }
 
-  private bark({ id, text }: Remark, needed = true): boolean {
+  private bark({ id, text }: Remark, needed = true, stays?: number): boolean {
     const speaker = this.view.units.get(id);
     if (!speaker || this.gone) return false;
     const { stage } = this;
@@ -1327,10 +1356,10 @@ export class Play {
       const matters = unit.intents.length > 0 || this.forecast.has(unit.id);
       return { left: feet.x - half * unit.size, right: feet.x + half * unit.size, top: head.y - 4, bottom: feet.y + (matters ? half : 4), weight: matters ? 4 : 2 };
     });
-    // Chests and lamps matter less, but there is often room beside them as well.
+    // Chests and lamps matter less, but there is often room beside them as well. What is being talked about has to be seen.
     for (const { x, y } of this.battle.props) {
       const [head, feet] = [stage.toScreen(new Vector3(x, 0.8, y)), stage.toScreen(new Vector3(x, 0, y))];
-      others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + 4, weight: 0.3 });
+      others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + 4, weight: this.news.some(({ cells }) => cells.some((cell) => same(cell, { x, y }))) ? 3 : 0.3 });
     }
     const free = this.hud.free(stage.size.w, stage.size.h);
     const [head, feet] = [1.45, -0.1].map((y) => stage.toScreen(speaker.at.clone().setY(y)));
@@ -1339,7 +1368,7 @@ export class Play {
       // What the speaker is about to lose stays in sight.
       feet: { x: feet!.x, y: feet!.y + (this.forecast.has(id) && !this.busy ? half : 0) },
       room: { left: 6, right: free.right - 2, top: free.top - 10, bottom: free.bottom + 4 },
-      others, needed,
+      others, needed, ...(stays ? { stays } : {}),
     });
     // What was left out for want of room can be said another time.
     if (!heard) this.options.said.delete(text);

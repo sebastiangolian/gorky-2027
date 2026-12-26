@@ -1,3 +1,4 @@
+import { Random } from '../core/random';
 import { isOpen, lampBurns, type Campaign } from '../game/campaign';
 import { MISSIONS, missionById, SIDE_MISSIONS, type Mission } from '../game/missions';
 import { box, SHADE, shape, strokes } from './sketch';
@@ -50,11 +51,28 @@ export const trail = (points: readonly (readonly [number, number])[]): string =>
 
 export const at = ({ spot: [x, y] }: Mission): [number, number] => [x, y * 1.5];
 
+/** The brine lies wherever nobody has won yet, with a rim of salt. It draws back mission by mission. */
+const brine = (missions: readonly Mission[]): string => {
+  const pools = missions.map((mission, i) => {
+    const random = Random.for(i, mission.id.length, 5);
+    const [x, y] = at(mission);
+    const rim = Array.from({ length: 9 }, (_, k): readonly [number, number] => {
+      const [turn, far] = [(k / 9) * Math.PI * 2, random.range(0.84, 1.12)];
+      return [x + Math.cos(turn) * 18 * far, y + Math.sin(turn) * 18 * far];
+    });
+    const half = (k: number): string => { const [one, two] = [rim[k % 9]!, rim[(k + 1) % 9]!]; return `${((one[0] + two[0]) / 2).toFixed(1)} ${((one[1] + two[1]) / 2).toFixed(1)}`; };
+    return `M${half(8)}${rim.map(([px, py], k) => `Q${px.toFixed(1)} ${py.toFixed(1)} ${half(k)}`).join('')}z`;
+  }).join('');
+  // All rims first and then all pools, so that those that touch become one.
+  return pools ? `<g clip-path="url(#land)" class="seep"><path class="rim" d="${pools}"/><path class="bed" d="${pools}"/></g>` : '';
+};
+
 export const island = (campaign: Campaign): string => {
   const over = lampBurns(campaign);
   const open = MISSIONS.filter((mission) => isOpen(campaign, mission));
+  // Behind the windows of a place somebody lights a lamp again when it is safe.
   // The beam of the lighthouse starts at its lens, so that is what stays in place.
-  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(mission.id === 'lamp' ? 87.5 : at(mission)[0], at(mission)[1], PLACES[mission.id] ?? '')}</g>`;
+  const place = (mission: Mission): string => `<g class="place ${isOpen(campaign, mission) ? '' : 'far'}">${upright(mission.id === 'lamp' ? 87.5 : at(mission)[0], at(mission)[1], (PLACES[mission.id] ?? '').replace(/class="(?:lit|dim)"/g, campaign.stars[mission.id] === undefined ? 'class="dim"' : 'class="lit"'))}</g>`;
   // From the back to the front, so that nearer things cover farther ones.
   const all = [...MISSIONS, ...SIDE_MISSIONS].sort((one, two) => one.spot[1] - two.spot[1]);
   const aside = SIDE_MISSIONS.filter((mission) => isOpen(campaign, mission));
@@ -63,6 +81,7 @@ export const island = (campaign: Campaign): string => {
     <path class="beach" d="${COAST}"/><path class="grass" d="${COAST}" transform="translate(50 75) scale(.93 .955) translate(-50 -75)"/>
     <path class="field" d="M20 84q14-9 30 1t32-4l-2 12q-18 8-30 0T20 97zM30 20q16-8 34-6l-4 9q-16-2-28 6zM60 128q10-6 18-6l-6 10q-6 4-14 4z"/>
     <clipPath id="land"><path d="${COAST}" transform="translate(50 75) scale(.92 .945) translate(-50 -75)"/></clipPath><g clip-path="url(#land)">${strokes([4, 4, 92, 140], 150, [2.6, -1.9], 'stroke:#16302a;stroke-opacity:.34;stroke-width:1.2')}${strokes([4, 4, 92, 140], 90, [3.4, -0.7], 'stroke:#dff0c8;stroke-opacity:.16;stroke-width:1.6', 2)}</g>
+    ${brine(MISSIONS.filter(({ id }) => campaign.stars[id] === undefined))}
     ${[[1, 30], [96, 112], [2, 140], [88, 137], [-4, 82], [98, 58]].map(([x, y]) => wave(x!, y!)).join('')}
     ${hill(24, 88, 15, 7)}${hill(74, 97, 12, 5)}${hill(68, 40, 15, 7)}${hill(48, 137, 14, 5)}${hill(30, 56, 13, 6)}
     ${[[12, 112, 0.9], [17, 116, 1], [58, 95, 0.9], [54, 98, 0.7], [72, 118, 0.9], [25, 134, 0.8], [47, 62, 0.8], [51, 65, 1], [86, 57, 0.8], [66, 27, 0.7], [11, 86, 0.8], [66, 132, 0.8]].map(([x, y, size]) => pine(x!, y!, size)).join('')}

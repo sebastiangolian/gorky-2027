@@ -1,8 +1,10 @@
 import { AdditiveBlending, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
 import { DIRS, step, type Cell } from '../core/grid';
 import { Random } from '../core/random';
-import { at, shining, terrain } from '../game/board';
+import { at, isAid, shining, terrain } from '../game/board';
+import { helpAt } from '../game/helps';
 import type { Battle, Prop } from '../game/state';
+import { brought } from './brought';
 import { Puppet } from './figures/puppet';
 import { THINGS } from './figures/things';
 import { gate, THRESHOLD, threshold } from './gate';
@@ -145,7 +147,7 @@ export const release = (root: Object3D): void =>
 export const propView = (prop: Prop): PropView => {
   const { kind } = prop;
   // Creatures walk over chests, so a chest is always behind them.
-  const puppet = new Puppet(kind, THINGS[kind], prop.hp === undefined ? 1 : 1.35, kind === 'lamp' ? 0.2 : prop.hp === undefined ? 0.27 : 0.36, 0.16, undefined, kind === 'crate' ? 1.9 : 2);
+  const puppet = new Puppet(kind, THINGS[kind], prop.hp === undefined ? 1 : 1.35, kind === 'lamp' ? 0.2 : prop.hp === undefined ? 0.27 : 0.36, 0.16, undefined, kind === 'crate' || isAid(prop) ? 1.9 : 2);
   const glow = kind === 'barrel' || (prop.hp !== undefined && kind !== 'stove') ? null : glowSprite(kind === 'lamp' || kind === 'stove' ? 0xffa040 : 0xffd98a, 1, 0.2);
   if (glow) {
     glow.position.set(0, kind === 'lamp' ? 1 : 0.4, 0.16);
@@ -215,6 +217,12 @@ export class BoardView {
         const kind = terrain(battle, { x, y });
         const random = Random.for(x, y, theme.length * 77);
         if (kind === 'water') continue;
+        const own = helpAt(battle, { x, y })?.kind;
+        // It swims, and no rail goes around it.
+        if (own === 'raft') {
+          brought(own, ground, tall, x, y);
+          continue;
+        }
         // What one sees between the stones: shade, not the sea.
         ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
         floor(ground, theme, x, y, random, kind === 'exit' ? THRESHOLD : random.pick(palette.floor), kind === 'brine', palette.drawn);
@@ -222,9 +230,11 @@ export class BoardView {
         if (kind === 'brine') brine.push({ x, y });
         if (theme === 'mine') track(ground, battle, x, y, random);
         if (palette.drawn === 'sunken') frames(ground, battle, x, y);
-        rail(tall, battle, theme, x, y);
+        if (own === 'line') brought(own, ground, tall, x, y);
+        else rail(tall, battle, theme, x, y);
         if (kind === 'wall') wall(tall, theme, x, y, random, battle);
-        if (kind === 'rubble') rubble(tall, theme, x, y, random);
+        if (kind === 'rubble' && own) brought(own, ground, tall, x, y);
+        else if (kind === 'rubble') rubble(tall, theme, x, y, random);
         if (kind === 'crystal') {
           const [dark, lit] = [false, true].map((on) => {
             const shapes = new Shapes(x * 13 + y * 7);

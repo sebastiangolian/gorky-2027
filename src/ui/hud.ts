@@ -523,7 +523,7 @@ export class Hud {
   }
 
   /** What somebody says, in a balloon near their head. It is gone with the next tap. If it may be left out, it hides nobody. */
-  bark(text: string, { head, feet, room, others, needed }: { head: { x: number; y: number }; feet: { x: number; y: number }; room: Box; others: readonly Seen[]; needed: boolean }): boolean {
+  bark(text: string, { head, feet, room, others, needed, stays = 2600 }: { head: { x: number; y: number }; feet: { x: number; y: number }; room: Box; others: readonly Seen[]; needed: boolean; stays?: number }): boolean {
     this.hush();
     const element = make('div', 'bark', this.root);
     element.textContent = text;
@@ -548,7 +548,7 @@ export class Hud {
       window.removeEventListener('pointerdown', away, true);
     };
     window.addEventListener('pointerdown', away, true);
-    setTimeout(away, 2600);
+    setTimeout(away, stays);
     return true;
   }
 

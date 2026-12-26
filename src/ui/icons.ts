@@ -38,6 +38,8 @@ export const ICONS = {
   grip: svg('<path d="M8 3h7v9l5 3v4H6V9z"/><path d="M6 19v2.500M10 19v2.500M14 19v2.500M18 19v2.500M12 6h3M12 9h3"/>'),
   salvage: svg('<path d="M4 8h16v11H4zM4 8l3-4h10l3 4M9 12h6"/>'),
   flag: '<svg class="flag" viewBox="0 0 24 24" stroke="#0c1318" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.500h3v19H4z" fill="#e9dcc0"/><path d="M7 3.500c5-2 9 2 14 .5L18 8.500l3 4.500c-5 1.500-9-2-14 0z" fill="currentColor"/></svg>',
+  /** Something that was brought from elsewhere: a parcel with a string around it. */
+  parcel: '<svg class="parcel" viewBox="0 0 24 24" stroke="#0c1318" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 9h18v12H3z" fill="currentColor"/><path d="M10 9h4v12h-4zM3 13.500h18v3H3z" fill="#a9442f"/><path d="M12 9C7 9 4.500 6.500 6 4.300S11 5 12 9c1-4 4.500-6.900 6-4.700S17 9 12 9z" fill="#d9654a"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.700 7.300.800-5.400 5 1.500 7.200L12 18l-6.400 3.700 1.500-7.200-5.400-5 7.300-.8z"/></svg>',
   sound: svg('<path d="M4 9v6h4l6 5V4L8 9zM18 8c2 2 2 6 0 8"/>'),

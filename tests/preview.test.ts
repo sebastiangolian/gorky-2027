@@ -5,6 +5,7 @@ import type { Kind } from '../src/game/kinds';
 import type { Battle, Command } from '../src/game/state';
 import { Play } from '../src/play';
 import type { Marks, Pushed } from '../src/render/board';
+import { HELPS } from '../src/game/helps';
 import { LESSONS } from '../src/lessons';
 import { declare, find, scene } from './helpers';
 
@@ -25,7 +26,7 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
     stage: { sideways: false }, picked: false, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
@@ -40,6 +41,27 @@ const read = (play: Inside): void => void (play.posed.at -= 1000);
 const arrows = ({ marks }: Inside): string[] => (marks.pushed ?? []).map(({ from, to, slides }: Pushed) => `${from.x},${from.y} ${slides ?? 'pushed'} ${to.x},${to.y}`).sort();
 /** The deck tilts to the right at the end of this turn. */
 const deck = (map: string[], turn = 2): Battle => ({ ...scene(map, { heel: { every: 2, to: 1 } }), turn });
+
+it('what waits from another mission is framed and named before any creature is introduced, but not before what cannot wait', () => {
+  const play = table(scene(['M....', '.....', '....s'], { goal: { kind: 'clear' } }), 'mara') as Inside & { news: unknown };
+  play.options.learned.push(...LESSONS.map(({ id }) => id));
+  play.news = HELPS.filter(({ id }) => id === 'gallery-lamp').map((help) => ({ ...help, cells: [{ x: 2, y: 1 }] }));
+  play.explain();
+  play.refresh();
+  expect(play.looked).toBeNull();
+  expect(play.shown.hint?.text).toContain('The Crystal Gallery: two crystals.');
+  expect([...(play.marks.aim ?? [])]).toEqual([7]);
+  play.news = [];
+  play.explain(false);
+  expect(play.looked).not.toBeNull();
+  play.settle();
+  play.options.learned.splice(play.options.learned.indexOf('red'), 1);
+  declare(play.battle, 'shuck', 'pinch', { dir: 0 });
+  Object.assign(find(play.battle, 'shuck'), { x: 0, y: 1 });
+  play.news = HELPS.slice(0, 1);
+  play.explain();
+  expect(play.lesson).toContain('Red cells are hit');
+});
 
 describe('a barrel that is put down', () => {
   /** The Wake hangs on the left side, and the deck tilts towards it after every second turn. */

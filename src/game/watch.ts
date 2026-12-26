@@ -106,6 +106,9 @@ const drawDeck = (random: Random, crew: readonly CrewKind[]): string[] => {
   put('*', 4, 1, 5);
   put('s', 2, 1, 2);
   crew.forEach((kind, i) => (cells[H - 1]![Math.floor((W - crew.length) / 2) + i] = START[kind]));
+  // Where the crew stands the rail has gaps too, one on each side and none beside anybody. Nothing comes up there.
+  cells[H - 2]![0] = '~';
+  cells[random.int(H - 2, H - 1)]![W - 1] = '~';
   return cells.map((row) => row.join(''));
 };
 

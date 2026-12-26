@@ -33,7 +33,7 @@ interface Eye {
   lid?: number;
 }
 
-const LIDS: Record<Feeling, number> = { calm: 0, glad: 0.12, worried: -0.05, stern: 0.2, surprised: -0.55 };
+const LIDS: Record<Feeling, number> = { calm: 0, glad: 0.12, worried: -0.05, stern: 0.2, surprised: -0.55, tired: 0.34 };
 export const eye = ({ x, y, size: z, iris, skin, lid: usual = 0.25 }: Eye, look: Expression, feeling: Feeling): string => {
   const lid = usual + LIDS[feeling];
   const at = (dx: number, dy: number): string => `${(x + dx * z).toFixed(1)} ${(y + dy * z).toFixed(1)}`;
@@ -47,7 +47,7 @@ export const eye = ({ x, y, size: z, iris, skin, lid: usual = 0.25 }: Eye, look:
 
 /** Brows are half of a face. The first is the near one. Each turns around its outer end. */
 export const brows = (feeling: Feeling, near: string, far: string): string => {
-  const [up, turn] = { calm: [0, 0], glad: [-2.5, -3], worried: [-1.5, -15], stern: [2.5, 11], surprised: [-7, -5] }[feeling]!;
+  const [up, turn] = { calm: [0, 0], glad: [-2.5, -3], worried: [-1.5, -15], stern: [2.5, 11], surprised: [-7, -5], tired: [-1, -7] }[feeling]!;
   return `<g transform="translate(0 ${up}) rotate(${turn} 82 81)">${near}</g><g transform="translate(0 ${up}) rotate(${-turn!} 133 79)">${far}</g>`;
 };
 
@@ -57,6 +57,8 @@ export const lips = (feeling: Feeling, x: number, y: number, w: number, usual: s
   if (feeling === 'worried') return l(`M${x - w * 0.8} ${y + 4}Q${x - 1} ${y - 4} ${x + w * 0.75} ${y + 2}`, 2.6, line) + l(`M${x - w * 0.3} ${y + 7}Q${x} ${y + 5.5} ${x + w * 0.3} ${y + 6.5}`, 1.4, line);
   if (feeling === 'stern') return l(`M${x - w * 0.85} ${y + 1.5}L${x + w * 0.4} ${y}Q${x + w * 0.7} ${y - 0.5} ${x + w * 0.85} ${y + 2.5}`, 2.8, line);
   if (feeling === 'surprised') return `<ellipse cx="${x}" cy="${y + 2}" rx="${(w * 0.36).toFixed(1)}" ry="5" fill="#5a1a20" stroke="${INK}" stroke-width="2.2"/>`;
+  // Shut, level, and one corner a little up: it was worth it.
+  if (feeling === 'tired') return l(`M${x - w * 0.75} ${y + 2.5}Q${x} ${y + 3.5} ${x + w * 0.6} ${y + 0.5}`, 2.6, line) + l(`M${x + w * 0.6} ${y - 2}Q${x + w * 0.82} ${y} ${x + w * 0.62} ${y + 3}`, 1.5, line);
   return usual;
 };
 
@@ -70,7 +72,7 @@ const speaks = (feeling: Feeling, x: number, y: number, w: number, h: number): s
     return s(`M${x - w * wide} ${y + h * 0.5}Q${x - w * 0.36} ${y - h * 0.55} ${x} ${y - h * 0.5}Q${x + w * 0.4} ${y - h * 0.55} ${x + w * wide * 0.95} ${y + h * 0.4}Q${x} ${y + h * 1.02} ${x - w * wide} ${y + h * 0.5}z`, red, 2.4)
       + f(`M${x - w * 0.4} ${y - h * 0.1}Q${x} ${y - h * 0.44} ${x + w * 0.4} ${y - h * 0.12}Q${x} ${y + h * 0.12} ${x - w * 0.4} ${y - h * 0.1}z`, teeth);
   }
-  if (feeling === 'calm') {
+  if (feeling === 'calm' || feeling === 'tired') {
     return s(`M${x - w * 0.78} ${y}Q${x} ${y - h * 0.62} ${x + w * 0.74} ${y - h * 0.06}Q${x + w * 0.5} ${y + h * 0.85} ${x - w * 0.06} ${y + h * 0.85}Q${x - w * 0.6} ${y + h * 0.8} ${x - w * 0.78} ${y}z`, red, 2.4)
       + f(`M${x - w * 0.56} ${y - h * 0.06}Q${x} ${y - h * 0.46} ${x + w * 0.54} ${y - h * 0.1}Q${x} ${y + h * 0.16} ${x - w * 0.56} ${y - h * 0.06}z`, teeth);
   }

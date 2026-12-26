@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { heelIn, run } from '../src/game/battle';
+import { heelIn, rougher, run } from '../src/game/battle';
 import type { Battle, Heel } from '../src/game/state';
+import { ROUGH } from '../src/game/watch';
+import { aboutTilt, roughNews } from '../src/lessons';
 import { find, has, scene } from './helpers';
 
 const HEEL: Heel = { every: 2, to: 1 };
@@ -64,5 +66,19 @@ describe('a deck that tilts', () => {
     find(b, 'shuck').intents = [{ attack: 'pinch', aim: { dir: 1 } }];
     const { events } = end(b);
     expect(events.findIndex(({ t }) => t === 'hurt')).toBeLessThan(events.findIndex(({ t }) => t === 'heel'));
+  });
+
+  it('says each time that the sea gets rougher, not only once', () => {
+    const news = Array.from({ length: 30 }, (_, i) => i + 1).flatMap((turn) => { const every = rougher({ heel: ROUGH, turn }); return every === null ? [] : [[turn, every]]; });
+    expect(news).toEqual([[7, 2], [13, 1]]);
+    const at = (turn: number) => roughNews({ ...scene(['M'], { heel: ROUGH }), turn });
+    expect([at(6), at(7), at(8), at(13)]).toEqual([null, 'The sea gets rougher. From now on the deck tilts every 2 turns.', null, 'The sea gets rougher. From now on the deck tilts every turn.']);
+    expect(rougher({ heel: HEEL, turn: 7 })).toBeNull();
+  });
+
+  it('names the side as it is seen, also on a board that lies on its side', () => {
+    const title = (turn: number, sideways: boolean) => aboutTilt(deck(['M......'], turn), sideways).title;
+    expect([title(1, false), title(2, false), title(3, false)]).toEqual(['In 1 turn the deck tilts to the right.', 'After this turn the deck tilts to the right.', 'In 1 turn the deck tilts to the left.']);
+    expect([title(1, true), title(3, true)]).toEqual(['In 1 turn the deck tilts towards the top.', 'In 1 turn the deck tilts towards the bottom.']);
   });
 });

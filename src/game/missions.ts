@@ -9,7 +9,7 @@ import type { MissionMap } from './setup';
 
 export type Speaker = CrewKind | null;
 /** How they look while they say it. */
-export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised';
+export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised' | 'tired';
 export type Line = readonly [who: Speaker, text: string, feeling?: Feeling];
 
 /** Places that look different from others of their kind, and that people talk about. */

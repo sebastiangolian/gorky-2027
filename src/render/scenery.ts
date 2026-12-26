@@ -213,7 +213,8 @@ export const rail = (s: Shapes, battle: Battle, theme: Theme, x: number, y: numb
   if (PALETTES[theme].around !== 'sea' || terrain(battle, { x, y }) === 'wall') return;
   const [beam, post] = theme === 'deck' ? [0xb23a2c, 0xece2cb] : theme === 'lightship' ? [0xf0ead8, 0xc8402f] : isIron(theme) ? [0xc7952f, 0x5b4a3c] : theme === 'tower' || theme === 'chapel' ? [0x8a8fa3, 0x5f6478] : [0x6d4a2c, 0x4a321e];
   for (const [dx, dy, over] of [[-1, 0, x === 0], [1, 0, x === battle.w - 1], [0, -1, y === 0], [0, 1, y === battle.h - 1]] as const) {
-    if (!over) continue;
+    // At the way out it is open.
+    if (!over || (dy && terrain(battle, { x, y }) === 'exit')) continue;
     const [px, py] = [x + dx * 0.53, y + dy * 0.53];
     s.box(beam, dx ? 0.09 : 1.06, 0.07, dx ? 1.06 : 0.09, { at: [px, 0.15, py], thin: true });
     for (const side of [-0.5, 0.5]) s.box(post, 0.1, 0.24, 0.1, { at: [dx ? px : x + side, 0.03, dx ? y + side : py], thin: true });

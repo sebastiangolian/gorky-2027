@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
+import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -339,4 +339,14 @@ describe('an interrupted battle', () => {
       expect(loadBattle('mission', box(bad))).toBeNull();
     }
   });
+});
+
+it('knows which missions have been begun, won or not, also after a defeat in an older version', () => {
+  const [first, second] = [MISSIONS[0]!, MISSIONS[1]!];
+  const fresh = newCampaign('steady');
+  expect(isBegun(fresh, first)).toBe(false);
+  expect(isBegun(lose(fresh, first), first)).toBe(true);
+  const saved = readCampaign(JSON.parse(JSON.stringify({ ...fresh, learned: ['walk', 'begun-landfall'] })))!;
+  expect([isBegun(saved, first), isBegun(saved, second)]).toEqual([true, false]);
+  expect(isBegun({ ...fresh, stars: { landfall: 1 } }, first)).toBe(true);
 });

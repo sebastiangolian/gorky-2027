@@ -15,7 +15,7 @@ export const GIFTS: Record<GiftId, { name: string; text: string }> = table({
   locker: { name: 'A full locker', text: 'Every skill has all its uses again' },
   edge: { name: 'A grindstone', text: 'Every attack that hurts does 1 more damage tonight' },
   coats: { name: 'Dry coats', text: '2 more health for everybody, for the whole night' },
-  boots: { name: 'Dry boots', text: 'Everybody walks 1 cell farther tonight' },
+  boots: { name: 'New soles', text: 'Everybody walks 1 cell farther tonight' },
 }, 'name', 'text');
 
 /** After these turns nothing comes up, and something can be chosen. */

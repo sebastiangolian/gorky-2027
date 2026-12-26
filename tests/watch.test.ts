@@ -38,6 +38,15 @@ describe('the night watch', () => {
     }
   });
 
+  it('on the Petrel has gaps in the rail where the crew stands, but beside nobody', () => {
+    for (let seed = 0; seed < 150; seed++) {
+      const { units, terrain: ground, w, h } = createBattle(createWatch(seed, CREW_KINDS, true), CREW_KINDS.map(recruit), seed);
+      const gaps = ground.flatMap((kind, i) => (kind === 'water' && i >= (h - 2) * w ? [{ x: i % w, y: Math.floor(i / w) }] : []));
+      expect(new Set(gaps.map(({ x }) => x)), `${seed}`).toEqual(new Set([0, w - 1]));
+      for (const one of units.filter(({ side }) => side === 'crew')) for (const gap of gaps) expect(Math.abs(gap.x - one.x) + Math.abs(gap.y - one.y), `${seed}`).toBeGreaterThan(1);
+    }
+  });
+
   it('on the Petrel tilts more and more often, always to the other side, and brings eels that nobody meets on land', () => {
     const tilts = Array.from({ length: 24 }, (_, i) => i + 1).flatMap((turn) => { const { turns, dir } = heelIn({ heel: ROUGH, turn }); return turns === 0 ? [[turn, dir]] : []; });
     const gaps = tilts.slice(1).map(([turn], i) => turn! - tilts[i]![0]!);

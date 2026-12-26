@@ -1,14 +1,14 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, easier, fighter, finish, harder, lampBurns, lose, unlose, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
-import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
 import { isKnown, RIDDLES, riddleBattle, riddleCrew, type Riddle } from './game/riddles';
 import { hasToday, isSolved, joinToday, keepToday, riddleOf, trusted } from './game/today';
 import { createBattle } from './game/setup';
@@ -417,17 +417,24 @@ export class App {
     this.screens.home(this.campaign!, { change: (campaign) => this.keep(campaign), back: () => this.camp() });
   }
 
+  /** What is said before a mission. Whoever has begun it once knows that, and finds it in the notebook. */
   private brief(mission: Mission): void {
+    if (isBegun(this.campaign!, mission)) {
+      this.start(mission);
+      return;
+    }
     const begin = (met = false): void => {
       this.build();
+      // Written down with the battle, which is kept as soon as it begins.
+      this.campaign!.learned.push(`begun-${mission.id}`);
       this.begin(met);
     };
-    const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
+    const film = mission.films?.before;
     const { goal } = mission;
     // After the end the sea is back over these places.
-    const before: readonly Line[] = this.campaign!.stars.nine !== undefined && [...EBB_MISSIONS, ...EBB_ASIDE].includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
+    const before: readonly Line[] = this.campaign!.stars.nine !== undefined && EBB_ASIDE.includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
     // A great creature is seen once from close by. Whoever skips the talk wants to fight.
-    const meet = this.campaign!.stars[mission.id] === undefined && goal.kind === 'hunt' && meetingOf(goal.foe)
+    const meet = goal.kind === 'hunt' && meetingOf(goal.foe)
       ? () => this.screens.meet(goal.foe, mission.crew, { theme: mission.theme, weather: mission.weather }, () => begin(true), () => this.chart())
       : () => begin();
     const talk = (lines: readonly Line[]): void => this.screens.talk(lines, meet, () => this.chart(), whereOf(mission), () => begin());

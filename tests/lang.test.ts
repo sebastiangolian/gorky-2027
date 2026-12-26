@@ -50,7 +50,7 @@ describe('the game in Polish', () => {
     for (const [text, forms] of Object.entries(MANY_PL)) for (const polish of forms) {
       // "one mission" and "this can be done once" say the number in words.
       const said = holes(polish);
-      if (said.length > 0) expect(said, text).toEqual(holes(text));
+      if (said.length > 0) expect(polish === forms[0] ? [...new Set([...said, '{n}'])].sort() : said, text).toEqual(holes(text));
       else expect(polish).toBe(forms[0]);
     }
   });

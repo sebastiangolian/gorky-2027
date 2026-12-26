@@ -73,7 +73,7 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await expect(page.locator('.tell')).toContainText('A week later the Petrel cast off.');
   await skip(page);
   await settled(page);
-  await expect(page.getByRole('img', { name: 'deck tilts in 2 turns, to the right' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'deck tilts in 2 turns, to the right' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -6,7 +6,7 @@ import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
-import type { Aim, Battle, Cause, Command, Event, Prop, Unit } from './state';
+import type { Aim, Battle, Cause, Command, Event, Heel, Prop, Unit } from './state';
 
 const SPIKE_DAMAGE = 2;
 const BLAST_DAMAGE = 2;
@@ -727,12 +727,17 @@ class Turn {
 /** What hangs on to the side of the ship, if anything does. */
 export const puller = ({ units = [] }: Partial<Pick<Battle, 'units'>>): Unit | undefined => units.find(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].pulls);
 
+/** After every how many turns the deck tilts at this time of the night. */
+const everyAt = ({ every, rises }: Heel, turn: number): number => Math.max(1, every - (rises ? Math.floor((turn - 1) / rises) : 0));
+
+/** The first turn in which it tilts more often than before: from now on after every so many turns. In all others null. */
+export const rougher = ({ heel, turn }: Pick<Battle, 'heel' | 'turn'>): number | null => (heel && turn > 1 && everyAt(heel, turn) < everyAt(heel, turn - 1) ? everyAt(heel, turn) : null);
+
 /** Turns left until the deck tilts, 0 at the end of this one, and to which side. Never, except on a ship. */
 export const heelIn = (b: Pick<Battle, 'heel' | 'turn'> & Partial<Pick<Battle, 'units' | 'w'>>): { turns: number; dir: 1 | 3 } => {
   const { heel, turn } = b;
   if (!heel) return { turns: Infinity, dir: 1 };
-  const every = (at: number): number => Math.max(1, heel.every - (heel.rises ? Math.floor((at - 1) / heel.rises) : 0));
-  const tilts = (at: number): boolean => at % every(at) === 0;
+  const tilts = (at: number): boolean => at % everyAt(heel, at) === 0;
   let turns = 0;
   while (!tilts(turn + turns)) turns += 1;
   const weight = puller(b);

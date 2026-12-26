@@ -15,12 +15,16 @@ test('a turn is played with one finger', async ({ page }) => {
   await page.getByRole('button', { name: 'Undo move' }).tap();
   expect(await unit(page, 'mara')).toEqual(start);
 
-  // The first tap shows what will happen, the second one does it.
+  // The first tap shows what will happen. Here nobody would be hit, so the second one is not enough: that is for the button.
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await page.getByRole('button', { name: /Rivet gun/ }).tap();
   await tapCell(page, 4, 6);
-  await expect(page.locator('.hint')).toContainText('Rivet gun:');
+  await expect(page.locator('.hint')).toContainText('Rivet gun: nobody is hit, and the action is gone.');
   await tapCell(page, 4, 6);
+  await expect(page.locator('.yes.nudge')).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Nothing was done' })).toHaveText('Nothing was done: it would hit nobody. The button "Go" does it anyway.');
+  expect(await page.evaluate(() => window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.acted)).toBe(false);
+  await page.getByRole('button', { name: 'Go, hits nobody' }).tap();
   await settled(page);
   expect(await page.evaluate(() => window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.acted)).toBe(true);
 
@@ -47,11 +51,11 @@ test('a tap made while somebody walks is carried out when they stand', async ({ 
   const before = await unit(page, 'rook');
   await page.getByRole('button', { name: /Rivet gun/ }).tap();
   await tapCell(page, 4, 6);
-  // Both taps at once: on a slow machine the blow would be over before the second one.
+  // Both at once: on a slow machine the blow would be over before the tap.
   expect(await page.evaluate(() => {
     const play = window.app.play!;
     const tap = (x: number, y: number): void => { const place = play.screen({ x, y }); play.tap(place.x, place.y); };
-    tap(4, 6);
+    void play.confirm();
     const { busy } = play;
     tap(3, 7);
     return busy;
@@ -154,7 +158,7 @@ for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on i
       const play = window.app.play!;
       const { w, h } = play.battle;
       const corners = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].map(([x, y]) => play.screen({ x: x!, y: y! }));
-      const buttons = [...document.querySelectorAll<HTMLElement>('.hud button')].map((button) => ({ name: button.textContent, box: button.getBoundingClientRect(), cut: [...button.querySelectorAll<HTMLElement>('b, small, span')].some((text) => text.getBoundingClientRect().right > button.getBoundingClientRect().right + 1) }));
+      const buttons = [...document.querySelectorAll<HTMLElement>('.hud button')].filter((button) => button.getClientRects().length > 0).map((button) => ({ name: button.textContent, box: button.getBoundingClientRect(), cut: [...button.querySelectorAll<HTMLElement>('b, small, span')].some((text) => text.getBoundingClientRect().right > button.getBoundingClientRect().right + 1) }));
       return { panel: { left: panel.left, top: panel.top }, corners, buttons: buttons.map(({ name: text, box, cut }) => ({ text, cut, left: box.left, right: box.right, top: box.top, bottom: box.bottom })) };
     });
     for (const corner of layout.corners) {
@@ -486,6 +490,34 @@ test('a page closed during the conversation starts with the conversation again',
   await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
 });
 
+test('a mission that was begun before starts at once, and its talk is in the notebook', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  // Lost at once.
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const foe = play.battle.units.find(({ side }) => side === 'foe')!;
+    play.battle = { ...play.battle, marks: [], units: [{ ...mara, hp: 1, x: 3, y: 5 }, { ...foe, kind: 'shuck', attacks: ['pinch'], x: 2, y: 5, intents: [{ attack: 'pinch', aim: { dir: 1 } }] }] };
+    await play.send({ do: 'end' });
+  });
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await settled(page);
+  await expect(page.locator('.screens.open')).toHaveCount(0);
+  expect(await page.evaluate(() => window.app.play!.battle.turn)).toBe(1);
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await page.getByRole('button', { name: 'Landfall' }).tap();
+  await expect(page.locator('.tell')).toContainText('For ninety years');
+  // Through all of it: what comes after the battle is not given away.
+  while ((await page.locator('.paper').count()) === 0) {
+    await expect(page.locator('.page')).not.toContainText('It broke like crockery');
+    await page.locator('[data-go=next]').tap();
+  }
+});
+
 test('an explanation waits while a new creature is introduced', async ({ page }) => {
   await open(page, veteran({ learned: ['walk'] }));
   await go(page, 'The Boiler House');
@@ -504,9 +536,9 @@ test('the back button of the phone goes one step back, and never out of a battle
   await back();
   await expect(page.getByRole('heading', { name: 'Saltlight' })).toBeVisible();
 
-  // Out of the conversation before a mission.
+  // Out of the conversation before a mission nobody has begun yet.
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  await page.getByRole('button', { name: /^\d+\. The Causeway/ }).tap();
+  await page.getByRole('button', { name: /^\d+\. The Great Lamp/ }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
   await back();
@@ -515,7 +547,6 @@ test('the back button of the phone goes one step back, and never out of a battle
   // In a battle: first the chosen attack, then the pause, then back to the battle.
   await page.getByRole('button', { name: /^\d+\. The Causeway/ }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
-  await page.getByRole('button', { name: 'Skip' }).tap();
   await settled(page);
   await page.getByRole('button', { name: /^Boat hook/ }).tap();
   await expect(page.locator('.hint')).toContainText('Boat hook');
@@ -631,7 +662,7 @@ test('whoever talks moves, and stops when the line is over or motion is not want
   await open(page, veteran());
   const talk = async () => {
     await page.getByRole('button', { name: /^Continue/ }).tap();
-    await page.getByRole('button', { name: /^\d+\. The Causeway/ }).tap();
+    await page.getByRole('button', { name: /^\d+\. The Great Lamp/ }).tap();
     await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
     await expect(page.locator('.say img')).toBeVisible();
     return page.evaluate(async () => {
@@ -887,7 +918,7 @@ test('after the way home there is a watch on the Petrel, kept beside the other o
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await page.getByRole('button', { name: /^On the Petrel/ }).tap();
   await settled(page);
-  await expect(page.getByRole('img', { name: /^deck tilts in 2 turns/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^deck tilts in 2 turns/ })).toBeVisible();
   expect(await page.evaluate(() => [window.app.play!.theme, window.app.play!.battle.goal.kind])).toEqual(['deck', 'watch']);
   // It ends, and has a record of its own.
   await page.evaluate(async () => {
@@ -1192,10 +1223,10 @@ test('on a deck that tilts, the arrows show who will slide, and then the picture
     play.view.show(play.battle);
     play.refresh();
   });
-  await expect(page.getByRole('img', { name: 'deck tilts in 1 turn, to the right' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'deck tilts in 1 turn, to the right' })).toBeVisible();
   await page.evaluate(() => window.app.play!.send({ do: 'end' }));
   await settled(page);
-  await expect(page.getByRole('img', { name: 'deck tilts after this turn, to the right' })).toHaveClass(/now/);
+  await expect(page.getByRole('button', { name: 'deck tilts after this turn, to the right' })).toHaveClass(/now/);
   await expect(page.locator('.hint')).toContainText('First the creatures strike, then the deck tilts');
   const places = () => page.evaluate(() => window.app.play!.battle.units.filter(({ side }) => side === 'crew').map(({ id, x, y }) => ({ id, x, y })));
   const before = await places();
@@ -1269,4 +1300,59 @@ test('when the deck tilts and the sea rises in the same turn, the arrow ends whe
   await expect(page.locator('.goal')).toContainText('0 of 1 there');
   // Who asked for less motion has a picture that stands still.
   expect(leans).toBe(0);
+});
+
+test('the little ship at the top says what it means, by itself on the first night and whenever it is tapped', async ({ page }) => {
+  const errors = watch(page);
+  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake'.split(' ');
+  await open(page, veteran({ met: [], learned: LESSONS.map(({ id }) => id).filter((id) => id !== 'ship'), stars: Object.fromEntries(story.map((id) => [id, 2])) }));
+  await page.evaluate(() => window.app.watch(3, true));
+  await settled(page);
+  const hint = page.locator('.hint');
+  await expect(hint).toContainText('The little ship at the top');
+  const ship = page.getByRole('button', { name: /^deck tilts in 2 turns, / });
+  await expect(ship).toHaveAccessibleName('deck tilts in 2 turns, to the right');
+  /** Where the arrow points on the screen: the picture of it is drawn to the right. */
+  const points = () => page.locator('.tilt .way').evaluate((way) => { const { a, b } = new DOMMatrix(getComputedStyle(way).transform); return [Math.round(a), Math.round(b)]; });
+  const [there, here] = [() => page.evaluate(() => { const [one, two] = [2, 3].map((x) => window.app.play!.screen({ x, y: 4 })); return [Math.sign(Math.round((two!.x - one!.x) / 20)), Math.sign(Math.round((two!.y - one!.y) / 20))]; }), points];
+  expect(await here()).toEqual(await there());
+  await ship.tap();
+  await expect(hint).toContainText('In 2 turns the deck tilts to the right. Everybody slides one cell that way, and overboard where the rail is missing.');
+  await page.setViewportSize({ width: 740, height: 360 });
+  await expect(hint).toContainText('In 2 turns the deck tilts towards the top.');
+  await expect(ship).toHaveAccessibleName('deck tilts in 2 turns, towards the top');
+  await expect.poll(here).toEqual(await there());
+  for (const [width, height] of [[740, 360], [390, 844], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    const box = (await page.locator('.tilt').boundingBox())!;
+    expect(Math.min(box.width, box.height), `${width}`).toBeGreaterThanOrEqual(44);
+    // The line under the name of the place did not get any higher for it.
+    expect(await page.locator('.goal').evaluate((goal) => goal.getBoundingClientRect().height)).toBeLessThan(56);
+  }
+  // Once more, and it is gone again.
+  await ship.tap();
+  await expect(hint).toContainText('The little ship at the top');
+  await page.evaluate(async () => { const play = window.app.play!; const mara = play.battle.units.find(({ kind }) => kind === 'mara')!; await play.send({ do: 'move', id: mara.id, to: { x: mara.x, y: mara.y - 1 } }); });
+  await expect(hint).toContainText('New: ');
+  // The sea gets rougher.
+  await page.evaluate(async () => { const play = window.app.play!; play.battle = { ...play.battle, turn: 6, marks: [], units: play.battle.units.filter(({ side }) => side === 'crew') }; await play.send({ do: 'end' }); });
+  await settled(page);
+  await expect(hint).toContainText('From now on the deck tilts every 2 turns.');
+  expect(errors).toEqual([]);
+});
+
+test('nobody smiles when all have fallen, not even after the longest watch', async ({ page }) => {
+  await open(page, veteran());
+  await page.evaluate(() => window.app.watch(3));
+  await settled(page);
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    const [mara] = play.battle.units.filter(({ side }) => side === 'crew');
+    const foe = play.battle.units.find(({ side }) => side === 'foe')!;
+    play.battle = { ...play.battle, turn: 4, marks: [], units: [{ ...mara!, hp: 1, x: 3, y: 8 }, { ...foe, kind: 'shuck', attacks: ['pinch'], x: 2, y: 8, intents: [{ attack: 'pinch', aim: { dir: 1 } }] }] };
+    await play.send({ do: 'end' });
+  });
+  await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
+  await expect(page.locator('.cast img').first()).toHaveClass('tired');
+  await expect(page.locator('.cast .glad, .cast .calm')).toHaveCount(0);
 });

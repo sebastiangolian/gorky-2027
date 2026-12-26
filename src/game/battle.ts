@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, targets, terrain, unitAt, unitById, wardOf } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
 import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
@@ -337,16 +337,25 @@ class Turn {
     return Math.min(far[at(b, unit)]!, ...DIRS.map((dir) => step(unit, dir)).filter((cell) => inside(b, cell)).map((cell) => far[at(b, cell)]! + 1));
   }
 
-  /** Can they get there at all, and before the sea does? It is taken to be as fast as it can be, and the way must stay dry to the end. */
+  /** Can they get there at all, with the sea behind them? It is taken to come every turn from now on. */
   private gets(unit: Unit, targets: Cell[]): boolean {
     const { b } = this;
-    const turns = Math.ceil(this.walk(unit, targets) / unit.move);
-    const rows = turns - floodIn(b);
-    if (!(rows > 0)) return turns < Infinity;
-    const low = floodRow(b)! - rows;
-    if (unit.y > low) return false;
-    const later = { ...b, terrain: b.terrain.map((kind, i) => (cellOf(b, i).y > low && kind !== 'wall' ? 'water' as const : kind)) };
-    return Math.ceil(this.walk(unit, targets.filter(({ y }) => y <= low), later) / unit.move) <= turns;
+    const goal = new Set(targets.map((cell) => at(b, cell)));
+    let land: Battle = { ...b, units: [] };
+    let here = [at(b, unit)];
+    for (let turn = 0; turn < 30 && here.length > 0; turn++) {
+      const seen = new Set(here);
+      let edge = here;
+      for (let i = 0; i < unit.move; i++) {
+        edge = edge.flatMap((cell) => DIRS.map((dir) => step(cellOf(b, cell), dir)).filter((to) => inside(b, to) && walkable(land, unit, to) && !seen.has(at(b, to))).map((to) => { seen.add(at(b, to)); return at(b, to); }));
+      }
+      if ([...seen].some((cell) => goal.has(cell))) return true;
+      const row = turn >= floodIn(b) ? floodRow(land) : null;
+      if (row === null && seen.size === here.length) return false;
+      if (row !== null) land = { ...land, terrain: land.terrain.map((kind, i) => (cellOf(b, i).y >= row && kind !== 'wall' ? 'water' as const : kind)) };
+      here = [...seen].filter((cell) => row === null || cellOf(b, cell).y < row);
+    }
+    return false;
   }
 
   /** With nobody left to stop them, the last walk to a gate, a lamp or a chest is not worth a turn. Says whether they can do it, and lights the lamps. */

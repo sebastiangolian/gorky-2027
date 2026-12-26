@@ -115,7 +115,9 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs svg { width: 15px; height: 15px; stroke-width: 2.2; }
 .signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 21px; line-height: 15px; padding-bottom: 5px; }
 /* It will hit nobody. */
-.signs .plan.spent { background: #4a5c66; color: #b9c8cd; text-decoration: line-through; text-decoration-thickness: 2px; }
+.signs .plan.spent { background: #4a5c66; color: #dbe6e9; font-size: 19px; }
+/* What waits under a ring. */
+.shade { width: 25px; height: 25px; object-fit: contain; filter: brightness(0) drop-shadow(0 0 1px #d9b3ff) drop-shadow(0 0 2px #c98bff); opacity: 0.85; }
 .signs .dark { background: #1c3a4a; color: var(--cold); }
 .signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
 .signs .threat { background: #fff; color: #a51f0c; }
@@ -229,6 +231,7 @@ svg { width: 24px; height: 24px; flex: none; }
 
 .chart, .screens.open.chart { background: rgb(5 15 21 / 86%); }
 .sheet { flex: 1; min-height: 250px; display: grid; place-items: center; }
+.chart header { position: relative; z-index: 1; }
 .isle { position: relative; height: 100%; width: 100%; max-height: 560px; }
 .isle svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .isle svg path, .isle svg rect, .isle svg circle, .isle svg ellipse { stroke: #0c1318; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }

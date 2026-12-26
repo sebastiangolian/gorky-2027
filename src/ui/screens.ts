@@ -572,7 +572,7 @@ export class Screens {
       <section class="slip shelf">${last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
       <div class="things">${THINGS.map((one) => {
         const has = campaign.home.includes(one.id);
-        return `<button type="button" class="${has ? 'has' : ''} ${last === one ? 'last' : ''}" data-go="${has ? 'say' : 'furnish'}" data-value="${one.id}" ${!has && campaign.salvage < one.cost ? 'disabled' : ''}>${thing(one.id)}<b>${one.name}</b><small>${has ? ICONS.check : `${ICONS.salvage}${one.cost}`}</small></button>`;
+        return `<button type="button" class="${has ? 'has' : ''} ${last === one ? 'last' : ''}" data-go="${has ? 'say' : 'furnish'}" data-value="${one.id}" ${!has && campaign.salvage < one.cost ? 'disabled' : ''}>${thing(one.id, has)}<b>${one.name}</b><small>${has ? ICONS.check : `${ICONS.salvage}${one.cost}`}</small></button>`;
       }).join('')}</div></section>`, {
       back: actions.back,
       say: (id: string) => this.home(campaign, actions, THINGS.find((one) => one.id === id)),
@@ -691,7 +691,7 @@ export class Screens {
       <h2>${t('How to play')}</h2>
       <dl>
         <div><dt>${sign('turn')}${t('Each turn')}</dt><dd>${t('Everyone can move once and act once, in any order. Then the creatures do what they showed.')}</dd></div>
-        <div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey, crossed out number will hit nobody. Move away, or push the creature.', MARKS)}</dd></div>
+        <div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey cross will hit nobody. Move away, or push the creature.', MARKS)}</dd></div>
         <div><dt>${sign('cross')}${t('Red crosses')}</dt><dd>${t('A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.')}</dd></div>
         <div><dt>${sign('guard')}${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd></div>
         <div><dt>${sign('face')}${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd></div>

@@ -889,7 +889,7 @@ test('a turn can still be taken back to its start after the page was closed in t
   expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(starts.start);
 });
 
-test('a blow that will hit nobody is crossed out, and the sea says where it throws people', async ({ page }) => {
+test('a blow that will hit nobody is a grey cross, and the sea says where it throws people', async ({ page }) => {
   await open(page, veteran({ met: ['shuck'] }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await page.getByRole('button', { name: /^Another place/ }).tap();
@@ -911,6 +911,7 @@ test('a blow that will hit nobody is crossed out, and the sea says where it thro
   await expect(plan).not.toHaveClass(/spent/);
   await place(2);
   await expect(plan).toHaveClass(/spent/);
+  await expect(plan).toHaveText('×');
   // As soon as the creatures move, their numbers are about new blows.
   await page.evaluate(() => { window.app.play!.busy = true; });
   await expect(plan).not.toHaveClass(/spent/);
@@ -994,6 +995,7 @@ test('when the sea has taken most of a watch, the camera comes nearer, and goes 
     const there = async (): Promise<void> => { while (play.stage.travels) await new Promise((done) => setTimeout(done, 50)); };
     const standing = battle.units.map((unit, i) => ({ ...unit, x: i % battle.w, y: Math.floor(i / battle.w), intents: [] }));
     const before = cell();
+    (play as unknown as { seen: number }).seen = 0;
     play.battle = { ...battle, units: standing, terrain: battle.terrain.map((_, i) => (i >= 4 * battle.w ? 'water' as const : 'floor' as const)) };
     play.view.show(play.battle);
     play.refresh();
@@ -1097,6 +1099,8 @@ test('with one dry row left the camera stays near, a bar of the browser does not
     const play = window.app.play!;
     const { battle } = play;
     const units = battle.units.filter(({ side }) => side === 'crew').map((unit, i) => ({ ...unit, x: i, y: 0 }));
+    // As if a turn had just begun: in the middle of one the camera does not come nearer.
+    (play as unknown as { seen: number }).seen = 0;
     play.battle = { ...battle, units, props: [], marks: [], terrain: battle.terrain.map((_, i) => (i >= dry * battle.w ? 'water' as const : 'floor' as const)) };
     play.view.show(play.battle);
     play.refresh();

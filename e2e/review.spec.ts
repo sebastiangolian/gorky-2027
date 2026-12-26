@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Battle, Unit } from '../src/game/state';
-import { go, open, veteran, watch } from './helpers';
+import { go, open, tapCell, veteran, watch } from './helpers';
 
 /** The battle from the inside, for boards that take long to reach by playing. */
 interface Inside {
@@ -107,4 +107,42 @@ test('everybody who is only pushed is counted', async ({ page }) => {
     play.choose('foghorn');
   });
   await expect(hint(page)).toContainText('Shuck is pushed ×3');
+});
+
+test('the board keeps still in the middle of a turn, and never turns where people have somewhere to go', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck'] }));
+  await go(page, 'The Cisterns');
+  const seen = await page.evaluate(async () => {
+    const play = window.app.play! as unknown as Inside & { seen: number; screen: (cell: { x: number; y: number }) => { x: number; y: number }; stage: { sideways: boolean; travels: boolean } };
+    const { battle } = play;
+    const cell = (): number => { const [a, b] = [play.screen({ x: 2, y: 1 }), play.screen({ x: 3, y: 1 })]; return Math.round(Math.hypot(b.x - a.x, b.y - a.y)); };
+    const before = cell();
+    // Everybody has walked up, and four rows are left.
+    play.battle = { ...battle, marks: [], units: battle.units.filter(({ side }) => side === 'crew').map((unit, i) => ({ ...unit, x: i + 1, y: 0 })), terrain: battle.terrain.map((kind, i) => (i >= 4 * battle.w && kind !== 'wall' ? 'water' as const : kind)) };
+    play.view.show(play.battle);
+    play.refresh();
+    const during = cell();
+    // The next turn begins.
+    play.seen = 0;
+    play.refresh();
+    while (play.stage.travels) await new Promise((done) => setTimeout(done, 50));
+    return { before, during, after: cell(), sideways: play.stage.sideways };
+  });
+  expect(seen.during).toBe(seen.before);
+  expect(seen.after).toBeGreaterThanOrEqual(seen.before);
+  expect(seen.sideways).toBe(false);
+});
+
+test('a purple ring says who comes up in it', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'wickeater'] }));
+  await go(page, 'The Boiler House');
+  await page.evaluate(() => {
+    const play = window.app.play! as unknown as Inside;
+    play.battle = { ...play.battle, marks: [{ x: 3, y: 4, foe: 'drudge' }], units: play.battle.units.filter(({ x, y }) => x !== 3 || y !== 4), props: play.battle.props.filter(({ x, y }) => x !== 3 || y !== 4) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect(page.locator('.shade')).toHaveCount(1);
+  await tapCell(page, 3, 4);
+  await expect(hint(page)).toContainText('this comes up here: Drudge');
 });

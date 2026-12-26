@@ -95,7 +95,7 @@ export class Stage {
    * Shows as much of the board as is needed, as large as possible. With `travel` the camera goes there, instead of being there at once.
    * With `known` this battle has already been seen on this screen.
    */
-  fit(w: number, h: number, board: Frame, free: Free, { travel = false, known = false } = {}): void {
+  fit(w: number, h: number, board: Frame, free: Free, { travel = false, known = false, turns = true } = {}): void {
     this.size = { w, h };
     this.board = board;
     this.renderer.setSize(w, h, false);
@@ -114,7 +114,8 @@ export class Stage {
     const upright = this.closest(free, 0);
     // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells.
     // In the middle of a battle it turns only if that helps a lot.
-    this.sideways = known && board.rows < board.h ? (this.sideways ? lying * 0.75 <= upright : lying < upright * 0.75) : lying < upright * 0.87;
+    // Where people have somewhere to go it never does: the way in one's head would be gone.
+    if (!known || turns) this.sideways = known && board.rows < board.h ? (this.sideways ? lying * 0.75 <= upright : lying < upright * 0.75) : lying < upright * 0.87;
     const { distance, angle } = this.sideways ? { distance: lying, angle: 1 } : { distance: upright, angle: 0 };
     // About a thirtieth of a cell, so that small boards are not drowned in ink.
     const cell = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * distance);

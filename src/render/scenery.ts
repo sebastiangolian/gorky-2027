@@ -119,11 +119,10 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     return;
   }
   if (isIron(theme)) {
-    // A pump: a painted drum in a frame, with a wheel on top.
-    const r = 0.38;
-    s.box(0x3d484e, 0.98, 0.1, 0.98, { at: [x, 0.05, y] }).tube(color, r, r, h, 10, { at: [x, h / 2 + 0.05, y], shade: 0.45 }).tube(trim, r + 0.015, r + 0.015, 0.09, 10, { at: [x, h * 0.6, y], shade: 0 });
-    s.tube(0x4a565c, r * 0.9, r, 0.07, 10, { at: [x, h + 0.07, y] });
-    if (random.chance(0.6)) s.ring(0xc4402e, 0.16, 0.03, { at: [x, h + 0.2, y], turn: [Math.PI / 2, 0, 0] }).tube(SOOT, 0.025, 0.025, 0.2, 5, { at: [x, h + 0.13, y] });
+    // A pump in a square housing with a grille and a pipe on top. Round and red is what blows up.
+    s.box(0x3d484e, 0.98, 0.1, 0.98, { at: [x, 0.05, y] }).box(color, 0.84, h, 0.8, { at: [x, h / 2 + 0.05, y], shade: 0.45 }).box(trim, 0.88, 0.07, 0.84, { at: [x, h * 0.94, y], shade: 0 });
+    for (const high of [0.3, 0.46, 0.62]) s.box(SOOT, 0.5, 0.05, 0.03, { at: [x, h * high + 0.05, y + 0.405], shade: 0 });
+    if (random.chance(0.6)) s.tube(0x8d9ca3, 0.1, 0.1, 0.22, 8, { at: [x - 0.2, h + 0.14, y] }).box(0x8d9ca3, 0.52, 0.13, 0.15, { at: [x + 0.02, h + 0.24, y] });
     else s.tube(0x8d9ca3, 0.07, 0.07, 1, 7, { at: [x, h + 0.13, y], turn: [0, 0, Math.PI / 2] });
     return;
   }

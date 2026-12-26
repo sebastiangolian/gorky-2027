@@ -82,7 +82,7 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, fury: true, douses: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {
-    name: 'Number Nine', text: 'Bores in a straight line, or throws brine over nine cells and puts out the lamps there. A barrel in its way jams it: 8 damage, and a turn without an attack. From half health down it does both.', hp: 44, move: 2,
+    name: 'Number Nine', text: 'Bores in a straight line, or floods nine cells with brine, lamps too. A barrel in its way jams it for a turn. From half health down it does both.', hp: 44, move: 2,
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
   },
 }, 'name', 'text');

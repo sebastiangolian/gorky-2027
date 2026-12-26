@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, easier, fighter, finish, harder, lampBurns, lose, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, easier, fighter, finish, harder, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
@@ -398,11 +398,14 @@ export class App {
         else {
           const ward = wardOf(after);
           const fates = this.play?.fates ?? [];
-          // It is lost when nobody takes a turn back.
-          const given = (): void => this.keep(lose(this.campaign!, mission));
+          const before = this.campaign!;
+          const level = easier(before, mission);
+          // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
+          this.keep(lose(before, mission));
+          const chance = this.revival(() => this.keep(unlose(this.campaign!, before)));
           this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew, fates, {
-            rewind: this.revival(), again: () => { given(); this.start(mission); }, back: () => { given(); this.chart(); },
-            level: { to: easier(this.campaign!, mission), pick: (level) => { this.keep(changeLevel(this.campaign!, level)); this.start(mission); } },
+            rewind: chance, again: () => this.start(mission), back: () => this.chart(),
+            level: { to: level, pick: (to) => { this.keep(changeLevel(this.campaign!, to)); this.start(mission); } },
           }, whereOf(mission));
         }
       },
@@ -427,13 +430,14 @@ export class App {
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */
-  private revival(): Chance | 'spent' | undefined {
+  private revival(first?: () => void): Chance | 'spent' | undefined {
     const { play } = this;
     const chances = play?.chances;
     if (!play) return undefined;
     // On Grim there never was one.
     if (!chances) return play.battle.grim ? undefined : 'spent';
     return { ...chances, to: (turn) => {
+      first?.();
       this.screens.close();
       play.revive(turn);
       this.audio.place(mood(play.battle, play.theme));

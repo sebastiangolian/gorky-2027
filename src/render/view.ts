@@ -72,7 +72,7 @@ export const together = (events: readonly Event[], from: number): number[][] => 
     const event = events[i]!;
     if (event.t !== 'hurt' && event.t !== 'push' && event.t !== 'bump' && event.t !== 'splash' && event.t !== 'die') break;
     // Somebody thrown against somebody else hurts both, and that has to wait for the crash.
-    const first = event.t === 'push' || (event.t === 'hurt' && (event.cause === undefined || event.cause === 'explosion' || event.cause === 'fire' || event.cause === 'crystal'));
+    const first = event.t === 'push' || event.t === 'splash' || (event.t === 'hurt' && (event.cause === undefined || event.cause === 'explosion' || event.cause === 'fire' || event.cause === 'crystal'));
     if (whose === null || first) whose = event.id;
     chains.set(whose, [...(chains.get(whose) ?? []), i]);
   }
@@ -322,6 +322,7 @@ export class BattleView {
             // A moment between them, so that a crowd does not look like one body.
             await this.wait(n * 0.05);
             for (const [at, one] of chain.entries()) {
+              if (this.stopped) return;
               await this.one(events[one]!, events[chain[at + 1]!]);
               past?.(one);
             }

@@ -404,6 +404,8 @@ class Turn {
   /** The creatures' half of the turn: declared attacks land, the board changes, new attacks are declared. */
   end(): void {
     const { b } = this;
+    // Whoever falls in this half of the turn does not bring the sea any sooner than it was announced.
+    const due = floodIn(b) === 0;
     this.say({ t: 'phase', side: 'foe', turn: b.turn });
     for (const { id } of b.units.filter((unit) => unit.side === 'foe')) {
       const intents = unitById(b, id)?.intents ?? [];
@@ -418,7 +420,7 @@ class Turn {
       }
     }
     this.burn();
-    this.rise();
+    this.rise(due);
     this.check();
     if (b.result !== 'playing') return;
     this.emerge();
@@ -456,10 +458,10 @@ class Turn {
   }
 
   /** The sea takes the lowest dry row. */
-  private rise(): void {
+  private rise(due: boolean): void {
     const { b } = this;
     const y = floodRow(b);
-    if (y === null || floodIn(b) > 0) return;
+    if (y === null || !due) return;
     const cells = Array.from({ length: b.w }, (_, x) => ({ x, y })).filter((cell) => terrain(b, cell) !== 'wall' && terrain(b, cell) !== 'water');
     for (const cell of cells) {
       b.terrain[at(b, cell)] = 'water';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -248,6 +248,10 @@ describe('another level in the middle of a game', () => {
     expect(easier(once, there)).toBeNull();
     expect(easier({ ...once, difficulty: 'grim' }, here)).toBe('steady');
     expect(easier({ ...once, difficulty: 'calm' }, here)).toBeNull();
+    // Whoever takes a turn back has not lost, and what was won in a row still counts.
+    const before = { ...newCampaign('steady'), clean: 2 };
+    expect(unlose(lose(before, here), before)).toEqual(before);
+    expect(unlose(lose({ ...once, clean: 0 }, there), once).lost).toBe(here.id);
     expect(easier(changeLevel({ ...once, difficulty: 'grim' }, 'steady'), here)).toBeNull();
   });
 

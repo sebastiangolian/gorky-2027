@@ -366,6 +366,9 @@ test('another level is offered after a second defeat, and after three clean wins
     play.battle = { ...play.battle, units: play.battle.units.map((one) => (one.side === 'crew' ? { ...one, hp: 1 } : one)), marks: play.battle.units.filter(({ side }) => side === 'crew').map(({ x, y }) => ({ x, y, foe: 'shuck' as const })) };
     await play.send({ do: 'end' });
   });
+  // The page may be closed here.
+  await expect(page.getByRole('button', { name: /^Calm from now on/ })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.lost)).toBe('boilers');
   await page.getByRole('button', { name: /^Calm from now on/ }).tap();
   await settled(page);
   expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('saltlight')!).campaign.difficulty, window.app.play!.battle.turn])).toEqual(['calm', 1]);

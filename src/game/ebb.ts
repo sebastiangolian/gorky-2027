@@ -161,7 +161,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['rook', 'What do we write in the log, Captain?'],
       ['mara', 'Salvaged, one island. Write it twice.', 'glad'],
     ],
-    tips: { 1: 'It runs straight and does not look. Stand so that there is a barrel between you and the drill: it jams, loses 8 and misses a turn.' },
+    tips: { 1: 'It runs straight and does not look. Stand so that there is a barrel between you and the drill: it jams, loses a lot of health and misses a turn.' },
   },
 ];
 

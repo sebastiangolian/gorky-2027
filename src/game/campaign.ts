@@ -213,6 +213,13 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
 
 export const lose = (campaign: Campaign, mission: Mission): Campaign => ({ ...campaign, lost: mission.id, clean: 0 });
 
+/** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row. */
+export const unlose = (campaign: Campaign, { lost, clean }: Campaign): Campaign => {
+  const after = { ...campaign, clean: clean ?? 0 };
+  delete after.lost;
+  return lost === undefined ? after : { ...after, lost };
+};
+
 /** The level to offer to somebody who has just lost the same mission for the second time in a row. */
 export const easier = ({ lost, difficulty }: Campaign, mission: Mission): Difficulty | null =>
   lost !== mission.id || difficulty === 'calm' ? null : difficulty === 'grim' ? 'steady' : 'calm';

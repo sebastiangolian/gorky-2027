@@ -4,6 +4,13 @@ import { open, settled, tapCell, unit, veteran, watch } from './helpers';
 
 test.use({ locale: 'pl-PL' });
 
+/** Letters on some phones and on Linux are wider than on a Mac. */
+const wide = (page: Page) => page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  const style = document.createElement('style');
+  style.textContent = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; letter-spacing: 0.02em; }';
+  document.head.append(style);
+}));
+
 const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).first().tap();
 
 /** Every page, in the order a player opens them. */
@@ -88,6 +95,7 @@ test.describe('on a phone in another language', () => {
 for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
   test(`Polish pages fit on ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    await wide(page);
     await open(page, veteran());
     for (const [name, next] of PAGES) {
       await next(page);
@@ -114,6 +122,7 @@ for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
 
 test('the Polish chart fits on a small phone with every mission', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
+  await wide(page);
   const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine'.split(' ');
   await open(page, veteran({ difficulty: 'grim', stars: Object.fromEntries(story.map((id) => [id, 3])) }));
   await tap(page, /^Graj dalej/);

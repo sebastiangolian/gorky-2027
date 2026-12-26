@@ -927,18 +927,20 @@ test('when the sea has taken most of a watch, the camera comes nearer, and goes 
       const back = play.stage.pick(at.x, at.y);
       return y >= rows || (at.x > 0 && at.x < innerWidth && at.y > 60 && at.y < innerHeight && back?.x === x && back.y === y);
     });
+    // On a slow machine the camera takes longer.
+    const there = async (): Promise<void> => { while (play.stage.travels) await new Promise((done) => setTimeout(done, 50)); };
     const standing = battle.units.map((unit, i) => ({ ...unit, x: i % battle.w, y: Math.floor(i / battle.w), intents: [] }));
     const before = cell();
     play.battle = { ...battle, units: standing, terrain: battle.terrain.map((_, i) => (i >= 4 * battle.w ? 'water' as const : 'floor' as const)) };
     play.view.show(play.battle);
     play.refresh();
     const first = cell();
-    await new Promise((done) => setTimeout(done, 2500));
+    await there();
     const near = { cell: cell(), found: found(4) };
     play.battle = battle;
     play.view.show(battle);
     play.refresh();
-    await new Promise((done) => setTimeout(done, 2500));
+    await there();
     return { before, first, near, after: cell(), found: found(battle.h) };
   });
   // It travels, and does not jump.

@@ -333,16 +333,16 @@ export const MISSIONS: readonly Mission[] = [
 export const SIDE_MISSIONS: readonly Mission[] = [
   {
     id: 'store', name: 'The Lamp Store', theme: 'works', scene: 'shelves', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
-    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'shuck'], 3: ['wickeater', 'shuck'], 5: ['drudge'] },
+    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['wickeater', 'shuck'], 4: ['burr', 'shuck'], 5: ['drudge'], 6: ['shuck', 'burr'] },
     map: [
-      '#$.#.$#',
+      '#$o#o$#',
       '.d.#.w.',
       '.l.*.k.',
       '..%.%..',
-      '*..b..*',
+      '*.ob..*',
       '%..L..%',
       '.$...$.',
-      '.......',
+      'o......',
       '..MRJ..',
     ],
     before: [
@@ -351,7 +351,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
       ['mara', 'Four chests. In, out, and nobody stops to admire the shelves.', 'stern'],
     ],
     after: [['juno', 'E is Edda. She ran the store and she counted everything twice. If she wrote that it smelled wrong, it smelled wrong.']],
-    tips: { 1: 'You win when every chest is open. Split up, but not too far.' },
+    tips: { 1: 'You win when every chest is open. The good oil is in the barrels: one hit clears an aisle, whoever stands in it.' },
   },
   {
     id: 'office', name: 'The Harbour Office', theme: 'pier', scene: 'office', weather: 'rain', goalText: 'Open all three chests', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
@@ -378,15 +378,15 @@ export const SIDE_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'gallery', name: 'The Crystal Gallery', theme: 'mine', scene: 'gallery', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [78, 30], opens: 'engine',
-    goal: { kind: 'lamps' }, waves: { 2: ['wickeater'], 3: ['shuck', 'wickeater'], 5: ['drudge'] },
+    goal: { kind: 'lamps' }, waves: { 1: ['shuck'], 2: ['wickeater', 'shuck'], 3: ['shuck', 'wickeater'], 4: ['drudge'], 5: ['shuck', 'wickeater'], 7: ['drudge', 'shuck'] },
     map: [
-      '^l...l^',
-      '.^.*.^.',
-      '..d.d..',
-      '*.^$^.*',
-      '..w.w..',
+      'l..*..l',
+      '.cd.dc.',
+      '..c.c..',
+      '*..$..*',
+      '..c.c..',
+      '.cw.wc.',
       '.l...l.',
-      '^.....^',
       '$...o..',
       '.MRJ...',
     ],
@@ -396,7 +396,7 @@ export const SIDE_MISSIONS: readonly Mission[] = [
       ['juno', 'Nobody ever got hurt. We were told the salt liked us.'],
     ],
     after: [['juno', 'There. That is how it looked. I wanted you to see it once the way it was.', 'glad']],
-    tips: { 1: 'Every spike is a weapon: 2 damage to whatever you push onto it.' },
+    tips: { 1: 'A lamp makes the crystals near it shine, and those pass it on. Creatures next to a crystal lose 1 when it begins to shine.' },
   },
   {
     id: 'rope', name: 'The Bell Rope', theme: 'chapel', scene: 'belfry', goalText: 'Keep the bell whole', ward: 'bell', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',

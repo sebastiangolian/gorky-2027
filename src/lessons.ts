@@ -109,7 +109,7 @@ export const idle = (b: Battle, events: readonly Event[]): Set<number> => {
     // Whoever blows up falls also when nobody is near, and that was all.
     else if (event.t === 'die' && event.id === who) who = null;
     // Whoever charges walks, also past nobody.
-    else if (who !== null && !['light', 'terrain', 'fire', 'move'].includes(event.t)) found.delete(who);
+    else if (who !== null && !['light', 'flash', 'terrain', 'fire', 'move'].includes(event.t)) found.delete(who);
   }
   return found;
 };
@@ -155,6 +155,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {
     water: { title: 'Water.', text: 'Creatures pushed in drown, unless they fly. People are hauled out and lose 2 health.' },
     spikes: { title: 'Salt spikes.', text: '2 damage to whatever is pushed onto them, unless it flies.' },
+    crystal: { title: 'Crystal.', text: '2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.' },
     brine: { title: 'Brine.', text: 'Carries the arc welder to everyone in the pool.' },
     rubble: { title: 'Rubble.', text: 'Blocks the way, not the light. Whoever is pushed into it loses 1 health.' },
     wall: { title: 'Wall.', text: 'Blocks the way, shots and light. Whoever is pushed into it loses 1 health.' },

@@ -480,7 +480,7 @@ export const viewFor = (theme: Theme, { w, terrain, gates, goal }: Pick<Battle, 
 const [GRAVES, HULL] = [2, 4];
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 8, tower: 0, ebb: 209, rig: 4, stage: 0 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0 };
 
 /** The long table of the night shift. The men are drawn, see NightShift. */
 const mess: Sight = (s, { h, mid }) => {

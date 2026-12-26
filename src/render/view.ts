@@ -1,7 +1,7 @@
 import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
-import { attackOf, cellsOf, goalLamps, isLit, lightOf, terrain, wardOf } from '../game/board';
+import { attackOf, cellsOf, goalLamps, isLit, lightOf, shining, terrain, wardOf } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
@@ -150,6 +150,7 @@ export class BattleView {
     this.shadow();
     this.fires = battle.fire.flatMap((turns, i) => (turns > 0 ? [{ x: i % battle.w, y: Math.floor(i / battle.w) }] : []));
     this.flames.set(this.fires);
+    this.board.shine(shining(this.battle));
     const light = lightOf(this.battle);
     for (const view of this.units.values()) view.lit = view.unit.side === 'crew' || isLit(this.battle, view.unit, light);
   }
@@ -485,6 +486,11 @@ export class BattleView {
         if (view && seen) view.turnGoal = Math.atan2(seen.at.x - view.at.x, seen.at.z - view.at.z);
         break;
       }
+      case 'flash':
+        for (const { x, y } of event.cells) effects.spark({ at: new Vector3(x, 0.7, y), color: 0xbfeaff, count: 14, size: 0.14, up: 1.6 });
+        signals.sound('chime');
+        await this.wait(0.35);
+        break;
       case 'light':
         for (const view of this.units.values()) {
           if (view.unit.side === 'foe') view.lit = cellsOf({ x: Math.round(view.at.x - (view.unit.size - 1) / 2), y: Math.round(view.at.z - (view.unit.size - 1) / 2), size: view.unit.size }).some((cell) => event.light[cell.y * this.battle.w + cell.x] === 1);

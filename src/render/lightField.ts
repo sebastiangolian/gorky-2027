@@ -1,6 +1,6 @@
 import { DataTexture, LinearFilter, RGBAFormat } from 'three';
 import { between, type Cell } from '../core/grid';
-import { LAMP_REACH, terrain } from '../game/board';
+import { cellOf, CRYSTAL_REACH, LAMP_REACH, shining, terrain } from '../game/board';
 import type { Battle } from '../game/state';
 import { shared } from './materials';
 
@@ -52,6 +52,7 @@ export class LightField {
     this.goal.fill(0);
     this.clearGoal.fill(1);
     for (const source of sourcesOf({ ...battle, glows: [], fire: [] })) this.shine(source);
+    for (const i of shining(battle)) this.shine({ ...cellOf(battle, i), reach: CRYSTAL_REACH, color: [0.3, 0.62, 0.95] });
     for (const murk of murks) this.swallow(murk);
     // Flares, beams and fire burn there all the same.
     for (const source of sourcesOf({ ...battle, props: [] })) this.shine(source);

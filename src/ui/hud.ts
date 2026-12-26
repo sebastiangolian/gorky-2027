@@ -3,6 +3,7 @@ import { many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
 import { tiltsTo } from '../lessons';
+import { taskOf, type Dared } from '../game/dares';
 import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from '../game/kinds';
@@ -38,6 +39,10 @@ export interface HudState {
   harm: boolean;
   /** Nothing at all would come of the attack. */
   vain: boolean;
+  /** What the crew has dared to do. */
+  dare: Dared | undefined;
+  /** What is about to be done, or the end of the turn, would lose the dare. */
+  risk: boolean;
   /** The last turn in which the star for being quick can be won. */
   par: number | undefined;
   /** Nothing can be ordered, not even for later. */
@@ -64,6 +69,7 @@ export interface HudActions {
   end: () => void;
   pause: () => void;
   tilt: () => void;
+  dare: () => void;
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, parent: HTMLElement, label?: string): HTMLElementTagNameMap[K] => {
@@ -109,6 +115,19 @@ const tilt = (b: Battle, sideways: boolean): { name: string; look: string; html:
 const SHIP = '<svg class="ship" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14h20l-3.500 6h-13zM7 13V8.500h7V13zM10 8V3.500l5 2.500-5 1.500z"/></svg>';
 const ARROW = '<svg class="way" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.500h5V1.500L11.500 6 6 10.500v-3H1z"/></svg>';
 
+/** The flag of a dare: how far it is, a cross when it is lost, and nothing else for as long as it stands. */
+const flag = (dare: Dared, turn: number, risk: boolean): { name: string; look: string; html: string } => {
+  const lost = dare.state === 'failed';
+  const far = lost ? ICONS.close : dare.kind === 'drown' && dare.count >= dare.n ? ICONS.check : dare.n > 0 && dare.kind !== 'swift' ? `${dare.count}/${dare.n}` : '';
+  return { name: `${t('Dare')}: ${taskOf(dare)}. ${standing(dare, turn, risk)}`, look: `pennon ${lost ? 'lost' : risk ? 'risk' : ''}`, html: `<i>${ICONS.flag}${far}${risk && !lost ? '!' : ''}</i>` };
+};
+/** The same in words. */
+export const standing = ({ state, kind, count, n }: Dared, turn: number, risk: boolean): string => {
+  if (state === 'failed') return t('That is over. The mission still counts.');
+  const far = kind === 'swift' ? t('This is turn {turn}.', { turn }) : kind === 'hurt' && n > 0 ? t('Lost so far: {n}.', { n: count }) : kind === 'drown' ? t('Drowned so far: {n}.', { n: count }) : t('So far so good.');
+  return risk ? `${far} ${t('It would be over if the turn ended now.')}` : far;
+};
+
 /** How far the goal is. */
 const goalText = (b: Battle): string => {
   const { goal, props, units } = b;
@@ -129,7 +148,8 @@ const goalText = (b: Battle): string => {
   if (goal.kind !== 'clear' && goal.kind !== 'riddle') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
   const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
-  return ` · ${more ? t('creatures: {n}, more to come', { n: left }) : t('creatures: {n}', { n: left })}`;
+  // Beside the flag of a dare there is less room.
+  return ` · ${more && b.dare ? t('creatures: {n}+', { n: left }) : more ? t('creatures: {n}, more to come', { n: left }) : t('creatures: {n}', { n: left })}`;
 };
 
 /** How long the note of a trick is there, in milliseconds. */
@@ -139,6 +159,7 @@ export class Hud {
   readonly root: HTMLElement;
   private readonly goal: HTMLElement;
   private readonly tilt: HTMLButtonElement;
+  private readonly dare: HTMLButtonElement;
   private readonly turn: HTMLElement;
   private readonly boss: HTMLElement;
   private readonly who: HTMLElement;
@@ -172,6 +193,8 @@ export class Hud {
     const line = make('div', '', middle);
     this.tilt = make('button', 'tilt', line);
     this.tilt.onclick = actions.tilt;
+    this.dare = make('button', 'pennon', line);
+    this.dare.onclick = actions.dare;
     this.turn = make('span', '', line);
     this.boss = make('div', 'boss', middle);
     this.boss.setAttribute('aria-hidden', 'true');
@@ -213,13 +236,16 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    const words = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
+    const { dare } = state;
+    const last = goal.kind === 'survive' ? goal.turns : dare?.kind === 'swift' && dare.state !== 'failed' ? dare.n : 0;
+    const turn = last > 0 ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, last), all: last }) : t('Turn {turn}', { turn: battle.turn });
+    const words = goal.kind === 'survive' ? turn : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${turn}${tideText(battle)}${goalText(battle)}`;
     const star = state.par && battle.turn <= state.par ? ` · ${t('★ until {n}', { n: state.par })}` : '';
     // A line ends between two things, not in the middle of one.
     this.turn.innerHTML = `${words}${star}`.split(' · ').map((part) => `<span>${part}</span>`).join(' · ');
@@ -230,6 +256,15 @@ export class Hud {
       this.tilt.className = ship.look;
       this.tilt.innerHTML = ship.html;
       this.tilt.setAttribute('aria-label', ship.name);
+    }
+
+    const waving = dare && flag(dare, battle.turn, state.risk);
+    this.dare.hidden = !waving;
+    if (waving && this.dare.getAttribute('aria-label') !== waving.name) {
+      // Only when something has changed, because it shakes when it is lost.
+      this.dare.className = waving.look;
+      this.dare.innerHTML = waving.html;
+      this.dare.setAttribute('aria-label', waving.name);
     }
 
     // On a phone that lies there is room for whoever it is about.

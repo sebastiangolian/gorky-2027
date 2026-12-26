@@ -1,5 +1,6 @@
 import { spoken } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
+import { DARES, taskOf, type Dare } from './dares';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import { STORY, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
@@ -84,6 +85,8 @@ export interface Campaign {
   learned: string[];
   /** What has been put into the boat house. */
   home: string[];
+  /** Dares that have been won, by their ids. */
+  dares?: string[];
   /** The mission that was lost last, until one is won. */
   lost?: string;
   /** New missions won in a row at the first try and with every star. */
@@ -138,7 +141,17 @@ export const nextMission = (campaign: Campaign): Mission | undefined => STORY.fi
 /** The first chapter is over. From here on it is light on the island. */
 export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;
 
-export type Part = 'mission' | 'chests' | 'stars' | 'great creature' | 'Grim';
+/** The missions that teach the game have enough to tell. Until they are won nobody is dared to do anything there. */
+const TAUGHT = 4;
+/** What the crew can be dared to do in a mission. Somebody can only stay at home when their part of the story has been told. */
+export const daresOf = (campaign: Campaign, { id }: Pick<Mission, 'id'>): readonly Dare[] => {
+  const won = campaign.stars[id] !== undefined;
+  const early = STORY.slice(0, TAUGHT).some((mission) => mission.id === id);
+  return (DARES[id] ?? []).filter(({ kind }) => won || (!early && kind !== 'few'));
+};
+export const hasDared = ({ dares = [] }: Campaign, { id }: Dare): boolean => dares.includes(id);
+
+export type Part = 'mission' | 'chests' | 'stars' | 'great creature' | 'Grim' | 'dare';
 
 export interface Reward {
   stars: number;
@@ -149,6 +162,8 @@ export interface Reward {
   /** What the salvage is made of. */
   parts: readonly (readonly [Part, number])[];
   joined: CrewKind | null;
+  /** What the crew had dared to do, if anything. */
+  dare: { task: string; won: boolean; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
 
 /** Works out what a won mission brings, and writes it down. */
@@ -162,18 +177,22 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   const before = campaign.stars[mission.id] ?? 0;
   // Playing a mission again pays only for new stars, and once for winning it on Grim.
   const { goal } = mission;
+  const { dare } = battle;
+  const dared = dare?.state === 'won';
   const parts = ([
     ['mission', first ? 2 : 0],
     ['chests', first ? battle.salvage : 0],
     ['stars', Math.max(0, stars - Math.max(1, before))],
     ['great creature', first && goal.kind === 'hunt' && FOES[goal.foe].boss ? 2 : 0],
     ['Grim', battle.grim && !campaign.grim.includes(mission.id) ? 2 : 0],
+    ['dare', dared && !hasDared(campaign, dare) ? dare.pays : 0],
   ] as const).filter(([, amount]) => amount > 0);
   const salvage = parts.reduce((sum, [, amount]) => sum + amount, 0);
   after.stars[mission.id] = Math.max(before, stars);
   if (first) after.clean = stars === 3 && campaign.lost !== mission.id ? (campaign.clean ?? 0) + 1 : 0;
   delete after.lost;
   if (battle.grim && !after.grim.includes(mission.id)) after.grim.push(mission.id);
+  if (dared && !hasDared(campaign, dare)) after.dares = [...(campaign.dares ?? []), dare.id];
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
@@ -181,10 +200,11 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     if (CREW[kind].guest) continue;
     const unit = battle.units.find((one) => one.kind === kind);
     const most = maxHp(after, kind);
-    // Everyone rests a little. Whoever fell comes back with half their health.
-    after.crew[kind]!.hp = after.difficulty === 'calm' ? most : unit ? Math.min(most, Math.max(Math.ceil(most / 2), unit.hp + 2)) : Math.ceil(most / 2);
+    // Everyone rests a little, also whoever stayed in the camp. Whoever fell comes back with half their health.
+    const hp = dare?.kind === 'few' && dare.who === kind ? after.crew[kind]!.hp : unit?.hp;
+    after.crew[kind]!.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, dare: dare ? { task: taskOf(dare), won: dared, ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
 
 /** Can this be bought at all, whatever it costs? */

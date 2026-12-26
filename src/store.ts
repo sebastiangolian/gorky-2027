@@ -2,6 +2,7 @@ import type { Language } from './core/lang';
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
+import { DARES } from './game/dares';
 import { FEATS, type FeatId } from './game/feats';
 import { RIDDLES } from './game/riddles';
 import { THINGS } from './game/home';
@@ -55,7 +56,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   const learned = Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [];
   // Older versions remembered only the last defeat, and only until the next one or another level.
   if (typeof value.lost === 'string' && stars[value.lost] === undefined && !learned.includes(`begun-${value.lost}`)) learned.push(`begun-${value.lost}`);
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(count(value.sea) ? { sea: value.sea } : {}) };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(Array.isArray(value.dares) ? { dares: Object.values(DARES).flat().map(({ id }) => id).filter((id) => (value.dares as unknown[]).includes(id)) } : {}), ...(count(value.sea) ? { sea: value.sea } : {}) };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {

@@ -1,7 +1,10 @@
 import { Random } from '../src/core/random';
-import { buy, newCampaign, UPGRADES, type Campaign, type Difficulty } from '../src/game/campaign';
+import { buy, crewFor, newCampaign, UPGRADES, type Campaign, type Difficulty } from '../src/game/campaign';
+import { sent, taken, type Dare } from '../src/game/dares';
 import { CREW } from '../src/game/kinds';
-import { STORY, type Mission } from '../src/game/missions';
+import { ALL_MISSIONS, STORY, type Mission } from '../src/game/missions';
+import { createBattle } from '../src/game/setup';
+import type { Battle } from '../src/game/state';
 
 /** A crew as it usually looks when it gets to a mission: about four salvage spent for each one before. */
 export const typical = (mission: Mission, level: Difficulty): Campaign => {
@@ -15,3 +18,7 @@ export const typical = (mission: Mission, level: Difficulty): Campaign => {
   for (const one of Object.values(campaign.crew)) one.hp = 99;
   return campaign;
 };
+
+/** A mission with a dare, as the game begins it on the middle level: creatures come up where they do for everybody. */
+export const dared = (mission: Mission, dare: Dare): Battle =>
+  ({ ...createBattle(mission, sent(crewFor(typical(mission, 'steady'), mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11), dare: taken(dare) });

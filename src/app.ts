@@ -4,6 +4,7 @@ import { Sound } from './audio/sound';
 import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
+import { dareById, sent, taken } from './game/dares';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
@@ -407,7 +408,7 @@ export class App {
 
   chart(): void {
     this.ashore();
-    this.screens.chart(this.campaign!, { play: (mission) => this.brief(mission), camp: () => this.camp(), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title() });
+    this.screens.chart(this.campaign!, { play: (mission, dare) => this.brief(mission, dare), camp: () => this.camp(), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title() });
   }
 
   private camp(): void {
@@ -419,9 +420,9 @@ export class App {
   }
 
   /** What is said before a mission. Whoever has begun it once knows that, and finds it in the notebook. */
-  private brief(mission: Mission): void {
+  private brief(mission: Mission, dare?: string): void {
     if (isBegun(this.campaign!, mission)) {
-      this.start(mission);
+      this.start(mission, dare);
       return;
     }
     const begin = (met = false): void => {
@@ -440,7 +441,7 @@ export class App {
     if (film) this.screens.film(film, () => talk(before.filter(([who]) => who !== null)), () => this.chart());
     else talk(before);
     // On a slow phone the board takes half a second. That is long after a tap, but not for somebody who reads.
-    this.ahead = { board: () => this.start(mission, false), timer: window.setTimeout(() => this.build(), 150) };
+    this.ahead = { board: () => this.start(mission, dare, false), timer: window.setTimeout(() => this.build(), 150) };
   }
 
   /** Builds the board that is waiting behind a talk, if it is not there yet. */
@@ -458,17 +459,21 @@ export class App {
     this.play?.begin(met);
   }
 
-  start(mission: Mission, begin = true): void {
+  start(mission: Mission, dareId?: string, begin = true): void {
     const campaign = this.campaign!;
-    this.enter(mission, createBattle(mission, crewFor(campaign, mission), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim'));
+    const dare = dareById(dareId);
+    const battle = createBattle(mission, sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
+    this.enter(mission, dare ? { ...battle, dare: taken(dare) } : battle);
     if (begin) this.begin();
   }
 
   private enter(mission: Mission, battle: Battle, kept?: Kept): void {
     let reward: Reward | null = null;
     const first = this.campaign!.stars[mission.id] === undefined;
+    // Whoever tries again is still dared to do the same.
+    const again = (): void => this.start(mission, battle.dare?.id);
     this.fight(battle, mission, {
-      kind: 'mission', mission: mission.id, kept, again: () => this.start(mission),
+      kind: 'mission', mission: mission.id, kept, again,
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;
@@ -489,9 +494,9 @@ export class App {
           // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
           this.keep(lose(before, mission));
           const chance = this.revival(() => this.keep(unlose(this.campaign!, before)));
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew, fates, {
-            rewind: chance, again: () => this.start(mission), back: () => this.chart(),
-            level: { to: level, pick: (to) => { this.keep(changeLevel(this.campaign!, to)); this.start(mission); } },
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), sent(mission.crew.map((kind) => ({ kind })), battle.dare).map(({ kind }) => kind), fates, {
+            rewind: chance, again, back: () => this.chart(),
+            level: { to: level, pick: (to) => { this.keep(changeLevel(this.campaign!, to)); again(); } },
           }, whereOf(mission));
         }
       },

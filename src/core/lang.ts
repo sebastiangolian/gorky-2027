@@ -9,16 +9,20 @@ export type Language = 'en' | 'pl';
 export type Phrase = keyof typeof PL;
 type Parts = Readonly<Record<string, string | number>>;
 
-/** Chosen once, when the game starts: texts are put into tables then. Another choice loads the page again. */
-const chosen = (): Language => 'en';
-export const language: Language = chosen();
+/** index.html chooses before anything is on the screen. Texts are put into tables when the game starts, so another choice loads the page again. */
+export const language: Language = typeof document !== 'undefined' && document.documentElement.lang === 'pl' ? 'pl' : 'en';
+/** The other one, under its own name: whoever looks for it may not read this one. */
+export const OTHER = language === 'pl' ? ({ id: 'en', name: 'English' } as const) : ({ id: 'pl', name: 'Polski' } as const);
 /** For dates. */
 export const LOCALE = { en: 'en-GB', pl: 'pl-PL' }[language];
+
+/** Polish leaves no word of one letter at the end of a line. */
+const bound = (text: string): string => text.replace(/(?<![\p{L}\d])([aiouwz]) /giu, '$1\u00a0');
 
 const fill = (text: string, parts: Parts): string => text.replace(/\{([\w/]+)\}/g, (_, name: string) => String(parts[name] ?? ''));
 
 /** A sentence of the interface, with {names} for what changes in it. A word after | tells two meanings of one English word apart. */
-export const t = (text: Phrase, parts: Parts = {}): string => fill(language === 'pl' ? PL[text] : text.split('|')[0]!, parts);
+export const t = (text: Phrase, parts: Parts = {}): string => fill(language === 'pl' ? bound(PL[text]) : text.split('|')[0]!, parts);
 
 /** Which form a number takes in Polish: 1 tura, 2 tury, 5 tur, 12 tur, 22 tury. */
 export const form = (n: number): 0 | 1 | 2 => {
@@ -28,13 +32,13 @@ export const form = (n: number): 0 | 1 | 2 => {
 
 /** The same with a number {n} in it, for one and for more. */
 export const many = (n: number, one: string, more: keyof typeof MANY_PL, parts: Parts = {}): string =>
-  fill(language === 'pl' ? MANY_PL[more][form(n)] : n === 1 ? one : more, { ...parts, n });
+  fill(language === 'pl' ? bound(MANY_PL[more][form(n)]) : n === 1 ? one : more, { ...parts, n });
 
 /** What comes out of a table: the story, names, rules. A test sees to it that all of it is translated. */
-export const told = (text: string): string => (language === 'pl' ? TOLD_PL[text] ?? text : text);
+export const told = (text: string): string => (language === 'pl' ? bound(TOLD_PL[text] ?? text) : text);
 
 /** Lists of people: "Rook, Hessel and Edda". */
-export const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} ${t('and')} ${names.at(-1)}`);
+export const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} ${t('and')}${language === 'pl' ? '\u00a0' : ' '}${names.at(-1)}`);
 
 /** Every entry of a table, with some of its texts translated. */
 export const table = <K extends string, V extends object>(entries: Record<K, V>, ...texts: (keyof V & string)[]): Record<K, V> =>

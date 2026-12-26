@@ -2,7 +2,8 @@
 
 Turn-based tactics in the browser, phones first. Read `README.md` for how it is built.
 
-- Everything in the repository is in English: code, comments, text of the game, tests, documents.
+- Everything in the repository is in English: code, comments, tests, documents. The game itself speaks English and Polish.
+- Texts of the game are written in English in the code, through `t()`, `many()` or `told()` (`src/core/lang.ts`), and every one needs its Polish line in `src/lang`. The compiler and `tests/lang.test.ts` find those without one. Polish words are longer: `e2e/polish.spec.ts` sees to it that pages still fit. In English nobody says whether Juno is a woman or a man, so the Polish lines of Juno do not say it either.
 - The game is original. Do not bring in names, characters, creatures, stories, art or music of other games.
 - `src/game` must not import from `src/render` or `src/ui`, except types. Rules never change a battle they were given: `run()` copies first.
 - A rule that the player must know about has to be visible before the turn ends (red cells, numbers, rings). No hidden dice.

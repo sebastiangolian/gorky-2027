@@ -401,6 +401,48 @@ test('things are explained once, when they first appear', async ({ page }) => {
   expect(all).toContain('crate');
 });
 
+test('the first red cells are explained before the creature that made them', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  const hint = page.locator('.hint');
+  for (let turn = 1; turn < 4 && !(await page.evaluate(() => { const { play } = window.app; return [...(play as unknown as { foresee: () => Map<number, unknown> }).foresee().keys()].some((id) => play!.battle.units.find((one) => one.id === id)?.side === 'crew'); })); turn += 1) {
+    await endTurn(page);
+    await settled(page);
+  }
+  await expect(hint).toContainText('Red cells are hit when you end the turn.');
+  // Whoever has read about a creature by themselves is not told again.
+  await page.evaluate(() => { const play = window.app.play!; const { x, y } = play.battle.units.find(({ side }) => side === 'foe')!; const place = play.screen({ x, y }); play.tap(place.x, place.y); });
+  await expect(hint).toContainText('Shuck.');
+  await endTurn(page);
+  await settled(page);
+  await expect(hint).not.toContainText('New: Shuck');
+});
+
+test('the creature an explanation is about has an amber frame, until something else is done', async ({ page }) => {
+  await open(page, veteran({ learned: 'walk red crate dark ring back lampout lamp barrel tide brine gaff'.split(' '), met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'angler', 'gaff', 'burr'] }));
+  await go(page, 'The Salt Road');
+  const seen = await page.evaluate(() => {
+    const play = window.app.play! as unknown as { battle: Battle; view: { mark: (marks: { aim?: Iterable<number> }) => void; show: (battle: Battle) => void }; teach: () => void; refresh: () => void; choose: (attack: string) => void; tip: string | null };
+    const { battle } = play;
+    const water = battle.terrain.indexOf('water');
+    const shore = [water - 1, water + 1, water - battle.w, water + battle.w].find((i) => battle.terrain[i] === 'floor')!;
+    const foe = battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...battle, units: [...battle.units.filter(({ side }) => side === 'crew'), { ...foe, x: shore % battle.w, y: Math.floor(shore / battle.w), intents: [] }] };
+    play.view.show(play.battle);
+    play.tip = null;
+    let aim: number[] = [];
+    const mark = play.view.mark.bind(play.view);
+    play.view.mark = (marks) => { aim = [...(marks.aim ?? [])]; mark(marks); };
+    play.teach();
+    play.refresh();
+    const framed = aim;
+    play.choose('hook');
+    return { shore, framed, after: aim, hint: document.querySelector('.hint')!.textContent };
+  });
+  expect(seen.framed).toEqual([seen.shore]);
+  expect(seen.after).not.toEqual([seen.shore]);
+});
+
 test('a tap on the ground says what is there', async ({ page }) => {
   await open(page, veteran());
   await go(page, 'The Boiler House');

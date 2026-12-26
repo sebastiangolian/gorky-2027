@@ -220,6 +220,8 @@ export class Play {
   /** Shows one creature the player has not seen before, but not before the player knows how to walk. */
   private introduce(): void {
     if (!this.options.learned.includes('walk')) return;
+    // The first red cells matter more than the name of whoever made them.
+    if (!this.options.learned.includes('red') && this.anybodyHit()) return;
     // Nobody needs to know what will be gone in a moment.
     const { goal, turn } = this.battle;
     if (goal.kind === 'survive' && turn >= goal.turns) return;
@@ -268,6 +270,9 @@ export class Play {
       // Where the creature could go after its attack.
       if (looked && !this.pending) marks.reach = reachable(battle, looked).filter(({ path: way }) => way.length > 0).flatMap((cell) => cellsOf({ ...cell, size: looked.size })).map((cell) => at(battle, cell));
       if (unit && !this.pending) marks.chosen = [at(battle, unit)];
+      // The explanation speaks of an amber frame.
+      const meant = this.explaining && this.meant !== null ? unitById(battle, this.meant) : undefined;
+      if (meant) marks.aim = [at(battle, meant)];
     }
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.view.mark(marks);
@@ -307,6 +312,11 @@ export class Play {
     const ward = wardOf(this.battle);
     const left = wardOf(after)?.hp ?? 0;
     if (ward && left < ward.hp) coming.set(ward.id, { loss: ward.hp - left, dies: left === 0, heal: 0, threat });
+  }
+
+  private anybodyHit(): boolean {
+    const coming = this.foresee();
+    return this.crew().some(({ id }) => coming.has(id));
   }
 
   private anybodyFalls(): boolean {
@@ -380,11 +390,16 @@ export class Play {
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.tip !== null) hint = { title: '', text: this.tip };
-    else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
+    // The last sentence of a turn is about everybody, not about whoever happens to be chosen.
+    else if (unit) hint = { title: this.done ? '' : `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
     const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
-    return { battle, harm, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.crew().every(({ acted }) => acted) && this.walkers().length === 0 };
+    return { battle, harm, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done };
+  }
+
+  private get done(): boolean {
+    return this.crew().every(({ acted }) => acted) && this.walkers().length === 0;
   }
 
   private advice(unit: Unit): string {
@@ -450,12 +465,14 @@ export class Play {
       if (ward && this.forecast.get(ward.id)?.dies) return { title: t('{name} will break.', { name: WARDS[ward.kind].name }), text: t('End the turn anyway? The mission would be lost.') };
       return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : t('Nobody has done anything yet.'), text: t('End the turn anyway?') };
     }
-    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures near it lose their crust. It takes the action of this turn.') };
+    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. It takes the action of this turn.') };
     if (command.do !== 'attack') return { title: '', text: '' };
     const unit = unitById(this.battle, command.id)!;
     const name = attackOf(unit, command.attack).name;
     const { battle: after, events } = run(this.battle, command);
     const parts: string[] = [];
+    /** Those parts that are the end of somebody. */
+    const ends = new Set<string>();
     const red = (text: string): string => `<i class="harm">${text}</i>`;
     // Friends and what is guarded come first: that must never be among the "more".
     const mine = (id: number): boolean => unitById(this.battle, id)?.side !== 'foe';
@@ -473,8 +490,9 @@ export class Play {
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? t('on the crystals') : t('on the spikes')) : crash ? t('with the crash') : moved ? (moved.drag ? t('and dragged') : t('and pushed')) : '';
       const also = how && ` ${how}`;
-      const text = drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${also}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${also}`;
+      const text = drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${spikes ? also : crash ? ` ${t('in the crash')}` : ''}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${also}`;
       parts.push(other.side === 'crew' && heal === 0 ? red(text) : text);
+      if (dies) ends.add(parts.at(-1)!);
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
     // Nobody is hurt, but somebody ends up elsewhere.
@@ -496,9 +514,15 @@ export class Play {
     if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attackOf(unit, command.attack).keg ? t('a barrel here. When it is hit: 2 damage all around, and fire') : t('a new lamp here'));
     // It lights the ground, so one would think that it lights a lamp.
     if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push(t('the lamp has to be lit by hand'));
+    // "Shuck falls ×3" instead of the same words three times.
+    const grouped = [...new Set(parts)].map((text) => ({ text, times: parts.filter((one) => one === text).length }));
     const most = Math.max(3, [...this.forecast.keys()].filter(mine).length);
+    // What there is no room for. The board shows all of it, but nobody should wonder what a bare number counts.
+    const rest = grouped.slice(most);
+    const fall = rest.reduce((sum, { text, times }) => sum + (ends.has(text) ? times : 0), 0);
+    const more = `${fall > 0 ? `, ${many(fall, '1 more falls', '{n} more fall')}` : ''}${rest.some(({ text }) => !ends.has(text)) ? `, ${t('the rest is on the board')}` : ''}`;
     const instead = this.swapped?.command === command ? `${t('{name} does not reach.', { name: attackOf(unit, this.swapped.from).name })} ` : '';
-    return { title: `${instead}${name}:`, text: `${parts.slice(0, most).join(', ')}${parts.length > most ? ` ${t('and {n} more', { n: parts.length - most })}` : ''}.${dark.length > 0 ? ` ${dark.length < this.forecast.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.')}` : ''}` };
+    return { title: `${instead}${name}:`, text: `${grouped.slice(0, most).map(({ text, times }) => (times > 1 ? `${text} ×${times}` : text)).join(', ')}${more}.${dark.length > 0 ? ` ${dark.length < this.forecast.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.')}` : ''}` };
   }
 
   /** True if this has to wait until the walk or the blow is over. In the creatures' half of the turn nothing is remembered. */
@@ -562,6 +586,11 @@ export class Play {
   }
 
   /** Nobody has moved or acted in this turn. */
+  /** An explanation is on the screen, and nothing else is being done or read. */
+  private get explaining(): boolean {
+    return this.lesson !== null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
+  }
+
   private get idle(): boolean {
     return this.crew().every((unit) => !unit.moved && !unit.acted);
   }
@@ -766,7 +795,11 @@ export class Play {
         this.attack = tried;
         this.looked = null;
         this.read = { title: t('Out of reach.'), text: this.why(unit, tried, who) };
-      } else this.looked = again ? null : who.id;
+      } else {
+        this.looked = again ? null : who.id;
+        // Whoever has read about it by themselves is not told again.
+        if (this.looked !== null && !this.options.met.includes(who.kind as FoeKind)) this.options.met.push(who.kind as FoeKind);
+      }
       this.refresh();
       return;
     }
@@ -1017,7 +1050,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.lesson ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null, focus: this.looked !== null && this.looked !== this.fresh });
   }
 
   /** For tests: the middle of a cell on the screen. */

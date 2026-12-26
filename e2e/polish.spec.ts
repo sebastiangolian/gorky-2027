@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import type { Battle } from '../src/game/state';
 import { open, settled, tapCell, unit, veteran, watch } from './helpers';
 
 test.use({ locale: 'pl-PL' });
@@ -62,6 +63,28 @@ test('the language can be changed, is remembered, and the game goes on where it 
   await tap(page, /^Language/);
   await expect(page.getByRole('button', { name: /^Graj dalej/ })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.stars.landfall)).toBe(3);
+});
+
+test('the same thing that happens to many is said once', async ({ page }) => {
+  await open(page, veteran());
+  await tap(page, /^Graj dalej/);
+  await page.getByRole('button', { name: /^5\./ }).tap();
+  await tap(page, 'Jeszcze raz');
+  await tap(page, 'Pomiń');
+  await settled(page);
+  await page.evaluate(() => {
+    const play = window.app.play! as unknown as { battle: Battle; selected: number; view: { show: (battle: Battle) => void }; refresh: () => void; choose: (attack: string) => void };
+    const { battle } = play;
+    const mara = battle.units.find(({ kind }) => kind === 'mara')!;
+    const shuck = battle.units.find(({ kind }) => kind === 'shuck')!;
+    const around = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x, y }))).filter(({ x, y }) => x !== 0 || y !== 0);
+    play.battle = { ...battle, units: [{ ...mara, x: 3, y: 6 }, ...around.map(({ x, y }, i) => ({ ...shuck, id: 900 + i, x: 3 + x, y: 6 + y, hp: i < 6 ? 1 : 3, intents: [] }))] };
+    play.view.show(play.battle);
+    play.selected = mara.id;
+    play.refresh();
+    play.choose('anchor');
+  });
+  await expect(page.locator('.hint')).toContainText('Kotwica: Szczypak ginie ×6, Szczypak −2');
 });
 
 test('what the salvage was paid for is said in Polish', async ({ page }) => {

@@ -1315,13 +1315,15 @@ test('the little ship at the top says what it means, by itself on the first nigh
   /** Where the arrow points on the screen: the picture of it is drawn to the right. */
   const points = () => page.locator('.tilt .way').evaluate((way) => { const { a, b } = new DOMMatrix(getComputedStyle(way).transform); return [Math.round(a), Math.round(b)]; });
   const [there, here] = [() => page.evaluate(() => { const [one, two] = [2, 3].map((x) => window.app.play!.screen({ x, y: 4 })); return [Math.sign(Math.round((two!.x - one!.x) / 20)), Math.sign(Math.round((two!.y - one!.y) / 20))]; }), points];
-  expect(await here()).toEqual(await there());
+  // Both are read again each time, as the board may still be turning. As text, because -0 is not 0 for toEqual.
+  const agree = async (): Promise<boolean> => String(await here()) === String(await there());
+  await expect.poll(agree).toBe(true);
   await ship.tap();
   await expect(hint).toContainText('In 2 turns the deck tilts to the right. Everybody slides one cell that way, and overboard where the rail is missing.');
   await page.setViewportSize({ width: 740, height: 360 });
   await expect(hint).toContainText('In 2 turns the deck tilts towards the top.');
   await expect(ship).toHaveAccessibleName('deck tilts in 2 turns, towards the top');
-  await expect.poll(here).toEqual(await there());
+  await expect.poll(agree).toBe(true);
   for (const [width, height] of [[740, 360], [390, 844], [320, 568]] as const) {
     await page.setViewportSize({ width, height });
     const box = (await page.locator('.tilt').boundingBox())!;

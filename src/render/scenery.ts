@@ -1,9 +1,10 @@
 import { Random } from '../core/random';
 import { terrain } from '../game/board';
 import type { Battle } from '../game/state';
-import { landmarks } from './landmarks';
+import { landmarks, viewFor } from './landmarks';
+import { boatOver, fishCrates, garden, handcart, hedge, machine, pew, sack, stall, turret } from './obstacles';
 import { house, kelp, PLASTER, ROOFS, shell, SOOT } from './pieces';
-import type { Shapes } from './shapes';
+import type { Drawn, Shapes } from './shapes';
 import { isIron, isShip, PALETTES, type Theme } from './themes';
 
 /** What the places are made of: ground, houses, machines, and everything that lies around the board. */
@@ -22,6 +23,9 @@ const coral = (s: Shapes, x: number, high: number, y: number, random: Random): v
   }
 };
 
+/** What the ground is made of, where it is not planks, sand or the iron of a ship. */
+const PAVING: Partial<Record<Theme, Drawn>> = { town: 'cobbles', works: 'paved', mine: 'hewn', chapel: 'inlay', tower: 'round', rig: 'plate', stage: 'plate' };
+
 export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean): void => {
   const top = sunk ? -0.05 : 0;
   if (theme === 'pier') {
@@ -35,12 +39,6 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
     s.box(0x7e2a24, 1, 0.5, 1, { at: [x, -0.36, y], shade: 0.5 });
     return;
   }
-  if (theme === 'town' || theme === 'chapel') {
-    const split = random.range(-0.15, 0.15);
-    s.box(color, 0.47 + split, 0.4, 0.96, { at: [x - 0.245 + split / 2, top - 0.2 + random.range(-0.02, 0), y], shade: 0.6, drawn: 'ground' });
-    s.box(color, 0.47 - split, 0.4, 0.96, { at: [x + 0.245 + split / 2, top - 0.2 + random.range(-0.02, 0), y], shade: 0.6, drawn: 'ground' });
-    return;
-  }
   if (theme === 'ebb') {
     // Wet sand, with the ripples the water left.
     s.box(color, 1, 0.4, 1, { at: [x, top - 0.2 + random.range(-0.008, 0), y], shade: 0.5, drawn: 'sand' });
@@ -49,15 +47,28 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
     return;
   }
   if (isIron(theme)) {
-    s.box(color, 0.97, 0.12, 0.97, { at: [x, top - 0.06, y], shade: 0.4 }).box(0x3d484e, 0.97, 0.16, 0.12, { at: [x, -0.18, y] });
+    s.box(color, 0.97, 0.12, 0.97, { at: [x, top - 0.06, y], shade: 0.4, drawn: PAVING[theme] }).box(0x3d484e, 0.97, 0.16, 0.12, { at: [x, -0.18, y] });
+    if (!isShip(theme)) {
+      if ((x + y) % 3 === 0) s.tube(0x4a565c, 0.1, 0.1, 1.2, 7, { at: [x, -0.7, y] });
+      return;
+    }
     for (const [dx, dy] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]] as const) s.box(0x8d9ca3, 0.05, 0.02, 0.05, { at: [x + dx, top + 0.005, y + dy], shade: 0 });
     if (!sunk && random.chance(0.35)) for (let i = 0; i < 4; i++) s.box(0x3d484e, 0.5, 0.012, 0.035, { at: [x, top + 0.004, y - 0.18 + i * 0.12], shade: 0 });
-    if (isShip(theme)) s.box(0xa3321f, 1, 0.5, 1, { at: [x, -0.45, y], shade: 0.5 });
-    else if ((x + y) % 3 === 0) s.tube(0x4a565c, 0.1, 0.1, 1.2, 7, { at: [x, -0.7, y] });
+    s.box(0xa3321f, 1, 0.5, 1, { at: [x, -0.45, y], shade: 0.5 });
     return;
   }
-  s.taper(color, 0.985, 0.4, 0.985, 0.97, { at: [x, top - 0.2 + random.range(-0.018, 0), y], shade: 0.6, drawn: 'ground' });
-  if (theme !== 'tower' && !sunk && random.chance(0.3)) s.crystals(PALETTES[theme].trim, 3, 0.08, 0.1, [x + random.range(-0.35, 0.35), -0.02, y + random.range(-0.35, 0.35)]);
+  s.box(color, 0.97, 0.4, 0.97, { at: [x, top - 0.2 + random.range(-0.018, 0), y], shade: 0.6, drawn: PAVING[theme] });
+  if (sunk || !random.chance(theme === 'mine' ? 0.2 : 0.14)) return;
+  // Crystals that lie about look like the ones that hurt, so where salt is made it lies in small heaps.
+  if (theme === 'works') s.ball(0xe4ebe6, 0.15, 2, { at: [x + random.range(-0.3, 0.3), 0, y + random.range(-0.3, 0.3)], size: [1.2, 0.4, 0.9], rough: 0.012, shade: 0.2 });
+  if (theme === 'mine') s.crystals(PALETTES[theme].trim, 3, 0.08, 0.1, [x + random.range(-0.35, 0.35), -0.02, y + random.range(-0.35, 0.35)]);
+};
+
+/** Rails of the salt wagons, from one end of the mine to the other. Here and there a piece is missing. They lie flat, below the marks on the cells. */
+export const track = (s: Shapes, battle: Battle, x: number, y: number, random: Random): void => {
+  if (x !== [1, 5, 2][viewFor('mine', battle) % 3] || ['brine', 'exit'].includes(terrain(battle, { x, y })) || random.chance(0.2)) return;
+  for (const dy of [-0.34, 0, 0.34]) s.box(0x5a4632, 0.62, 0.02, 0.12, { at: [x + random.range(-0.02, 0.02), 0.002, y + dy], turn: [0, random.range(-0.06, 0.06), 0], shade: 0 });
+  for (const side of [-0.2, 0.2]) s.box(0x9aa4a8, 0.045, 0.03, 1, { at: [x + side, 0.013, y], shade: 0 });
 };
 
 /** A boiler that stands on bricks: rivets, a dome, a fire behind its door and a pipe. Lying ones looked like treasure chests. */
@@ -81,19 +92,6 @@ const boulders = (s: Shapes, color: number, x: number, y: number, high: number, 
   s.ball(color, 0.5, 2, { at: [x - side * 0.08, high * 0.34, y - 0.04], size: [0.98, high * 1.32, 0.94], turn: [0, random.range(0, 3), 0], rough: 0.032, shade: 0.5, drawn: 'rock' });
   s.ball(color, 0.3, 2, { at: [x + side * 0.27, high * 0.2, y + 0.22], size: [0.95, high * 1.2, 0.85], turn: [0, random.range(0, 3), 0], rough: 0.024, shade: 0.5, drawn: 'rock' });
   s.ball(color, 0.2, 2, { at: [x - side * 0.34, high * 0.14, y + 0.3], size: [1, 0.8, 0.8], turn: [0, random.range(0, 3), 0], rough: 0.03, shade: 0.45, drawn: 'rock' });
-};
-
-/** A buttress of the chapel with a slate cap and a narrow window. */
-const pillar = (s: Shapes, x: number, y: number, random: Random, h: number, front: boolean): void => {
-  const stone = 0x8f94ab;
-  s.box(stone, 0.96, h, 0.96, { at: [x, h / 2, y], shade: 0.45, drawn: 'blocks' });
-  s.box(0xb9c0cc, 1.02, 0.07, 1.02, { at: [x, h, y] });
-  const top = front ? 0.16 : 0.42;
-  s.taper(0x4e5f80, 0.94, top, 0.94, 0.12, { at: [x, h + top / 2 + 0.03, y], shade: 0.3, drawn: 'tiles' });
-  if (front) return;
-  s.ball(0xd9c27a, 0.06, 1, { at: [x, h + top + 0.06, y] });
-  const color = random.pick([0xe07a4a, 0x59b5b0, 0xd9b04a]);
-  s.box(0x2b2f3d, 0.26, h * 0.7, 0.04, { at: [x, h * 0.48, y + 0.48], shade: 0 }).box(color, 0.17, h * 0.55, 0.05, { at: [x, h * 0.48, y + 0.485], shade: 0, glow: 1.7 });
 };
 
 export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Random, battle: Battle): void => {
@@ -138,40 +136,46 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     if (!front) coral(s, x + random.range(-0.2, 0.2), h, y, random);
     return;
   }
-  if (isIron(theme)) {
-    // A pump in a square housing with a grille and a pipe on top. Round and red is what blows up.
-    s.box(0x3d484e, 0.98, 0.1, 0.98, { at: [x, 0.05, y] }).box(color, 0.84, h, 0.8, { at: [x, h / 2 + 0.05, y], shade: 0.45 }).box(trim, 0.88, 0.07, 0.84, { at: [x, h * 0.94, y], shade: 0 });
-    for (const high of [0.3, 0.46, 0.62]) s.box(SOOT, 0.5, 0.05, 0.03, { at: [x, h * high + 0.05, y + 0.405], shade: 0 });
-    if (random.chance(0.6)) s.tube(0x8d9ca3, 0.1, 0.1, 0.22, 8, { at: [x - 0.2, h + 0.14, y] }).box(0x8d9ca3, 0.52, 0.13, 0.15, { at: [x + 0.02, h + 0.24, y] });
-    else s.tube(0x8d9ca3, 0.07, 0.07, 1, 7, { at: [x, h + 0.13, y], turn: [0, 0, Math.PI / 2] });
-    return;
-  }
-  if (theme === 'chapel') return pillar(s, x, y, random, front ? 0.3 : h, front);
+  // Never the same machine twice in a row, nor above one another.
+  if (isIron(theme)) return machine(s, (x + (x > 3 ? 1 : 0) + (y + (y > 4 ? 1 : 0)) * 2 + 30) % 3, x, y, h, solid(1, 0));
+  if (theme === 'chapel') return turret(s, x, y, random, front ? 0.3 : h, front);
   if (theme === 'tower') {
     // A turret of the gallery, painted like the tower itself.
     s.tube(0xe8e2d2, 0.4, 0.44, h, 12, { at: [x, h / 2, y], shade: 0.4, drawn: 'blocks' }).tube(color, 0.43, 0.445, h * 0.28, 12, { at: [x, h * 0.42, y], shade: 0.2 });
-    s.tube(0xe8e2d2, 0.48, 0.48, 0.06, 12, { at: [x, h + 0.02, y], shade: 0.1 }).cone(color, 0.45, 0.4, 12, { at: [x, h + 0.25, y], shade: 0.35 }).ball(BRASS, 0.08, 2, { at: [x, h + 0.47, y] });
+    s.tube(0xe8e2d2, 0.48, 0.48, 0.06, 12, { at: [x, h + 0.02, y], shade: 0.1 }).tube(0x2b2f3d, 0.33, 0.35, 0.07, 12, { at: [x, h + 0.08, y], shade: 0 });
+    // Red and white like a parasol was too much of a parasol: a dome in four parts, with a ledge around it.
+    s.ball(color, 0.34, 2, { at: [x, h + 0.11, y], size: [1, 0.8, 1], shade: 0.3 }).ball(BRASS, 0.07, 1, { at: [x, h + 0.42, y] });
+    for (const turn of [0, Math.PI / 2]) s.ring(0xe8e2d2, 0.335, 0.02, { at: [x, h + 0.11, y], turn: [0, turn + Math.PI / 4, 0], size: [1, 0.82, 1] });
     return;
   }
-  // Cells in a row are one house, so they have one roof.
-  let first = x;
-  if (solid(-1, 0) || solid(1, 0)) while (terrain(battle, { x: first - 1, y }) === 'wall' && first > 0) first--;
-  let last = x;
-  while (solid(last + 1 - x, 0)) last++;
-  if (x !== first) return;
-  const look = Random.for(first, y, 41);
-  const w = last - first + 1;
-  const tall = front ? 0.2 : hides ? 0.3 : 0.46;
-  house(s, (first + last) / 2, y, look, { w: w - 0.04, d: 0.92, h: tall, top: front ? 0.22 : hides ? 0.26 : 0.4, roof: look.pick(ROOFS), plaster: look.pick(PLASTER), along: w === 1 && solid(0, 1) !== solid(0, -1), chimney: !front && look.chance(0.7) });
+  if (x < 0 || y < 0 || x >= battle.w || y >= battle.h) return house(s, x, y, random, { w: 0.96, d: 0.92, h: 0.46, top: 0.4, roof: random.pick(ROOFS), plaster: random.pick(PLASTER), upper: true, chimney: random.chance(0.7) });
+  // Cells next to each other are one thing. A row across goes before one that leads away from the player.
+  const across = solid(-1, 0) || solid(1, 0);
+  const joins = (dx: number, dy: number): boolean => solid(dx, dy) && (dx !== 0 || (!solid(dx - 1, dy) && !solid(dx + 1, dy)));
+  const [dx, dy] = across ? [1, 0] : [0, 1];
+  if (joins(-dx, -dy)) return;
+  let long = 1;
+  while (joins(dx * long, dy * long)) long++;
+  const last = y + dy * (long - 1);
+  const low = hides || last >= battle.h - 3;
+  const look = Random.for(x, y, 41);
+  const [mx, my] = [x + (dx * (long - 1)) / 2, y + (dy * (long - 1)) / 2];
+  /** How tall it may be, in a row where people stand behind it. */
+  const high = last >= battle.h - 3 ? 0.42 : hides ? 0.54 : 0.76;
+  // Mixed so that neighbours differ, two cells away as well.
+  if (long === 1) return [handcart, garden, stall, fishCrates][(x * 3 + (x >> 1) + y * 5 + (y >> 1) + (y >> 3) * 2) % 4]!(s, x, y, high, look);
+  // A house only where there is room for one and nobody stands behind it. We see its upper floor over the heads of people, not a door for dwarfs.
+  if (!low) return house(s, mx, my, look, { w: across ? long - 0.04 : 0.92, d: across ? 0.92 : long - 0.08, h: 0.46, top: 0.4, roof: look.pick(ROOFS), plaster: look.pick(PLASTER), along: !across, upper: true, chimney: look.chance(0.7) });
+  if (long < 4 && (x + y) % 2 === 0) return boatOver(s, mx, my, long - 0.08, high, across, look);
+  hedge(s, mx, my, long - 0.06, high, across, look);
 };
 
 export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Random): void => {
   const { rubble, trim } = PALETTES[theme];
   if (theme === 'works') {
     // Sacks of salt that nobody came for. Heaps looked too much like spikes.
-    for (const [dx, high, dy, turn] of [[-0.21, 0.13, -0.16, 0.15], [0.22, 0.13, -0.1, -0.2], [-0.02, 0.13, 0.22, 1.5], [0.02, 0.36, -0.02, 0.6]] as const) {
-      s.box(rubble, 0.4, 0.24, 0.52, { at: [x + dx, high, y + dy], turn: [0, turn, 0], rough: 0.03 }).box(0x5d4630, 0.42, 0.03, 0.06, { at: [x + dx, high + 0.12, y + dy], turn: [0, turn, 0] });
-    }
+    for (const [dx, dy, size, lean] of [[-0.24, -0.16, 1, -0.2], [0.23, -0.18, 0.95, 0.25], [-0.02, 0.16, 0.9, 0.1]] as const) sack(s, rubble, x + dx, 0, y + dy, size, lean);
+    s.ball(0xe4ebe6, 0.17, 2, { at: [x + 0.33, 0, y + 0.24], size: [1, 0.5, 0.8], shade: 0.2 });
     return;
   }
   if (isShip(theme)) {
@@ -185,7 +189,7 @@ export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Ra
     return;
   }
   if (theme === 'chapel') {
-    s.box(rubble, 0.92, 0.07, 0.26, { at: [x, 0.24, y + 0.06] }).box(rubble, 0.92, 0.34, 0.06, { at: [x, 0.36, y - 0.14] }).box(rubble, 0.07, 0.26, 0.3, { at: [x - 0.38, 0.13, y] }).box(rubble, 0.07, 0.26, 0.3, { at: [x + 0.38, 0.13, y] });
+    pew(s, x, y, random);
     return;
   }
   if (theme === 'ebb') {
@@ -232,14 +236,14 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
       const gap = Math.max(-x, x - battle.w + 1, -y, y - battle.h + 1);
       const free = !taken.some((one) => Math.abs(one.x - x) < 1 && Math.abs(one.y - y) < 1);
       if (palette.around === 'land') {
-        // The bed of the sea is all one, paved ground is not.
-        if (theme === 'ebb' || theme === 'stage') ground.box(palette.ground, 1, 0.5, 1, { at: [x, -0.28 - gap * 0.02, y], shade: 0.5, drawn: 'sand' });
-        else ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5, drawn: 'ground' });
+        // The bed of the sea and grass are all one, paved ground is not.
+        if (theme === 'ebb' || theme === 'stage' || theme === 'town') ground.box(palette.ground, 1, 0.5, 1, { at: [x, -0.28 - gap * 0.02, y], shade: 0.5, drawn: theme === 'town' ? 'grass' : 'sand' });
+        else ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5, drawn: PAVING[theme] });
         if (random.chance(0.13)) {
           if (free && (theme === 'ebb' || theme === 'stage')) kelp(tall, x, y, random, 0.5);
           else if (free) tall.crystals(palette.trim, 4, 0.2, 0.4, [x, -0.08, y]);
         // Nothing tall in front of the board, or it would cover the first row.
-        } else if (gap > 1 && y < battle.h && random.chance(0.22) && free) wall(tall, theme, x, y, random, battle);
+        } else if (gap > 1 && y < battle.h && random.chance(theme === 'stage' ? 0.07 : 0.22) && free) wall(tall, theme, x, y, random, battle);
       } else if (gap > 1 && !isShip(theme) && random.chance(0.13)) {
         if (!free) continue;
         tall.ball(0x39464a, 0.42, 1, { at: [x, -0.4, y], size: [1.1, 0.7, 1], rough: 0.08 });

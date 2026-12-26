@@ -96,12 +96,115 @@ float cracked(vec2 p, float often) {
   float side = stroke(q.y - bend - (q.x - 0.03) * 0.9, 0.003) * step(0.03, q.x) * step(q.x, 0.03 + reach * 0.45);
   return max(main, side) * step(hash21(id), often);
 }
+/**
+ * Floors. They are drawn over the whole board, not cell by cell, so that a floor goes on under the gaps between the cells.
+ * Whole numbers are the edges of cells. Lines are thinner and tones closer than on walls: blue and red cells lie on top.
+ */
+vec2 paved(int kind, vec2 at) {
+  vec2 cell = floor(at), c = fract(at) - 0.5;
+  float lot = hash21(cell + 3.0);
+  // Large patches of an older and a newer coat of paint.
+  float patches = smoothstep(0.5, 0.52, vnoise(at * 0.9 + 9.0)) * 0.3 - 0.15;
+  if (kind == 6) {
+    // Cobbles in rows. Here and there earth has covered them, and only some stones look out.
+    float row = floor(at.y * 5.0);
+    float x = at.x / 0.27 + hash21(vec2(row, 5.0));
+    x += 0.2 * sin(x * 1.9 + row * 1.7);
+    vec2 q = abs(vec2(fract(x) - 0.5, fract(at.y * 5.0) - 0.5) * vec2(0.27, 0.2)) - vec2(0.072, 0.037);
+    float edge = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.05;
+    float stone = hash21(vec2(floor(x), row));
+    float seen = step(0.42 + (stone - 0.5) * 0.35, vnoise(at * 0.8 + 3.0));
+    float joint = smoothstep(-0.004, 0.008, edge);
+    return vec2(stroke(edge, 0.002) * seen * 0.5, mix(patches, mix((stone - 0.4) * 0.8 + 0.2, -0.7, joint), seen));
+  }
+  if (kind == 9) {
+    // Square tiles, some with a corner gone, an oil stain, and salt that somebody raked.
+    float wave = at.y + 0.12 * sin(at.x * 1.7 + 1.0);
+    float salt = vnoise(at * vec2(0.62, 0.8) + 21.0) - 0.57;
+    if (salt > 0.0) return vec2(max(stroke(salt, 0.0) * 0.5, stroke(fract(wave * 9.0) / 9.0 - 0.055, 0.002) * step(0.025, salt) * 0.45), 1.1);
+    vec2 tile = floor(at * 2.0), q = fract(at * 2.0) * 0.5;
+    vec2 near = min(q, 0.5 - q);
+    float one = hash21(tile + 7.0);
+    float chip = one < 0.16 ? q.x + q.y - 0.13 - 0.05 * vnoise(at * 14.0) : 1.0;
+    float oil = vnoise(at * 1.1 + 57.0) - 0.8;
+    return vec2(max(stroke(min(near.x, near.y), 0.003) * step(0.0, chip) * 0.6, stroke(chip, 0.002) * step(max(q.x, q.y), 0.2) * 0.6), chip < 0.0 ? -0.7 : oil > 0.0 ? -0.75 : (mod(tile.x + tile.y, 2.0) - 0.5) * 0.35 + (one - 0.5) * 0.35);
+  }
+  if (kind == 10) {
+    // Rock that was cut with a pick: every cell a step of its own, with short strokes along two of its edges.
+    float deep = 0.1 + 0.16 * vnoise(at * 2.6 + 11.0);
+    float far = min(0.5 - c.x, 0.5 - c.y);
+    float edge = stroke(fract((at.x - at.y) * 8.0) - 0.5, 0.05) * step(far, deep) * step(0.35, vnoise(at * 1.7 + 5.0));
+    float marks = stroke(fract((at.x + at.y * 0.45) * 7.0) - 0.5, 0.045) * step(0.7, vnoise(at * vec2(2.4, 3.6) + 40.0));
+    float facet = step(0.5, vnoise(floor(at * 3.0 + vec2(vnoise(at * 1.5), vnoise(at * 1.5 + 8.0)) * 3.0) * 0.7));
+    return vec2(max(max(edge * 0.5, marks * 0.4), cracked(at, 0.14) * 0.8), facet * 0.5 - 0.25 + patches * 0.5 - step(far, deep * 0.55) * 0.3);
+  }
+  if (kind == 11) {
+    // Planks laid in rings around the lamp, which stands in the middle of the board.
+    vec2 way = at - vec2(43.5, 44.5);
+    float far = length(way) + 0.12;
+    float ring = floor(far * 4.0);
+    float many = floor(ring * 1.3 + 3.0);
+    float along = (atan(way.y, way.x) / 6.2832 + 0.5) * many + 0.5 * mod(ring, 2.0);
+    float end = abs(fract(along) - 0.5) * 6.2832 * far / many;
+    float plank = hash21(vec2(mod(floor(along + 0.5), many), ring));
+    float seam = fract(far * 4.0) * 0.25;
+    float grain = stroke(seam - 0.125 - 0.02 * sin(along * 9.0 + ring), 0.0015) * step(0.55, vnoise(vec2(along * 3.0, ring * 4.3)));
+    float nails = stroke(length(vec2(end - 0.05, abs(seam - 0.125) - 0.06)), 0.007);
+    return vec2(max(max(stroke(min(seam, 0.25 - seam), 0.003), stroke(end, 0.002)) * 0.6, max(grain * 0.28, nails * 0.6)), (plank - 0.5) * 0.9);
+  }
+  if (kind == 12) {
+    // Under some stones of a chapel lies somebody, with a cross and a few words over them.
+    if (lot < 0.1) {
+      vec2 q = abs(c);
+      float border = max(q.x + 0.07, q.y);
+      float cross2 = max(stroke(c.x, 0.012) * step(abs(c.y + 0.17), 0.15), stroke(c.y + 0.21, 0.012) * step(q.x, 0.09));
+      float words = stroke(fract(c.y * 11.0) / 11.0 - 0.045, 0.004) * step(0.04, c.y) * step(c.y, 0.32) * step(q.x, 0.24) * step(0.3, vnoise(vec2(at.x * 17.0, floor(c.y * 11.0) * 3.7 + lot * 90.0)));
+      return vec2(max(max(stroke(border - 0.43, 0.004), stroke(border - 0.38, 0.002) * 0.6), max(cross2, words * 0.8)) * 0.7, border < 0.43 ? 0.45 : -0.3);
+    }
+    // Tiles on their corners, light and dark, with a small one where four meet. Feet and the sea have worn some of them bare.
+    vec2 turned = vec2(at.x + at.y, at.x - at.y);
+    vec2 tile = floor(turned), q = fract(turned);
+    vec2 near = min(q, 1.0 - q);
+    float small = near.x + near.y - 0.2;
+    float worn = smoothstep(0.34, 0.36, vnoise(at * 1.1 + 13.0));
+    float line = max(stroke(min(near.x, near.y) * 0.7, 0.002) * step(0.0, small), stroke(small * 0.7, 0.002)) * 0.5;
+    return vec2(line * (0.35 + 0.65 * worn), (small < 0.0 ? -0.75 : (mod(tile.x + tile.y, 2.0) - 0.5) * 0.95) * (0.4 + 0.6 * worn) + (hash21(tile) - 0.5) * 0.3);
+  }
+  if (kind == 13) {
+    // Iron plates, bolted down: some with a tread, some a grating, some mended with another plate.
+    vec2 q = abs(c);
+    float edge = max(q.x, q.y);
+    float bolts = stroke(length(q - 0.42), 0.018);
+    float rust = smoothstep(0.62, 0.64, vnoise(at * vec2(2.2, 1.2) + 70.0)) * -0.5;
+    if (lot < 0.2) {
+      float bars = step(0.35, fract(c.x * 10.0)) * step(0.12, fract(c.y * 3.0 + 0.5));
+      return edge < 0.33 ? vec2(0.62 * bars, 0.2) : vec2(max(bolts, stroke(edge - 0.33, 0.004)) * 0.7, rust + 0.15);
+    }
+    if (lot < 0.62) {
+      vec2 g = floor(at * 6.0), r = fract(at * 6.0) - 0.5;
+      r = mod(g.x + g.y, 2.0) < 0.5 ? vec2(r.x + r.y, r.x - r.y) : vec2(r.x - r.y, r.x + r.y);
+      float tread = stroke(length(vec2(max(abs(r.x) - 0.32, 0.0), r.y)), 0.07) * step(edge, 0.38);
+      return vec2(max(tread * 0.34, bolts * 0.7), rust);
+    }
+    float mend = max(abs(c.x - 0.08) - 0.22, abs(c.y + 0.04) - 0.16);
+    float has = step(0.84, lot);
+    float seam = stroke(c.x + (lot - 0.72), 0.003) * (1.0 - has) * 0.5;
+    float studs = stroke(length(vec2(abs(c.x - 0.08) - 0.18, abs(c.y + 0.04) - 0.12)), 0.01) * has;
+    return vec2(max(max(bolts, studs), max(stroke(mend, 0.003) * has, seam)) * 0.7, mend < 0.0 && has > 0.5 ? 0.35 : rust);
+  }
+  // Grass around the town: patches, and tufts of three blades.
+  vec2 g = floor(at * 2.2), r = fract(at * 2.2) - 0.5;
+  r = (r - (vec2(hash21(g + 1.0), hash21(g + 2.0)) - 0.5) * 0.5) / 2.2;
+  float blades = stroke(min(abs(r.x), abs(abs(r.x) - 0.5 * (0.06 - r.y))), 0.003) * step(abs(r.y + 0.01), 0.06);
+  return vec2(blades * step(hash21(g), 0.3) * 0.55, smoothstep(0.5, 0.52, vnoise(at * 0.8 + 9.0)) * 0.5 + smoothstep(0.62, 0.64, vnoise(at * 1.7 + 30.0)) * 0.3 - 0.3);
+}
 /** Lines and patches: x is how much ink there is, y how much lighter or darker the paint is. */
 vec2 drawing() {
   int kind = int(vSheet.z + 0.5);
   if (kind == 0) return vec2(0.0);
   vec2 p = vSheet.xy + 40.0;
-  p += (vec2(vnoise(p * 7.0), vnoise(p * 7.0 + 31.0)) - 0.5) * 0.022;
+  vec2 hand = (vec2(vnoise(p * 7.0), vnoise(p * 7.0 + 31.0)) - 0.5) * 0.022;
+  p += hand;
   float there = vnoise(p * 2.7 + 5.0);
   if (kind == 1) {
     float row = floor(p.y / 0.15);
@@ -146,7 +249,7 @@ vec2 drawing() {
     float ridge = step(0.0, way) * step(way, 0.045 * run);
     return vec2(stroke(way, 0.007 * run) * step(0.02, run) * 0.75, ridge * 0.7 + smoothstep(0.5, 0.52, vnoise(at * 0.7 + 9.0)) * 0.4 - 0.2);
   }
-  if (kind == 6) return vec2(cracked(p * 1.3, 0.4) * 0.85, smoothstep(0.5, 0.52, vnoise(p * 1.3 + 9.0)) * 0.36 - 0.18);
+  if (kind != 5) return vUp.y < 0.9 ? vec2(0.0) : paved(kind, vAt.xz + 40.5 + hand);
   // Rock: a few cracks and short strokes along them.
   float hatch = stroke(fract((p.x + p.y * 0.6) * 9.0) - 0.5, 0.03) * smoothstep(0.62, 0.68, vnoise(p * 3.3 + 17.0));
   return vec2(max(cracked(p * 2.1, 0.7), hatch * 0.55), smoothstep(0.5, 0.52, vnoise(p * 1.9 + 9.0)) * 0.7 - 0.35);
@@ -219,7 +322,7 @@ const ink = new ShaderMaterial({
       vec2 out2 = way.xy / max(length(way.xy), 0.001) * min(1.0, length(way.xy) * 1.8);
       gl_Position.xy += out2 * uInk * gl_Position.w;
       // A little further away, so that the line stays behind its own shape.
-      gl_Position.z += 0.0004 * gl_Position.w;
+      gl_Position.z += 0.00002 * gl_Position.w;
     }`,
   fragmentShader: /* glsl */ `
     uniform vec3 uColor;

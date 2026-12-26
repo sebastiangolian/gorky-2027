@@ -3,8 +3,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Random } from '../core/random';
 
 /** What a side is made of, for the lines somebody would draw on it. */
-export type Drawn = 'plain' | 'boards' | 'bricks' | 'tiles' | 'blocks' | 'rock' | 'ground' | 'grain' | 'sand';
-const DRAWN: readonly Drawn[] = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'ground', 'grain', 'sand'];
+const DRAWN = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'cobbles', 'grain', 'sand', 'paved', 'hewn', 'round', 'inlay', 'plate', 'grass'] as const;
+/** In the order of the numbers in `drawing()` in materials.ts. */
+export type Drawn = (typeof DRAWN)[number];
 
 export interface Place {
   at?: readonly [number, number, number];
@@ -23,9 +24,10 @@ export interface Place {
 
 /**
  * Every corner gets one direction outwards, shared by all faces that meet there. The ink line is the
- * same shape a little larger, so without this it would tear open at the corners.
+ * same shape a little larger, so without this it would tear open at the corners. Thin things get a
+ * shorter direction, which is a thinner line, or they would be nothing but ink.
  */
-const outline = (geometry: BufferGeometry, round: boolean): void => {
+const outline = (geometry: BufferGeometry, round: boolean, thin: boolean): void => {
   const position = geometry.getAttribute('position').array;
   const normal = geometry.getAttribute('normal').array;
   const count = position.length / 3;
@@ -53,7 +55,7 @@ const outline = (geometry: BufferGeometry, round: boolean): void => {
     corner.z += z;
   }
   own.forEach(({ x, y, z }, i) => {
-    const long = Math.hypot(x, y, z) || 1;
+    const long = (Math.hypot(x, y, z) || 1) * (thin ? 3.5 : 1);
     ink[i * 3] = x / long;
     ink[i * 3 + 1] = y / long;
     ink[i * 3 + 2] = z / long;
@@ -156,7 +158,7 @@ export class Shapes {
     geometry.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size)));
     geometry.computeVertexNormals();
     if (!round && !thin) creases(geometry, this.edges);
-    outline(geometry, round);
+    outline(geometry, round, thin);
     this.parts.push(geometry);
     return this;
   }

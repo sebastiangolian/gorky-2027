@@ -6,7 +6,7 @@ import { Puppet } from './figures/puppet';
 import { THINGS } from './figures/things';
 import { gate, THRESHOLD, threshold } from './gate';
 import { inked, LIGHT, penned, shared, surface } from './materials';
-import { floor, rail, rubble, surroundings, wall } from './scenery';
+import { floor, rail, rubble, surroundings, track, wall } from './scenery';
 import { Shapes } from './shapes';
 import { PALETTES, type Theme } from './themes';
 
@@ -163,6 +163,7 @@ export class BoardView {
           this.brine.push(pool);
           this.solid.add(pool);
         }
+        if (theme === 'mine') track(ground, battle, x, y, random);
         rail(tall, battle, theme, x, y);
         if (kind === 'wall') wall(tall, theme, x, y, random, battle);
         if (kind === 'rubble') rubble(tall, theme, x, y, random);

@@ -33,6 +33,8 @@ export interface Unit {
   intents: Intent[];
   /** Turns since a creature last called for help. */
   count: number;
+  /** The turn in which it can neither walk nor attack, because something has got into its works. */
+  stuck?: number;
 }
 
 export interface Prop {
@@ -101,6 +103,8 @@ export type Event =
   | { t: 'attack'; id: number; attack: AttackId; cells: Cell[]; /** Those of the cells where it lands. */ hits: Cell[]; aim: Aim }
   | { t: 'hurt'; id: number; amount: number; hp: number; dark: boolean; /** Missing when it is the attack before it. */ cause?: Cause }
   | { t: 'heal'; id: number; amount: number; hp: number }
+  /** Something has got into its works. */
+  | { t: 'stuck'; id: number }
   | { t: 'push'; id: number; to: Cell; drag: boolean }
   | { t: 'bump'; id: number; dir: Dir; /** Whom it was knocked into. */ into?: number }
   | { t: 'splash'; id: number; at: Cell }

@@ -361,6 +361,15 @@ export class BattleView {
         await this.wait(0.3);
         break;
       }
+      case 'stuck': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        effects.spark({ at: this.chest(view), color: 0xffd27a, count: 26, speed: 2.2, up: 2, size: 0.16 });
+        signals.sound('bump');
+        signals.float(this.chest(view), t('Stuck!'), 'good');
+        await this.wait(0.5);
+        break;
+      }
       case 'push': {
         const view = this.units.get(event.id);
         if (!view) return;

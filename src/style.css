@@ -116,6 +116,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 21px; line-height: 15px; padding-bottom: 5px; }
 /* It will hit nobody. */
 .signs .plan.spent { background: #4a5c66; color: #dbe6e9; font-size: 19px; }
+.signs .stuck { background: #4a5c66; color: #ffd27a; }
 /* What waits under a ring. */
 .shade { width: 25px; height: 25px; object-fit: contain; filter: brightness(0) drop-shadow(0 0 1px #d9b3ff) drop-shadow(0 0 2px #c98bff); opacity: 0.85; }
 .signs .dark { background: #1c3a4a; color: var(--cold); }

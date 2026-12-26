@@ -80,6 +80,8 @@ export const PL = {
   End: 'Zakończ',
   'Go|do': 'Tak',
   'New:': 'Nowy stwór:',
+  'It is stuck and will do nothing this turn.': 'Zacięła się i w tej turze nic nie zrobi.',
+  'Stuck!': 'Zacięte!',
   'This turn: {attacks}.': 'W tej turze: {attacks}.',
   ', then ': ', potem ',
   'Pale frames: where it can walk.': 'Jasne ramki: tam może dojść.',

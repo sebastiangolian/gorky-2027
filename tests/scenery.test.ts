@@ -19,3 +19,9 @@ it('a place keeps its view while the sea rises', () => {
   expect(battle.terrain).not.toEqual(createBattle(mission, [], 1).terrain);
   expect(viewFor(mission.theme, battle)).toBe(first);
 });
+
+it('the green ship lies where her chests are looked for', () => {
+  const view = (id: string) => viewFor('ebb', createBattle(ALL_MISSIONS.find((mission) => mission.id === id)!, [], 1));
+  expect(view('constance')).toBe(4);
+  for (const { id, theme } of ALL_MISSIONS) if (theme === 'ebb' && id !== 'constance') expect(view(id)).not.toBe(4);
+});

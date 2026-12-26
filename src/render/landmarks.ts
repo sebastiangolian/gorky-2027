@@ -97,6 +97,23 @@ const tank = (s: Shapes, x: number, y: number): void => {
   s.ring(0x2b3942, 0.075, 0.022, { at: [x, 0.5, y + 0.77] }).box(0x2b3942, 0.04, 0.17, 0.03, { at: [x + 0.075, 0.4, y + 0.77], shade: 0 });
 };
 
+/** Shelves of the store: tins, bottles and lamps, as somebody left them who counted everything twice. */
+const racks = (s: Shapes, x: number, y: number, random: Random): void => {
+  for (const side of [-1, 1]) s.box(0x6d4a2c, 0.12, 1.9, 0.5, { at: [x + side * 1.25, 0.95, y] });
+  s.box(0x5a3f2e, 2.5, 1.8, 0.06, { at: [x, 0.95, y - 0.24], shade: 0.4, drawn: 'boards' });
+  for (const high of [0.3, 0.88, 1.46]) {
+    s.box(0x9b6d3f, 2.5, 0.09, 0.52, { at: [x, high, y], drawn: 'grain' });
+    for (let i = 0; i < 6; i++) {
+      const at: [number, number, number] = [x - 1 + i * 0.4, high + 0.2, y + 0.08];
+      const kind = random.int(0, 4);
+      if (kind === 0) continue;
+      if (kind === 1) s.box(random.pick([0xb98a57, 0x8a6644]), 0.3, 0.3, 0.28, { at, shade: 0.3 });
+      else if (kind === 2) s.tube(0x5f8f9a, 0.07, 0.09, 0.3, 8, { at }).tube(0x2b3942, 0.03, 0.03, 0.1, 6, { at: [at[0], at[1] + 0.2, at[2]] });
+      else s.tube(random.pick([0xc4402e, 0xd9a441, 0x6d9468]), 0.12, 0.12, 0.28, 10, { at, shade: 0.3 }).tube(0xe8dcc0, 0.124, 0.124, 0.1, 10, { at });
+    }
+  }
+};
+
 /** Ribs of a ship much older than the others, still standing in two rows. */
 const ribs = (s: Shapes, x: number, y: number): void => {
   s.box(0x5a3f2e, 5.2, 0.16, 0.2, { at: [x, 0, y], turn: [0, 0.06, 0], drawn: 'boards' });
@@ -345,15 +362,14 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       heap(s, 1.7, h + 1.5, 0.7);
       return [...BACK, ...cells([1, 2], [h + 1])];
     },
-    (s, { h, mid }) => {
-      conveyor(s, 2.2, -2.6);
-      stack(s, 6, -3, 1.9);
+    (s, { h, mid }, random) => {
+      for (const x of [0.4, 3.2, 6]) racks(s, x, -2.1, random);
       wagon(s, mid + 0.6, h + 1.1);
       return [...BACK, ...cells([2, 3, 4, 5], [h + 1])];
     },
-    (s, { h, mid }, random) => {
+    (s, { h, mid }) => {
       tower(s, 0.9, -2.7);
-      house(s, 3.6, -2.9, random, { w: 2.2, d: 1.5, h: 0.9, top: 0.5, roof: 0x7a5a78, plaster: 0x85502f });
+      conveyor(s, 3.4, -2.8);
       tower(s, 6, -2.5);
       heap(s, mid + 1.4, h + 1.2, 1);
       return [...BACK, ...cells([4, 5], [h + 1])];
@@ -391,9 +407,9 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       return seabed(s, place, random);
     },
     (s, place, random) => {
-      beacon(s, 1, -2.4);
-      boat(s, 3.2, -1.95, 0.4, 0x3f7a80);
-      stranded(s, 5, -2.4);
+      ribs(s, 1, -3.1);
+      boat(s, 4.3, -1.95, 0.4, 0x3f7a80);
+      boat(s, 6.2, -2.7, -0.5, 0xb7663a);
       anchor(s, place.mid - 0.8, place.h + 1.1);
       return seabed(s, place, random);
     },
@@ -404,7 +420,7 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       return seabed(s, place, random);
     },
     (s, place, random) => {
-      hull(s, place.mid, -2.6);
+      hull(s, place.mid, -2.2);
       stranded(s, place.mid + 1.2, place.h + 1.1);
       return seabed(s, place, random);
     },
@@ -453,10 +469,15 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
 };
 
 /** Which view a place has. Walls and the gates of the creatures are what no battle changes, so one that goes on later looks the same. */
-export const viewFor = (theme: Theme, { w, terrain, gates }: Pick<Battle, 'w' | 'terrain' | 'gates'>): number => {
+export const viewFor = (theme: Theme, { w, terrain, gates, goal }: Pick<Battle, 'w' | 'terrain' | 'gates' | 'goal'>): number => {
+  // The green ship lies where her chests are looked for, and nowhere else in the story.
+  if (theme === 'ebb' && goal.kind === 'gather') return HULL;
   const walls = terrain.flatMap((kind, i) => (kind === 'wall' ? [i] : []));
-  return Random.for(SALT[theme], w, terrain.length, ...walls, ...gates.map(({ x, y }) => -1 - x - y * w)).int(0, SIGHTS[theme].length - 1);
+  const view = Random.for(SALT[theme], w, terrain.length, ...walls, ...gates.map(({ x, y }) => -1 - x - y * w)).int(0, SIGHTS[theme].length - 1);
+  return theme === 'ebb' && view === HULL && goal.kind !== 'watch' ? GRAVES : view;
 };
+/** Two of the sights of the sea bed. */
+const [GRAVES, HULL] = [2, 4];
 
 /** Chosen so that missions in the same kind of place all look different. */
 const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 8, tower: 0, ebb: 209, rig: 4, stage: 0 };

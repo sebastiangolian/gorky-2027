@@ -508,3 +508,15 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
   .watched .slip { gap: 9px; padding: 12px; }
   .watched h2 { font-size: 26px; }
 }
+/* A narrow chart: the level stands under the name of the place, and a side mission with a long name leaves room for the buttons. */
+@media (orientation: portrait) and (max-width: 430px) {
+  .chart header h2 { font-size: 21px; line-height: 1.1; white-space: nowrap; }
+  .chart header h2 small { display: block; margin: 0; }
+}
+@media (max-width: 350px) {
+  .sheet { min-height: 216px; }
+  .about { gap: 8px; padding-inline: 12px; }
+  .about > div > b { display: block; font-size: 17px; white-space: nowrap; }
+  .about small { font-size: 13px; line-height: 1.3; }
+  .about .yes { min-width: 66px; padding: 0 10px; }
+}

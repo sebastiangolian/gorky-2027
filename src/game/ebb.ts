@@ -78,7 +78,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'When, she says. Not if.', 'stern'],
       ['juno', 'It is holding its breath out there. Nobody can do that for ever. I have tried.', 'worried'],
     ],
-    after: [['hessel', 'Look back. There is the big one, turning, and these four to show the way. That is a harbour again.', 'glad'], ['juno', 'And what are those legs?', 'surprised']],
+    after: [['hessel', 'Look back. There is the big one, turning, and these four to show the way. That is a harbour again.', 'glad'], ['juno', 'And there are its legs. They are longer than I like.', 'worried']],
     tips: { 1: 'A Murk swallows the light around it. A lamp next to it still counts as lit, but the Murk will try to put it out.' },
   },
   {
@@ -247,6 +247,6 @@ export const EBB_ASIDE: readonly Mission[] = [
       ['juno', 'The one at the end asked me what day it was.', 'surprised'],
       ['edda', 'I told him it was pay day. Somebody had to.', 'glad'],
     ],
-    tips: { 1: 'Most creatures come for the stove. It cannot step aside: push, drag or strike whoever aims at it.', 2: 'A Brood that goes over the edge leaves nothing behind. Push it into the water.' },
+    tips: { 1: 'Most creatures come for the stove, and it cannot step aside. Stand in their way.', 2: 'A Brood that goes over the edge leaves nothing behind. Push it into the water.' },
   },
 ];

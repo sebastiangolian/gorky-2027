@@ -44,6 +44,8 @@ svg { width: 24px; height: 24px; flex: none; }
 :is(.tilt, .pennon)[hidden] { display: none; }
 /* As high as a finger needs it, but the line of text stays as it was. */
 .tilt, .pennon { height: 44px; margin: -14px 1px -14px -6px; padding: 0 6px; vertical-align: middle; position: relative; top: -1px; }
+/* The sign is higher than the line it stands in, and letters with a tail reach down to it. */
+.goal:has(:is(.tilt, .pennon):not([hidden])) strong { margin-bottom: 4px; }
 .tilt i, .pennon i { display: inline-flex; align-items: center; gap: 3px; height: 21px; padding: 0 7px 0 5px; font-style: normal; border-radius: 11px; background: #f3ead2; color: #17121a; font: 800 14px/21px system-ui; text-shadow: none; }
 .tilt.now i { background: var(--amber); }
 .tilt svg { fill: currentColor; }
@@ -162,8 +164,16 @@ svg { width: 24px; height: 24px; flex: none; }
 @keyframes gain { 15% { transform: translate(-50%, -130%) scale(1.15); } 30%, 75% { transform: translate(-50%, -140%); opacity: 1; } to { transform: translate(-50%, -190%); opacity: 0; } }
 @keyframes rise { 20% { transform: translate(-50%, -110%) scale(1.25); } to { transform: translate(-50%, -230%); opacity: 0; } }
 .toast { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; animation: toast 3.4s both; }
-/* The health of a great creature stands there. */
-@media (orientation: portrait) { .hud:has(.boss:not(:empty)) .toast { top: calc(96px + env(safe-area-inset-top)); } }
+/* It comes in the middle of a turn, so it lies on the line with the goal and not on the board: that one knows by now. Nothing under it is lost to a finger. */
+@media (orientation: portrait) {
+  .toast { top: calc(4px + env(safe-area-inset-top)); z-index: 2; }
+  .hud .toast p { max-width: calc(100% - 128px); box-sizing: border-box; padding: 4px 10px 5px 32px; }
+  .hud .toast svg { left: 8px; top: 6px; width: 18px; height: 18px; }
+  .hud .toast b { display: block; font-size: 15px; line-height: 1.1; }
+  .hud .toast small { font-size: 12px; line-height: 1.12; }
+  /* The health of a great creature stands below the goal. There the name has to do, the rest is in the notebook. */
+  .hud:has(.boss:not(:empty)) .toast small { display: none; }
+}
 .toast p { margin: 0; max-width: 330px; padding: 8px 14px 9px 40px; position: relative; border-radius: 14px; background: #efe4c9; color: #2a2119; box-shadow: 0 6px 18px rgb(0 0 0 / 45%), 0 0 0 2px #15131a; }
 .toast svg { position: absolute; left: 11px; top: 10px; width: 21px; height: 21px; color: #d08a1c; }
 .toast b { font: 600 17px/1.2 var(--serif); }

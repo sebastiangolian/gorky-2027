@@ -4,7 +4,7 @@ import { ATTACKS, type Attack } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
-import { floodIn, floodRow, growth, heelIn, rougher, run } from './game/battle';
+import { floodIn, floodRow, growth, heelIn, isMeek, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
 import { helpAt } from './game/helps';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
@@ -151,6 +151,28 @@ export const inVain = (b: Battle, command: Command): boolean => {
   if (!unit || attackOf(unit, command.attack).light) return false;
   return run(b, command).events.every(({ t }) => t === 'attack' || t === 'light' || t === 'end');
 };
+
+/**
+ * What these events do to somebody's health. For the crew what they lose and what they get back are told apart: whoever is thrown onto
+ * bandages is hit all the same, and the bandages are gone.
+ */
+export const toll = (unit: Unit, later: Unit | undefined, events: readonly Event[]): { loss: number; heal: number } => {
+  const change = (later?.hp ?? 0) - unit.hp;
+  const heal = unit.side === 'crew' && later ? events.reduce((sum, event) => sum + (event.t === 'heal' && event.id === unit.id ? event.amount : 0), 0) : Math.max(0, change);
+  return { loss: Math.max(0, heal - change), heal };
+};
+
+/** What there is to say when the creatures that are left go by themselves. While something still strikes this turn, that would be no comfort but a lie. */
+export const parting = (b: Battle, events: readonly Event[], after: Battle): string | null => {
+  if (!events.some(({ t: what }) => what === 'leave') || b.units.some(({ side, kind }) => side === 'foe' && !isMeek(kind as FoeKind))) return null;
+  return after.result === 'won' ? t('Nobody is left that attacks. The others go into the water by themselves when the turn ends, and the mission is won.') : t('Nobody is left that attacks. The others go into the water by themselves when the turn ends.');
+};
+
+/** The sum of what is about to happen to somebody, in words. Nothing if the number on the board says it all. */
+export const sumUp = ({ loss, heal, dies }: { loss: number; heal: number; dies: boolean }, what: string): string => [
+  !what.includes(',') ? '' : dies ? t('Will fall: {what}.', { what }) : t('Would lose {n}: {what}.', { n: loss, what }),
+  heal > 0 && loss > 0 ? t('Then gets {n} back.', { n: heal }) : '',
+].filter(Boolean).join(' ');
 
 /** How somebody fell, for the page after a lost battle. */
 export interface Fate {

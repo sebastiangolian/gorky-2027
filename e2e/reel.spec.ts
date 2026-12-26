@@ -47,8 +47,11 @@ test('a second tap in a hurry does not throw the result away', async ({ page }) 
     // The same with the keyboard: the button has the focus.
     document.querySelector<HTMLElement>('.result .big')?.click();
     const stays = document.querySelector('.result.won') !== null;
-    await wait(700);
-    tap();
+    // Without a graphics card it can take seconds until the page is on the screen, and only then the time runs. Whoever goes on tapping gets through.
+    for (const late = performance.now() + 60_000; document.querySelector('.result.won') && performance.now() < late;) {
+      await wait(100);
+      tap();
+    }
     return [stays, document.querySelector('.result.won') === null];
   });
   expect(left).toEqual([true, true]);

@@ -5,7 +5,7 @@ import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, 
 import { createBattle, recruit } from '../src/game/setup';
 import { beside } from '../src/ui/screens';
 import { distances, terrain } from '../src/game/board';
-import { DEFAULTS, load, loadBattle, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
+import { DEFAULTS, load, loadBattle, loadDefeat, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
 
 describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
@@ -359,6 +359,23 @@ describe('an interrupted battle', () => {
     expect(loadBattle('mission', box(text))).toMatchObject({ mission: 'boilers', rewinds: 1, battle, turns: [battle] });
     // Older versions kept only the battle.
     expect(loadBattle('mission', box(text.replace('"turns":', '"other":')))).toMatchObject({ battle, turns: undefined });
+  });
+
+  it('that was lost comes back only as a defeat, with what the campaign knew before it', () => {
+    const { text, battle } = kept();
+    const [campaign, over] = [newCampaign('steady'), { ...battle, units: battle.units.filter(({ side }) => side === 'foe'), result: 'lost' as const }];
+    let place = '';
+    const put = (rest: object): void => saveBattle('mission', { mission: 'boilers', theme: 'works', battle: over, rewinds: 1, turns: [battle], before: campaign, ...rest }, { setItem: (_, value) => (place = value), removeItem: () => undefined });
+    put({});
+    expect(loadDefeat(box(place))).toMatchObject({ mission: 'boilers', rewinds: 1, turns: [battle], before: campaign });
+    // Whoever only asks for a battle that goes on, such as an older version, finds none.
+    expect(loadBattle('mission', box(place))).toBeNull();
+    expect(loadDefeat(box(text))).toBeNull();
+    for (const bad of [{ rewinds: 0 }, { turns: [] }, { turns: undefined }, { turns: [over] }, { before: undefined }, { before: {} }, { mission: null }]) {
+      put(bad);
+      expect(loadDefeat(box(place)), JSON.stringify(bad)).toBeNull();
+    }
+    for (const bad of [null, '{', '{}']) expect(loadDefeat(box(bad))).toBeNull();
   });
 
   it('of an older version, kept in the wrong place, is moved to the night watch', () => {

@@ -119,7 +119,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
     tips: { 1: 'The lowest row goes under at the end of every turn, and every second time the deck tilts too. Do not stand beside a gap in the rail when it does.' },
   },
   {
-    id: 'wake', name: 'The Wake', theme: 'deck', weather: 'storm', goalText: 'Drive off what follows you', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 22], films: { after: 'harbour' }, lends: { who: 'edda', skill: 'keg', uses: 4 },
+    id: 'wake', name: 'The Wake', theme: 'deck', weather: 'storm', goalText: 'Drive The Wake off', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 22], films: { after: 'harbour' }, lends: { who: 'edda', skill: 'keg', uses: 4 },
     goal: { kind: 'hunt', foe: 'wake' }, heel: { every: 2, to: 3 }, waves: { 1: ['shuck'], 2: ['eel'], 4: ['shuck', 'wheeze'], 6: ['drudge', 'burr'] }, grimmer: { 3: ['burr'] },
     map: [
       '.##*##.',

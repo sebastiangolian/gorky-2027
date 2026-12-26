@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { dareById, sent, taken, tipsWith } from './game/dares';
@@ -9,7 +9,7 @@ import { witness } from './game/deeds';
 import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
 import { helped, helpsIn, helpsOn, tipsAfter } from './game/helps';
-import { endingOf, hindsight } from './game/hindsight';
+import { endingOf, hindsight, seaWon } from './game/hindsight';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -27,14 +27,14 @@ import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { boast, boastRiddle, boastSea, share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
-import { bringsDawn, endsChapter, Screens, whereOf, type Chance, type Moving } from './ui/screens';
+import { bringsDawn, endsChapter, pictured, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 
-type Kept = Pick<Interrupted, 'rewinds' | 'turns'>;
+type Kept = Pick<Interrupted, 'rewinds' | 'turns' | 'undos'>;
 
 interface Fight {
   kind: BattleKind | 'riddle';
@@ -220,10 +220,10 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
+    this.screens.title(this.campaign, { mission: loadBattle('mission') ?? loadDefeat(), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
       go: () => {
-        if (!this.resume('mission')) this.chart();
+        if (!this.resume('mission') && !this.defeated()) this.chart();
       },
       fresh: () => this.screens.difficulty(this.campaign, {
         pick: (difficulty) => {
@@ -410,7 +410,7 @@ export class App {
         this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), fates(after), {
           rewind: this.revival(), again: () => this.startDaily(day), back: () => this.watches(),
           share: () => share(boast(day, this.daily?.best ?? turns, streakOn(this.daily, day))),
-        }, { theme, tonight: true });
+        }, { ...pictured(theme, after), tonight: true });
       },
     });
   }
@@ -440,8 +440,8 @@ export class App {
     };
     const film = mission.films?.before;
     const { goal } = mission;
-    // After the end the sea is back over these places.
-    const before: readonly Line[] = this.campaign!.stars.nine !== undefined && EBB_ASIDE.includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
+    // As on the chart, the sea is back over these places when it has turned.
+    const before: readonly Line[] = !seaIsOut(this.campaign!) && EBB_ASIDE.includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
     // A great creature is seen once from close by. Whoever skips the talk wants to fight.
     const meet = goal.kind === 'hunt' && meetingOf(goal.foe)
       ? () => this.screens.meet(goal.foe, mission.crew, { theme: mission.theme, weather: mission.weather }, () => begin(true), () => this.chart())
@@ -471,7 +471,7 @@ export class App {
   start(mission: Mission, dareId?: string, begin = true): void {
     const campaign = this.campaign!;
     const dare = dareById(dareId);
-    const battle = createBattle(helped(mission, helpsIn(campaign, mission)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
+    const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
     this.enter(mission, dare ? { ...battle, dare: taken(dare) } : battle);
     if (begin) this.begin();
   }
@@ -499,19 +499,29 @@ export class App {
         this.audio.place(reward ? 'dawn' : 'shore');
         if (reward) this.won(mission, reward, first, after.fallen, after.dare?.state === 'failed' ? again : undefined);
         else {
-          const ward = wardOf(after);
           const before = this.campaign!;
-          const level = easier(before, mission);
           // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
           this.keep(mourn(lose(before, mission, endingOf(after)), mission, after));
-          const chance = this.revival(() => this.keep(unlose(this.campaign!, before)));
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : after.deeds?.done.some(({ what }) => what === 'sea') ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew.filter((kind) => after.fallen.includes(kind) || after.units.some((unit) => unit.kind === kind)), fates(after), {
-            rewind: chance, again, back: () => this.chart(),
-            level: { to: level, pick: (to) => { this.keep(changeLevel(this.campaign!, to)); again(); } },
-          }, whereOf(mission));
+          if (this.play?.chances) saveBattle('mission', { mission: mission.id, theme: mission.theme, battle: after, ...this.play.kept, before });
+          this.lost(mission, after, before);
         }
       },
     });
+  }
+
+  /** The page after a defeat. The campaign from before it comes back with the turn. */
+  private lost(mission: Mission, after: Battle, before: Campaign): void {
+    const ward = wardOf(after);
+    const again = (): void => this.start(mission, after.dare?.id);
+    this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : seaWon(after) ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew.filter((kind) => after.fallen.includes(kind) || after.units.some((unit) => unit.kind === kind)), fates(after), {
+      rewind: this.revival(() => this.keep(unlose(this.campaign!, before))), again,
+      back: () => {
+        // Whoever goes elsewhere has made up their mind.
+        saveBattle('mission', null);
+        this.chart();
+      },
+      level: { to: easier(before, mission), pick: (to) => { this.keep(changeLevel(this.campaign!, to)); again(); } },
+    }, whereOf(mission));
   }
 
   private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[], again?: () => void): void {
@@ -573,9 +583,26 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), fates(after), { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(after.turn - 1) : boast(null, after.turn - 1)) }, { theme, tonight: false });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), fates(after), { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(after.turn - 1) : boast(null, after.turn - 1)) }, { ...pictured(theme, after), tonight: false });
       },
     });
+  }
+
+  /** The page after a defeat once more, if it was closed there. */
+  private defeated(): boolean {
+    const kept = this.campaign ? loadDefeat() : null;
+    const mission = kept && missionById(kept.mission);
+    if (!kept || !mission) return false;
+    try {
+      this.enter(mission, kept.battle, kept);
+      this.play!.lies();
+      this.audio.place('shore');
+      this.lost(mission, kept.battle, kept.before);
+      return true;
+    } catch {
+      saveBattle('mission', null);
+      return false;
+    }
   }
 
   /** Goes on with the battle that was cut short. Returns false when there is none, or it no longer fits. */
@@ -596,17 +623,17 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns, undos } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
     this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
-    const keep = (now: Battle, left: number, starts: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
+    const keep = (now: Battle, left: number, starts: readonly Battle[], steps: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts, undos: steps } : null);
     // The board is saved before anybody can say what was done on it.
-    let rest: [number, readonly Battle[]] = [rewinds, turns ?? []];
+    let rest: [number, readonly Battle[], readonly Battle[]] = [rewinds, turns ?? [], undos ?? []];
     this.play = new Play(this.stage, this.root, {
-      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
+      battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, undos, sound: this.noise, tips: place.tips,
       riddle, first, opening,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
@@ -624,9 +651,9 @@ export class App {
         this.audio.play('buy');
         take(gift);
       } }),
-      onChange: (now, left, starts) => {
-        rest = [left, starts];
-        keep(now, left, starts);
+      onChange: (now, left, starts, steps) => {
+        rest = [left, starts, steps];
+        keep(now, ...rest);
         // Whoever stands on the board has begun this mission, also in a battle from a version that did not write it down.
         const { stars, learned } = this.campaign!;
         if (kind === 'mission' && stars[mission!] === undefined && !learned.includes(`begun-${mission}`)) learned.push(`begun-${mission}`);

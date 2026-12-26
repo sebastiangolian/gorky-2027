@@ -286,6 +286,8 @@ export interface SurfaceUniforms {
   uGone: IUniform<number>;
   /** 1 for people: they carry a light, and keep their colours where a Murk takes those of all others. */
   uOurs: IUniform<number>;
+  /** 1 with a pale line around it instead of a dark one: for what is dark on dark ground. */
+  uRim: IUniform<number>;
   /** 1 in the water: nothing shows below its line. */
   uSunk: IUniform<number>;
 }

@@ -52,10 +52,31 @@ export const fallsIn = (b: Battle, events: readonly Event[]): Fall[] => events.f
   return [{ kind: unit.kind as CrewKind, turn: b.turn, blows, sea: event.drowned || (blows.length > 0 && blows.every(({ cause }) => cause === 'sea')) }];
 });
 
-/** Was it the sea that beat the crew in these events? Not if it only wetted those who were already beaten. */
-export const seaWon = (b: Battle, events: readonly Event[]): boolean => {
-  if (fallsIn(b, events).at(-1)?.sea) return true;
-  const blows = b.units.flatMap(({ id, side }) => (side === 'crew' ? blowsOn(b, events, id) : []));
-  const lost = (some: readonly Blow[]): number => some.reduce((sum, { amount }) => sum + amount, 0);
-  return lost(blows.filter(({ cause }) => cause === 'sea')) * 2 > lost(blows);
+/** What has cost the crew health so far, and how much: attacks by their name, and everything else by its cause. */
+export type Harm = Partial<Record<AttackId | Cause | 'deck', number>>;
+
+/**
+ * What these events add to it. An attack pays for the wall, the water or the spikes it throws somebody into, and the tilting deck for
+ * everything that follows from it, because that is what one has to look out for the next time.
+ */
+export const harmIn = (b: Battle, events: readonly Event[]): Harm => {
+  const harm: Harm = {};
+  const crew = new Map(b.units.flatMap(({ id, side, hp }) => (side === 'crew' ? [[id, hp] as const] : [])));
+  let now: AttackId | 'deck' | undefined;
+  const add = (what: keyof Harm, amount: number): void => { if (amount > 0) harm[what] = (harm[what] ?? 0) + amount; };
+  for (const event of events) {
+    if (event.t === 'attack') now = event.attack;
+    else if (event.t === 'heel') now = 'deck';
+    else if (event.t === 'intents') now = undefined;
+    else if (event.t === 'die' && event.drowned && crew.has(event.id)) add('sea', crew.get(event.id)!);
+    else if ((event.t === 'hurt' || event.t === 'heal') && crew.has(event.id)) {
+      crew.set(event.id, event.hp);
+      if (event.t === 'heal') continue;
+      const { cause, amount } = event;
+      const thrown = cause === undefined || cause === 'crash' || cause === 'water' || cause === 'spikes' || cause === 'crystal' || cause === 'roll';
+      const what = thrown ? now ?? cause : cause;
+      if (what) add(what, amount);
+    }
+  }
+  return harm;
 };

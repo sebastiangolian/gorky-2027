@@ -394,7 +394,7 @@ export class Hud {
       const coming = forecast.get(unit.id);
       // One sign for every attack that is coming.
       const hits = unit.intents.map((intent) => attackOf(unit, intent.attack).damage).filter((damage) => damage > 0);
-      const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss) : unit.hp;
+      const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss + (coming.loss > 0 ? coming.heal : 0)) : unit.hp;
       const big = unit.size === 2;
       const life = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`;
       // The health of a big one stands at the top of the screen, where it covers nobody.
@@ -407,7 +407,7 @@ export class Hud {
       const kind = !coming?.threat ? (unit.side === 'crew' ? 'friend' : 'loss') : unit.side === 'foe' ? 'own' : 'threat';
       if (coming?.leaves) news = `<b class="own" title="${t('Goes into the water by itself.')}">${ICONS.sea}</b>`;
       else if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${unit.side === 'foe' && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull}</b>`;
-      else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
+      else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>${coming.heal > 0 ? `<b class="heal">+${coming.heal}</b>` : ''}`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
       // It matters for those that the attack can reach. At other times the creature is grey, and that says enough.

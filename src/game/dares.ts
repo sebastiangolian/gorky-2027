@@ -167,11 +167,11 @@ export const judge = (dare: Dared, before: Battle, command: Command, events: rea
     count = did?.length ?? 0;
     if (after.fallen.some((one) => !did?.includes(one))) broken = true;
   }
-  // Whoever felled the last one so far. Those that leave by themselves do not take that away.
+  // Whoever felled the last one so far. A battle from an older version may not know, and is believed. Those that leave by themselves do not take that away.
   if (kind === 'last' && fallen.length > 0) did = actor ? [actor.kind as CrewKind] : [];
   if (kind === 'hurt' && count > n) broken = true;
   if (kind === 'swift' && after.turn > n) broken = true;
   if (kind === 'last' && after.fallen.includes(who!)) broken = true;
-  if (after.result === 'won' && ((REACHED.has(kind) && count < n) || (kind === 'last' && did?.[0] !== who))) broken = true;
+  if (after.result === 'won' && ((REACHED.has(kind) && count < n) || (kind === 'last' && did !== undefined && did[0] !== who))) broken = true;
   return { ...dare, count, ...(did ? { did } : {}), state: broken || after.result === 'lost' ? 'failed' : after.result === 'won' ? 'won' : 'open' };
 };

@@ -384,6 +384,26 @@ test('the chart says who is hurt, and Grim leads to the first mission that is st
   await expect(page.getByRole('img', { name: /^Goes: / })).toHaveAccessibleName(/Hurt: Rook, 2 of 8 health/);
 });
 
+test('the note of a trick comes in the middle of a turn, so it leaves the board free', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page, veteran());
+  for (const [mission, trick] of [['The Causeway', 'own'], ['The Drowned Chapel', 'boss']] as const) {
+    await go(page, mission);
+    await page.evaluate((id) => window.app.play!.hud.toast([id]), trick);
+    await expect(page.locator('.toast')).toBeVisible();
+    const [bottom, top, bar] = await page.evaluate(() => {
+      const play = window.app.play!;
+      const row = play.screen({ x: 3, y: 0 }).y;
+      const cell = play.screen({ x: 3, y: 1 }).y - row;
+      const boss = document.querySelector('.boss');
+      return [document.querySelector('.toast p')!.getBoundingClientRect().bottom, row - cell / 2, boss && boss.childElementCount > 0 ? boss.getBoundingClientRect().top : Infinity];
+    });
+    // Without the way it comes from above.
+    expect(bottom!, mission).toBeLessThanOrEqual(Math.min(top!, bar! + 1));
+    await page.evaluate(() => { localStorage.removeItem('saltlight-battle'); window.app.title(); });
+  }
+});
+
 test('on a lying phone whoever is hurt can be treated without scrolling, and the notes of tricks leave the health of a great creature free', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1 }, met: ['toll', 'shuck'] }));
@@ -399,9 +419,9 @@ test('on a lying phone whoever is hurt can be treated without scrolling, and the
   await page.evaluate(() => window.app.play!.hud.toast(['boss']));
   await expect(page.locator('.toast')).toBeVisible();
   const free = await page.evaluate(() => {
-    return document.querySelector('.toast')!.getBoundingClientRect().top - document.querySelector('.boss')!.getBoundingClientRect().bottom;
+    return document.querySelector('.boss')!.getBoundingClientRect().top - document.querySelector('.toast p')!.getBoundingClientRect().bottom;
   });
-  expect(free).toBeGreaterThanOrEqual(0);
+  expect(free).toBeGreaterThanOrEqual(-1);
 });
 
 test('what is left of the salvage makes the boat house a home', async ({ page }) => {

@@ -56,6 +56,7 @@ export const PL = {
   // One mission helps another
   'One helps the other': 'Jedno pomaga drugiemu',
   'Waits here: {names}': 'Czeka: {names}',
+  'Not with this dare: {names}': 'Nie przy tym wyzwaniu: {names}',
   'Could wait here: {names}': 'Do zdobycia: {names}',
   'Of use later: {names}': 'Na później: {names}',
   'From: {name}': 'Skąd: {name}',
@@ -129,6 +130,8 @@ export const PL = {
   'Goes with the sea over what is in the way, to where the arrow points.': 'Poleci z falą nad przeszkodą tam, gdzie wskazuje strzałka.',
   'Goes with the sea over what is in the way, to where the arrow points, for {n} health.': 'Poleci z falą nad przeszkodą tam, gdzie wskazuje strzałka. Straci {n} zdrowia.',
   'Would lose {n}: {what}.': 'Straci {n}: {what}.',
+  'Will fall: {what}.': 'Padnie: {what}.',
+  'Then gets {n} back.': 'Potem odzyska {n}.',
   'No way out from here. Choose an attack, or tap the lamp.': 'Nie ma dokąd pójść. Wybierz atak albo dotknij lampy.',
   'No way out from here. Choose an attack.': 'Nie ma dokąd pójść. Wybierz atak.',
   'Tap a blue cell to move, choose an attack, or tap the lamp to light it.': 'Dotknij niebieskiego pola, żeby pójść, wybierz atak albo dotknij lampy, żeby ją zapalić.',

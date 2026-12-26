@@ -24,6 +24,14 @@ test('the sea bed opens when the lamp burns, and the island stays a tap away', a
   expect(errors).toEqual([]);
 });
 
+test('what happened on the sea bed was before the sea came home, as soon as the chart shows it back', async ({ page }) => {
+  await open(page, ashore(5));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^On the way: The Boy Who Counted/ }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.locator('.say')).toContainText('This was before the sea came home.');
+});
+
 test('Edda drags a friend and rolls out a barrel', async ({ page }) => {
   const errors = watch(page);
   await open(page, ashore(1));

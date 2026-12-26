@@ -30,8 +30,8 @@ const SUNK = ['wrecks', 'boy', 'constance'];
 const fish = (x: number, y: number, after: number): string => `<g class="fish" style="animation-delay:${-after}s">${upright(x, y, `<path d="M${x} ${y}q3-2.600 6 0l2-1.600v3.200l-2-1.600q-3 2.600-6 0z" fill="#e09a4e"/>`)}</g>`;
 export const tug = (x: number, y: number): string => `<g class="bob">${upright(x, y, shape(`M${x - 8} ${y - 3}h14q1.600 0 3-1.600l-1.600 5.400q-.6 1.600-2 1.600h-11.400q-1.600 0-2-2z`, '#8f2f2a') + box(x - 3, y - 8, 6, 5, '#f0e8d6') + box(x - 3.6, y - 9, 7.2, 1.2, '#2f6b74') + box(x - 6.4, y - 9.5, 2, 6.5, '#d9772e') + `<rect x="${x - 1.6}" y="${y - 6.6}" width="3" height="1.800" class="lit"/>`)}<path class="foam" d="M${x - 11} ${y + 3}q4 2 9 .6t11 .2"/></g>`;
 
-/** How far down the chart the sea has come, by the number of missions of the story that have been won while it was out: first a line far away, in the end under the legs of the rig. */
-const FRONTS = [1, 6, 12, 19, 27] as const;
+/** How far down the chart the sea has come, by the number of missions of the story that have been won while it was out: first a line far away, in the end under the legs of the rig. The first step is the biggest, or nobody would see that it has moved at all. */
+const FRONTS = [1, 13, 18, 23, 28] as const;
 /** The sea that stands out there like a wall, with foam along its foot. Where it was before, the sand is still dark. */
 const front = (y: number): string => `<path class="wall" d="M-3 ${y + 1}V-4q8 5 16 0t16 0 16 0 16 0 16 0 16 0 13 0V${y}q-12 4-26 1t-26 2-28-2-26 0z"/>
   <path class="foam" d="M-1 ${y - 3.5}q12 4.500 25 .5t27 2 26-2 24 1"/>${y > 10 ? [[12, 5], [46, 4], [30, y - 7], [70, y - 9], [88, 5]].map(([x, up]) => wave(x!, up!)).join('') : ''}`;

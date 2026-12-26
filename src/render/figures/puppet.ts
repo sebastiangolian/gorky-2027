@@ -117,7 +117,7 @@ interface Paper extends ShaderMaterial {
 }
 
 /** With `own` it is a second look at the same figure. */
-const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 }, uSunk: { value: 0 }, uOurs: { value: 0 } }): Paper => {
+const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 }, uSunk: { value: 0 }, uOurs: { value: 0 }, uRim: { value: 0 } }): Paper => {
   const peek = { value: 0 };
   const material = new ShaderMaterial({
     transparent: true,
@@ -141,7 +141,7 @@ const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust
         gl_Position.z = (stands.z / stands.w - 0.0012) * gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone, uSunk, uOurs, uPeek; varying vec2 vSpot; varying float vTint, vLine, vHigh; varying vec3 vAt, vFoot;
+      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone, uSunk, uOurs, uRim, uPeek; varying vec2 vSpot; varying float vTint, vLine, vHigh; varying vec3 vAt, vFoot;
       ${LIGHT}
       void main() {
         vec4 paint = texture2D(uSheet, vSpot);
@@ -159,6 +159,7 @@ const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust
         float murk = 1.0 - texture2D(uField, (vFoot.xz - uFieldAt.xy) * uFieldAt.zw).a;
         color = mix(color, grey * vec3(0.42, 0.44, 0.85), murk * (0.6 - 0.45 * uOurs));
         color = mix(color, uMistColor, uMist * 0.32 * exp(-max(vHigh, 0.0) * 4.0) * (1.0 - clamp(bright, 0.0, 1.0)));
+        color = mix(color, vec3(0.42, 0.45, 0.68), uRim * vLine);
         color = mix(color, vec3(1.0, 0.95, 0.86), uHit);
         float solid = paint.a * (1.0 - uGone);
         if (uPeek > 0.0) {

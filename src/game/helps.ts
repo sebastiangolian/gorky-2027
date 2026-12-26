@@ -2,6 +2,7 @@ import { same, type Cell } from '../core/grid';
 import { spoken } from '../core/lang';
 import { terrain } from './board';
 import type { Campaign } from './campaign';
+import type { Dare } from './dares';
 import type { CrewKind } from './kinds';
 import type { Mission } from './missions';
 import type { MissionMap } from './setup';
@@ -58,14 +59,23 @@ export const HELPS: readonly Help[] = [
   help('rope', 'lamp', 'basket', [[3, 6]], 'hessel', 'A basket', REST, 'Somebody carried a basket up all those steps. For us.'),
   help('boy', 'channel', 'lamp', [[0, 4]], 'edda', 'A lamp that burns', 'It is lit already. Keep it that way.', 'Tam lit one on the way home. With one match. He counted.'),
   help('constance', 'legs', 'medicine', [[1, 7]], 'edda', 'A medicine chest', REST, 'Her medicine chest. Paid for, never delivered. Until today.'),
-  help('constance', 'patience', 'line', [[0, 3], [6, 3], [0, 9], [6, 9]], 'rook', 'A mooring line', 'It closes the gaps in the rail. Nobody goes overboard here.', 'The line of the Constance, across the gaps. Old, but it holds.'),
+  help('constance', 'patience', 'line', [[0, 3], [6, 3], [0, 9], [6, 9]], 'rook', 'A mooring line', 'It closes four of the six gaps in the rail.', 'The line of the Constance, across the gaps. Old, but it holds.'),
   help('shift', 'nine', 'bolt', [[2, 1], [3, 1], [2, 2], [3, 2]], 'rook', 'A loose bolt', 'Number Nine begins with 6 health less.', 'The night shift has loosened a bolt of hers. They always wanted to.'),
   help('shift', 'castoff', 'lamp', [[1, 3]], 'juno', 'A lamp for the deck', 'It is lit already. Whoever has it beside them does not slide when the deck tilts.', 'The lamp of the night shift. They say they have seen enough of it.'),
   help('lightship', 'wake', 'teapot', [[5, 8]], 'hessel', 'A pot of tea', REST, 'The three from the Patience have made tea. In a storm. I like them.'),
 ];
 
-/** What waits for the crew in a mission. */
-export const helpsIn = ({ stars }: Pick<Campaign, 'stars'>, { id }: Pick<Mission, 'id'>): Help[] => HELPS.filter(({ from, to }) => to === id && stars[from] !== undefined);
+/**
+ * Dares that a help would make harder, measured with `scripts/helps.ts`. It stays away from whoever takes one: with the pump the sea takes
+ * a row fewer before the crew is out, and fewer creatures with it. None of the others makes a difference that lasts over some hundred games.
+ */
+export const HINDERS: Readonly<Record<string, readonly string[]>> = { 'cisterns-drown': ['rope-cisterns'] };
+/** What has been won for this mission but stays away for this dare. */
+export const away = (campaign: Pick<Campaign, 'stars'>, mission: Pick<Mission, 'id'>, dare?: Pick<Dare, 'id'>): Help[] => (dare ? helpsIn(campaign, mission).filter(({ id }) => HINDERS[dare.id]?.includes(id)) : []);
+
+/** What waits for the crew in a mission, for whoever has taken this dare. */
+export const helpsIn = ({ stars }: Pick<Campaign, 'stars'>, { id }: Pick<Mission, 'id'>, dare?: Pick<Dare, 'id'>): Help[] =>
+  HELPS.filter((one) => one.to === id && stars[one.from] !== undefined && !(dare && HINDERS[dare.id]?.includes(one.id)));
 
 /** The mission with all of that on its board. */
 export const helped = <M extends MissionMap>(mission: M, helps: readonly Help[]): M => {

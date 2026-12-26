@@ -11,7 +11,7 @@ import { gate, THRESHOLD, threshold } from './gate';
 import { inked, LIGHT, penned, shared, surface } from './materials';
 import { lookOf } from './landmarks';
 import { floor, frames, rail, rubble, surroundings, track, wall } from './scenery';
-import { Shapes } from './shapes';
+import { Shapes, type Piece } from './shapes';
 import type { Theme } from './themes';
 
 const waterMaterial = (color: number): ShaderMaterial =>
@@ -185,6 +185,8 @@ export class BoardView {
   private readonly sea: Mesh;
   /** Crystals by cell, dark and shining. */
   private readonly crystals = new Map<number, readonly [Mesh, Mesh]>();
+  /** What has been drawn already, by cell, and for what. */
+  private readonly cells = new Map<number, { key: string; ground: Piece | null; tall: Piece | null }>();
 
   constructor(battle: Battle, private readonly theme: Theme) {
     const palette = lookOf(theme, battle);
@@ -207,47 +209,17 @@ export class BoardView {
       (child as Mesh).geometry.dispose();
       if ((child as Mesh).material !== this.brineSkin) ((child as Mesh).material as Material).dispose();
     }
-    const { theme } = this;
-    const palette = lookOf(theme, battle);
-    const ground = new Shapes(battle.w * 31 + battle.h);
-    const tall = new Shapes(battle.w * 17 + battle.h);
+    const [ground, tall] = [new Shapes(), new Shapes()];
     const brine: Cell[] = [];
     for (let y = 0; y < battle.h; y++) {
       for (let x = 0; x < battle.w; x++) {
         const kind = terrain(battle, { x, y });
-        const random = Random.for(x, y, theme.length * 77);
         if (kind === 'water') continue;
-        const own = helpAt(battle, { x, y })?.kind;
-        // It swims, and no rail goes around it.
-        if (own === 'raft') {
-          brought(own, ground, tall, x, y);
-          continue;
-        }
-        // What one sees between the stones: shade, not the sea.
-        ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
-        floor(ground, theme, x, y, random, kind === 'exit' ? THRESHOLD : random.pick(palette.floor), kind === 'brine', palette.drawn);
-        if (kind === 'exit') threshold(ground, battle, x, y);
         if (kind === 'brine') brine.push({ x, y });
-        if (theme === 'mine') track(ground, battle, x, y, random);
-        if (palette.drawn === 'sunken') frames(ground, battle, x, y);
-        if (own === 'line') brought(own, ground, tall, x, y);
-        else rail(tall, battle, theme, x, y);
-        if (kind === 'wall') wall(tall, theme, x, y, random, battle);
-        if (kind === 'rubble' && own) brought(own, ground, tall, x, y);
-        else if (kind === 'rubble') rubble(tall, theme, x, y, random);
-        if (kind === 'crystal') {
-          const [dark, lit] = [false, true].map((on) => {
-            const shapes = new Shapes(x * 13 + y * 7);
-            shapes.crystals(on ? 0x4fb4f2 : 0x4a70aa, 6, 0.36, 0.8, [x, -0.02, y]).crystals(on ? 0xa8e2ff : 0x7299cf, 3, 0.18, 1.05, [x, -0.02, y]);
-            const mesh = new Mesh(shapes.build(), surface(on ? { emissive: 0x174a78 } : {}));
-            mesh.castShadow = !on;
-            inked(mesh);
-            this.solid.add(mesh);
-            return mesh;
-          });
-          this.crystals.set(at(battle, { x, y }), [dark!, lit!]);
-        }
-        if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);
+        if (kind === 'crystal') this.crystal(battle, x, y);
+        const cell = this.cell(battle, x, y);
+        ground.put(cell.ground);
+        tall.put(cell.tall);
       }
     }
     if (brine.length > 0) {
@@ -258,6 +230,54 @@ export class BoardView {
     }
     for (const mesh of this.meshes(ground, tall)) this.solid.add(mesh);
     this.shine(shining(battle));
+  }
+
+  /** What stands on one cell. Drawing a whole board takes a slow phone the sixth part of a second, which nobody has when the sea takes a row, so what has not changed is kept. */
+  private cell(battle: Battle, x: number, y: number): { ground: Piece | null; tall: Piece | null } {
+    const { theme } = this;
+    const kind = terrain(battle, { x, y });
+    const own = helpAt(battle, { x, y })?.kind;
+    // Walls are what no battle changes. Everything else looks at its own cell only, except for the frames of a sunken ship, which end at the water.
+    const key = [kind, own, terrain(battle, { x, y: y - 1 }) === 'water'].join();
+    const place = at(battle, { x, y });
+    const known = this.cells.get(place);
+    if (known?.key === key) return known;
+    const palette = lookOf(theme, battle);
+    const ground = new Shapes(place * 31 + 1);
+    const tall = new Shapes(place * 17 + 1);
+    const random = Random.for(x, y, theme.length * 77);
+    // It swims, and no rail goes around it.
+    if (own === 'raft') brought(own, ground, tall, x, y);
+    else {
+      // What one sees between the stones: shade, not the sea.
+      ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
+      floor(ground, theme, x, y, random, kind === 'exit' ? THRESHOLD : random.pick(palette.floor), kind === 'brine', palette.drawn);
+      if (kind === 'exit') threshold(ground, battle, x, y);
+      if (theme === 'mine') track(ground, battle, x, y, random);
+      if (palette.drawn === 'sunken') frames(ground, battle, x, y);
+      if (own === 'line') brought(own, ground, tall, x, y);
+      else rail(tall, battle, theme, x, y);
+      if (kind === 'wall') wall(tall, theme, x, y, random, battle);
+      if (kind === 'rubble' && own) brought(own, ground, tall, x, y);
+      else if (kind === 'rubble') rubble(tall, theme, x, y, random);
+      if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);
+    }
+    const cell = { key, ground: ground.piece(), tall: tall.piece() };
+    this.cells.set(place, cell);
+    return cell;
+  }
+
+  private crystal(battle: Battle, x: number, y: number): void {
+    const [dark, lit] = [false, true].map((on) => {
+      const shapes = new Shapes(x * 13 + y * 7);
+      shapes.crystals(on ? 0x4fb4f2 : 0x4a70aa, 6, 0.36, 0.8, [x, -0.02, y]).crystals(on ? 0xa8e2ff : 0x7299cf, 3, 0.18, 1.05, [x, -0.02, y]);
+      const mesh = new Mesh(shapes.build(), surface(on ? { emissive: 0x174a78 } : {}));
+      mesh.castShadow = !on;
+      inked(mesh);
+      this.solid.add(mesh);
+      return mesh;
+    });
+    this.crystals.set(at(battle, { x, y }), [dark!, lit!]);
   }
 
   /** Which crystals shine now. */
@@ -350,7 +370,7 @@ export class Overlay {
           if (has(bits, 1024.0)) c = mix(c, vec4(1.0, 0.84, 0.42, 1.0), max(inside * 0.55, corner * 0.9));
           if (has(bits, 32.0)) c = mix(c, vec4(0.55, 1.0, 0.6, 1.0), max(corner, inside * 0.12));
           if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.36 + (0.3 + 0.2 * beat) * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
-          if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, 0.24)); }
+          if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, smoothstep(0.035, 0.015, abs(r - 0.4)) * 0.85), 0.24)); }
           if (has(bits, 1.0)) {
             c = mix(c, vec4(uWalk, 1.0), max(inside * 0.26, frame * (0.85 + 0.12 * uEdge)));
             // There it also has a line of ink along the inner side, as everything that is drawn has.

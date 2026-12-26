@@ -1172,3 +1172,31 @@ test('on a deck that tilts, the arrows show who will slide, and then the picture
   expect(leans).toBeGreaterThan(-0.05);
   expect(errors).toEqual([]);
 });
+
+test('whoever an eel holds cannot walk, and can again once it is gone', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'burr', 'eel'] }));
+  await go(page, 'Landfall');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const crew = play.battle.units.filter(({ side }) => side === 'crew');
+    const mara = crew.find(({ kind }) => kind === 'mara')!;
+    const eel = { ...play.battle.units.find(({ side }) => side === 'foe')!, id: 90, kind: 'eel' as const, hp: 1, maxHp: 3, attacks: ['coil' as const], x: mara.x, y: mara.y - 1, intents: [{ attack: 'coil' as const, aim: { dir: 2 as const } }] };
+    play.battle = { ...play.battle, marks: [], waves: { 9: ['shuck'] }, units: [...crew, eel] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await page.evaluate(() => window.app.play!.send({ do: 'end' }));
+  await settled(page);
+  expect(await page.evaluate(() => window.app.play!.battle.units.filter(({ held }) => held === 90).map(({ kind }) => kind))).toEqual(['mara']);
+  await page.getByRole('button', { name: /^Mara/ }).tap();
+  await expect(page.locator('.hint')).toContainText('Eel holds on');
+  await expect(page.locator('.signs .held')).toHaveCount(1);
+  const [x, y] = await page.evaluate(() => { const eel = window.app.play!.battle.units.find(({ id }) => id === 90)!; return [eel.x, eel.y]; });
+  await tapCell(page, x!, y!);
+  await tapCell(page, x!, y!);
+  await settled(page);
+  await expect(page.locator('.signs .held')).toHaveCount(0);
+  await expect(page.locator('.hint')).toContainText('Can still walk');
+  expect(errors).toEqual([]);
+});

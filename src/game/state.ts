@@ -35,6 +35,8 @@ export interface Unit {
   count: number;
   /** The turn in which it can neither walk nor attack, because something has got into its works. */
   stuck?: number;
+  /** The creature that has got hold of this person, who cannot walk until it lets go. */
+  held?: number;
 }
 
 export interface Prop {
@@ -105,7 +107,7 @@ export interface Battle {
 }
 
 /** What else than an attack costs health. */
-export type Cause = 'fire' | 'ring' | 'explosion' | 'water' | 'sea' | 'spikes' | 'crystal' | 'crash';
+export type Cause = 'fire' | 'ring' | 'explosion' | 'water' | 'sea' | 'spikes' | 'crystal' | 'crash' | 'roll';
 
 export type Event =
   | { t: 'move'; id: number; path: Cell[] }
@@ -114,6 +116,8 @@ export type Event =
   | { t: 'heal'; id: number; amount: number; hp: number }
   /** Something has got into its works. */
   | { t: 'stuck'; id: number }
+  /** A creature has got hold of somebody, or, with nobody, they are free again. */
+  | { t: 'held'; id: number; by: number | null }
   | { t: 'push'; id: number; to: Cell; drag: boolean }
   | { t: 'bump'; id: number; dir: Dir; /** Whom it was knocked into. */ into?: number }
   | { t: 'splash'; id: number; at: Cell }

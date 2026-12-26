@@ -1,7 +1,7 @@
 import { t, type Phrase } from './core/lang';
 import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
-import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
+import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, swims, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
 import { floodIn, floodRow, heelIn, run } from './game/battle';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
 
@@ -25,7 +25,7 @@ const dangerous = (b: Battle): Cell[] =>
   }));
 
 /** Creatures next to such ground that can be pushed onto it, and would mind. */
-const foeBy = (b: Battle, kind: Terrain): Unit | undefined => b.units.find((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
+const foeBy = (b: Battle, kind: Terrain): Unit | undefined => b.units.find((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && !(kind === 'water' && swims(unit)) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
 
 export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Everybody can walk once and strike once in a turn. Tap a blue cell to walk. Then tap a creature to see what a blow would do, and again to do it.', when: () => true },
@@ -45,6 +45,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
   { id: 'heel', urgent: true, text: 'The deck tilts when this turn ends. Everybody slides one cell, as the arrows show, creatures and barrels too. Whoever has something solid beside them stays. The sea is open where the rail is missing.', when: (b) => heelIn(b).turns === 0 },
+  { id: 'held', urgent: true, text: 'An Eel has got hold of somebody. They cannot walk, but they can strike. Kill it or push it away, and they are free at once.', when: (b) => b.units.some(({ held }) => held !== undefined) },
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => b.units.some((unit) => unit.attacks.includes('arc')) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 
@@ -74,7 +75,7 @@ export const redCells = (b: Battle, events: readonly Event[], only: number | nul
 };
 
 /** What else than an attack costs health. */
-const CAUSES: Record<Cause, string> = { fire: t('fire'), ring: t('ring'), explosion: t('explosion'), water: t('water'), sea: t('sea'), spikes: t('spikes'), crystal: t('crystal'), crash: t('knocked into something') };
+const CAUSES: Record<Cause, string> = { fire: t('fire'), ring: t('ring'), explosion: t('explosion'), water: t('water'), sea: t('sea'), spikes: t('spikes'), crystal: t('crystal'), crash: t('knocked into something'), roll: FOES.ballast.name };
 
 /** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1", or by the names of the creatures: "Drudge 2". */
 export const reasons = (b: Battle, events: readonly Event[], id: number, creatures = false): string => {
@@ -161,7 +162,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it and tap it to light it.') };
   if (b.fire[at(b, cell)]! > 0) return { title: t('Fire.'), text: t('Whoever is in it when the turn ends loses 1 health, unless they fly.') };
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {
-    water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly. People are hauled out and lose 2 health.') },
+    water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly or swim. People are hauled out and lose 2 health.') },
     spikes: { title: t('Salt spikes.'), text: t('2 damage to whatever is pushed onto them, unless it flies.') },
     crystal: { title: t('Crystal.'), text: t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
     brine: { title: t('Brine.'), text: t('Carries the arc welder to everyone in the pool.') },

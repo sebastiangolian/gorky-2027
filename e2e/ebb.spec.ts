@@ -161,7 +161,8 @@ test('on the landing stage those that never strike go into the water by themselv
   });
   await expect(page.locator('.hint')).toContainText('The others go into the water by themselves when the turn ends, and the mission is won.');
   await endTurn(page);
-  await expect(page.locator('.screens.open')).toBeVisible({ timeout: 20_000 });
+  // Without a graphics card everybody walks slowly.
+  await expect(page.locator('.screens.open')).toBeVisible({ timeout: 60_000 });
   expect(await page.evaluate(() => window.app.play?.battle.result ?? 'won')).toBe('won');
   expect(errors).toEqual([]);
 });

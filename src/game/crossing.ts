@@ -28,7 +28,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
       ['mara', 'That is the first time anybody has come aboard my ship without asking.', 'stern'],
       ['juno', 'They did not come for us. They went for the bow.', 'worried'],
     ],
-    tips: { 1: 'A ship does not lie still. The line at the top counts the turns until the deck tilts. In the last one, arrows show who will slide, and where to.' },
+    tips: { 1: 'A ship does not lie still. The little ship at the top counts the turns until the deck tilts, and shows to which side. In the last one, arrows show who will slide, and where to.' },
   },
   {
     id: 'cargo', name: 'Loose Cargo', theme: 'deck', weather: 'rain', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [58, 74], par: 7,
@@ -97,8 +97,8 @@ export const WAY_MISSIONS: readonly Mission[] = [
       '*.....*',
       '..%d%..',
       '~.....~',
-      '%..L..%',
-      '..#q#..',
+      '%.L...%',
+      '..%q%..',
       '+.s.s.+',
       '*.....*',
       '.%.w.%.',
@@ -120,7 +120,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
   },
   {
     id: 'wake', name: 'The Wake', theme: 'deck', weather: 'storm', goalText: 'Drive off what follows you', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 22], films: { after: 'harbour' }, lends: { who: 'edda', skill: 'keg', uses: 4 },
-    goal: { kind: 'hunt', foe: 'wake' }, heel: { every: 2, to: 3 }, waves: { 1: ['shuck'], 2: ['eel'], 4: ['shuck', 'wheeze'], 6: ['drudge', 'burr'], 8: ['shuck', 'gaff'] }, grimmer: { 3: ['burr'] },
+    goal: { kind: 'hunt', foe: 'wake' }, heel: { every: 2, to: 3 }, waves: { 1: ['shuck'], 2: ['eel'], 4: ['shuck', 'wheeze'], 6: ['drudge', 'burr'] }, grimmer: { 3: ['burr'] },
     map: [
       '.##*##.',
       '*.....*',

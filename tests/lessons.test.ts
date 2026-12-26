@@ -6,6 +6,19 @@ import { declare, find, scene } from './helpers';
 describe('explanations', () => {
   const fits = (id: string, map: string[]): boolean => LESSONS.find((lesson) => lesson.id === id)!.when(scene(map), { threatened: false, canRewind: false });
 
+  it('says who goes overboard and who stays only from the second tilt on, and that everybody has to arrive', () => {
+    const on = (id: string, map: string[], turn: number): boolean => LESSONS.find((lesson) => lesson.id === id)!.when({ ...scene(map, { heel: { every: 2, to: 1 } }), turn }, { threatened: false, canRewind: false });
+    expect([2, 3, 4].map((turn) => on('brace', ['M...'], turn))).toEqual([false, false, true]);
+    // The second time the deck tilts to the other side.
+    expect(on('overboard', ['~M..'], 4)).toBe(true);
+    expect(on('overboard', ['..M~'], 4)).toBe(false);
+    const gate = (map: string[]): boolean => LESSONS.find((lesson) => lesson.id === 'together')!.when(scene(map, { goal: { kind: 'exit' } }), { threatened: false, canRewind: false });
+    expect(gate(['E.MR'])).toBe(false);
+    const there = scene(['E.MR'], { goal: { kind: 'exit' } });
+    there.units.find(({ kind }) => kind === 'mara')!.x = 0;
+    expect(LESSONS.find((lesson) => lesson.id === 'together')!.when(there, { threatened: false, canRewind: false })).toBe(true);
+  });
+
   it('of water and spikes wait for a creature that can be pushed in', () => {
     expect(fits('sea', ['M..s~'])).toBe(true);
     expect(fits('spikes', ['M..s^'])).toBe(true);

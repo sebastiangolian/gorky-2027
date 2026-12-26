@@ -2,9 +2,9 @@ import { Vector3 } from 'three';
 import { many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
-import { attackOf, goalLamps } from '../game/board';
+import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
-import { CREW, FOES, type CrewKind } from '../game/kinds';
+import { CREW, FOES, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Feeling } from '../game/missions';
 import type { Battle, Mark, Prop, Unit } from '../game/state';
 import { portrait } from '../render/portraits';
@@ -83,11 +83,15 @@ const tideText = (b: Battle): string => {
   return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : ` · ${left === 0 ? t('tide after this turn') : many(left, 'tide in 1 turn', 'tide in {n} turns')}`;
 };
 
-/** On a ship: when the deck tilts next. */
-const heelText = (b: Battle): string => {
-  const { turns } = heelIn(b);
-  return turns > 9 ? '' : ` · ${turns === 0 ? t('deck tilts after this turn') : many(turns, 'deck tilts in 1 turn', 'deck tilts in {n} turns')}`;
+/** On a ship: a small one that leans to the side the deck tilts to next, and the turns until then. */
+const tilt = (b: Battle): string => {
+  const { turns, dir } = heelIn(b);
+  if (turns > 9) return '';
+  const when = turns === 0 ? t('deck tilts after this turn') : many(turns, 'deck tilts in 1 turn', 'deck tilts in {n} turns');
+  return `<i class="tilt ${dir === 1 ? 'right' : 'left'} ${turns === 0 ? 'now' : ''}" role="img" aria-label="${when}, ${dir === 1 ? t('to the right') : t('to the left')}">${SHIP}${turns === 0 ? '!' : turns}${ARROW}</i>`;
 };
+const SHIP = '<svg class="ship" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14h20l-3.500 6h-13zM7 13V8.500h7V13zM10 8V3.500l5 2.500-5 1.500z"/></svg>';
+const ARROW = '<svg class="way" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.500h5V1.500L11.500 6 6 10.500v-3H1z"/></svg>';
 
 /** How far the goal is. */
 const goalText = (b: Battle): string => {
@@ -96,6 +100,10 @@ const goalText = (b: Battle): string => {
   if (goal.kind === 'lamps') {
     const lamps = goalLamps(b);
     return ` · ${t('{some} of {all} lit', { some: lamps.filter(({ lit }) => lit).length, all: lamps.length })}`;
+  }
+  if (goal.kind === 'exit') {
+    const crew = units.filter(({ side }) => side === 'crew');
+    return ` · ${t('{some} of {all} there', { some: crew.filter((unit) => terrain(b, unit) === 'exit').length, all: crew.length })}`;
   }
   if (goal.kind === 'hunt') {
     const left = units.filter(({ kind }) => kind === goal.foe).length;
@@ -184,12 +192,10 @@ export class Hud {
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? `${goalText(battle)}${heelText(battle)}`.slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${heelText(battle)}${goalText(battle)}`;
-    if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${t('{n} salvage', { n: battle.salvage })}`;
-
-    if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ${t('★ until {n}', { n: state.par })}`;
-    // A number stays with its word.
-    this.turn.textContent = this.turn.textContent!.replace(/: (?=\d)/g, ':\u00a0').replace(/(★ [^·]*?) (?=\d)/g, '$1\u00a0');
+    const words = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
+    const star = state.par && battle.turn <= state.par ? ` · ${t('★ until {n}', { n: state.par })}` : '';
+    // A line ends between two things, not in the middle of one.
+    this.turn.innerHTML = tilt(battle) + `${words}${star}`.split(' · ').map((part) => `<span>${part}</span>`).join(' · ');
 
     // On a phone that lies there is room for whoever it is about.
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
@@ -226,8 +232,9 @@ export class Hud {
   }
 
   /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks, turn, doomed }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number> }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks, turn, doomed, wet }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
+    this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
     const placed: { x: number; y: number; high: number; label: Label }[] = [];
     const all = [...views];
@@ -263,7 +270,7 @@ export class Hud {
         : `<span class="pips${unit.maxHp > 9 ? ' many' : ''}">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
       const kind = !coming?.threat ? (unit.side === 'crew' ? 'friend' : 'loss') : unit.side === 'foe' ? 'own' : 'threat';
-      if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${ICONS.skull}</b>`;
+      if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${unit.side === 'foe' && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
@@ -272,7 +279,7 @@ export class Hud {
       // A wrench in the works is worth knowing about: nobody has to step aside.
       const stuck = unit.stuck === turn ? `<b class="stuck">${ICONS.close}</b>` : '';
       const held = unit.held === undefined ? '' : `<b class="held" title="${t('Held!')}">${ICONS.rope}</b>`;
-      const html = `<span class="signs">${stuck}${held}${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
+      const html = `<span class="signs">${stuck}${held}${wet.has(unit.id) ? `<b class="wet">${ICONS.sea}</b>` : ''}${coming?.late && plans ? `${plans}<i>›</i>${news}` : `${news}${plans}`}${dark}</span>${bar}`;
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;

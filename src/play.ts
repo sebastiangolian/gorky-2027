@@ -131,6 +131,8 @@ export class Play {
   private thrown: Pushed[] = [];
   /** Barrels on a ship that somebody sets off before they can roll. */
   private doomed: ReadonlySet<number> = new Set();
+  /** People who fall into the sea and are hauled out again. */
+  private wet: ReadonlySet<number> = new Set();
   /** The turn from which on somebody may speak again. */
   private quiet = 1;
   /** People whom the rising sea will carry off at the end of the turn. */
@@ -338,6 +340,7 @@ export class Play {
     this.spent = idle(this.battle, events);
     this.thrown = thrown;
     this.doomed = doomed;
+    this.wet = new Set(events.flatMap((event) => (event.t === 'splash' && this.crew().some(({ id }) => id === event.id) ? [event.id] : [])));
     return coming;
   }
 
@@ -574,7 +577,7 @@ export class Play {
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? t('on the crystals') : t('on the spikes')) : crash ? t('with the crash') : moved ? (moved.drag ? t('and dragged') : t('and pushed')) : '';
       const also = how && ` ${how}`;
-      const text = drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${spikes ? also : crash ? ` ${t('in the crash')}` : ''}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${also}`;
+      const text = dies && other.side === 'foe' && FOES[other.kind as FoeKind].pulls ? t('{name} swims off', { name: who }) : drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${spikes ? also : crash ? ` ${t('in the crash')}` : ''}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${also}`;
       parts.push(other.side === 'crew' && heal === 0 ? red(text) : text);
       if (dies) ends.add(parts.at(-1)!);
     }
@@ -1191,7 +1194,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || this.pending ? NOBODY : this.wet });
   }
 
   /** For tests: the middle of a cell on the screen. */

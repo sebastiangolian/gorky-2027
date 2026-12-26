@@ -1154,11 +1154,11 @@ test('on a deck that tilts, the arrows show who will slide, and then the picture
     play.view.show(play.battle);
     play.refresh();
   });
-  await expect(page.locator('.hud')).toContainText('tilts in 1 turn');
+  await expect(page.getByRole('img', { name: 'deck tilts in 1 turn, to the right' })).toBeVisible();
   await page.evaluate(() => window.app.play!.send({ do: 'end' }));
   await settled(page);
-  await expect(page.locator('.hud')).toContainText('tilts after this turn');
-  await expect(page.locator('.hint')).toContainText('The deck tilts');
+  await expect(page.getByRole('img', { name: 'deck tilts after this turn, to the right' })).toHaveClass(/now/);
+  await expect(page.locator('.hint')).toContainText('First the creatures strike, then the deck tilts');
   const places = () => page.evaluate(() => window.app.play!.battle.units.filter(({ side }) => side === 'crew').map(({ id, x, y }) => ({ id, x, y })));
   const before = await places();
   await page.evaluate(() => window.app.play!.send({ do: 'end' }));
@@ -1226,6 +1226,9 @@ test('when the deck tilts and the sea rises in the same turn, the arrow ends whe
   });
   expect(arrow).toEqual([end]);
   expect(end.y).toBe(9);
+  await settled(page);
+  // Everybody has to be there at the same time, and it says how many are.
+  await expect(page.locator('.goal')).toContainText('0 of 1 there');
   // Who asked for less motion has a picture that stands still.
   expect(leans).toBe(0);
 });

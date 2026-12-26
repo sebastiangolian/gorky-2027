@@ -267,6 +267,8 @@ test('after the last film the game says what is left to do', async ({ page }) =>
     play.view.show(play.battle);
     void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: wake.x + 1, y: wake.y } });
   });
+  // It is driven off, not killed.
+  await expect.poll(() => page.evaluate(() => [...window.app.play!.view.units.values()].filter(({ unit }) => unit.kind === 'wake').length)).toBe(0);
   await page.getByRole('button', { name: 'Go on' }).tap();
   while ((await page.getByRole('heading', { name: 'The light is burning' }).count()) === 0) {
     await page.getByRole('button', { name: 'Skip' }).tap({ timeout: 2000 }).catch(() => undefined);

@@ -38,6 +38,18 @@ svg { width: 24px; height: 24px; flex: none; }
 .goal { flex: 1; min-width: 0; text-align: center; text-shadow: 0 1px 4px #000; }
 .goal strong { display: block; text-wrap: balance; font: 600 17px/1.2 var(--serif); letter-spacing: 0.01em; }
 .goal span { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.goal span span { white-space: nowrap; }
+.tilt { display: inline-flex; align-items: center; gap: 3px; height: 21px; margin-right: 7px; padding: 0 7px 0 5px; border-radius: 11px; background: #f3ead2; color: #17121a; font: 800 14px/21px system-ui; vertical-align: middle; position: relative; top: -1px; text-shadow: none; }
+.tilt.now { background: var(--amber); }
+.tilt svg { fill: currentColor; }
+.tilt .ship { width: 17px; height: 17px; transform: rotate(-16deg); }
+.tilt.right .ship { transform: rotate(16deg); }
+.tilt .way { width: 11px; height: 11px; transform: rotate(180deg); }
+.tilt.right .way { transform: none; }
+/* The board lies on its side: its right is the top of the screen. */
+.sideways .tilt .ship { transform: none; }
+.sideways .tilt .way { transform: rotate(90deg); }
+.sideways .tilt.right .way { transform: rotate(-90deg); }
 
 .panel {
   position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 8px;
@@ -118,6 +130,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 21px; line-height: 15px; padding-bottom: 5px; }
 /* It will hit nobody. */
 .signs .plan.spent { background: #4a5c66; color: #dbe6e9; font-size: 19px; }
+.signs .wet { background: #1d7384; color: #e8fbff; }
 .signs .held { background: #54702a; color: #fff3c4; }
 .signs .stuck { background: #4a5c66; color: #ffd27a; }
 /* What waits under a ring. */

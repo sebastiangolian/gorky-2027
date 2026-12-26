@@ -476,6 +476,10 @@ export class BattleView {
         if (!view) return;
         this.units.delete(event.id);
         if (this.carriesDark(view)) this.shadow();
+        if (view.unit.side === 'foe' && FOES[view.unit.kind as FoeKind].pulls) {
+          await this.swimOff(view);
+          break;
+        }
         signals.sound(event.drowned ? 'sink' : view.unit.side === 'crew' ? 'down' : view.unit.kind === 'choir' ? 'use-hymn' : 'shatter');
         void this.fall(view, event.drowned, () => signals.sound('shatter'));
         await this.wait(view.unit.kind === 'choir' ? 1.7 : FOES[view.unit.kind as FoeKind]?.boss ? 1.5 : view.unit.side === 'crew' ? 0.6 : 0.2);
@@ -749,6 +753,36 @@ export class BattleView {
     line.mesh.geometry.dispose();
     line.mesh.material.dispose();
     this.effects.strip('rope', from, to, rope!, 0.055, 0.3);
+  }
+
+  /** It is not killed. It has had enough: it rears up once more, goes under with a great splash, and is gone. */
+  private async swimOff(view: UnitView): Promise<void> {
+    const { effects, signals } = this;
+    const seconds = 2.4;
+    signals.sound('use-surge');
+    effects.shake = 0.5;
+    const around = (side: number): Vector3 => new Vector3(view.at.x + Math.cos(side * 2.1) * 0.9, 0, view.at.z + Math.sin(side * 2.1) * 0.8);
+    view.hit = 1;
+    for (let [k, waves, dived] = [0, 0, false]; k < 1 && !this.stopped;) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / seconds);
+      this.animate(view, this.lastStep);
+      // Up a little, and then all the way down.
+      view.figure.root.position.y = 0.22 * Math.sin(Math.min(1, k / 0.35) * Math.PI);
+      view.sunk = k < 0.35 ? 0 : Math.min(1, ((k - 0.35) / 0.4) ** 2);
+      if (!dived && k >= 0.35) {
+        dived = true;
+        signals.sound('sink');
+        effects.shake = 0.7;
+      }
+      if (k > 0.3 && k < 0.8 && (k - 0.3) * 14 > waves) {
+        effects.splash(around(waves));
+        if (waves % 3 === 0) signals.sound('splash');
+        waves += 1;
+      }
+      if (k >= 0.75) effects.bubble(new Vector3(view.at.x + Math.sin(k * 40) * 0.5, -0.3, view.at.z + 0.4));
+    }
+    this.removeUnit(view);
   }
 
   private async fall(view: UnitView, drowned: boolean, shatter: () => void): Promise<void> {

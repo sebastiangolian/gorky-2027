@@ -152,7 +152,7 @@ export class Stage {
     const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
     for (const x of [-0.5, w - 0.5]) {
       for (const z of [-0.5, rows - 0.5]) {
-        // Room for whoever stands in the last row, and for the numbers over them.
+        // Room for whoever stands in the last row.
         for (const y of [0, 1.2]) {
           const p = new Vector3(x, y, z).project(this.camera);
           const px = (p.x * 0.5 + 0.5) * this.size.w;

@@ -79,6 +79,18 @@ const pips = (hp: number, most: number): string => Array.from({ length: most }, 
 interface Label {
   root: HTMLElement;
   html: string;
+  /** How far above the feet it stands, in pixels. */
+  lift?: number;
+}
+
+interface Stand {
+  x: number;
+  y: number;
+  top: number;
+  /** In cells. */
+  wide: number;
+  label?: Label;
+  high: number;
 }
 
 /** In the watch the sea comes a row at a time, so people need to know when. */
@@ -252,25 +264,22 @@ export class Hud {
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
 
-  /** Health and intentions above every head. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, aiming, focus, marks, turn, doomed, wet }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; aiming: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
+  /** Health and intentions of everybody, each in the own cell. */
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, within, taught, focus, marks, turn, doomed, wet }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
-    const placed: { x: number; y: number; high: number; label: Label }[] = [];
     const all = [...views];
-    const feet = all.map((view) => ({ view, ...stage.toScreen(view.at.clone()) }));
-    const things = props.map(({ x, y }) => stage.toScreen(new Vector3(x, 0, y)));
-    const below: { x: number; y: number; high: number; label: Label }[] = [];
+    /** Whoever and whatever stands on the board: the feet, how high it reaches, and the label with its height. */
+    const stands: Stand[] = [];
+    const placed: { x: number; y: number; high: number; label: Label }[] = [];
     const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
     // How high a cell looks: the board is seen from above and in front.
     const deep = Math.max(...[new Vector3(0, 0, 5), new Vector3(1, 0, 4)].map((at) => Math.abs(stage.toScreen(at).y - here!.y)));
-    /** A label never leaves the cell of its owner: it stands on the lower edge of it, or, with somebody in front, on the chest. */
-    const within = (foot: { x: number; y: number }, front: boolean): { x: number; y: number; high: number } => ({ x: foot.x, y: front ? foot.y - cell * 0.4 : foot.y + deep * 0.46, high: 100 });
     let boss = '';
     for (const view of all) {
-      const { unit, figure } = view;
+      const { unit } = view;
       seen.add(unit.id);
       let label = this.shown.get(unit.id);
       if (!label) {
@@ -288,15 +297,16 @@ export class Hud {
       // The crew in full health needs no bar: the faces below have the number, and somebody else may stand behind it.
       const bar = big || (unit.side === 'crew' && shown === unit.maxHp) ? '' : unit.maxHp > 14
         ? life
-        : `<span class="pips${unit.maxHp > 9 ? ' many' : ''}">${pips(shown, unit.maxHp)}</span>`;
+        : `<span class="pips${shown === unit.maxHp ? ' full' : ''}">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
       const kind = !coming?.threat ? (unit.side === 'crew' ? 'friend' : 'loss') : unit.side === 'foe' ? 'own' : 'threat';
       if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${unit.side === 'foe' && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
-      // It matters when somebody aims. At other times the creature is grey, and that says enough.
-      const dark = !coming?.dies && (aiming || marked === unit.id) && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
+      // It matters for those that the attack can reach. At other times the creature is grey, and that says enough.
+      const half = taught || marked === unit.id || within.has(unit.id) || (coming !== undefined && !coming.threat && coming.loss > 0);
+      const dark = !coming?.dies && half && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
       // A wrench in the works is worth knowing about: nobody has to step aside.
       const stuck = unit.stuck === turn ? `<b class="stuck">${ICONS.close}</b>` : '';
       const held = unit.held === undefined ? '' : `<b class="held" title="${t('Held!')}">${ICONS.rope}</b>`;
@@ -304,33 +314,17 @@ export class Hud {
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;
+        // What the crew loses lies on top of everything else.
+        label.root.classList.toggle('grave', unit.side === 'crew' && news !== '');
       }
       label.root.classList.toggle('marked', marked === unit.id);
-      const foot = feet.find((one) => one.view === view)!;
-      const column = feet.filter((one) => one.view !== view && Math.abs(one.x - foot.x) < cell * 0.45);
-      // Somebody with a creature or a friend right behind them carries the label under the feet, or it would lie on the one behind.
-      const close = (one: { x: number; y: number }): boolean => foot.y - one.y > 0 && foot.y - one.y < cell * (big ? 2.3 : 1.4) && Math.abs(one.x - foot.x) < cell * (big ? 1.1 : 0.45);
-      // The same goes for a lamp, a barrel or a chest.
-      const hides = [...things, ...feet].some(close);
-      const before = column.some((one) => one.y > foot.y && one.y - foot.y < cell * (big ? 2.7 : 2.2));
-      // A small creature only gives way if there is room below.
-      const behind = hides && (unit.side === 'crew' || big || !before);
-      const front = before || big;
-      label.root.classList.toggle('under', behind && !front);
-      // Somebody in front as well: it lies on their own chest.
-      label.root.classList.toggle('across', behind && front);
-      // In a crowd the sign stands beside the bar, so that it is clear whose it is, and takes less height.
-      const beside = !behind && hides && news === '';
-      label.root.classList.toggle('beside', beside);
-      if (behind) {
-        below.push({ ...within(foot, front), label });
-        continue;
-      }
-      const at = stage.over(view.at, figure.top + 0.06, figure.near);
-      placed.push({ ...at, high: beside ? 16 : news || plans || dark ? 32 : 12, label });
+      stands.push({ ...stage.toScreen(view.at.clone()), top: stage.over(view.at, view.figure.top, view.figure.near).y, wide: unit.size, label, high: (bar ? 10 : 0) + (news || plans || dark || stuck || held || wet.has(unit.id) ? 21 : 0) });
     }
     for (const prop of props) {
       const goes = doomed.has(prop.id);
+      // Lamps are as high as people, everything else is lower.
+      const thing: Stand = { ...stage.toScreen(new Vector3(prop.x, 0, prop.y)), top: stage.toScreen(new Vector3(prop.x, prop.kind === 'lamp' ? 1.05 : 0.7, prop.y)).y, wide: 1, high: 0 };
+      stands.push(thing);
       if (!goes && (prop.hp === undefined || prop.maxHp === undefined)) continue;
       seen.add(prop.id);
       let label = this.shown.get(prop.id);
@@ -343,7 +337,7 @@ export class Hud {
         const html = `<span class="signs"><b class="threat">${ICONS.burst}</b></span>`;
         if (html !== label.html) label.root.innerHTML = label.html = html;
         const above = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
-        below.push({ x: above.x, y: above.y, high: 100, label });
+        placed.push({ x: above.x, y: above.y, high: 100, label });
         continue;
       }
       const coming = forecast.get(prop.id);
@@ -354,12 +348,10 @@ export class Hud {
       if (html !== label.html) {
         label.root.innerHTML = html;
         label.html = html;
+        label.root.classList.toggle('grave', news !== '');
       }
-      const foot = stage.toScreen(new Vector3(prop.x, 0, prop.y));
-      const front = feet.some((one) => Math.abs(one.x - foot.x) < cell * 0.6 && one.y > foot.y && one.y - foot.y < deep * 2.4);
-      label.root.classList.toggle('under', !front);
-      label.root.classList.toggle('across', front);
-      below.push({ ...within(foot, front), label });
+      thing.label = label;
+      thing.high = news ? 31 : 10;
     }
     // The shadow of what is under a ring. It lies on the ground, so whoever stands there stands in front of it.
     for (const { x, y, foe } of marks) {
@@ -367,23 +359,36 @@ export class Hud {
       seen.add(id);
       let label = this.shown.get(id);
       if (!label) {
-        label = { root: make('div', 'label under', this.labels), html: '' };
+        label = { root: make('div', 'label', this.labels), html: '' };
         this.shown.set(id, label);
       }
       const html = all.some(({ unit }) => unit.x === x && unit.y === y) ? '' : `<img class="shade" src="${portrait(foe)}" alt="">`;
       if (html !== label.html) label.root.innerHTML = label.html = html;
       const foot = stage.toScreen(new Vector3(x, 0, y));
-      below.push({ x: foot.x, y: foot.y, high: 50, label });
+      placed.push({ x: foot.x, y: foot.y, high: 50, label });
     }
-    // Labels shrink with the cells. In one column, whoever stands behind gives way a little.
+    // Labels shrink with the cells.
     const size = Math.min(1, Math.max(0.68, cell / 46));
-    for (const { x, y, high, label } of below) label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, ${-high}%)`;
-    placed.sort((one, two) => two.y - one.y);
-    placed.forEach((one, i) => {
-      const lower = placed.slice(0, i).find((other) => Math.abs(one.x - other.x) < cell * 0.4 && one.y > other.y - other.high * size);
-      if (lower) one.y = Math.max(one.y - 16, lower.y - lower.high * size - 1);
-      one.label.root.style.transform = `translate(${one.x.toFixed(1)}px, ${one.y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, -100%)`;
-    });
+    // A label never leaves its owner, so that nobody has to ask whose it is: it stands on the lower edge of the cell, or right above whoever is in front and the label they carry.
+    stands.sort((one, two) => two.y - one.y);
+    for (const one of stands) {
+      const { label } = one;
+      if (!label) continue;
+      const edge = deep * (one.wide / 2 - 0.04);
+      let lift = -edge;
+      for (const other of stands) {
+        const down = other.y - one.y;
+        // From here on they are further away.
+        if (down <= edge) break;
+        if (down < edge + deep * 1.1 && Math.abs(other.x - one.x) < cell * (one.wide / 2 + 0.1)) lift = Math.max(lift, one.y - other.top - 2);
+      }
+      lift = Math.min(lift, cell * 0.4);
+      // Somebody who walks by does not make it jump.
+      label.lift = label.lift === undefined ? lift : label.lift + (lift - label.lift) * 0.3;
+      one.top = Math.min(one.top, one.y - lift - one.high * size);
+      placed.push({ x: one.x, y: one.y - label.lift, high: 100, label });
+    }
+    for (const { x, y, high, label } of placed) label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)}) translate(-50%, ${-high}%)`;
     if (this.boss.innerHTML !== boss) this.boss.innerHTML = boss;
     for (const [id, label] of this.shown) {
       if (seen.has(id)) continue;
@@ -491,8 +496,8 @@ export class Hud {
     const top = this.top.getBoundingClientRect();
     const panel = this.panel.getBoundingClientRect();
     const beside = panel.left > w * 0.4;
-    // The labels above the heads in the last row need some room.
-    return { left: beside ? 8 : 4, top: top.bottom + (beside ? 24 : 32), right: beside ? panel.left - 8 : w - 4, bottom: beside ? h - 8 : panel.top - 4 };
+    // Hats and spines in the last row need some room.
+    return { left: beside ? 8 : 4, top: top.bottom + (beside ? 24 : 12), right: beside ? panel.left - 8 : w - 4, bottom: beside ? h - 8 : panel.top - 4 };
   }
 
   dispose(): void {

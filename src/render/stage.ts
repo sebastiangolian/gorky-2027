@@ -182,6 +182,11 @@ export class Stage {
     this.stand({ ...shot, distance: shot.distance * (1 - this.zoom * 0.07) }, dx, dy);
   }
 
+  /** The camera is still on its way. */
+  get travels(): boolean {
+    return this.way !== null;
+  }
+
   /** How far figures turn around their feet to face the camera. */
   get front(): number {
     return (-this.shot.angle * Math.PI) / 2;

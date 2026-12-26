@@ -1125,3 +1125,19 @@ test('with one dry row left the camera stays near, a bar of the browser does not
   });
   expect(row).toBe(3);
 });
+
+test('while the dark is explained, the creatures in it are marked', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'burr', 'wickeater', 'angler', 'gaff', 'bloom'], learned: veteran().learned.filter((id) => id !== 'dark') }));
+  await go(page, 'The Boiler House');
+  const walk = async (who: string) => {
+    await page.evaluate((kind) => { const play = window.app.play!; const one = play.battle.units.find((unit) => unit.kind === kind)!; return play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y - 1 } }); }, who);
+    await settled(page);
+  };
+  await expect(page.locator('.labels .dark')).toHaveCount(0);
+  await walk('mara');
+  await expect(page.locator('.hint')).toContainText('Creatures marked ½ stand in the dark');
+  await expect(page.locator('.labels .dark').first()).toBeVisible();
+  // They are grey, and after the next order that has to be enough.
+  await walk('rook');
+  await expect(page.locator('.labels .dark')).toHaveCount(0);
+});

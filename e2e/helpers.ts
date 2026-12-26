@@ -18,7 +18,7 @@ export const watch = (page: Page): string[] => {
 
 /** A saved game that is far enough to have everything open. */
 export const veteran = (rest: Partial<Campaign> = {}): Campaign => ({
-  difficulty: 'steady', salvage: 9, grim: [], watch: 0, met: [], learned: LESSONS.map(({ id }) => id),
+  difficulty: 'steady', salvage: 9, grim: [], watch: 0, met: [], home: [], learned: LESSONS.map(({ id }) => id),
   stars: { landfall: 3, road: 2, infirmary: 3, boilers: 1, toll: 2, raking: 1, engine: 3, cottage: 2, choir: 2, cisterns: 1, causeway: 2 },
   crew: { mara: { hp: 5, upgrades: ['mara-anchor'] }, rook: { hp: 8, upgrades: ['rook-worklamp'] }, juno: { hp: 6, upgrades: ['juno-patch'] }, hessel: { hp: 6, upgrades: ['hessel-foghorn'] } },
   ...rest,

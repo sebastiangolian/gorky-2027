@@ -439,6 +439,11 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .levels .page { max-width: 860px; }
   .watches .page { max-width: 860px; }
   .help .page { max-width: 860px; }
+  .home .page { max-width: none; }
+  .home .scene { right: 44%; }
+  .shelf { width: 43%; margin: auto 0 auto auto; }
+  .home .page { padding-bottom: 8px; gap: 4px; }
+  .things button { min-height: 84px; }
   .help dl { columns: 2; column-gap: 24px; }
   .help dl > div { break-inside: avoid; margin-top: 0; padding-bottom: 12px; }
   .watches .stack { display: grid; grid-template-columns: 2fr 1fr; }
@@ -497,6 +502,23 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 }
 
 /* Who fell to what, and the turns a lost battle can go back to. */
+.shelf { margin-top: auto; }
+/* The room ends where the list begins, or the cat would lie under it. */
+@media (orientation: portrait), (min-height: 621px) { .home .scene { bottom: calc(292px + env(safe-area-inset-bottom)); } }
+.shelf p { margin: 0; }
+.says { display: flex; align-items: center; gap: 10px; }
+.says img { width: 46px; height: 46px; border-radius: 10px; background: #12303a; flex: none; }
+.things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.things button { display: grid; justify-items: center; align-content: end; gap: 2px; min-height: 92px; padding: 7px 4px; border-radius: 12px; border: 2.5px solid var(--pen); background: #1d4652; }
+.things .thing { width: 58px; height: 40px; }
+.things b { font-size: 13px; line-height: 1.1; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 350px) { .things { gap: 6px; } .things b { font-size: 12px; letter-spacing: -0.01em; } .things button { padding-inline: 2px; } }
+.things small { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; color: var(--amber); }
+.things small svg { width: 16px; height: 16px; }
+.things .has small { color: var(--green); }
+.things button:disabled .thing { filter: grayscale(0.9); opacity: 0.55; }
+.things button:disabled small { color: var(--dim); }
+.things .last { border-color: var(--amber); }
 .who-fell { margin: 0 0 -6px; font-size: 15px; }
 .fell { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; color: var(--dim); font-size: 15px; }
 .fell b { color: var(--ink, #f3ead4); }

@@ -39,6 +39,8 @@ test('the chart of the way home has its places, and the lightship is gone after 
   expect(over).not.toContain('class="place far"');
   expect(over).toContain('class="glow"');
   expect(start).not.toContain('class="glow"');
+  // The Petrel waits somewhere before every one of them.
+  for (let left = 1; left <= WAY_MISSIONS.length; left++) expect(passage({ ...newCampaign('steady'), stars: stars(STORY.length - left) })).toContain('class="bob"');
   // She is never in two places.
   const ships = (count: number) => passage({ ...newCampaign('steady'), stars: stars(count) }).match(/#c8402f/g)?.length ?? 0;
   const one = ships(STORY.length - 5);

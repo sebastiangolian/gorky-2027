@@ -297,6 +297,13 @@ svg { width: 24px; height: 24px; flex: none; }
 .isle svg .foam { fill: none; stroke: #d9f0ee; stroke-width: 2.4; }
 .isle svg .shallow { fill: #2a8c9a; fill-opacity: 0.74; stroke: none; }
 .isle svg .main { fill: #17505f; stroke: none; }
+.isle svg .torn { fill: #cdbd92; stroke-width: 2.4; }
+.isle svg .current { fill: #0f4252; stroke: none; }
+.isle svg .flow { fill: none; stroke: #4f97a4; stroke-width: 1.6; opacity: 0.6; }
+.isle svg .rhumb { fill: none; stroke: #8fc3c9; stroke-width: 1; opacity: 0.16; }
+.isle svg text { font: italic 5.2px var(--serif); fill: #86bcc4; text-anchor: middle; }
+.isle svg.over .current { fill: #226d7c; }
+.isle svg.over text { fill: #b4dde0; }
 .isle svg.over .main { fill: #2a7d8b; }
 .isle svg .depth { fill: none; stroke: #2b6f7e; stroke-width: 1.6; }
 .isle svg.over .depth { stroke: #46a0ab; }

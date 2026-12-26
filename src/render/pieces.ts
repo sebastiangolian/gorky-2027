@@ -35,10 +35,12 @@ export interface House {
   along?: boolean;
   windows?: boolean;
   chimney?: boolean;
+  /** On the board, where people stand beside it: small windows close under the eaves and in the roof, and no door. */
+  upper?: boolean;
 }
 
 /** A house with a tiled roof. Its front looks at the player. */
-export const house = (s: Shapes, x: number, y: number, random: Random, { w, d, h, top, roof, plaster, along = false, windows = true, chimney = false }: House): void => {
+export const house = (s: Shapes, x: number, y: number, random: Random, { w, d, h, top, roof, plaster, along = false, windows = true, chimney = false, upper = false }: House): void => {
   s.box(plaster, w, h, d, { at: [x, h / 2, y], shade: 0.45, drawn: 'bricks' });
   const turn: readonly [number, number, number] = [0, along ? Math.PI / 2 : 0, 0];
   const [long, deep] = along ? [d, w] : [w, d];
@@ -47,6 +49,20 @@ export const house = (s: Shapes, x: number, y: number, random: Random, { w, d, h
   if (chimney) {
     const cx = x + w * random.pick([-0.28, 0.28]);
     s.box(0x7c5a4c, 0.17, top + 0.16, 0.17, { at: [cx, h + top * 0.5 + 0.12, y - d * 0.16], drawn: 'bricks' }).box(SOOT, 0.21, 0.04, 0.21, { at: [cx, h + top + 0.21, y - d * 0.16] });
+  }
+  if (upper) {
+    const pane = (at: number, high: number, front: number, wide = 0.13): void => {
+      const lit = random.chance(0.4);
+      s.box(0xe3d8c0, wide + 0.06, 0.18, 0.04, { at: [at, high, front], shade: 0 });
+      for (const side of [-1, 1]) s.box(lit ? LAMPLIGHT : 0x25404a, wide / 2 - 0.01, 0.12, 0.05, { at: [at + (side * wide) / 4, high, front + 0.006], shade: 0, glow: lit ? 2.2 : 1, thin: true });
+    };
+    const many = Math.max(1, Math.round(w / 0.42));
+    for (let i = 0; i < many; i++) pane(x - w / 2 + ((i + 0.5) * w) / many, h * 0.68, y + d / 2);
+    if (along) return pane(x, h + top * 0.32, y + d / 2 + 0.03, 0.16);
+    // A window in the roof, with a small roof of its own.
+    const at = x + w * random.pick([-0.22, 0.05, 0.24]);
+    s.box(plaster, 0.3, 0.2, 0.3, { at: [at, h + top * 0.42, y + d * 0.24], shade: 0.2 }).roof(roof, 0.4, 0.13, 0.38, { at: [at, h + top * 0.42 + 0.155, y + d * 0.24], turn: [0, Math.PI / 2, 0], shade: 0.2 });
+    return pane(at, h + top * 0.42, y + d * 0.24 + 0.15, 0.15);
   }
   if (!windows || h < 0.2) return;
   const many = Math.max(1, Math.round(w / 0.55));

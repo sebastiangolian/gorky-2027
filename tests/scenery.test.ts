@@ -2,8 +2,10 @@ import { expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { createBattle } from '../src/game/setup';
+import { Random } from '../src/core/random';
 import { gate } from '../src/render/gate';
 import { viewFor } from '../src/render/landmarks';
+import { floor, rubble, wall } from '../src/render/scenery';
 import { Shapes } from '../src/render/shapes';
 import { PALETTES, type Theme } from '../src/render/themes';
 
@@ -52,4 +54,23 @@ it('there is a gate wherever everybody has to go, and it hides nobody', () => {
   const other = new Shapes();
   gate(other, createBattle(ALL_MISSIONS.find(({ goal }) => goal.kind === 'clear')!, [], 1), 'pier');
   expect(other.empty).toBe(true);
+});
+
+it.each(Object.keys(PALETTES) as Theme[])('nothing on the board (%s) hides whoever stands behind it', (theme) => {
+  const map = ['.......', '.#...#.', '.......', '..##...', '....#..', '...#...', '#......', '.......', '#..M..#'];
+  const battle = createBattle({ map, goal: { kind: 'clear' }, waves: {} }, [], 1);
+  const top = (draw: (s: Shapes, x: number, y: number, random: Random) => void, x: number, y: number): number => {
+    const shapes = new Shapes();
+    draw(shapes, x, y, Random.for(x, y, 1));
+    if (shapes.empty) return 0;
+    const { array } = shapes.build().getAttribute('position');
+    expect(Array.from(array).every(Number.isFinite)).toBe(true);
+    return Math.max(...Array.from(array).filter((_, i) => i % 3 === 1));
+  };
+  map.forEach((row, y) => [...row].forEach((letter, x) => {
+    if (letter === '#') expect(top((s, ...at) => wall(s, theme, ...at, battle), x, y)).toBeLessThan(y > 5 ? 0.85 : 1.15);
+    expect(top((s, ...at) => rubble(s, theme, ...at), x, y)).toBeLessThan(0.75);
+    // The marks on the cells lie at 0.035. Only small things may look out of them.
+    expect(top((s, ...at) => floor(s, theme, ...at, 0xffffff, false), x, y)).toBeLessThan(0.2);
+  }));
 });

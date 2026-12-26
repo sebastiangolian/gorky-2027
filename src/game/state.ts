@@ -3,7 +3,7 @@ import type { Attack, AttackId } from './attacks';
 import type { GiftId } from './gifts';
 import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 
-export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'exit';
+export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'crystal' | 'exit';
 
 /** Where an attack goes, seen from the attacker, so a pushed creature takes its attack along. */
 export type Aim = { dir: Dir } | { dx: number; dy: number } | { who: number };
@@ -94,7 +94,7 @@ export interface Battle {
 }
 
 /** What else than an attack costs health. */
-export type Cause = 'fire' | 'ring' | 'explosion' | 'water' | 'sea' | 'spikes' | 'crash';
+export type Cause = 'fire' | 'ring' | 'explosion' | 'water' | 'sea' | 'spikes' | 'crystal' | 'crash';
 
 export type Event =
   | { t: 'move'; id: number; path: Cell[] }
@@ -112,6 +112,8 @@ export type Event =
   | { t: 'terrain'; cells: Cell[]; terrain: Terrain }
   | { t: 'fire'; fire: number[] }
   | { t: 'light'; light: number[] }
+  /** Crystals that have just begun to shine. */
+  | { t: 'flash'; cells: Cell[] }
   | { t: 'marks'; marks: Mark[] }
   | { t: 'emerge'; unit: Unit }
   | { t: 'intents'; id: number; intents: Intent[] }

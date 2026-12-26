@@ -5,7 +5,7 @@ import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds
 import type { Battle, Goal, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
-const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', E: 'exit' };
+const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit' };
 export const FOE_LETTERS: Record<string, FoeKind> = {
   s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger',
 };

@@ -7,7 +7,12 @@ import type { Aim, Battle, Prop, Terrain, Unit } from './state';
 
 export type Ward = Prop & { kind: WardKind; hp: number; maxHp: number };
 
+/** Ground that hurts whoever is pushed onto it, and that nobody walks onto. */
+export const sharp = (kind: Terrain): boolean => kind === 'spikes' || kind === 'crystal';
+
 export const LAMP_REACH = 5;
+/** A shining crystal lights the cells around it, corners included. */
+export const CRYSTAL_REACH = 2;
 const LANTERN_REACH = 2;
 
 export const inside = (b: Battle, { x, y }: Cell): boolean => x >= 0 && y >= 0 && x < b.w && y < b.h;
@@ -42,7 +47,7 @@ const solid = (kind: Terrain): boolean => kind === 'wall' || kind === 'rubble';
 export const walkable = (b: Battle, unit: Unit, cell: Cell): boolean => {
   const kind = terrain(b, cell);
   if (solid(kind) || blockAt(b, cell)) return false;
-  return flies(unit) || (kind !== 'water' && kind !== 'spikes');
+  return flies(unit) || (kind !== 'water' && !sharp(kind));
 };
 
 const fits = (b: Battle, unit: Unit, cell: Cell): boolean =>
@@ -106,8 +111,14 @@ const sees = (b: Battle, from: Cell, to: Cell): boolean =>
   (Math.abs(from.x - to.x) <= 1 && Math.abs(from.y - to.y) <= 1) || between(from, to).every((cell) => terrain(b, cell) !== 'wall');
 
 /** 1 for every lit cell. */
-export const lightOf = (b: Battle): number[] => {
+export const lightOf = (b: Battle): number[] => lights(b).light;
+
+/** The crystals that shine: lamps, flares and fire wake them, and they pass the light on to each other. A lantern is too weak for that. */
+export const shining = (b: Battle): number[] => lights(b).crystals;
+
+const lights = (b: Battle): { light: number[]; crystals: number[] } => {
   const light = Array<number>(b.terrain.length).fill(0);
+  const crystals: number[] = [];
   const shine = (from: Cell, reach: number): void => {
     const far = Math.floor(Math.sqrt(reach));
     for (let y = Math.max(0, from.y - far); y <= Math.min(b.h - 1, from.y + far); y++) {
@@ -118,6 +129,24 @@ export const lightOf = (b: Battle): number[] => {
     }
   };
   for (const prop of b.props) if (prop.kind === 'lamp' && prop.lit) shine(prop, LAMP_REACH);
+  /** Those among the lit cells begin to shine, and then the ones they reach. */
+  const wake = (): void => {
+    for (let found = true; found;) {
+      found = false;
+      b.terrain.forEach((kind, i) => {
+        if (kind !== 'crystal' || light[i] === 0 || crystals.includes(i)) return;
+        crystals.push(i);
+        shine(cellOf(b, i), CRYSTAL_REACH);
+        found = true;
+      });
+    }
+  };
+  const hidden = (i: number): boolean => b.units.some((unit) => unit.side === 'foe' && spread(unit, cellOf(b, i)) <= (FOES[unit.kind as FoeKind].murk ?? -1));
+  if (b.terrain.includes('crystal')) {
+    for (const glow of b.glows) shine(glow, 0);
+    b.fire.forEach((turns, i) => turns > 0 && shine(cellOf(b, i), 1));
+    wake();
+  }
   for (const unit of b.units) if (unit.side === 'crew') shine(unit, LANTERN_REACH);
   // It swallows what comes from afar. What burns right there it cannot swallow.
   for (const unit of b.units) {
@@ -128,7 +157,7 @@ export const lightOf = (b: Battle): number[] => {
   b.fire.forEach((turns, i) => {
     if (turns > 0) shine(cellOf(b, i), 1);
   });
-  return light;
+  return { light, crystals: crystals.filter((i) => !hidden(i)) };
 };
 
 export const isLit = (b: Battle, unit: Unit, light = lightOf(b)): boolean => cellsOf(unit).some((cell) => light[at(b, cell)] === 1);

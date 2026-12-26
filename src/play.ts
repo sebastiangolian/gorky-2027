@@ -3,7 +3,7 @@ import { same, spread, step, towards, walk, type Cell, type Dir } from './core/g
 import { remark, type Remark } from './barks';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
@@ -471,7 +471,7 @@ export class Play {
       const who = other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
       const drowned = events.some((event) => event.t === 'die' && event.id === id && event.drowned);
       const crash = events.some((event) => event.t === 'bump' && event.id === id);
-      const spikes = events.some((event) => event.t === 'push' && event.id === id && terrain(this.battle, event.to) === 'spikes' && !flies(other));
+      const spikes = events.some((event) => event.t === 'push' && event.id === id && sharp(terrain(this.battle, event.to)) && !flies(other));
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? ' on the spikes' : crash ? ' with the crash' : moved ? (moved.drag ? ' and dragged' : ' and pushed') : '';
       const text = drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`;

@@ -1,6 +1,6 @@
 import { AdditiveBlending, CanvasTexture, Color, DoubleSide, Group, Mesh, PlaneGeometry, ShaderMaterial, Sprite, SpriteMaterial, type Material, type Object3D } from 'three';
 import { Random } from '../core/random';
-import { at, terrain } from '../game/board';
+import { at, shining, terrain } from '../game/board';
 import type { Battle, Prop } from '../game/state';
 import { Puppet } from './figures/puppet';
 import { THINGS } from './figures/things';
@@ -118,6 +118,8 @@ export class BoardView {
   private readonly brine: Mesh[] = [];
   private readonly brineSkin = waterMaterial(0x1a5148, 0);
   private readonly sea: Mesh;
+  /** Crystals by cell, dark and shining. */
+  private readonly crystals = new Map<number, readonly [Mesh, Mesh]>();
 
   constructor(battle: Battle, private readonly theme: Theme) {
     const palette = PALETTES[theme];
@@ -133,6 +135,7 @@ export class BoardView {
 
   /** Builds the ground of the board again, not what lies around it. Needed when the sea takes a row, brine is spilled or rubble breaks. */
   rebuild(battle: Battle): void {
+    this.crystals.clear();
     for (const child of [...this.solid.children]) {
       this.solid.remove(child);
       (child as Mesh).geometry.dispose();
@@ -160,10 +163,31 @@ export class BoardView {
         rail(tall, battle, theme, x, y);
         if (kind === 'wall') wall(tall, theme, x, y, random, battle);
         if (kind === 'rubble') rubble(tall, theme, x, y, random);
+        if (kind === 'crystal') {
+          const [dark, lit] = [false, true].map((on) => {
+            const shapes = new Shapes(x * 13 + y * 7);
+            shapes.crystals(on ? 0x4fb4f2 : 0x4a70aa, 6, 0.36, 0.8, [x, -0.02, y]).crystals(on ? 0xa8e2ff : 0x7299cf, 3, 0.18, 1.05, [x, -0.02, y]);
+            const mesh = new Mesh(shapes.build(), surface(on ? { emissive: 0x174a78 } : {}));
+            mesh.castShadow = !on;
+            inked(mesh);
+            this.solid.add(mesh);
+            return mesh;
+          });
+          this.crystals.set(at(battle, { x, y }), [dark!, lit!]);
+        }
         if (kind === 'spikes') tall.crystals(palette.trim, 7, 0.36, 0.42, [x, -0.02, y]).crystals(0xb9d4d8, 4, 0.2, 0.55, [x, -0.02, y]);
       }
     }
     for (const mesh of this.meshes(ground, tall)) this.solid.add(mesh);
+    this.shine(shining(battle));
+  }
+
+  /** Which crystals shine now. */
+  shine(cells: readonly number[]): void {
+    for (const [i, [dark, lit]] of this.crystals) {
+      lit.visible = cells.includes(i);
+      dark.visible = !lit.visible;
+    }
   }
 
   private meshes(ground: Shapes, tall: Shapes): Mesh[] {

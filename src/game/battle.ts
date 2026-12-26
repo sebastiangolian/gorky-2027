@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './board';
+import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, targets, terrain, unitAt, unitById, wardOf } from './board';
 import { plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
@@ -23,12 +23,14 @@ const copy = (b: Battle): Battle => ({
 class Turn {
   readonly events: Event[] = [];
   private light: number[];
+  private crystals: number[];
   /** Was there anybody to beat when this began? */
   private readonly met: boolean;
 
   constructor(readonly b: Battle) {
     this.met = b.marks.length > 0 || b.units.some(({ side }) => side === 'foe');
     this.light = lightOf(b);
+    this.crystals = shining(b);
   }
 
   /** Events keep what they say even when the battle goes on changing. */
@@ -45,6 +47,19 @@ class Turn {
     const light = lightOf(this.b);
     if (light.some((value, i) => value !== this.light[i])) this.say({ t: 'light', light });
     this.light = light;
+    this.flash();
+  }
+
+  /** Creatures cannot bear it when crystals next to them begin to shine. */
+  private flash(): void {
+    if (!this.b.terrain.includes('crystal')) return;
+    const now = shining(this.b);
+    const fresh = now.filter((i) => !this.crystals.includes(i)).map((i) => cellOf(this.b, i));
+    this.crystals = now;
+    if (fresh.length === 0) return;
+    this.say({ t: 'flash', cells: fresh });
+    const near = this.b.units.filter((unit) => unit.side === 'foe' && cellsOf(unit).some((own) => fresh.some((cell) => spread(own, cell) <= CRYSTAL_REACH)));
+    for (const unit of near) this.hurt(unit, 1, true, 'crystal');
   }
 
   move(unit: Unit, path: Cell[]): void {
@@ -116,7 +131,7 @@ class Turn {
   }
 
   private ignite(cell: Cell, turns: number): boolean {
-    if (!inside(this.b, cell) || !['floor', 'exit', 'spikes'].includes(terrain(this.b, cell))) return false;
+    if (!inside(this.b, cell) || !['floor', 'exit', 'spikes', 'crystal'].includes(terrain(this.b, cell))) return false;
     this.b.fire[at(this.b, cell)] = Math.max(this.b.fire[at(this.b, cell)]!, turns);
     return true;
   }
@@ -185,7 +200,7 @@ class Turn {
         return;
       }
       this.relight();
-      if (kind === 'spikes' && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE, true, 'spikes');
+      if (sharp(kind) && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE, true, kind === 'crystal' ? 'crystal' : 'spikes');
       if (unit.side === 'crew' && unit.hp > 0) this.open(unit);
     }
   }

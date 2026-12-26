@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
+import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -51,6 +51,25 @@ describe('the campaign', () => {
     const mission = missionById(id)!;
     return { mission, battle: { ...createBattle(mission, mission.crew.map(recruit), 1), result: 'won' as const, ...change } };
   };
+
+  it('says that everybody rests only when somebody needed it', () => {
+    const { mission, battle } = won('infirmary');
+    const fresh = { ...newCampaign('steady') };
+    expect(finish(fresh, mission, battle).reward.rested).toBe(false);
+    const hurt = { ...battle, units: battle.units.map((unit) => (unit.kind === 'rook' ? { ...unit, hp: unit.hp - 1 } : unit)) };
+    expect(finish(fresh, mission, hurt).reward.rested).toBe(true);
+    expect(finish(fresh, mission, { ...battle, units: battle.units.filter(({ kind }) => kind !== 'rook'), fallen: ['rook'] }).reward.rested).toBe(true);
+  });
+
+  it('knows when somebody who stays at home goes again, but gives no later chapter away', () => {
+    const after = (id: string) => ({ ...newCampaign('steady'), stars: Object.fromEntries(STORY.slice(0, STORY.findIndex((one) => one.id === id) + 1).map((one) => [one.id, 3])) });
+    // Hessel does not walk out to the wreck, but he comes along to the ships.
+    expect(nextFor(after('lamp'), 'hessel', missionById('ebb'))?.id).toBe('wrecks');
+    // A side mission in between changes nothing about the story.
+    expect(nextFor(after('cottage'), 'hessel', missionById('store'))?.id).toBe('choir');
+    expect(nextFor(after('tide'), 'hessel', missionById('nine'))).toBeUndefined();
+    expect(nextFor(after('nine'), 'hessel', missionById('castoff'))?.id).toBe('cargo');
+  });
 
   it('starts everybody in full health, on every setting', () => {
     for (const level of ['calm', 'steady', 'grim'] as const) {

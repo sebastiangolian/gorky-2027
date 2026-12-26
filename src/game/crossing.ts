@@ -113,8 +113,8 @@ export const WAY_MISSIONS: readonly Mission[] = [
     ],
     after: [
       ['hessel', 'The lamp was still burning when she went. I could see it for quite a while, under the water.', 'worried'],
-      ['edda', 'Fifty years. That is a good long shift.'],
-      ['hessel', 'Good night, Patience.'],
+      ['edda', 'Fifty years. That is a good long shift.', 'tired'],
+      ['hessel', 'Good night, Patience.', 'worried'],
     ],
     tips: { 1: 'The lowest row goes under at the end of every turn, and every second time the deck tilts too. Do not stand beside a gap in the rail when it does.' },
   },

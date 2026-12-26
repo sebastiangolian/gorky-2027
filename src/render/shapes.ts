@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Random } from '../core/random';
 
 /** What a side is made of, for the lines somebody would draw on it. */
-const DRAWN = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'cobbles', 'grain', 'sand', 'paved', 'hewn', 'round', 'inlay', 'plate', 'grass'] as const;
+const DRAWN = ['plain', 'boards', 'bricks', 'tiles', 'blocks', 'rock', 'cobbles', 'grain', 'sand', 'paved', 'hewn', 'round', 'inlay', 'plate', 'raked', 'grass'] as const;
 /** In the order of the numbers in `drawing()` in materials.ts. */
 export type Drawn = (typeof DRAWN)[number];
 

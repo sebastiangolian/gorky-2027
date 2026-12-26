@@ -2,7 +2,7 @@ import { spoken } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
 import { DARES, taskOf, type Dare } from './dares';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
-import { STORY, type Mission } from './missions';
+import { EBB_MISSIONS, STORY, WAY_MISSIONS, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
 import type { Battle } from './state';
 
@@ -138,6 +138,9 @@ export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
 /** Whoever has stood on this board before, also without winning, has heard the talk in front of it. */
 export const isBegun = ({ stars, lost, learned }: Campaign, { id }: Pick<Mission, 'id'>): boolean => stars[id] !== undefined || lost === id || learned.includes(`begun-${id}`);
 export const nextMission = (campaign: Campaign): Mission | undefined => STORY.find((mission) => campaign.stars[mission.id] === undefined);
+/** The next mission of the story that somebody takes part in, after the one that is about to begin. What is on no chart yet is not given away. */
+export const nextFor = (campaign: Campaign, kind: CrewKind, ahead?: Mission): Mission | undefined =>
+  STORY.find((mission) => mission !== ahead && campaign.stars[mission.id] === undefined && mission.crew.includes(kind) && (!EBB_MISSIONS.includes(mission) || lampBurns(campaign)) && (!WAY_MISSIONS.includes(mission) || campaign.stars.nine !== undefined));
 /** The first chapter is over. From here on it is light on the island. */
 export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;
 
@@ -162,17 +165,20 @@ export interface Reward {
   /** What the salvage is made of. */
   parts: readonly (readonly [Part, number])[];
   joined: CrewKind | null;
+  /** Somebody was hurt, and got some health back. */
+  rested: boolean;
   /** What the crew had dared to do, if anything. */
   dare: { task: string; won: boolean; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
+
+export const chestsIn = ({ map }: Pick<Mission, 'map'>): number => map.join('').split('$').length - 1;
 
 /** Works out what a won mission brings, and writes it down. */
 export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { campaign: Campaign; reward: Reward } => {
   const after = structuredClone(campaign);
   const first = campaign.stars[mission.id] === undefined;
-  const crates = mission.map.join('').split('$').length - 1;
   const nobodyFell = battle.fallen.length === 0;
-  const extra = mission.par ? battle.turn <= mission.par : battle.crates >= crates;
+  const extra = mission.par ? battle.turn <= mission.par : battle.crates >= chestsIn(mission);
   const stars = 1 + Number(nobodyFell) + Number(extra);
   const before = campaign.stars[mission.id] ?? 0;
   // Playing a mission again pays only for new stars, and once for winning it on Grim.
@@ -196,6 +202,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
+  let rested = false;
   for (const kind of mission.crew) {
     if (CREW[kind].guest) continue;
     const unit = battle.units.find((one) => one.kind === kind);
@@ -203,8 +210,9 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     // Everyone rests a little, also whoever stayed in the camp. Whoever fell comes back with half their health.
     const hp = dare?.kind === 'few' && dare.who === kind ? after.crew[kind]!.hp : unit?.hp;
     after.crew[kind]!.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
+    if (after.crew[kind]!.hp > (hp ?? 0)) rested = true;
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, dare: dare ? { task: taskOf(dare), won: dared, ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, dare: dare ? { task: taskOf(dare), won: dared, ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
 
 /** Can this be bought at all, whatever it costs? */

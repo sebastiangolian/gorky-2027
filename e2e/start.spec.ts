@@ -200,7 +200,7 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
   // One turn can be taken back, also the one that lost everything.
-  await expect(page.locator('.fell')).toContainText('Mara turn 6: Shuck');
+  await expect(page.locator('.fell')).toContainText(/Mara, turn 6: Shuck, \d+ damage/);
   await page.getByRole('group', { name: 'Take back' }).getByRole('button').last().tap();
   await settled(page);
   await expect(page.locator('.screens.open')).toHaveCount(0);
@@ -968,6 +968,23 @@ test('after a quiet turn of the watch one of three things can be chosen, also af
   const cards = page.locator('.gifts .card');
   await expect(page.getByRole('heading', { name: 'A quiet hour' })).toBeVisible();
   await expect(cards).toHaveCount(3);
+  // The choice depends on who stands where. The page steps aside, and nothing can be ordered meanwhile.
+  const look = page.getByRole('button', { name: 'Look at the board' });
+  await look.tap();
+  await expect(cards.first()).toBeHidden();
+  const back = page.getByRole('button', { name: 'Back to the choice' });
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(60);
+  const turn = () => page.evaluate(() => JSON.stringify(window.app.play!.battle));
+  const before = await turn();
+  await page.touchscreen.tap(195, 420);
+  await page.keyboard.press('Enter');
+  await expect(cards.first()).toBeHidden();
+  await back.tap();
+  await expect(cards.first()).toBeVisible();
+  await look.tap();
+  await page.goBack();
+  await expect(cards.first()).toBeVisible();
+  expect(await turn()).toBe(before);
   const names = await cards.allTextContents();
   await page.reload();
   await page.getByRole('button', { name: /^Night watch/ }).tap();

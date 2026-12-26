@@ -1,4 +1,4 @@
-export type Theme = 'pier' | 'town' | 'works' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck' | 'lightship';
+export type Theme = 'pier' | 'town' | 'works' | 'pans' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck' | 'lightship';
 
 interface Palette {
   floor: readonly number[];
@@ -14,7 +14,10 @@ interface Palette {
 export const PALETTES: Record<Theme, Palette> = {
   pier: { floor: [0x9a6b40, 0xa67645, 0x8a5e38], wall: 0x96582f, trim: 0xc9a25a, rubble: 0x5b4a3a, around: 'sea', ground: 0x3b4a4c, water: 0x0d3440 },
   town: { floor: [0x8f8a72, 0x9a947a, 0x827e6a], wall: 0xa0533f, trim: 0xa9b8b2, rubble: 0x6b6d6a, around: 'land', ground: 0x5f6f58, water: 0x0f3a42 },
-  works: { floor: [0xa39a86, 0xaea48e, 0x958d7a], wall: 0x85502f, trim: 0xb86a32, rubble: 0xcdbb90, around: 'land', ground: 0x82806f, water: 0x13444c },
+  // The yard between the boilers: brick, with soot trodden into it. What is white stands out on it.
+  works: { floor: [0x9a6f58, 0xa3765d, 0x8f6751], wall: 0x85502f, trim: 0xb86a32, rubble: 0xcdbb90, around: 'land', ground: 0x7d5f50, water: 0x13444c },
+  // Clay in the open air, where the sea was let in and raked together when it had gone.
+  pans: { floor: [0xbb8c62, 0xc4956a, 0xb08259], wall: 0x8a6238, trim: 0xb86a32, rubble: 0xd8cbab, around: 'land', ground: 0x9b7650, water: 0x13444c },
   chapel: { floor: [0x7a6c92, 0x85779e, 0x6d6084], wall: 0x858aa0, trim: 0xc4cbc9, rubble: 0x7d5a3e, around: 'sea', ground: 0x434b55, water: 0x0c2f3e },
   mine: { floor: [0x6a6c7c, 0x747687, 0x60626f], wall: 0x5f7290, trim: 0xcfe0e2, rubble: 0x6a5842, around: 'land', ground: 0x3f4654, water: 0x0a2c3b },
   tower: { floor: [0xa89070, 0xb39b7a, 0x998366], wall: 0xb0412f, trim: 0xe6e3d8, rubble: 0x6f665c, around: 'sea', ground: 0x4a4b4c, water: 0x0b3040 },

@@ -520,7 +520,7 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .tonight ul { grid-template-columns: repeat(3, 1fr); }
   .levels .stack { display: grid; grid-template-columns: repeat(3, 1fr); }
   .levels .stack .card { justify-content: flex-start; }
-  .levels:not(.gifts) .stack button:last-child { grid-column: 1 / -1; }
+  .levels .stack button:last-child { grid-column: 1 / -1; }
   /* Everything at once, in two columns. */
   .menu .page { max-width: 760px; }
   .menu .stack { display: grid; grid-template-columns: 1fr 1fr; }
@@ -567,6 +567,8 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
   .watches .lead + .tonight > small { font-size: 13px; }
   .watches .page { gap: 7px; }
   .health i::before { content: none; }
+  /* The tick says it, and the numbers beside it. */
+  .well { font-size: 0; }
 }
 
 /* Who fell to what, and the turns a lost battle can go back to. */
@@ -600,6 +602,17 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 /* Stars that were won on Grim. */
 .spot i.cold { color: #a9e8ff; }
 .stars.cold i.on { color: #a9e8ff; }
+/* The page of a quiet hour is put aside: only the board and what stands over it, and one button that brings the page back. */
+.screens.open.peek { background: none; }
+.peek .page { justify-content: flex-end; }
+.peek .slip, .peek .card { display: none; }
+.peek .stack { display: flex; }
+.stack .look { justify-content: center; }
+.peek .stack .look { min-height: 64px; font-size: 19px; }
+.screens.open.peek ~ .hud :is(.labels, .top) { visibility: visible; }
+.screens.open.peek ~ .hud .round { visibility: hidden; }
+/* On a phone that lies the button is where the orders are, beside the board. */
+@media (orientation: landscape) and (max-height: 620px) { .levels.peek .page { max-width: none; } .peek .stack { width: 300px; margin-left: auto; } }
 .levels .card[aria-pressed='true'] { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
 .levels p, .left p { margin: 0; }
 .turns.many span { flex-basis: 100%; }

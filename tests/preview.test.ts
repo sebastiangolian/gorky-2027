@@ -357,3 +357,57 @@ it('on a crowded deck the arrows of the others step back as soon as somebody is 
   play.select(find(b, 'rook').id);
   expect(faint(play)).toEqual(['1,0']);
 });
+
+describe('the end of a turn', () => {
+  /** Rook has had his turn, Mara has not, and there is something for her to hit. */
+  const ending = (turn = 1, riddle = false) => {
+    const b = { ...scene(['.s...', '.....', 'M...R']), turn };
+    Object.assign(find(b, 'rook'), { moved: true, acted: true });
+    const play = table(b, 'rook', riddle) as Inside & { end: () => void; confirm: () => Promise<void> };
+    return play;
+  };
+
+  it('asks when one person was forgotten, and has them in hand', () => {
+    const play = ending();
+    play.end();
+    expect(play.log).toEqual([]);
+    expect(play.selected).toBe(find(play.battle, 'mara').id);
+    expect(play.shown.hint!.title).toBe('Mara has not done anything yet.');
+    play.end();
+    expect(play.log).toEqual(['end']);
+  });
+
+  it('does not ask again after a no in the same turn, in the turns after it, or after a yes in the whole battle', () => {
+    const play = ending();
+    const next = (turn: number) => {
+      play.settle();
+      play.battle = { ...ending(turn).battle };
+      play.log.length = 0;
+      play.end();
+      return play.log.length === 0;
+    };
+    expect(next(4)).toBe(true);
+    expect([next(4), next(5), next(6)]).toEqual([false, false, false]);
+    expect(next(7)).toBe(true);
+    play.end();
+    expect(play.log).toEqual(['end']);
+    expect(next(12)).toBe(false);
+  });
+
+  it('never asks that in a riddle', () => {
+    const play = ending(1, true);
+    play.end();
+    expect(play.log).toEqual(['end']);
+  });
+});
+
+it('news of the watch waits while somebody would fall', () => {
+  const b = declare({ ...scene(['.s...', '.M...', '.....']), goal: { kind: 'watch' } }, 'shuck', 'pinch', { dir: 2 });
+  const play = table(b, 'mara') as Inside & { tip: string | null };
+  play.tip = 'Stronger ones come up.';
+  play.refresh();
+  expect(play.shown.hint!.text).toBe('Stronger ones come up.');
+  find(play.battle, 'mara').hp = 1;
+  play.refresh();
+  expect(play.shown.hint!.text).not.toBe('Stronger ones come up.');
+});

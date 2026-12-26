@@ -4,7 +4,7 @@ import type { CrewKind, FoeKind } from './kinds';
 export const NOTES: Record<FoeKind, readonly [CrewKind, string]> = {
   shuck: ['rook', 'Weighs nothing. One good shove and it is somebody else\'s problem, or the sea\'s.'],
   wheeze: ['juno', 'It needs a straight line. Stand behind a lamp, a wall or a friend it likes less than you.'],
-  drudge: ['mara', 'Three cells wide and slow to change its mind. Walk round it. Or turn it round, and let it tidy up its own.'],
+  drudge: ['mara', 'Three cells wide and slow to change its mind. Walk round it. Or push it to where it tidies up its own.'],
   wickeater: ['hessel', 'It drinks lamps. Leave one burning where you want it to go, and be there first.'],
   angler: ['mara', 'It wants to reel you in, so stand where the way to it goes through a wall. My harpoon does the same thing better.'],
   gaff: ['juno', 'You cannot outrun it, but it is not picky: it hits whatever gets in between. So let one of its friends stand in between.'],

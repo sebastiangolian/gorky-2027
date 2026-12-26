@@ -24,7 +24,7 @@ const coral = (s: Shapes, x: number, high: number, y: number, random: Random): v
 };
 
 /** What the ground is made of, where it is not planks, sand or the iron of a ship. */
-const PAVING: Partial<Record<Theme, Drawn>> = { town: 'cobbles', works: 'paved', mine: 'hewn', chapel: 'inlay', tower: 'round', rig: 'plate', stage: 'plate' };
+const PAVING: Partial<Record<Theme, Drawn>> = { town: 'cobbles', works: 'paved', pans: 'raked', mine: 'hewn', chapel: 'inlay', tower: 'round', rig: 'plate', stage: 'plate' };
 
 export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean): void => {
   const top = sunk ? -0.05 : 0;
@@ -60,7 +60,7 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
   s.box(color, 0.97, 0.4, 0.97, { at: [x, top - 0.2 + random.range(-0.018, 0), y], shade: 0.6, drawn: PAVING[theme] });
   if (sunk || !random.chance(theme === 'mine' ? 0.2 : 0.14)) return;
   // Crystals that lie about look like the ones that hurt, so where salt is made it lies in small heaps.
-  if (theme === 'works') s.ball(0xe4ebe6, 0.15, 2, { at: [x + random.range(-0.3, 0.3), 0, y + random.range(-0.3, 0.3)], size: [1.2, 0.4, 0.9], rough: 0.012, shade: 0.2 });
+  if (theme === 'pans') s.ball(0xe4ebe6, 0.15, 2, { at: [x + random.range(-0.3, 0.3), 0, y + random.range(-0.3, 0.3)], size: [1.2, 0.4, 0.9], rough: 0.012, shade: 0.2 });
   if (theme === 'mine') s.crystals(PALETTES[theme].trim, 3, 0.08, 0.1, [x + random.range(-0.35, 0.35), -0.02, y + random.range(-0.35, 0.35)]);
 };
 
@@ -84,6 +84,15 @@ const boiler = (s: Shapes, x: number, y: number, random: Random, h: number): voi
   s.box(SOOT, 0.34, Math.min(0.26, high * 0.6), 0.06, { at: [x, 0.16 + high * 0.42, y + r - 0.01], shade: 0 }).box(burns ? 0xffa23c : 0x2b2622, 0.22, Math.min(0.12, high * 0.32), 0.07, { at: [x, 0.15 + high * 0.4, y + r], shade: 0, glow: burns ? 1.7 : 1 });
   if (random.chance(0.5)) s.tube(SOOT, 0.09, 0.09, 0.3, 8, { at: [x - 0.12, 0.3 + high, y - 0.08] }).tube(BRASS, 0.12, 0.12, 0.05, 8, { at: [x - 0.12, 0.45 + high, y - 0.08] });
   else s.tube(0xf2ead6, 0.12, 0.12, 0.05, 10, { at: [x, 0.32 + high, y + 0.06], turn: [0.6, 0, 0], shade: 0 }).box(0xb7472e, 0.02, 0.03, 0.1, { at: [x, 0.35 + high, y + 0.08], turn: [0.6, 0.6, 0], shade: 0 });
+};
+
+/** A bin of planks, full of salt, with a rake in some of them. */
+const bin = (s: Shapes, color: number, x: number, y: number, random: Random, h: number): void => {
+  const high = h * 0.72;
+  s.box(color, 0.9, high, 0.86, { at: [x, high / 2, y], shade: 0.4, drawn: 'boards' });
+  for (const dx of [-0.42, 0.42]) for (const dy of [-0.4, 0.4]) s.box(0x5a4026, 0.1, high + 0.06, 0.1, { at: [x + dx, high / 2 + 0.03, y + dy] });
+  s.ball(0xe4ebe6, 0.4, 2, { at: [x, high - 0.03, y], size: [1, 0.55, 0.95], rough: 0.02, shade: 0.2 });
+  if (random.chance(0.4)) s.tube(0x6d4a2c, 0.025, 0.025, 0.3, 6, { at: [x + 0.14, high + 0.2, y], turn: [0, 0, -0.9], thin: true });
 };
 
 /** Boulders that lean on each other and fill a cell. */
@@ -130,6 +139,7 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     return;
   }
   if (theme === 'works') return boiler(s, x, y, random, h);
+  if (theme === 'pans') return bin(s, color, x, y, random, h);
   if (theme === 'ebb') {
     boulders(s, color, x, y, h, random);
     s.ball(0x5d7a5c, 0.26, 2, { at: [x + random.range(-0.08, 0.08), h * 0.92, y - 0.02], size: [1.2, 0.36, 1] });
@@ -172,7 +182,7 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
 
 export const rubble = (s: Shapes, theme: Theme, x: number, y: number, random: Random): void => {
   const { rubble, trim } = PALETTES[theme];
-  if (theme === 'works') {
+  if (theme === 'works' || theme === 'pans') {
     // Sacks of salt that nobody came for. Heaps looked too much like spikes.
     for (const [dx, dy, size, lean] of [[-0.24, -0.16, 1, -0.2], [0.23, -0.18, 0.95, 0.25], [-0.02, 0.16, 0.9, 0.1]] as const) sack(s, rubble, x + dx, 0, y + dy, size, lean);
     s.ball(0xe4ebe6, 0.17, 2, { at: [x + 0.33, 0, y + 0.24], size: [1, 0.5, 0.8], shade: 0.2 });

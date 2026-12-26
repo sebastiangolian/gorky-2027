@@ -421,12 +421,23 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       wagon(s, mid + 0.6, h + 1.1);
       return [...BACK, ...cells([2, 3, 4, 5], [h + 1])];
     },
+  ],
+  pans: [
     (s, { h, mid }) => {
       tower(s, 0.9, -2.7);
       conveyor(s, 3.4, -2.8);
       tower(s, 6, -2.5);
       heap(s, mid + 1.4, h + 1.2, 1);
       return [...BACK, ...cells([4, 5], [h + 1])];
+    },
+    (s, { h, mid }, random) => {
+      tower(s, 0.5, -2.7);
+      heap(s, 2.2, -2.1, 1.2);
+      heap(s, 3.3, -2.6, 0.9);
+      stack(s, 6.6, -3.0, 1.6);
+      house(s, 5.2, -2.7, random, { w: 2, d: 1.4, h: 0.6, top: 0.5, roof: 0x55707a, plaster: 0xb08a62 });
+      wagon(s, mid - 0.8, h + 1.1);
+      return [...BACK, ...cells([1, 2, 3], [h + 1])];
     },
   ],
   mine: [
@@ -577,7 +588,7 @@ const [GRAVES, HULL] = [2, 4];
 const BARE = 3;
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, pans: 0, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
 
 /** The long table of the night shift. The men are drawn, see NightShift. */
 const mess: Sight = (s, { h, mid }) => {

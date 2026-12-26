@@ -74,3 +74,14 @@ it.each(Object.keys(PALETTES) as Theme[])('nothing on the board (%s) hides whoev
     expect(top((s, ...at) => floor(s, theme, ...at, 0xffffff, false), x, y)).toBeLessThan(0.2);
   }));
 });
+
+it('salt and the white creatures stand out on the floors where salt is made', () => {
+  for (const theme of ['works', 'pans'] as const) for (const color of PALETTES[theme].floor) {
+    const [r, g, b] = [color >> 16, (color >> 8) & 255, color & 255] as [number, number, number];
+    // Warm, as wood is, and far from white. Moonlight takes much of the warmth away.
+    expect(r - b, theme).toBeGreaterThan(55);
+    expect(0.3 * r + 0.59 * g + 0.11 * b, theme).toBeLessThan(165);
+  }
+  // Two places, not one.
+  expect(PALETTES.works.floor).not.toEqual(PALETTES.pans.floor);
+});

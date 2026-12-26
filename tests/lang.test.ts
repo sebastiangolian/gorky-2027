@@ -10,6 +10,7 @@ import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { NOTES } from '../src/game/notes';
+import { RIDDLES } from '../src/game/riddles';
 import { MANY_PL, PL, TOLD_PL } from '../src/lang/pl';
 import { film, type FilmId } from '../src/ui/film';
 import { meetingOf } from '../src/ui/meetings';
@@ -27,6 +28,7 @@ const TABLES: Record<string, string[]> = {
   films: (['opening', 'ebb', 'bell', 'voices', 'dawn', 'home'] satisfies FilmId[]).flatMap((id) => film(id).map(({ text }) => text)),
   meetings: (['toll', 'choir', 'undertow', 'auger'] as const).map((kind) => meetingOf(kind)!.text),
   missions: ALL_MISSIONS.flatMap(({ name, goalText, before, after, tips = {} }) => [name, goalText, ...[...before, ...after].map(([, text]) => text), ...Object.values(tips).map((tip) => tip!)]),
+  riddles: RIDDLES.flatMap(({ name, text, hint }) => [name, text, hint]),
   home: THINGS.flatMap(({ name, says }) => [name, says]),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };

@@ -1,7 +1,7 @@
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import type { FeatId } from './game/feats';
-import { readCampaign, readDaily, readFeats } from './store';
+import { readCampaign, readDaily, readFeats, readRiddles } from './store';
 
 /**
  * The game lives in the browser of one device. As a line of text it can be sent to another one, or kept
@@ -14,6 +14,7 @@ export interface Luggage {
   campaign: Campaign;
   daily: DailyRecord | null;
   feats: FeatId[];
+  riddles: string[];
 }
 
 export const pack = (luggage: Luggage): string => {
@@ -29,7 +30,7 @@ export const unpack = (text: string): Luggage | null => {
     const bytes = Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Partial<Record<keyof Luggage, unknown>>;
     const campaign = readCampaign(value.campaign);
-    return campaign && { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats) };
+    return campaign && { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats), riddles: readRiddles(value.riddles) };
   } catch {
     return null;
   }

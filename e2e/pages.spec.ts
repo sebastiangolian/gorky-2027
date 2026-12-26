@@ -386,3 +386,39 @@ test('another level is offered after a second defeat, and after three clean wins
   const { difficulty, learned } = await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign);
   expect([difficulty, learned.includes('level-grim')]).toEqual(['grim', true]);
 });
+
+test('a riddle can be tried as often as one likes, and stays solved', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Riddles/ }).tap();
+  await expect(page.locator('.riddles li button:enabled')).toHaveCount(13);
+  await page.getByRole('button', { name: /One for the sea/ }).tap();
+  await settled(page);
+  await expect(page.locator('.hint')).toContainText('The sea does half of the work');
+  const left = () => page.evaluate(() => window.app.play!.battle.units.filter(({ side }) => side === 'foe').length);
+  const give = (command: object) => page.evaluate(async (order) => {
+    const { units } = window.app.play!.battle;
+    const { who, ...rest } = order as { who: string };
+    await window.app.play!.send({ ...rest, id: units.find(({ kind }) => kind === who)!.id } as never);
+  }, command);
+  // A blow can be undone here too.
+  await give({ who: 'rook', do: 'attack', attack: 'rivet', at: { x: 2, y: 3 } });
+  expect(await left()).toBe(1);
+  await page.getByRole('button', { name: 'Undo' }).tap();
+  expect(await left()).toBe(2);
+  // A turn that did not work out is not the end of it. After the second one there is a hint.
+  await give({ who: 'mara', do: 'move', to: { x: 3, y: 2 } });
+  for (const text of ['The sea does half of the work', 'boat hook']) {
+    await page.evaluate(() => window.app.play!.send({ do: 'end' }));
+    await expect(page.locator('.hint')).toContainText(text);
+    expect(await page.evaluate(() => [window.app.play!.battle.turn, window.app.play!.battle.result, window.app.play!.battle.units.find(({ kind }) => kind === 'mara')!.y])).toEqual([1, 'playing', 2]);
+  }
+  await give({ who: 'mara', do: 'attack', attack: 'hook', at: { x: 3, y: 1 } });
+  await give({ who: 'rook', do: 'attack', attack: 'rivet', at: { x: 2, y: 3 } });
+  await expect(page.locator('.lead')).toHaveText('Solved. 1 of 18.');
+  await page.getByRole('button', { name: 'All riddles' }).tap();
+  await expect(page.locator('.riddles .has')).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('1 of 18 solved');
+  // Nothing of it is a battle to go on with.
+  await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
+});

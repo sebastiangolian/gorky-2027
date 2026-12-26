@@ -52,6 +52,8 @@ export interface Prop {
 
 export type Goal =
   | { kind: 'clear' }
+  /** Nothing may be left standing when this turn is over, and nobody may fall. */
+  | { kind: 'riddle' }
   | { kind: 'exit' }
   | { kind: 'survive'; turns: number }
   | { kind: 'lamps' }

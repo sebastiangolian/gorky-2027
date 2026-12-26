@@ -6,19 +6,21 @@ import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
-import { CREW_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
+import { CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
+import { isKnown, RIDDLES, riddleBattle, type Riddle } from './game/riddles';
 import { createBattle } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { due, Pace } from './pace';
+import { LESSONS } from './lessons';
 import { Play } from './play';
 import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, loadSaid, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -28,11 +30,13 @@ const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 type Kept = Pick<Interrupted, 'rewinds' | 'turns'>;
 
 interface Fight {
-  kind: BattleKind;
+  kind: BattleKind | 'riddle';
   /** A mission, the date of a watch of the day, or null for any other watch. */
   mission: string | null;
   /** What is left of a battle that was begun before. */
   kept: Kept | undefined;
+  /** Only for riddles: what helps after two tries. */
+  hint?: string;
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -49,6 +53,7 @@ export class App {
   private campaign: Campaign | null;
   private settings: Settings;
   private feats = loadFeats();
+  private riddles = loadRiddles();
   private readonly said = loadSaid();
   private daily: DailyRecord | null = loadDaily();
   private readonly stage: Stage;
@@ -59,7 +64,7 @@ export class App {
   private hidden = 0;
   /** A board that is built as soon as the talk in front of it is on the screen. */
   private ahead: { board: () => void; timer: number } | null = null;
-  private fighting: BattleKind = 'mission';
+  private fighting: BattleKind | 'riddle' = 'mission';
   private readonly awake = new Awake();
   private readonly pace = new Pace();
   private last = performance.now();
@@ -199,7 +204,8 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null }, {
+    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length }, {
+      riddles: () => this.riddling(),
       go: () => {
         if (!this.resume('mission')) this.chart();
       },
@@ -255,7 +261,7 @@ export class App {
   /** The way of a game from one device to another. */
   private luggage(): Moving {
     return {
-      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats }),
+      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles }),
       copy: (code) => navigator.clipboard?.writeText(code).then(() => true, () => false) ?? Promise.resolve(false),
       use: (text) => {
         const found = unpack(text);
@@ -266,6 +272,7 @@ export class App {
         if (found.daily) saveDaily(found.daily);
         // Tricks done here are not lost.
         saveFeats((this.feats = [...new Set([...this.feats, ...found.feats])]));
+        saveRiddles((this.riddles = readRiddles([...this.riddles, ...found.riddles])));
         this.keep(found.campaign);
         this.title();
         return true;
@@ -277,6 +284,28 @@ export class App {
   private tonight(): ReturnType<typeof loadBattle> {
     const kept = loadBattle('daily');
     return kept?.mission === dayOf(new Date()) ? kept : null;
+  }
+
+  private riddling(): void {
+    this.ashore();
+    this.screens.riddles(this.campaign!, this.riddles, { play: (riddle) => this.riddle(riddle), back: () => this.title() });
+  }
+
+  /** One turn, as often as it takes. Nothing of it is kept but that it was solved. */
+  riddle(riddle: Riddle): void {
+    this.screens.close();
+    const over = (): void => {
+      this.audio.play('won');
+      this.audio.place('dawn');
+      const next = RIDDLES.find((one) => !this.riddles.includes(one.id) && isKnown(this.campaign!, one));
+      this.screens.solved(riddle, this.riddles.length, { ...(next ? { next: () => this.riddle(next) } : {}), back: () => this.riddling() });
+    };
+    this.fight(riddleBattle(riddle), { theme: riddle.theme, goalText: t('All of them, in one turn'), tips: { 1: riddle.text } }, {
+      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, hint: riddle.hint, again: () => this.riddle(riddle),
+      onDecided: () => saveRiddles((this.riddles = readRiddles([...this.riddles, riddle.id]))),
+      onEnd: over,
+    });
+    this.play!.begin();
   }
 
   private watches(): void {
@@ -490,22 +519,25 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, hint, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
     this.audio.place(mood(battle, place.theme));
     this.fighting = kind;
     const tally = newTally(battle);
-    const keep = (now: Battle, left: number, starts: readonly Battle[]): void => saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
+    const keep = (now: Battle, left: number, starts: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
+      riddle: hint === undefined ? undefined : { hint },
       onPlayed: (before, command, events, after) => {
+        // A riddle is made for tricks.
+        if (kind === 'riddle') return [];
         const fresh = feats(tally, before, command, events, after).filter((id) => !this.feats.includes(id));
         if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
         return fresh;
       },
-      said: this.said, met: this.campaign!.met, learned: this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
+      said: this.said, met: kind === 'riddle' ? [...FOE_KINDS] : this.campaign!.met, learned: kind === 'riddle' ? LESSONS.map(({ id }) => id) : this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
       onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map((unit) => ({ kind: unit.kind as CrewKind, hp: unit.hp, most: unit.maxHp, uses: unit.attacks.flatMap((attack) => { const most = attackOf(unit, attack).charges; return most === undefined ? [] : [{ attack, left: unit.charges[attack] ?? 0, most }]; }) })), { take: (gift) => {
         this.screens.close();
         this.audio.play('buy');
@@ -530,6 +562,7 @@ export class App {
       },
       again,
       leave: () => {
+        if (this.fighting === 'riddle') return this.riddling();
         saveBattle(this.fighting, null);
         if (this.fighting === 'mission') this.chart();
         else this.watches();

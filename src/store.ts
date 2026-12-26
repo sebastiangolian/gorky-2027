@@ -3,6 +3,7 @@ import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
 import { FEATS, type FeatId } from './game/feats';
+import { RIDDLES } from './game/riddles';
 import { THINGS } from './game/home';
 import type { Battle } from './game/state';
 
@@ -177,6 +178,26 @@ export const loadFeats = (storage: Pick<Storage, 'getItem'> = kept()): FeatId[] 
     return readFeats(JSON.parse(storage.getItem(FEATS_KEY) ?? 'null'));
   } catch {
     return [];
+  }
+};
+
+const RIDDLES_KEY = 'saltlight-riddles';
+export const readRiddles = (value: unknown): string[] => (Array.isArray(value) ? RIDDLES.map(({ id }) => id).filter((id) => value.includes(id)) : []);
+
+/** Solved riddles belong to the player too. */
+export const loadRiddles = (storage: Pick<Storage, 'getItem'> = kept()): string[] => {
+  try {
+    return readRiddles(JSON.parse(storage.getItem(RIDDLES_KEY) ?? 'null'));
+  } catch {
+    return [];
+  }
+};
+
+export const saveRiddles = (solved: readonly string[], storage: Pick<Storage, 'setItem'> = kept()): void => {
+  try {
+    storage.setItem(RIDDLES_KEY, JSON.stringify(solved));
+  } catch {
+    // They stay solved until the page is closed.
   }
 };
 

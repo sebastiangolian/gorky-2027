@@ -21,6 +21,8 @@ export interface Riddle {
   map: readonly string[];
   /** The mission after which everything in it is known. */
   after: string;
+  /** On a ship: the side to which the deck tilts when the turn ends, 1 right and 3 left. */
+  heel?: 1 | 3;
   /** Skills that people have here on top of their first two. */
   extra?: Partial<Record<CrewKind, readonly AttackId[]>>;
 }
@@ -134,10 +136,46 @@ export const RIDDLES: readonly Riddle[] = ([
     hint: 'Edda cannot get far enough by herself. The boat hook also moves friends, for 2 health.',
     map: ['.......', '..r..~.', '...s...', '.o..L..', '.M.R.D.', '.......'],
   },
+  {
+    id: 'lean', name: 'Let her lean', theme: 'deck', after: 'castoff', heel: 3,
+    text: 'At the end of this turn the deck tilts to the left. Some of them do not need you at all.',
+    hint: 'The two at the gaps in the rail go by themselves. On the right one blow has to hurt two.',
+    map: ['.......', '~s.....', '.....ws', '~s.....', '.......', '....MR.'],
+  },
+  {
+    id: 'fireworks', name: 'Fireworks at sea', theme: 'deck', after: 'castoff', heel: 3,
+    text: 'Burrs go off for anybody. The deck tilts to the left.',
+    hint: 'The Wheeze stands beside a gap. That leaves three for two people and two explosions.',
+    map: ['.......', '~w..s..', '.......', '..b....', '...bJM.', '.......'],
+  },
+  {
+    id: 'rail', name: 'Where the rail holds', theme: 'deck', after: 'castoff', heel: 1,
+    text: 'The deck tilts to the right. One of them has a rail behind it.',
+    hint: 'The Drudge at the rail stays where it is. Fetch it, over the spikes, and let the deck send it back the same way.',
+    map: ['..s..d~', '.....w~', '.....^d', '..MR...', '.......', '.......'],
+  },
+  {
+    id: 'downhill', name: 'Downhill', theme: 'deck', after: 'cargo', heel: 3,
+    text: 'Two of them are too heavy to push. Nobody has to.',
+    hint: 'A Ballast rolls until something stops it. The barrel is in the way of one, and close to the Drudge that would stay.',
+    map: ['~..q...', '~.qo...', '~d..d..', '...%#..', '.......', '.D.R...'],
+  },
+  {
+    id: 'swimmer', name: 'This one can swim', theme: 'deck', after: 'cargo', heel: 3,
+    text: 'There is one gap in the rail, and it does not help against an Eel.',
+    hint: 'The Eel on the left has rubble below it, and Mara has a harpoon. The other two stand close to a barrel.',
+    map: ['~eq.e..', '....o..', '.%..Ls.', '.H.....', '..M....', '.......'],
+  },
+  {
+    id: 'overboard', name: 'Everybody overboard', theme: 'deck', after: 'cargo', heel: 1,
+    text: 'Four of them, all too much for the two of you. The deck tilts to the right.',
+    hint: 'The barrel is in the way of both iron balls. The Drudge at the top needs a row with a gap at its end.',
+    map: ['.......', '....d..', '.......', '.q.qo~.', '...D.d~', '....J..'],
+  },
 ] as Riddle[]).map((riddle) => spoken(riddle, 'name', 'text', 'hint'));
 
-export const riddleBattle = ({ map, extra = {} }: Pick<Riddle, 'map' | 'extra'>): Battle =>
-  createBattle({ map, goal: { kind: 'riddle' } }, CREW_KINDS.map((kind) => { const one = recruit(kind); return { ...one, attacks: [...one.attacks, ...(extra[kind] ?? [])] }; }), 1);
+export const riddleBattle = ({ map, extra = {}, heel }: Pick<Riddle, 'map' | 'extra' | 'heel'>): Battle =>
+  createBattle({ map, goal: { kind: 'riddle' }, ...(heel ? { heel: { every: 1, to: heel } } : {}) }, CREW_KINDS.map((kind) => { const one = recruit(kind); return { ...one, attacks: [...one.attacks, ...(extra[kind] ?? [])] }; }), 1);
 
 const LETTERS = { mara: 'M', rook: 'R', juno: 'J', hessel: 'H', edda: 'D', tam: 'B' } as const;
 export const riddleCrew = ({ map }: Pick<Riddle, 'map'>): CrewKind[] => CREW_KINDS.filter((kind) => map.some((row) => row.includes(LETTERS[kind])));

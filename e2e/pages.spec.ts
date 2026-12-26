@@ -415,7 +415,7 @@ test('a riddle can be tried as often as one likes, and stays solved', async ({ p
   }
   await give({ who: 'mara', do: 'attack', attack: 'hook', at: { x: 3, y: 1 } });
   await give({ who: 'rook', do: 'attack', attack: 'rivet', at: { x: 2, y: 3 } });
-  await expect(page.locator('.lead')).toHaveText('Solved. 1 of 18.');
+  await expect(page.locator('.lead')).toHaveText('Solved. 1 of 24.');
   await page.getByRole('button', { name: 'All riddles' }).tap();
   await expect(page.locator('.riddles .has')).toHaveCount(1);
   await page.reload();
@@ -423,7 +423,7 @@ test('a riddle can be tried as often as one likes, and stays solved', async ({ p
   await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('One for today');
   await page.evaluate(() => { const now = new Date(); localStorage.setItem('saltlight-today', JSON.stringify({ day: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`, best: 1, streak: 1, record: 1 })); });
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('1 of 18 solved');
+  await expect(page.getByRole('button', { name: /^Riddles/ })).toContainText('1 of 24 solved');
   // Nothing of it is a battle to go on with.
   await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
 });

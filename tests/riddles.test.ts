@@ -26,6 +26,12 @@ const WAYS: Record<string, string> = {
   glass: 'edda to 5,2; edda keg 4,2; juno to 1,3; juno flare 4,2', // 1 of 1011
   hands: 'rook to 5,1; rook arc 5,2; mara to 0,1; mara harpoon 1,1; edda to 1,4; edda rope 1,3', // 1 of 1728
   friend: 'mara to 4,4; mara hook 5,4; rook to 3,3; rook arc 3,2; edda to 6,1; edda rope 5,1', // 1 of 2144
+  lean: 'mara to 4,2; mara hook 5,2; rook to 5,2; rook arc 6,2; end', // 1 of 123
+  fireworks: 'juno to 2,2; juno knife 2,3; mara to 4,4; mara harpoon 4,3; end', // 6 of 743
+  rail: 'mara to 3,2; mara harpoon 4,2; rook to 3,0; rook arc 2,0; end', // 1 of 199
+  downhill: 'edda to 2,3; edda weight 4,2; rook rivet 3,4; end', // 1 of 68
+  swimmer: 'hessel to 2,1; hessel oil 5,1; mara to 1,4; mara harpoon 1,3; end', // 1 of 1087
+  overboard: 'juno flare 4,3; edda to 4,4; edda rope 4,3; end', // 1 of 655
 };
 
 const command = (b: Battle, step: string): Command => {
@@ -51,6 +57,15 @@ describe('riddles', () => {
     expect(b.fallen).toEqual([]);
   });
 
+  it('needs the tilt wherever the deck tilts', () => {
+    for (const riddle of RIDDLES.filter(({ heel }) => heel)) {
+      const { heel: _, ...flat } = riddleBattle(riddle);
+      let b: Battle = flat;
+      for (const step of WAYS[riddle.id]!.split('; ')) b = run(b, command(b, step)).battle;
+      expect(b.result, riddle.id).toBe('lost');
+    }
+  });
+
   it('is lost when somebody falls, even if nothing is left standing', () => {
     const b = riddleBattle(RIDDLES[0]!);
     const alone = { ...b, units: b.units.filter(({ kind }) => kind !== 'shuck').map((unit) => (unit.kind === 'rook' || unit.kind === 'wheeze' ? { ...unit, hp: 1 } : unit)) };
@@ -70,7 +85,7 @@ describe('riddles', () => {
     for (const riddle of RIDDLES) {
       const before = ALL_MISSIONS.filter(({ id, opens }) => STORY.slice(0, STORY.findIndex((one) => one.id === riddle.after) + 1).some((one) => one.id === id || one.id === opens));
       const met = new Set(before.flatMap(({ map, waves = {}, crew }) => [...map.join(''), ...Object.values(waves).flat(), ...crew] as string[]));
-      const letters = { s: 'shuck', w: 'wheeze', d: 'drudge', b: 'burr', r: 'brood' } as Record<string, string>;
+      const letters = { s: 'shuck', w: 'wheeze', d: 'drudge', b: 'burr', r: 'brood', e: 'eel', q: 'ballast' } as Record<string, string>;
       for (const letter of new Set(riddle.map.join(''))) if (letters[letter]) expect(met.has(letter) || met.has(letters[letter]!), `${riddle.id}: ${letters[letter]}`).toBe(true);
       for (const kind of riddleCrew(riddle)) expect(met.has(kind), `${riddle.id}: ${kind}`).toBe(true);
     }

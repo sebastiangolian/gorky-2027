@@ -8,7 +8,7 @@ import { FEATS } from '../src/game/feats';
 import { GIFTS } from '../src/game/gifts';
 import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
-import { ALL_MISSIONS } from '../src/game/missions';
+import { ALL_MISSIONS as CHARTED, WAY_MISSIONS } from '../src/game/missions';
 import { NOTES } from '../src/game/notes';
 import { RIDDLES } from '../src/game/riddles';
 import { MANY_PL, PL, TOLD_PL } from '../src/lang/pl';
@@ -16,6 +16,7 @@ import { film, type FilmId } from '../src/ui/film';
 import { meetingOf } from '../src/ui/meetings';
 
 /** Everything that stands in the tables of the game, in English. */
+const ALL_MISSIONS = [...CHARTED, ...WAY_MISSIONS];
 const TABLES: Record<string, string[]> = {
   people: Object.values(CREW).map(({ role }) => role),
   creatures: Object.values(FOES).flatMap(({ name, text }) => [name, text]),

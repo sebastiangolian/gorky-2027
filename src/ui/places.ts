@@ -1,3 +1,4 @@
+import { t } from '../core/lang';
 import { Random } from '../core/random';
 import type { Weather } from '../render/weather';
 import type { Theme } from '../render/themes';
@@ -60,6 +61,14 @@ export interface Look {
   /** In the boat house: what has been put into it. */
   things?: readonly string[];
 }
+
+/** The Patience, as one sees her from the Petrel: red and white, with her name on her side and the lantern on her mast. */
+const patience = (lit: boolean): string => (lit ? `<circle cx="52" cy="4" r="40" class="halo"/>${glow(52, 4, 22)}` : '')
+  + rods('steel', 'M42 58L49 14M62 58L55 14M44 48H60M45.500 38H58.500M47 28H57M44 48L58.500 38M60 48L45.500 38M45.500 38L57 28M58.500 38L47 28', 'stroke:#f0ead8;stroke-width:1.300') + box(43, 11, 18, 2.6, '#c8402f') + box(47.500, -1, 9, 12, lit ? '#ffd45e' : '#25353f') + '<path class="thin" d="M50.500-1v12M53.500-1v12"/>' + shape('M45-1h14L52-8z', '#c8402f')
+  + box(14, 46, 26, 13, '#f0ead8') + box(12, 43.500, 30, 3, '#c8402f') + box(66, 48, 22, 11, '#f0ead8') + box(64.500, 45.500, 25, 3, '#c8402f') + [19, 27, 35, 71, 79].map((x) => `<circle cx="${x}" cy="53" r="2.700" fill="#c9973f" class="ink"/><circle cx="${x}" cy="53" r="1.900" class="window ${lit ? 'on' : ''}"/>`).join('')
+  + big('M-26 58H128Q126 78 112 90H-8Q-22 78-26 58z', '#c8402f', 'M-17 80H121Q118 85 112 90H-8Q-13 86-17 80z') + strokes([-14, 62, 128, 24], 70, [3, 0], 'stroke:#0b1024;stroke-opacity:.16;stroke-width:.5', 21) + box(-26.500, 57, 155, 2.4, '#f0ead8')
+  + `<text x="50" y="77" text-anchor="middle" font-size="${t('PATIENCE').length > 9 ? 12.5 : 15}" font-weight="800" textLength="96" fill="#f0ead8" stroke="${INK}" stroke-width=".7" font-family="Georgia,serif">${t('PATIENCE')}</text>`;
+const NIGHT_SEA = (after = 0): string => waves(86 + after, 2, '#17495a', 9) + waves(93 + after, 2.6, '#125062', 7, 1) + waves(102 + after, 3, '#0e4152', 5, 2);
 
 /** What lives out there comes up now and then to have a look. The next wave hides the rest of it. */
 const lurking = (x: number, y: number): string => `<image class="lurking" href="data:image/svg+xml,${encodeURIComponent(foePicture('undertow'))}" x="${x}" y="${y - 17}" width="28" height="28"/>`;
@@ -234,6 +243,11 @@ const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
     + rods('steel', 'M34 92L47 6L60 92M37.500 70H56.500M40.300 50H53.700M43 32H51M37.500 70L53.700 50M56.500 70L40.300 50M40.300 50L51 32M53.700 50L43 32M36 82L56.500 70M58 82L37.500 70', 'stroke:#b0603a;stroke-width:1.700') + box(43, 1, 8, 6, '#2b3942') + '<circle cx="47" cy="-2" r="1.500" class="signal"/>' + `<g class="drill">${box(46, 8, 2, 78, '#aab6bb')}</g>`
     + big('M68 90V58h22v32z', '#b8622f', 'M84 58H90V90H83z') + box(68, 66, 22, 7, '#e8dcc0') + '<rect x="72" y="76" width="5" height="6" class="window on"/><rect x="81" y="76" width="5" height="6" class="window"/>' + box(66, 54, 26, 4, '#3a2a22') + shape('M-14 92V64q14-6 28 0V92z', '#66777f') + '<path class="thin" d="M-14 72q14 4 28 0M-14 84q14 4 28 0"/>' + shape('M106 92V60q15-6 30 0V92z', '#4d8586')
     + shape('M-60 90H160V170H-60z', '#566770') + `<path class="thin" d="M-60 97H160M-60 106H160M-40 90v80M-12 90l-6 80M18 90l-3 80M50 90v80M82 90l3 80M112 90l6 80M140 90v80" style="opacity:.6"/>` + rods('steel', 'M-60 79H30M72 82H160M-46 91V79M-22 91V79M2 91V79M24 91V79M98 91V82M122 91V82M146 91V82M-60 85H30', 'stroke:#e0b045;stroke-width:1.300') + barrel(24, 98) + barrel(32, 100, '#5b86ab') + `<g>${[0, 1, 2].map((i) => `<ellipse cx="${72 + i * 0.6}" cy="${98 - i * 2.2}" rx="7" ry="2.200" fill="#b98a57"/>`).join('')}</g>` + lantern(59, 97.500),
+  // A lightship on her bank, dark until somebody lights her.
+  lightship: ({ done = false, wide = false }) => sky('#0c1424', '#2a4256') + cloud(18, 22, 1.5, '#1b2c40', 40) + cloud(84, 14, 1.3, '#1f3246', 55) + waves(72, 1.4, '#1b4a5c', 13) + `<g transform="translate(50 ${wide ? 83 : 88}) scale(${wide ? 0.42 : 0.62}) translate(-50 -88)">${patience(done)}</g>` + NIGHT_SEA(),
+  // She goes down with her lamp burning.
+  sinking: ({ done = false, wide = false }) => sky('#0b1020', '#2c3c50') + cloud(18, 20, 1.8, '#1a2238', 40) + cloud(76, 26, 1.6, '#222c46', 50) + waves(70, 1.6, '#1b4256', 12)
+    + (done ? `${NIGHT_SEA(-8)}<g transform="translate(0 ${wide ? -13 : 0})"><ellipse cx="54" cy="91" rx="30" ry="9" class="halo"/><ellipse cx="54" cy="91" rx="15" ry="5" class="halo"/><ellipse cx="54" cy="91" rx="5" ry="2" fill="#ffe9a0" class="soft"/>${[[42, 84], [58, 80], [66, 86], [50, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.400" fill="none" stroke="#cfe6ee" stroke-width=".600"/>`).join('')}</g>` : `<g transform="translate(50 ${wide ? 88 : 96}) rotate(11) scale(${wide ? 0.44 : 0.66}) translate(-50 -88)">${patience(true)}</g>${NIGHT_SEA(-3)}`),
   // On board of the Petrel. What they took from Number Nine lies under ropes at the bow.
   deck: ({ dawn = false }) => (dawn ? sky(...MORNING) + sun + cloud(20, 26, 1.2, '#c98a72') + waves(70, 1.4, '#4b9aa4', 14) + waves(78, 1.8, '#3b8b98', 10, 1) : sky(...NIGHT) + stars + '<circle cx="22" cy="20" r="6" class="moon"/>' + cloud(44, 30, 1.3, '#20384c', 70) + waves(70, 1.6, '#17495a', 12) + waves(78, 2, '#123a49', 8, 1))
     + rods('wood', 'M14 92V-20', 'stroke:#7a5634;stroke-width:2.600') + rods('steel', 'M14 2L-24 88M14 2L46 88M14 22L-8 88M14 22L34 88', 'stroke:#cbb88e;stroke-width:.700') + '<circle cx="14" cy="-2" r="1.600" class="signal"/>'

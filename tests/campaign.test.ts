@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
-import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, WAY_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { beside } from '../src/ui/screens';
 import { distances, terrain } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
 
-describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
+describe.each([...ALL_MISSIONS, ...WAY_MISSIONS].map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
 
   it('has a place for everybody', () => {
@@ -38,7 +38,7 @@ describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('
 
   it('has gates for its waves on open ground', () => {
     if (mission.waves) expect(battle.gates.length).toBeGreaterThan(0);
-    for (const gate of battle.gates) expect(terrain(battle, gate)).toBe('floor');
+    for (const gate of battle.gates) expect(['floor', 'water']).toContain(terrain(battle, gate));
   });
 
   it('is not over before it starts', () => {

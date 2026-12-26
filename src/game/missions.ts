@@ -2,6 +2,7 @@ import { spoken, told } from '../core/lang';
 import type { Theme } from '../render/themes';
 import type { Weather } from '../render/weather';
 import type { CrewKind } from './kinds';
+import * as crossing from './crossing';
 import * as ebb from './ebb';
 import type { MissionMap } from './setup';
 
@@ -11,7 +12,7 @@ export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised';
 export type Line = readonly [who: Speaker, text: string, feeling?: Feeling];
 
 /** Places that look different from others of their kind, and that people talk about. */
-export type Spot = 'gallery' | 'belfry' | 'office' | 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves';
+export type Spot = 'gallery' | 'belfry' | 'office' | 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves' | 'sinking';
 
 export interface Mission extends MissionMap {
   id: string;
@@ -435,6 +436,8 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
 
 export const EBB_MISSIONS: readonly Mission[] = ebb.EBB_MISSIONS.map(inWords);
 export const EBB_ASIDE: readonly Mission[] = ebb.EBB_ASIDE.map(inWords);
+/** The third chapter. It joins the story when its last night is there too. */
+export const WAY_MISSIONS: readonly Mission[] = crossing.WAY_MISSIONS.map(inWords);
 
 /** The whole story, one mission after another. */
 export const STORY: readonly Mission[] = [...MISSIONS, ...EBB_MISSIONS];

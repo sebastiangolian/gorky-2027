@@ -39,7 +39,7 @@ export const SCORES: Record<Mood, Score> = {
 };
 
 /** What a place sounds like while there is something to be afraid of. */
-export const MOODS: Record<Theme, Mood> = { pier: 'danger', town: 'danger', tower: 'danger', works: 'works', mine: 'works', chapel: 'chapel', ebb: 'ebb', rig: 'rig', stage: 'rig', deck: 'sail' };
+export const MOODS: Record<Theme, Mood> = { pier: 'danger', town: 'danger', tower: 'danger', works: 'works', mine: 'works', chapel: 'chapel', ebb: 'ebb', rig: 'rig', stage: 'rig', deck: 'sail', lightship: 'sail' };
 
 const pitch = (note: number): number => 73.42 * 2 ** (note / 12);
 

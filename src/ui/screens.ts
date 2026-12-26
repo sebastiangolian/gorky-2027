@@ -128,6 +128,24 @@ export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
   grim: { name: t('Grim'), text: t('Tougher creatures, and more of them. Whoever has acted can only walk 1 more cell. No turn can be taken back.') },
 };
 
+/** Another level, offered where it is clear that this one does not fit. */
+interface Offer {
+  to: Difficulty | null;
+  pick: (level: Difficulty) => void;
+}
+const EASIER: Partial<Record<Difficulty, readonly [string, string]>> = {
+  calm: [t('Calm from now on'), t('More health, and three turns to take back.')],
+  steady: [t('Steady from now on'), t('Fewer creatures, and one turn to take back.')],
+};
+const HARDER: Partial<Record<Difficulty, readonly [string, string]>> = {
+  steady: [t('Steady from now on'), t('Three clean wins in a row. Ready for tougher creatures?')],
+  grim: [t('Grim from now on'), t('Three clean wins in a row. Ready for tougher creatures?')],
+};
+const offer = (to: Difficulty | null | undefined, names: typeof EASIER): string => {
+  const words = to && names[to];
+  return words ? `<button type="button" class="offer" data-go="level">${words[0]}<small>${words[1]}</small></button>` : '';
+};
+
 export class Screens {
   private readonly root: HTMLElement;
   /** Moves the face of whoever is talking. */
@@ -585,7 +603,7 @@ export class Screens {
     });
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void }, where?: Where): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void; level?: Offer }, where?: Where): void {
     this.set(where);
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
@@ -594,15 +612,15 @@ export class Screens {
       <h2>${mission.name}</h2>
       <ul class="earned">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : t('Every chest opened'))}</ul>
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${PARTS[name]}\u00a0${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
-      <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button></div></div>`, actions);
+      <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
-  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void }, where?: Where): void {
+  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; level?: Offer }, where?: Where): void {
     this.set(where && { ...where, dark: true });
     this.show('result lost', `
       ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}<div class="slip">
       <h2>${t('The dark closes in')}</h2><p class="lead">${reason}</p>${fellTo(fates)}
-      <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${t('Try again')}</button><button type="button" data-go="back">${t('Leave')}</button></div></div>`, { ...actions, rewind: goBack(actions.rewind) }, null);
+      <div class="stack${actions.level?.to ? ' three' : ''}">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${t('Try again')}</button><button type="button" data-go="back">${t('Leave')}</button>${offer(actions.level?.to, EASIER)}</div></div>`, { ...actions, rewind: goBack(actions.rewind), level: () => actions.level!.pick(actions.level!.to!) }, null);
   }
 
   /** A quiet hour of the night watch. One has to choose. */

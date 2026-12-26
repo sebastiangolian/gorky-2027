@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, fighter, finish, lampBurns, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, easier, fighter, finish, harder, lampBurns, lose, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
@@ -398,7 +398,12 @@ export class App {
         else {
           const ward = wardOf(after);
           const fates = this.play?.fates ?? [];
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() }, whereOf(mission));
+          // It is lost when nobody takes a turn back.
+          const given = (): void => this.keep(lose(this.campaign!, mission));
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew, fates, {
+            rewind: this.revival(), again: () => { given(); this.start(mission); }, back: () => { given(); this.chart(); },
+            level: { to: easier(this.campaign!, mission), pick: (level) => { this.keep(changeLevel(this.campaign!, level)); this.start(mission); } },
+          }, whereOf(mission));
         }
       },
     });
@@ -410,7 +415,9 @@ export class App {
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
-    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { go: () => {
+    const more = ending ? null : harder(this.campaign!);
+    if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });
+    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
       if (ending) this.ashore();
       const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());
       const film = first ? mission.films?.after : undefined;

@@ -357,3 +357,29 @@ test('what is left of the salvage makes the boat house a home', async ({ page })
   await page.getByRole('button', { name: 'Biscuits', exact: true }).tap();
   await expect(page.getByRole('status')).toContainText('Nobody said anything about a cat.');
 });
+
+test('another level is offered after a second defeat, and after three clean wins', async ({ page }) => {
+  await open(page, veteran({ lost: 'boilers' }));
+  await go(page, 'The Boiler House');
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one.side === 'crew' ? { ...one, hp: 1 } : one)), marks: play.battle.units.filter(({ side }) => side === 'crew').map(({ x, y }) => ({ x, y, foe: 'shuck' as const })) };
+    await play.send({ do: 'end' });
+  });
+  await page.getByRole('button', { name: /^Calm from now on/ }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('saltlight')!).campaign.difficulty, window.app.play!.battle.turn])).toEqual(['calm', 1]);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.addInitScript((saved) => localStorage.setItem('saltlight', JSON.stringify({ campaign: saved, settings: {} })), veteran({ clean: 2, stars: { landfall: 3 } }));
+  await page.goto('/');
+  await go(page, 'The Salt Road');
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, crates: 9, turn: 1, units: play.battle.units.filter(({ side }) => side === 'crew').map((one, i) => ({ ...one, ...play.battle.terrain.flatMap((kind, at) => (kind === 'exit' ? [{ x: at % play.battle.w, y: Math.floor(at / play.battle.w) }] : []))[i]! })) };
+    await play.send({ do: 'end' });
+  });
+  await page.getByRole('button', { name: /^Grim from now on/ }).tap();
+  const { difficulty, learned } = await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign);
+  expect([difficulty, learned.includes('level-grim')]).toEqual(['grim', true]);
+});

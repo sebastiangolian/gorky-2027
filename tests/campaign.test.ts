@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, changeLevel, crewFor, fighter, finish, giveBack, isOpen, lampBurns, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -217,6 +217,38 @@ describe('another level in the middle of a game', () => {
     expect(treat(hurt, 'mara')).toBe(hurt);
     expect(fighter(changeLevel(hurt, 'steady'), 'mara').hp).toBe(1);
     expect(calm.difficulty).toBe('calm');
+  });
+
+  it('offers a darker night after three clean wins in a row, once', () => {
+    const win = (campaign: ReturnType<typeof newCampaign>, i: number, fallen: 'mara'[] = []) => {
+      const mission = STORY[i]!;
+      return finish(campaign, mission, { ...createBattle(mission, mission.crew.map(recruit), 1), result: 'won', crates: 9, turn: 1, fallen }).campaign;
+    };
+    const two = win(win(newCampaign('steady'), 0), 1);
+    expect(harder(two)).toBeNull();
+    const three = win(two, 2);
+    expect(harder(three)).toBe('grim');
+    expect(harder(readCampaign(JSON.parse(JSON.stringify(three)))!)).toBe('grim');
+    // Not to whoever has been asked, needed a second try or lost somebody on the way.
+    expect(harder({ ...three, learned: ['level-grim'] })).toBeNull();
+    expect(harder(win(lose(two, STORY[2]!), 2))).toBeNull();
+    expect(harder(win(two, 2, ['mara']))).toBeNull();
+    // A mission won before proves nothing.
+    expect(harder(win(two, 0))).toBeNull();
+    expect(harder({ ...three, difficulty: 'calm' })).toBe('steady');
+    expect(harder({ ...three, difficulty: 'grim' })).toBeNull();
+    expect(harder(changeLevel({ ...three, difficulty: 'calm' }, 'steady'))).toBeNull();
+  });
+
+  it('offers a calmer night to whoever loses the same mission twice in a row', () => {
+    const [here, there] = [STORY[2]!, SIDE_MISSIONS[0]!];
+    const once = lose(newCampaign('steady'), here);
+    expect(easier(newCampaign('steady'), here)).toBeNull();
+    expect(easier(readCampaign(JSON.parse(JSON.stringify(once)))!, here)).toBe('calm');
+    expect(easier(once, there)).toBeNull();
+    expect(easier({ ...once, difficulty: 'grim' }, here)).toBe('steady');
+    expect(easier({ ...once, difficulty: 'calm' }, here)).toBeNull();
+    expect(easier(changeLevel({ ...once, difficulty: 'grim' }, 'steady'), here)).toBeNull();
   });
 
   it('remembers what was won on Grim, also after it was saved', () => {

@@ -404,6 +404,10 @@ svg { width: 24px; height: 24px; flex: none; }
 .earned .good { color: var(--ink); }
 .earned .good svg { color: var(--amber); }
 .result .purse { font-size: 18px; margin: 0; }
+.stack .offer { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; }
+/* One more button than there is room for. */
+.result .stack.three { display: grid; grid-template-columns: 1.4fr 1fr; }
+.result .stack.three > :is(.offer, .turns, .spent) { grid-column: 1 / -1; }
 .rest { margin: 0 0 8px; color: #cfdedd; text-shadow: 0 1px 6px #000; }
 .help .page { justify-content: flex-start; padding-bottom: 0; }
 /* The page is longer than a phone. The way out stays in sight, and the text fades behind it. */
@@ -463,6 +467,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .menu .page { max-width: 760px; }
   .menu .stack { display: grid; grid-template-columns: 1fr 1fr; }
   .result .stack { display: grid; grid-template-columns: 1fr 1fr; }
+  .result .stack.three { grid-template-columns: 1fr auto 1.5fr; }
+  .result .stack.three > .offer { grid-column: auto; }
   .result .stack .turns, .result .stack .spent, .result .stack > .big:only-child { grid-column: 1 / -1; }
   .result .page { max-width: 820px; display: grid; grid-template-columns: 4fr 7fr; gap: 0 16px; align-items: safe end; }
   .slip { gap: 8px; padding: 12px 14px; }

@@ -5,7 +5,9 @@ import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBur
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { dareById, sent, taken, tipsWith } from './game/dares';
+import { witness } from './game/deeds';
 import { feats, newTally } from './game/feats';
+import { gather } from './game/fireside';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -484,7 +486,7 @@ export class App {
         const result = finish(this.campaign!, mission, after);
         reward = result.reward;
         settle();
-        this.keep(result.campaign);
+        this.keep(gather(result.campaign, after));
       },
       onEnd: (after) => {
         this.audio.play(after.result);
@@ -596,12 +598,18 @@ export class App {
     this.fighting = kind;
     const tally = newTally(battle);
     const keep = (now: Battle, left: number, starts: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
+    // The board is saved before anybody can say what was done on it.
+    let rest: [number, readonly Battle[]] = [rewinds, turns ?? []];
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
       riddle, first,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];
+        if (kind === 'mission') {
+          after.deeds = witness(before, command, events, after);
+          keep(after, ...rest);
+        }
         const fresh = feats(tally, before, command, events, after).filter((id) => !this.feats.includes(id));
         if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
         return fresh;
@@ -613,6 +621,7 @@ export class App {
         take(gift);
       } }),
       onChange: (now, left, starts) => {
+        rest = [left, starts];
         keep(now, left, starts);
         // Whoever stands on the board has begun this mission, also in a battle from a version that did not write it down.
         const { stars, learned } = this.campaign!;

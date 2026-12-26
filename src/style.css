@@ -382,6 +382,11 @@ svg { width: 24px; height: 24px; flex: none; }
 .bar { display: block; height: 6px; border-radius: 3px; background: #06141a; overflow: hidden; margin-top: 4px; }
 .bar i { display: block; height: 100%; background: var(--green); }
 .list { display: flex; flex-direction: column; gap: 8px; }
+.list .hearth { width: 100%; min-height: 58px; padding: 5px 12px 5px 8px; gap: 0; border-color: var(--amber); text-align: left; }
+.hearth img { width: 46px; height: 46px; border-radius: 10px; }
+.hearth img + img { margin-left: -8px; }
+.hearth span { margin-left: 12px; min-width: 0; }
+.hearth small { display: block; }
 .list svg { color: var(--amber); }
 .list .yes, .health .yes { min-width: 74px; padding: 0 12px; flex: none; }
 .list .giveback { background: none; border: 2px solid var(--amber); color: var(--amber); }
@@ -418,6 +423,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .paper .tricks .has svg { color: #c07a12; }
 .told { display: flex; flex-wrap: wrap; gap: 8px; }
 .told button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #8a6f4c; background: #f8f0da; color: #2a2119; font: 15px var(--serif); }
+.told small { font: 13px system-ui; }
 
 .tonight { border-color: var(--amber); display: grid; gap: 6px; }
 .tonight > b { font: 600 20px/1.2 var(--serif); }

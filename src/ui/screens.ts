@@ -19,10 +19,11 @@ import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
 import { passage } from './passage';
 import { seabed } from './seabed';
-import { LOCALE, many, OTHER, t, told } from '../core/lang';
+import { listed, LOCALE, many, OTHER, t, told } from '../core/lang';
 import { isKnown, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
 import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
+import { heard, listen, speakers, waiting, type Talk } from '../game/fireside';
 import { forgetful } from '../travel';
 import { GRIM } from '../game/battle';
 import type { Fate } from '../lessons';
@@ -479,7 +480,7 @@ export class Screens {
       if (!dare) this.dared = null;
       const crew = going(mission, dare);
       const hurt = crew.filter((kind) => health(kind) && health(kind)!.hp * 2 <= health(kind)!.most);
-      page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? t('{n} are hurt', { n: hurt.length }) : hurt[0] ? t('{name} is hurt', { name: CREW[hurt[0]].name }) : canSpend(campaign) ? t('Salvage to spend') : '';
+      page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? t('{n} are hurt', { n: hurt.length }) : hurt[0] ? t('{name} is hurt', { name: CREW[hurt[0]].name }) : waiting(campaign) ? t('Somebody by the fire') : canSpend(campaign) ? t('Salvage to spend') : '';
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
       about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: chestsIn(mission) + 4 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('every chest') : t('the chest')}</span></small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
@@ -613,13 +614,19 @@ export class Screens {
       }).join('')}</nav>
       <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : t('stays at home next')}</span>` : ''}${later ? `<span>${t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
         ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div>
-      <div class="list">${list.map((upgrade) => {
+      <div class="list">${this.hearth(waiting(campaign))}${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
         return `<div class="card">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : upgrade.grip ? ICONS.grip : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. ${t('Needs {name}', { name: UPGRADES.find(({ id }) => id === upgrade.needs)!.name })}` : ''}</small></div>
           ${has ? `<button type="button" class="yes giveback" data-go="undo" data-value="${upgrade.id}" aria-label="${t('Give {name} back', { name: upgrade.name })}">${t('Undo')}</button></div>` : `<button type="button" class="yes" data-go="buy" data-value="${upgrade.id}" aria-label="${t('Get {name} for {cost}', { name: upgrade.name, cost: upgrade.cost })}" ${!isOffered(campaign, upgrade) || campaign.salvage < upgrade.cost ? 'disabled' : ''}>${ICONS.salvage}${upgrade.cost}</button></div>`}`;
       }).join('')}${owned.length > 0 ? `<ul class="owned" aria-label="${t('{name} has', { name: CREW[who].name })}">${owned.map((upgrade) => `<li><details name="owned"><summary>${upgrade.learns || upgrade.mod ? attackIcon(upgrade.learns ?? upgrade.mod![0]) : upgrade.hp ? ICONS.patch : upgrade.grip ? ICONS.grip : ICONS.star}${upgrade.name}</summary>${upgrade.text}</details></li>`).join('')}</ul>` : ''}${hasHome(campaign) ? `<button type="button" class="wide" data-go="home">${t('The boat house')}<small>${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}</small></button>` : ''}</div>`, {
       back: actions.back, home: actions.home,
+      listen: () => {
+        const after = listen(campaign);
+        const on = (): void => this.camp(after, actions, who, false, got);
+        actions.change(after);
+        this.talk(waiting(campaign)!.lines, on, on, { theme: 'camp', things: campaign.home });
+      },
       who: (kind: string) => this.camp(campaign, actions, kind as CrewKind, false, got),
       treat: () => {
         const after = treat(campaign, who);
@@ -640,6 +647,13 @@ export class Screens {
     });
   }
 
+  /** Two people sit by the fire. Nobody has to listen. */
+  private hearth(talk: Talk | undefined): string {
+    if (!talk) return '';
+    const two = speakers(talk);
+    return `<button type="button" class="card hearth" data-go="listen">${two.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('')}<span><b>${t('By the fire')}</b><small>${t('{names} are talking', { names: listed(two.map((kind) => CREW[kind].name)) })}</small></span></button>`;
+  }
+
   /** What is known about the creatures, and everything that has been said so far. */
   notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
     this.cover(campaign);
@@ -654,6 +668,15 @@ export class Screens {
     };
     const dares = ALL_MISSIONS.flatMap(({ id, name }) => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).map((dare) => ({ name, dare })));
     const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
+    const evenings = heard(campaign);
+    /** The way back to the place on the page where one was. */
+    const returning = (): (() => void) => {
+      const far = page.scrollTop;
+      return () => {
+        this.notes(campaign, actions, feats);
+        this.root.querySelector('.page')!.scrollTop = far;
+      };
+    };
     const page = this.show('notes', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: FOE_KINDS.length })}</span></header>
       <div class="paper"><h3>${t('What comes up at night')}</h3>
@@ -661,15 +684,15 @@ export class Screens {
       ${known.length < FOE_KINDS.length ? `<p class="blank">${many(FOE_KINDS.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
       <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${FEAT_IDS.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
       ${dares.length > 0 ? `<h3>${t('Dares')}</h3><p class="blank">${t('{some} of {all} won', { some: dares.length, all: DARE_COUNT })}</p><ul class="tricks">${dares.map(({ name, dare }) => `<li class="has">${ICONS.flag}<div><b>${name}</b><small>${taskOf(dare)}</small></div></li>`).join('')}</ul>` : ''}
-      ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
+      ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}
+      ${evenings.length > 0 ? `<h3>${t('What was said by the fire')}</h3><div class="told">${evenings.map((talk) => `<button type="button" data-go="evening" data-value="${talk.id}">${talk.name}<small>${speakers(talk).map((kind) => CREW[kind].name).join(', ')}</small></button>`).join('')}</div>` : ''}</div>`, {
       ...actions,
+      evening: (id: string) => {
+        const back = returning();
+        this.talk(evenings.find((talk) => talk.id === id)!.lines, back, back, { theme: 'camp', things: campaign.home });
+      },
       tell: (id: string) => {
-        const mission = missionById(id)!;
-        const far = page.scrollTop;
-        this.retell(mission, campaign.stars[id] !== undefined, () => {
-          this.notes(campaign, actions, feats);
-          this.root.querySelector('.page')!.scrollTop = far;
-        });
+        this.retell(missionById(id)!, campaign.stars[id] !== undefined, returning());
       },
     });
   }

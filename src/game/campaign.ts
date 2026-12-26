@@ -1,6 +1,7 @@
 import { spoken } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
 import { DARES, taskOf, type Dare } from './dares';
+import type { Fireside } from './fireside';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import { EBB_MISSIONS, STORY, WAY_MISSIONS, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
@@ -91,6 +92,8 @@ export interface Campaign {
   lost?: string;
   /** New missions won in a row at the first try and with every star. */
   clean?: number;
+  /** What the crew talks about in the camp. */
+  fire?: Fireside;
 }
 
 const CALM_HP = 3;

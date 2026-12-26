@@ -44,7 +44,7 @@ the first boss there is an endless night watch, with something to choose after e
 are small boards where nothing may be left standing after a single turn. Every day there is one more, the same for everybody,
 easy on Mondays and hard on Sundays. A notebook keeps what is
 known about the creatures, every talk and film to see again, and twelve tricks to try. From the fifth mission on the chart offers dares, such as
-without lighting a lamp or with the last blow by Juno: a harder way to win, for a little more salvage. Nobody has to take one. Salvage that is left in the second chapter makes the boat house a home. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
+without lighting a lamp or with the last blow by Juno: a harder way to win, for a little more salvage. Nobody has to take one. Salvage that is left in the second chapter makes the boat house a home. After some missions two people sit by the fire in the camp and talk about what they have just been through together; nobody has to listen. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
 code that carries it to another device, without any server.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,

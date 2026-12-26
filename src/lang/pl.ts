@@ -67,6 +67,7 @@ export const PL = {
   'Tap a dark lamp next to you to light it. It takes the action of this turn.': 'Dotknij zgaszonej lampy obok, żeby ją zapalić. Zużywa to akcję w tej turze.',
   'Red barrels blow up when they are hit, with everything around them.': 'Trafione czerwone beczki wybuchają razem ze wszystkim dookoła.',
   'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.': 'Kolce soli: 2 obrażenia dla każdego, kogo na nie wepchniesz, na przykład stwora w bursztynowej ramce.',
+  'Only one person is left. From now on the sea takes a row at the end of every turn.': 'Została jedna osoba. Od teraz morze zabiera rząd na koniec każdej tury.',
   'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.': 'Idzie przypływ. Rząd z falami zaraz zniknie pod wodą, a z nim każdy stwór, który tam stoi. Odejdźcie w porę.',
   'Green brine carries the arc welder to everyone in the pool, friends too.': 'Zielona solanka przewodzi prąd ze spawarki do każdego, kto w niej stoi, także do swoich.',
 

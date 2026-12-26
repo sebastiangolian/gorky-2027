@@ -589,6 +589,8 @@ class Turn {
 export const floodIn = (b: Battle): number => {
   if (b.flood === null) return Infinity;
   if (b.turn <= b.flood || b.goal.kind !== 'watch') return Math.max(0, b.flood - b.turn);
+  // One person can run about for a long time, but it is not much of a watch any more.
+  if (b.units.filter(({ side }) => side === 'crew').length === 1) return 0;
   return (TIDE.every - ((b.turn - b.flood) % TIDE.every)) % TIDE.every;
 };
 

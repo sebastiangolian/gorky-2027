@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { run } from '../src/game/battle';
 import { blockAt, cellsOf, flies, inside, lampsBy, reachable, swims, targets, terrain } from '../src/game/board';
+import { follow } from '../src/game/moment';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle, Command } from '../src/game/state';
@@ -39,6 +40,12 @@ const anything = (b: Battle, random: Random): Command => {
   return at.length > 0 ? { do: 'attack', id: unit.id, attack, at: random.pick(at) } : { do: 'end' };
 };
 
+/** What one sees of a battle. */
+const seen = ({ units, props, terrain: ground, fire, marks }: Battle): string => {
+  const inOrder = <T extends { id: number }>(all: readonly T[]): T[] => [...all].sort((one, two) => one.id - two.id);
+  return JSON.stringify([inOrder(units).map(({ id, x, y, hp }) => [id, x, y, hp]), inOrder(props).map(({ id, x, y, lit, hp }) => [id, x, y, lit, hp]), ground, fire, marks]);
+};
+
 const veterans = () => CREW_KINDS.map((kind) => ({ ...recruit(kind), hp: 30, maxHp: 30, attacks: [...CREW[kind].attacks] }));
 
 it.each([...ALL_MISSIONS.map((mission) => [mission.name, () => mission] as const), ['The night watch', (seed: number) => createWatch(seed, CREW_KINDS)] as const])('%s stays possible whatever people do', (_, place) => {
@@ -55,6 +62,8 @@ it.each([...ALL_MISSIONS.map((mission) => [mission.name, () => mission] as const
       expect(problem(battle), told).toBeNull();
       // Everything that is hurt is also said, so the picture and the numbers cannot drift apart.
       for (const event of events) if (event.t === 'hurt') expect(event.amount, told).toBeGreaterThan(0);
+      // The last blow can be shown again from the middle of a turn, so the events say everything.
+      expect(seen(follow(b, events)), told).toBe(seen(battle));
       b = battle;
     }
   }

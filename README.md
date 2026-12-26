@@ -66,6 +66,7 @@ TypeScript and [Three.js](https://threejs.org/), without a game engine, download
 | `src/audio` | Synthesiser: effects and music that writes itself |
 | `src/ui` | Display, pages and icons in HTML and CSS, the charts and the films in SVG |
 | `src/play.ts` | Turns taps into commands, and events into animations |
+| `src/reel.ts` | The last blow of a won battle once more, slowly and from close by. `src/game/moment.ts` picks it |
 | `tests` | Tests of the rules, and a bot that plays |
 | `e2e` | Browser tests on phone screens |
 

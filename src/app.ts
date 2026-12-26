@@ -40,6 +40,8 @@ interface Fight {
   kept: Kept | undefined;
   /** Only for riddles. */
   riddle?: Tried;
+  /** Nobody has won this before. */
+  first?: boolean;
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -141,8 +143,9 @@ export class App {
   }
 
   /** Sound, and a short buzz for the things that hurt. */
-  private readonly noise = (name: string): void => {
-    this.audio.play(name);
+  private readonly noise = (name: string, faintly = false): void => {
+    this.audio.play(name, faintly);
+    if (faintly) return;
     const buzz = { ouch: 45, down: [60, 40, 90], boom: 60, bump: 20 }[name];
     if (buzz && this.settings.sound && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(buzz);
   };
@@ -165,7 +168,8 @@ export class App {
     this.last = now;
     if (!this.paused) {
       // From the start again after an hour. The graphics card has few digits: rain and waves would begin to stutter on a page that stays open.
-      shared.uTime.value = (shared.uTime.value + dt) % 3600;
+      // What is shown once more is slow, and so are the rain and the sea around it.
+      shared.uTime.value = (shared.uTime.value + dt * Math.min(1, this.play?.view.speed ?? 1)) % 3600;
       if (this.play) this.play.view.still = this.still.matches;
       // A new board is still drawn for a moment, so that everything is ready when the battle begins.
       this.hidden = this.play && this.screens.covers ? this.hidden + dt : 0;
@@ -324,7 +328,7 @@ export class App {
     const { riddle, first: [who, attack] } = riddleOf(day);
     const tried = this.tried(day, t('{name} can begin: {attack}.', { name: CREW[who].name, attack: ATTACKS[attack].name }), loadTries(day), (failed) => saveTries(day, failed));
     this.fight(riddleBattle(riddle), { theme: riddle.theme, goalText: t('All of them, in one turn'), tips: { 1: t('The same riddle for everybody today. Nobody may fall.') } }, {
-      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: tried, again: () => this.riddleToday(day),
+      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: tried, first: !isSolved(this.today, day), again: () => this.riddleToday(day),
       onDecided: () => {
         tries = tried.failed + 1;
         saveToday((this.today = keepToday(this.today, day, tries)));
@@ -350,7 +354,7 @@ export class App {
       this.screens.solved(riddle, this.riddles.length, { ...(next ? { next: () => this.riddle(next) } : {}), back: () => this.riddling() });
     };
     this.fight(riddleBattle(riddle), { theme: riddle.theme, goalText: t('All of them, in one turn'), tips: { 1: riddle.text } }, {
-      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: this.tried(riddle.id, riddle.hint), again: () => this.riddle(riddle),
+      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: this.tried(riddle.id, riddle.hint), first: !this.riddles.includes(riddle.id), again: () => this.riddle(riddle),
       onDecided: () => saveRiddles((this.riddles = readRiddles([...this.riddles, riddle.id]))),
       onEnd: over,
     });
@@ -473,7 +477,7 @@ export class App {
     // Whoever tries again is still dared to do the same.
     const again = (): void => this.start(mission, battle.dare?.id);
     this.fight(battle, mission, {
-      kind: 'mission', mission: mission.id, kept, again,
+      kind: 'mission', mission: mission.id, kept, first, again,
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;
@@ -581,7 +585,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
@@ -591,7 +595,7 @@ export class App {
     const keep = (now: Battle, left: number, starts: readonly Battle[]): void => kind === 'riddle' ? undefined : saveBattle(kind, now.result === 'playing' ? { mission, theme: place.theme, battle: now, rewinds: left, turns: starts } : null);
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, sound: this.noise, tips: place.tips,
-      riddle,
+      riddle, first,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];

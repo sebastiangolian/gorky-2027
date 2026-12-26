@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Battle } from '../src/game/state';
-import { endTurn, go, newGame, open, settled, tapCell, unit, veteran, watch } from './helpers';
+import { endTurn, go, lastBlow, newGame, open, seen, settled, tapCell, unit, veteran, watch } from './helpers';
 import { LESSONS } from '../src/lessons';
 
 test('a turn is played with one finger', async ({ page }) => {
@@ -81,6 +81,7 @@ test('a won mission opens the next one and is saved', async ({ page }) => {
   await tapCell(page, mara.x, mara.y - 1);
   await expect(page.locator('.hint')).toContainText('Shuck falls');
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await seen(page);
   await expect(page.getByRole('heading', { name: 'Landfall' })).toBeVisible();
   await page.getByRole('button', { name: 'Go on' }).tap();
   await page.getByRole('button', { name: 'Skip' }).tap();
@@ -304,15 +305,7 @@ test('a browser that cannot draw says so', async ({ page }) => {
 const nearlyWon = async (page: Page): Promise<void> => {
   await open(page);
   await newGame(page);
-  await page.evaluate(() => {
-    const play = window.app.play!;
-    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
-    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
-    play.battle = { ...play.battle, waves: {}, marks: [], units: [...play.battle.units.filter(({ side }) => side === 'crew'), { ...shuck, x: mara.x, y: mara.y - 1, hp: 1, intents: [] }] };
-    play.view.show(play.battle);
-    play.refresh();
-    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: mara.x, y: mara.y - 1 } });
-  });
+  await lastBlow(page);
 };
 
 test('a win counts from the last blow, not from the last picture', async ({ page }) => {

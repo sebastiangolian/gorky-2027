@@ -76,3 +76,19 @@ export const unit = async (page: Page, kind: string) => {
   expect(found, kind).not.toBeNull();
   return found!;
 };
+
+/** The last blow is shown once more. One tap, and the page with the result is there. */
+export const seen = (page: Page): Promise<void> => page.locator('.reel').tap();
+
+/** Puts one creature with one health next to Mara, and nothing else will come. She strikes it, without waiting for what follows. */
+export const lastBlow = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...play.battle, waves: {}, marks: [], units: [...play.battle.units.filter(({ side }) => side === 'crew'), { ...shuck, x: mara.x, y: mara.y - 1, hp: 1, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: mara.x, y: mara.y - 1 } });
+  });
+};

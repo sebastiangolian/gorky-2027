@@ -5,7 +5,7 @@ import type { Battle, Command, Event, Unit } from './game/state';
 
 export type Moment = 'drown' | 'many' | 'chest' | 'lamp' | 'own' | 'hurt' | 'fell';
 
-const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
+export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
   mara: {
     drown: ['Back where you came from.', 'Man overboard. Not ours.'],
     many: ['Two with one swing. Log that.', 'That is how you clear a deck.'],

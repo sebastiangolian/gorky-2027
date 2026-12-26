@@ -1,13 +1,14 @@
 import { Vector3 } from 'three';
 import { same, spread, step, towards, walk, type Cell, type Dir } from './core/grid';
 import { remark, type Remark } from './barks';
+import { listed, many, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
 import type { FeatId } from './game/feats';
-import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Feeling } from './game/missions';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -51,9 +52,6 @@ export interface PlayOptions {
 
 /** While the creatures move, their attacks are new ones, about which nothing is known yet. */
 const NOBODY: ReadonlySet<number> = new Set();
-
-/** "Rook, Hessel and Edda". */
-const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** Lamps that go out among these events. */
 const darkened = (events: readonly Event[]): Cell[] => events.flatMap((event) => (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit ? [event.prop] : []));
@@ -196,7 +194,7 @@ export class Play {
     // The mission itself comes first, and more than two new things in one turn nobody remembers.
     const waits = this.tip !== null && this.options.learned.includes('walk');
     const next = LESSONS.find((lesson) => (lesson.urgent || (this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
-    this.lesson = next?.text ?? null;
+    this.lesson = next ? t(next.text) : null;
     this.meant = next?.who?.(this.battle)?.id ?? null;
     if (next) {
       this.options.learned.push(next.id);
@@ -367,19 +365,19 @@ export class Play {
     let confirm: string | null = null;
     if (this.asking) {
       const to = this.battle === this.turns.at(-1) ? this.battle.turn - 1 : this.battle.turn;
-      hint = { title: `Back to the start of turn ${to}?`, text: this.rewinds === 1 ? 'This can be done once.' : `${this.rewinds} left.` };
-      confirm = 'Go back';
+      hint = { title: t('Back to the start of turn {turn}?', { turn: to }), text: many(this.rewinds, 'This can be done once.', '{n} left.') };
+      confirm = t('Go back');
     } else if (this.over) hint = { title: '', text: '' };
-    else if (this.busy) hint = { title: '', text: this.theirs ? 'Tap the board to go faster.' : '' };
+    else if (this.busy) hint = { title: '', text: this.theirs ? t('Tap the board to go faster.') : '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
-      confirm = { kindle: 'Light', end: 'End', attack: 'Go', move: 'Go', gift: 'Go' }[this.pending.do];
+      confirm = { kindle: t('Light|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${this.fresh === foe.id ? 'New: ' : ''}${info.name}.`, text: `${info.text}${foe.intents.length > 1 ? ` This turn: ${foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(', then ')}.` : ''}${info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ' Pale frames: where it can walk.' : ''}`, picture: portrait(foe.kind) };
+      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
     } else if (this.read) hint = this.read;
-    else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${attackOf(unit, this.attack).text}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` Reaches ${attackOf(unit, this.attack).range} cells.` : ''}` };
+    else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     else if (this.tip !== null) hint = { title: '', text: this.tip };
     else if (unit) hint = { title: `${CREW[unit.kind as CrewKind].name}.`, text: this.advice(unit) };
@@ -392,26 +390,26 @@ export class Play {
   private advice(unit: Unit): string {
     const coming = this.forecast.get(unit.id);
     const what = coming?.threat ? reasons(this.battle, this.ahead, unit.id) : '';
-    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) return `The sea will throw ${CREW[unit.kind as CrewKind].name} where the arrow points${what.includes(',') ? `: ${what}` : ', for 2 health'}. ${this.next(unit)}`;
+    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) return `${what.includes(',') ? t('The sea will throw {name} where the arrow points: {what}.', { name: CREW[unit.kind as CrewKind].name, what }) : t('The sea will throw {name} where the arrow points, for 2 health.', { name: CREW[unit.kind as CrewKind].name })} ${this.next(unit)}`;
     // One number needs no sum.
-    return `${what.includes(',') ? `Would lose ${coming!.loss}: ${what}. ` : ''}${this.next(unit)}`;
+    return `${what.includes(',') ? `${t('Would lose {n}: {what}.', { n: coming!.loss, what })} ` : ''}${this.next(unit)}`;
   }
 
   private next(unit: Unit): string {
     const lamp = !unit.acted && lampsBy(this.battle, unit).length > 0;
     if (!unit.moved && !unit.acted) {
-      if (!this.walkers().some(({ id }) => id === unit.id)) return `No way out from here. Choose an attack${lamp ? ', or tap the lamp' : ''}.`;
-      return lamp ? 'Tap a blue cell to move, choose an attack, or tap the lamp to light it.' : 'Tap a blue cell to move, or choose an attack.';
+      if (!this.walkers().some(({ id }) => id === unit.id)) return lamp ? t('No way out from here. Choose an attack, or tap the lamp.') : t('No way out from here. Choose an attack.');
+      return lamp ? t('Tap a blue cell to move, choose an attack, or tap the lamp to light it.') : t('Tap a blue cell to move, or choose an attack.');
     }
-    if (!unit.acted) return lamp ? 'Choose an attack, or tap the lamp to light it.' : 'Choose an attack, or tap a creature in reach.';
-    if (!unit.moved) return this.battle.grim ? 'Can still walk 1 cell.' : 'Can still walk.';
+    if (!unit.acted) return lamp ? t('Choose an attack, or tap the lamp to light it.') : t('Choose an attack, or tap a creature in reach.');
+    if (!unit.moved) return this.battle.grim ? t('Can still walk 1 cell.') : t('Can still walk.');
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
-    if (waiting.length > 0) return `Done. ${listed(waiting)} can still act.`;
+    if (waiting.length > 0) return t('Done. {names} can still act.', { names: listed(waiting) });
     const walkers = this.walkers();
-    if (walkers.length === 0) return 'Everybody is done. End the turn.';
+    if (walkers.length === 0) return t('Everybody is done. End the turn.');
     const hit = walkers.filter(({ id }) => this.threatened(id));
     const names = (hit.length > 0 ? hit : walkers).map(({ kind }) => CREW[kind as CrewKind].name);
-    return hit.length > 0 ? `Done. ${listed(names)} can still walk out of the way.` : `Done. ${listed(names)} can still walk, or end the turn.`;
+    return hit.length > 0 ? t('Done. {names} can still walk out of the way.', { names: listed(names) }) : t('Done. {names} can still walk, or end the turn.', { names: listed(names) });
   }
 
   /** Why an attack does not get to somebody. */
@@ -420,19 +418,19 @@ export class Play {
     const cells = cellsOf(target);
     const far = Math.min(...cells.map((cell) => walk(unit, cell)));
     const inLine = cells.find((cell) => cell.x === unit.x || cell.y === unit.y);
-    if (shape === 'touch' || shape === 'around') return `${name} only hits the next cell.`;
-    if (shape === 'lob') return `${name} flies ${range} cells.`;
-    if (!inLine) return `${name} flies in a straight line only.`;
-    if (far > range) return `${name} reaches ${range} cells.`;
+    if (shape === 'touch' || shape === 'around') return t('{name} only hits the next cell.', { name });
+    if (shape === 'lob') return t('{name} flies {n} cells.', { name, n: range });
+    if (!inLine) return t('{name} flies in a straight line only.', { name });
+    if (far > range) return t('{name} reaches {n} cells.', { name, n: range });
     const dir = towards(unit, inLine);
     for (let cell = step(unit, dir); !cells.some((one) => same(one, cell)); cell = step(cell, dir)) {
       const who = unitAt(this.battle, cell);
-      if (who) return `${who.side === 'crew' ? CREW[who.kind as CrewKind].name : FOES[who.kind as FoeKind].name} is in the way.`;
+      if (who) return t('{name} is in the way.', { name: who.side === 'crew' ? CREW[who.kind as CrewKind].name : FOES[who.kind as FoeKind].name });
       const thing = blockAt(this.battle, cell);
-      if (thing) return `A ${thing.kind} is in the way.`;
-      if (terrain(this.battle, cell) === 'wall') return 'There is a wall in the way.';
+      if (thing) return thing.kind === 'lamp' ? t('A lamp is in the way.') : thing.kind === 'barrel' ? t('A barrel is in the way.') : t('{name} is in the way.', { name: WARDS[thing.kind as WardKind].name });
+      if (terrain(this.battle, cell) === 'wall') return t('There is a wall in the way.');
     }
-    return `${name} cannot hit ${FOES[target.kind as FoeKind].name} from here.`;
+    return t('{name} cannot hit {foe} from here.', { name, foe: FOES[target.kind as FoeKind].name });
   }
 
   /** Those who have not walked yet and have somewhere to go. */
@@ -449,10 +447,10 @@ export class Play {
     if (command.do === 'end') {
       const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
       const ward = wardOf(this.battle);
-      if (ward && this.forecast.get(ward.id)?.dies) return { title: `${WARDS[ward.kind].name} will break.`, text: 'End the turn anyway? The mission would be lost.' };
-      return { title: falling.length > 0 ? `${listed(falling)} will fall.` : 'Nobody has done anything yet.', text: 'End the turn anyway?' };
+      if (ward && this.forecast.get(ward.id)?.dies) return { title: t('{name} will break.', { name: WARDS[ward.kind].name }), text: t('End the turn anyway? The mission would be lost.') };
+      return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : t('Nobody has done anything yet.'), text: t('End the turn anyway?') };
     }
-    if (command.do === 'kindle') return { title: 'Light the lamp?', text: 'Creatures near it lose their crust. It takes the action of this turn.' };
+    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures near it lose their crust. It takes the action of this turn.') };
     if (command.do !== 'attack') return { title: '', text: '' };
     const unit = unitById(this.battle, command.id)!;
     const name = attackOf(unit, command.attack).name;
@@ -465,7 +463,7 @@ export class Play {
       const other = unitById(this.battle, id);
       if (!other) {
         const ward = wardOf(this.battle)!;
-        parts.push(red(dies ? `${WARDS[ward.kind].name} breaks` : `${WARDS[ward.kind].name} −${loss}`));
+        parts.push(red(dies ? t('{name} breaks', { name: WARDS[ward.kind].name }) : `${WARDS[ward.kind].name} −${loss}`));
         continue;
       }
       const who = other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
@@ -473,8 +471,9 @@ export class Play {
       const crash = events.some((event) => event.t === 'bump' && event.id === id);
       const spikes = events.some((event) => event.t === 'push' && event.id === id && sharp(terrain(this.battle, event.to)) && !flies(other));
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
-      const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? ' on the crystals' : ' on the spikes') : crash ? ' with the crash' : moved ? (moved.drag ? ' and dragged' : ' and pushed') : '';
-      const text = drowned ? `${who} drowns` : dies ? `${who} falls${how}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${how}`;
+      const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? t('on the crystals') : t('on the spikes')) : crash ? t('with the crash') : moved ? (moved.drag ? t('and dragged') : t('and pushed')) : '';
+      const also = how && ` ${how}`;
+      const text = drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${also}` : heal > 0 ? `${who} +${heal}` : `${who} −${loss}${also}`;
       parts.push(other.side === 'crew' && heal === 0 ? red(text) : text);
     }
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
@@ -483,23 +482,23 @@ export class Play {
       if (event.t !== 'push' || this.forecast.has(event.id)) continue;
       const other = unitById(this.battle, event.id);
       const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
-      const text = `${who} is ${event.drag ? 'dragged' : 'pushed'}`;
+      const text = event.drag ? t('{name} is dragged', { name: who }) : t('{name} is pushed', { name: who });
       if (who && !parts.includes(text)) parts.push(text);
     }
     const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
-    if (small.length > 0) parts.push(small.length > 1 ? `${small.length} ${small[0]}s come out` : `a ${small[0]} comes out`);
-    if (this.lit.size > 0) parts.push(`${this.lit.size === 1 ? FOES[unitById(this.battle, [...this.lit][0]!)!.kind as FoeKind].name : `${this.lit.size} creatures`} in the light`);
+    if (small.length > 0) parts.push(small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: small[0]! }) : t('a {name} comes out', { name: small[0]! }));
+    if (this.lit.size > 0) parts.push(this.lit.size === 1 ? t('{name} in the light', { name: FOES[unitById(this.battle, [...this.lit][0]!)!.kind as FoeKind].name }) : many(this.lit.size, '{n} creature in the light', '{n} creatures in the light'));
     const out = darkened(events).length;
-    const goes = out > 1 ? `${out} lamps go out` : 'a lamp goes out';
+    const goes = many(out, 'a lamp goes out', '{n} lamps go out');
     // Where the lamps are the goal, that comes before everything else.
     if (out > 0 && this.battle.goal.kind === 'lamps') parts.unshift(goes);
     else if (out > 0) parts.push(goes);
-    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? 'nobody is hit, and the action is gone' : 'nobody is hit' : attackOf(unit, command.attack).keg ? 'a barrel here. When it is hit: 2 damage all around, and fire' : 'a new lamp here');
+    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attackOf(unit, command.attack).keg ? t('a barrel here. When it is hit: 2 damage all around, and fire') : t('a new lamp here'));
     // It lights the ground, so one would think that it lights a lamp.
-    if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push('the lamp has to be lit by hand');
+    if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push(t('the lamp has to be lit by hand'));
     const most = Math.max(3, [...this.forecast.keys()].filter(mine).length);
-    const instead = this.swapped?.command === command ? `${attackOf(unit, this.swapped.from).name} does not reach. ` : '';
-    return { title: `${instead}${name}:`, text: `${parts.slice(0, most).join(', ')}${parts.length > most ? ` and ${parts.length - most} more` : ''}.${dark.length > 0 ? ` Half damage in the dark${dark.length < this.forecast.size ? ` for ${FOES[dark[0]!.kind as FoeKind].name}` : ''}.` : ''}` };
+    const instead = this.swapped?.command === command ? `${t('{name} does not reach.', { name: attackOf(unit, this.swapped.from).name })} ` : '';
+    return { title: `${instead}${name}:`, text: `${parts.slice(0, most).join(', ')}${parts.length > most ? ` ${t('and {n} more', { n: parts.length - most })}` : ''}.${dark.length > 0 ? ` ${dark.length < this.forecast.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.')}` : ''}` };
   }
 
   /** True if this has to wait until the walk or the blow is over. In the creatures' half of the turn nothing is remembered. */
@@ -616,7 +615,7 @@ export class Play {
     this.tip = this.options.tips?.[this.turns.at(-1)!.turn] ?? null;
     this.tipping = false;
     this.restore(this.turns.at(-1)!);
-    this.hud.announce('Turn taken back', 'calm');
+    this.hud.announce(t('Turn taken back'), 'calm');
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
@@ -766,7 +765,7 @@ export class Play {
         // Keep the attack in hand, so that another target or another place can be tried.
         this.attack = tried;
         this.looked = null;
-        this.read = { title: 'Out of reach.', text: this.why(unit, tried, who) };
+        this.read = { title: t('Out of reach.'), text: this.why(unit, tried, who) };
       } else this.looked = again ? null : who.id;
       this.refresh();
       return;
@@ -852,7 +851,7 @@ export class Play {
     this.lesson = null;
     this.refresh();
     if (command.do === 'end') {
-      this.hud.announce('They move', 'foes');
+      this.hud.announce(t('They move'), 'foes');
       await this.view.wait(0.35);
     }
     // In the creatures' turn it is said when it happens. Afterwards everybody is busy with the new numbers.
@@ -876,7 +875,7 @@ export class Play {
       this.refresh();
       await this.view.wait(0.3);
       if (events.some((event) => event.t === 'end' && event.quiet)) {
-        this.hud.announce('Nobody is left', 'calm');
+        this.hud.announce(t('Nobody is left'), 'calm');
         await this.view.wait(1.1);
       }
       if (battle.result === 'won') await this.view.cheer();
@@ -885,7 +884,7 @@ export class Play {
       return;
     }
     if (command.do === 'end') {
-      this.hud.announce(`Turn ${battle.turn}`, 'ours');
+      this.hud.announce(t('Turn {turn}', { turn: battle.turn }), 'ours');
       this.selected = this.crew()[0]?.id ?? null;
       this.taught = 0;
       this.tip = this.options.tips?.[battle.turn] ?? this.tip;
@@ -949,7 +948,7 @@ export class Play {
     }
     const free = this.hud.free(stage.size.w, stage.size.h);
     const head = stage.toScreen(speaker.at.clone().setY(1.45));
-    const heard = this.hud.bark(text, {
+    const heard = this.hud.bark(told(text), {
       head: { x: head.x, y: head.y - (this.forecast.has(id) && !this.busy ? 34 : 0) },
       feet: stage.toScreen(speaker.at.clone().setY(-0.1)),
       room: { left: 6, right: free.right - 2, top: free.top - 26, bottom: free.bottom + 4 },

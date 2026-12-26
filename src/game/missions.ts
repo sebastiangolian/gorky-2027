@@ -1,7 +1,8 @@
+import { spoken, told } from '../core/lang';
 import type { Theme } from '../render/themes';
 import type { Weather } from '../render/weather';
 import type { CrewKind } from './kinds';
-import { EBB_ASIDE, EBB_MISSIONS } from './ebb';
+import * as ebb from './ebb';
 import type { MissionMap } from './setup';
 
 export type Speaker = CrewKind | null;
@@ -37,7 +38,16 @@ export interface Mission extends MissionMap {
   spot: readonly [number, number];
 }
 
-export const MISSIONS: readonly Mission[] = [
+/** A mission in the language of the player. */
+const inWords = (mission: Mission): Mission => {
+  const said = (lines: readonly Line[]): Line[] => lines.map(([who, text, ...rest]) => [who, told(text), ...rest]);
+  return {
+    ...spoken(mission, 'name', 'goalText'), before: said(mission.before), after: said(mission.after),
+    ...(mission.tips ? { tips: Object.fromEntries(Object.entries(mission.tips).map(([turn, tip]) => [turn, told(tip!)])) } : {}),
+  };
+};
+
+export const MISSIONS: readonly Mission[] = ([
   {
     id: 'landfall', name: 'Landfall', theme: 'pier', goalText: 'Clear the pier', crew: ['mara', 'rook'], spot: [50, 92], films: { before: 'opening' },
     goal: { kind: 'clear' }, waves: { 2: ['shuck'] },
@@ -327,10 +337,10 @@ export const MISSIONS: readonly Mission[] = [
     ],
     tips: { 1: 'It attacks twice each turn and cannot move. Read both, then find the cells it forgot. Keep a flare for its second half.' },
   },
-];
+] as Mission[]).map(inWords);
 
 /** What the people of the island left behind. Nobody has to go there. */
-export const SIDE_MISSIONS: readonly Mission[] = [
+export const SIDE_MISSIONS: readonly Mission[] = ([
   {
     id: 'store', name: 'The Lamp Store', theme: 'works', scene: 'shelves', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
     goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['wickeater', 'shuck'], 4: ['burr', 'shuck'], 5: ['drudge'], 6: ['shuck', 'burr'] },
@@ -421,9 +431,10 @@ export const SIDE_MISSIONS: readonly Mission[] = [
     after: [['hessel', 'Eleven came. I counted them down the stairs. Eleven!', 'glad'], ['mara', 'Then it was a clever idea after all.', 'glad']],
     tips: { 1: 'Most creatures come for the bell, and it cannot step aside. Stand in their way.' },
   },
-];
+] as Mission[]).map(inWords);
 
-export { EBB_ASIDE, EBB_MISSIONS };
+export const EBB_MISSIONS: readonly Mission[] = ebb.EBB_MISSIONS.map(inWords);
+export const EBB_ASIDE: readonly Mission[] = ebb.EBB_ASIDE.map(inWords);
 
 /** The whole story, one mission after another. */
 export const STORY: readonly Mission[] = [...MISSIONS, ...EBB_MISSIONS];

@@ -1,3 +1,5 @@
+import { table } from '../core/lang';
+
 /** What an attack covers. Crew and creatures use the same shapes. */
 export type Shape =
   /** The cell in front. */
@@ -103,4 +105,4 @@ const attacks = {
 } as const satisfies Record<string, Attack>;
 
 export type AttackId = keyof typeof attacks;
-export const ATTACKS: Record<AttackId, Attack> = attacks;
+export const ATTACKS: Record<AttackId, Attack> = table<AttackId, Attack>(attacks, 'name', 'text');

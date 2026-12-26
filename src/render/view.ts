@@ -1,3 +1,4 @@
+import { t } from '../core/lang';
 import { Group, Vector3 } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
@@ -434,7 +435,7 @@ export class BattleView {
         if (prop) {
           const at = new Vector3(prop.x, 0.5, prop.y);
           effects.spark({ at, color: 0xffd98a, count: 18, size: 0.16, up: 2 });
-          signals.float(at, this.battle.goal.kind === 'watch' ? 'Uses back' : '+1 salvage', 'good');
+          signals.float(at, this.battle.goal.kind === 'watch' ? t('Uses back') : t('+{n} salvage', { n: 1 }), 'good');
         }
         signals.sound('pickup');
         await this.wait(0.2);

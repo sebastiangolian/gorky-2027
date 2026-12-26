@@ -2,6 +2,7 @@ import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
 import { changeLevel, crewFor, fighter, finish, lampBurns, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
+import { t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
@@ -71,7 +72,7 @@ export class App {
     ({ campaign: this.campaign, settings: this.settings } = load());
     const canvas = document.createElement('canvas');
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'The board');
+    canvas.setAttribute('aria-label', t('The board'));
     root.append(canvas);
     this.quality = this.settings.quality;
     this.stage = new Stage(canvas, this.quality);
@@ -295,7 +296,7 @@ export class App {
 
   private enterDaily(day: string, theme: Theme, battle: Battle, kept: Kept = { rewinds: REWINDS.steady }): void {
     let best = false;
-    this.fight(battle, { theme, goalText: 'Hold as long as you can' }, {
+    this.fight(battle, { theme, goalText: t('Hold as long as you can') }, {
       kind: 'daily', mission: day, kept, again: () => this.startDaily(day),
       onDecided: (after) => {
         best = this.daily?.day !== day || after.turn - 1 > this.daily.best;
@@ -330,7 +331,7 @@ export class App {
     const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
     const { goal } = mission;
     // After the end the sea is back over these places.
-    const before: readonly Line[] = nextMission(this.campaign!) === undefined && [...EBB_MISSIONS, ...EBB_ASIDE].includes(mission) ? [[null, 'This was before the sea came home.'], ...mission.before] : mission.before;
+    const before: readonly Line[] = nextMission(this.campaign!) === undefined && [...EBB_MISSIONS, ...EBB_ASIDE].includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
     // A great creature is seen once from close by. Whoever skips the talk wants to fight.
     const meet = this.campaign!.stars[mission.id] === undefined && goal.kind === 'hunt' && meetingOf(goal.foe)
       ? () => this.screens.meet(goal.foe, mission.crew, { theme: mission.theme, weather: mission.weather }, () => begin(true), () => this.chart())
@@ -383,7 +384,7 @@ export class App {
         else {
           const ward = wardOf(after);
           const fates = this.play?.fates ?? [];
-          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? 'Tam has to be carried home.' : fates.at(-1)?.sea ? 'The sea was faster.' : 'Nobody is left standing.', mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() }, whereOf(mission));
+          this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : fates.at(-1)?.sea ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew, fates, { rewind: this.revival(), again: () => this.start(mission), back: () => this.chart() }, whereOf(mission));
         }
       },
     });
@@ -391,7 +392,7 @@ export class App {
 
   private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
     // Nobody needs to rest at the end of the story.
-    const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? 'Everybody rests until they are well.' : 'Everybody rests: 2 health back, and nobody starts with less than half.';
+    const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? t('Everybody rests until they are well.') : t('Everybody rests: 2 health back, and nobody starts with less than half.');
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
@@ -433,7 +434,7 @@ export class App {
 
   private enterWatch(theme: Theme, battle: Battle, kept?: Kept): void {
     let best = false;
-    this.fight(battle, { theme, goalText: 'Hold as long as you can' }, {
+    this.fight(battle, { theme, goalText: t('Hold as long as you can') }, {
       kind: 'watch', mission: null, kept, again: () => this.watch(),
       onDecided: (after) => {
         best = after.turn - 1 > this.campaign!.watch;

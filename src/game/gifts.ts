@@ -1,3 +1,4 @@
+import { table } from '../core/lang';
 import { Random } from '../core/random';
 import { attackOf } from './board';
 import type { Battle, Unit } from './state';
@@ -9,13 +10,13 @@ export type GiftId = (typeof GIFT_IDS)[number];
 
 const DAMAGE = 1;
 const COATS = 2;
-export const GIFTS: Record<GiftId, { name: string; text: string }> = {
+export const GIFTS: Record<GiftId, { name: string; text: string }> = table({
   soup: { name: 'A pot of soup', text: '4 health back for everybody' },
   locker: { name: 'A full locker', text: 'Every skill has all its uses again' },
   edge: { name: 'A grindstone', text: 'Every attack that hurts does 1 more damage tonight' },
   coats: { name: 'Dry coats', text: '2 more health for everybody, for the whole night' },
   boots: { name: 'Dry boots', text: 'Everybody walks 1 cell farther tonight' },
-};
+}, 'name', 'text');
 
 /** After these turns nothing comes up, and something can be chosen. */
 export const isQuiet = (turn: number): boolean => turn % 5 === 0;

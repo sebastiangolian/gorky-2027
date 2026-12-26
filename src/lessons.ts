@@ -1,14 +1,16 @@
+import { t, type Phrase } from './core/lang';
 import { step, spread, DIRS, type Cell } from './core/grid';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, heavy, isLit, lampsBy, lightOf, struck, terrain, wardOf } from './game/board';
 import { floodIn, run } from './game/battle';
-import type { Battle, Command, Event, Terrain, Unit } from './game/state';
+import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
 
 export interface Lesson {
   id: string;
-  text: string;
+  /** In English. */
+  text: Phrase;
   /** It cannot wait: somebody or something is about to be lost. */
   urgent?: true;
   /** The creature it is about. It gets a ring, so that nobody has to guess. */
@@ -69,6 +71,9 @@ export const redCells = (b: Battle, events: readonly Event[], only: number | nul
   return { danger, path };
 };
 
+/** What else than an attack costs health. */
+const CAUSES: Record<Cause, string> = { fire: t('fire'), ring: t('ring'), explosion: t('explosion'), water: t('water'), sea: t('sea'), spikes: t('spikes'), crystal: t('crystal'), crash: t('knocked into something') };
+
 /** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1". */
 export const reasons = (b: Battle, events: readonly Event[], id: number): string => {
   const parts: string[] = [];
@@ -77,7 +82,7 @@ export const reasons = (b: Battle, events: readonly Event[], id: number): string
     if (event.t === 'attack') {
       const unit = b.units.find((one) => one.id === event.id);
       attack = unit ? attackOf(unit, event.attack).name : '';
-    } else if (event.t === 'hurt' && event.id === id) parts.push(`${event.cause === 'crash' ? 'knocked into something' : event.cause ?? attack} ${event.amount}`.trim());
+    } else if (event.t === 'hurt' && event.id === id) parts.push(`${event.cause ? CAUSES[event.cause] : attack} ${event.amount}`.trim());
   }
   return parts.join(', ');
 };
@@ -139,26 +144,26 @@ export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
     const how = reasons(b, events, unit.id);
     const last = events.flatMap((one) => (one.t === 'hurt' && one.id === unit.id ? [one] : [])).at(-1);
     const sea = event.drowned || last?.cause === 'sea';
-    return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? 'the sea' : ''), sea }];
+    return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? t('the sea') : ''), sea }];
   });
 
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
-  if (b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y)) return { title: 'Purple ring.', text: 'Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.' };
+  if (b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y)) return { title: t('Purple ring.'), text: t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.') };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
-  if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: `${prop.hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.` };
-  if (prop?.kind === 'crate') return { title: 'Chest.', text: b.goal.kind === 'watch' ? 'Walk onto it to open it: 2 health, and one spent use back for every skill.' : 'Walk onto it to open it: 1 salvage, and one spent use back for every skill.' };
-  if (prop?.kind === 'barrel') return { title: 'Barrel.', text: 'Blows up when it is hit: 2 damage all around, and fire.' };
-  if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: 'Lamp.', text: 'It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.' };
-  if (prop?.kind === 'lamp') return prop.lit ? { title: 'Lamp.', text: 'Creatures in its light take full damage. They can put it out.' } : { title: 'Dark lamp.', text: 'Stand next to it and tap it to light it.' };
-  if (b.fire[at(b, cell)]! > 0) return { title: 'Fire.', text: 'Whoever is in it when the turn ends loses 1 health, unless they fly.' };
+  if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
+  if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') };
+  if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: t('Blows up when it is hit: 2 damage all around, and fire.') };
+  if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: t('Lamp.'), text: t('It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.') };
+  if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it and tap it to light it.') };
+  if (b.fire[at(b, cell)]! > 0) return { title: t('Fire.'), text: t('Whoever is in it when the turn ends loses 1 health, unless they fly.') };
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {
-    water: { title: 'Water.', text: 'Creatures pushed in drown, unless they fly. People are hauled out and lose 2 health.' },
-    spikes: { title: 'Salt spikes.', text: '2 damage to whatever is pushed onto them, unless it flies.' },
-    crystal: { title: 'Crystal.', text: '2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.' },
-    brine: { title: 'Brine.', text: 'Carries the arc welder to everyone in the pool.' },
-    rubble: { title: 'Rubble.', text: 'Blocks the way, not the light. Whoever is pushed into it loses 1 health.' },
-    wall: { title: 'Wall.', text: 'Blocks the way, shots and light. Whoever is pushed into it loses 1 health.' },
+    water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly. People are hauled out and lose 2 health.') },
+    spikes: { title: t('Salt spikes.'), text: t('2 damage to whatever is pushed onto them, unless it flies.') },
+    crystal: { title: t('Crystal.'), text: t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
+    brine: { title: t('Brine.'), text: t('Carries the arc welder to everyone in the pool.') },
+    rubble: { title: t('Rubble.'), text: t('Blocks the way, not the light. Whoever is pushed into it loses 1 health.') },
+    wall: { title: t('Wall.'), text: t('Blocks the way, shots and light. Whoever is pushed into it loses 1 health.') },
   };
   return ground[terrain(b, cell)] ?? null;
 };

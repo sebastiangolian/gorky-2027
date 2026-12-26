@@ -1,3 +1,4 @@
+import { table } from '../core/lang';
 import type { AttackId } from './attacks';
 
 export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda' | 'tam';
@@ -14,14 +15,14 @@ export interface CrewInfo {
   guest?: boolean;
 }
 
-export const CREW: Record<CrewKind, CrewInfo> = {
+export const CREW: Record<CrewKind, CrewInfo> = table({
   mara: { name: 'Mara', role: 'Captain', hp: 7, move: 3, attacks: ['hook', 'harpoon', 'anchor'] },
   rook: { name: 'Rook', role: 'Engineer', hp: 8, move: 3, attacks: ['rivet', 'arc', 'worklamp'] },
   juno: { name: 'Juno', role: 'Diver', hp: 6, move: 4, attacks: ['knife', 'flare', 'patch'] },
   hessel: { name: 'Hessel', role: 'Keeper', hp: 6, move: 3, attacks: ['mirror', 'oil', 'foghorn'] },
   edda: { name: 'Edda', role: 'Storekeeper', hp: 6, move: 3, attacks: ['weight', 'rope', 'keg'] },
   tam: { name: 'Tam', role: 'Harbour boy', hp: 5, move: 4, attacks: ['sling', 'shout', 'patch'], guest: true },
-};
+}, 'role');
 export const PEOPLE = Object.keys(CREW) as CrewKind[];
 export const CREW_KINDS = PEOPLE.filter((kind) => !CREW[kind].guest);
 
@@ -58,7 +59,7 @@ export interface FoeInfo {
   boss?: boolean;
 }
 
-export const FOES: Record<FoeKind, FoeInfo> = {
+export const FOES: Record<FoeKind, FoeInfo> = table({
   shuck: { name: 'Shuck', text: 'Quick and small. Pinches whatever is next to it.', hp: 3, move: 3, attacks: ['pinch'] },
   wheeze: { name: 'Wheeze', text: 'Keeps its distance and spits brine in a straight line.', hp: 2, move: 2, attacks: ['spit'] },
   drudge: { name: 'Drudge', text: 'Slow. Its slam covers three cells, so step out of the way.', hp: 5, move: 2, attacks: ['slam'] },
@@ -84,13 +85,13 @@ export const FOES: Record<FoeKind, FoeInfo> = {
     name: 'Number Nine', text: 'Bores in a straight line, or throws brine over nine cells. A barrel in its way hurts it. From half health down it does both.', hp: 44, move: 2,
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
   },
-};
+}, 'name', 'text');
 /** Things to guard. They cannot step aside, and when one breaks the mission is lost. */
 export type WardKind = 'bell' | 'engine' | 'stove';
-export const WARDS: Record<WardKind, { name: string; hp: number; lost: string }> = {
+export const WARDS: Record<WardKind, { name: string; hp: number; lost: string }> = table({
   bell: { name: 'The bell', hp: 6, lost: 'The bell is broken.' },
   engine: { name: 'The engine', hp: 6, lost: 'The engine is broken.' },
   stove: { name: 'The stove', hp: 6, lost: 'The stove is cold.' },
-};
+}, 'name', 'lost');
 
 export const FOE_KINDS = Object.keys(FOES) as FoeKind[];

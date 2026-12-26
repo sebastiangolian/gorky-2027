@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow } from '../game/battle';
 import { attackOf, goalLamps } from '../game/board';
@@ -78,26 +79,26 @@ interface Label {
 /** In the watch the sea comes a row at a time, so people need to know when. */
 const tideText = (b: Battle): string => {
   const left = floodIn(b);
-  return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : left === 0 ? ' · tide after this turn' : ` · tide in ${left}`;
+  return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : ` · ${left === 0 ? t('tide after this turn') : t('tide in {n}', { n: left })}`;
 };
 
 /** How far the goal is. */
 const goalText = (b: Battle): string => {
   const { goal, props, units } = b;
-  if (goal.kind === 'gather') return ` · ${props.filter(({ kind }) => kind === 'crate').length} left`;
+  if (goal.kind === 'gather') return ` · ${t('{n} left', { n: props.filter(({ kind }) => kind === 'crate').length })}`;
   if (goal.kind === 'lamps') {
     const lamps = goalLamps(b);
-    return ` · ${lamps.filter(({ lit }) => lit).length} of ${lamps.length} lit`;
+    return ` · ${t('{some} of {all} lit', { some: lamps.filter(({ lit }) => lit).length, all: lamps.length })}`;
   }
   if (goal.kind === 'hunt') {
     const left = units.filter(({ kind }) => kind === goal.foe).length;
     // A big one is alone, the others are counted down to the last.
-    return FOES[goal.foe].size === 2 ? '' : ` · ${left} left`;
+    return FOES[goal.foe].size === 2 ? '' : ` · ${t('{n} left', { n: left })}`;
   }
   if (goal.kind !== 'clear') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
   const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
-  return ` · ${left} left${more ? ', more to come' : ''}`;
+  return ` · ${more ? t('{n} left, more to come', { n: left }) : t('{n} left', { n: left })}`;
 };
 
 /** How long the note of a trick is there, in milliseconds. */
@@ -127,7 +128,7 @@ export class Hud {
     this.labels = make('div', 'labels', this.root);
     this.labels.setAttribute('aria-hidden', 'true');
     this.top = make('header', 'top', this.root);
-    const pause = make('button', 'round pause', this.top, 'Pause');
+    const pause = make('button', 'round pause', this.top, t('Pause'));
     pause.innerHTML = ICONS.pause;
     pause.onclick = actions.pause;
     const middle = make('div', 'goal', this.top);
@@ -135,9 +136,9 @@ export class Hud {
     this.turn = make('span', '', middle);
     this.boss = make('div', 'boss', middle);
     this.boss.setAttribute('aria-hidden', 'true');
-    this.rewind = make('button', 'round rewind', this.top, 'Take back a turn');
+    this.rewind = make('button', 'round rewind', this.top, t('Take back a turn'));
     this.rewind.onclick = actions.rewind;
-    this.panel = make('section', 'panel', this.root, 'Orders');
+    this.panel = make('section', 'panel', this.root, t('Orders'));
     this.who = make('div', 'who', this.panel);
     this.hint = make('div', 'hint', this.panel);
     this.hint.setAttribute('role', 'status');
@@ -145,7 +146,7 @@ export class Hud {
     const row = make('div', 'row', this.panel);
     this.crew = make('div', 'crew', row);
     const side = make('div', 'side', row);
-    this.undo = make('button', 'undo', side, 'Undo move');
+    this.undo = make('button', 'undo', side, t('Undo move'));
     this.undo.innerHTML = ICONS.undo;
     this.undo.onclick = actions.undo;
     this.end = make('button', 'end', side);
@@ -176,42 +177,42 @@ export class Hud {
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? `Turn ${Math.min(battle.turn, goal.turns)} of ${goal.turns}` : `Turn ${battle.turn}${tideText(battle)}${goalText(battle)}`;
-    if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${battle.salvage} salvage`;
+    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
+    if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${t('{n} salvage', { n: battle.salvage })}`;
 
-    if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ★ until ${state.par}`;
+    if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ${t('★ until {n}', { n: state.par })}`;
 
     // On a phone that lies there is room for whoever it is about.
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.classList.toggle('blank', !hint || (!hint.title && !hint.text));
     this.hint.innerHTML = hint
-      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="Cancel">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
         const info = attackOf(selected, id);
         const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
         const off = locked || selected.acted || left === 0;
-        const what = info.damage > 0 ? `${info.damage} damage` : info.heal ? `+${info.heal} health` : info.push ? `push ${info.push}` : info.pull ? 'drag' : info.keg ? 'barrel' : 'light';
+        const what = info.damage > 0 ? many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('barrel') : t('light');
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
-          ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${left} left">${left}</em>`}</button>`;
+          ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${left}</em>`}</button>`;
       }).join('')
       : '';
     const people = battle.units.filter((unit) => unit.side === 'crew');
     this.crew.innerHTML = people.map((unit) => {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;
-      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${unit.hp} of ${unit.maxHp} health">
+      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}">
         <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span></button>`;
     }).join('');
     this.end.disabled = locked;
-    this.end.innerHTML = `${ICONS.end}<span>End turn</span>`;
+    this.end.innerHTML = `${ICONS.end}<span>${t('End turn')}</span>`;
     this.end.classList.toggle('ready', state.done && !busy);
     this.undo.disabled = busy || !state.canUndo;
     this.rewind.innerHTML = `${ICONS.rewind}<em>${state.rewinds}</em>`;
-    this.rewind.setAttribute('aria-label', `Take back a turn, ${state.rewinds} left`);
+    this.rewind.setAttribute('aria-label', t('Take back a turn, {n} left', { n: state.rewinds }));
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
 

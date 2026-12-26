@@ -1125,10 +1125,10 @@ export class BattleView {
     return Math.hypot(next!.x - one!.x, next!.y - one!.y);
   }
 
-  /** Near the middle of this cell, so that no other can be meant? */
-  inside(cell: Cell, x: number, y: number): boolean {
+  /** Near the middle of this cell, so that no other can be meant? Within is a share of the cell. */
+  inside(cell: Cell, x: number, y: number, within: number): boolean {
     const middle = this.screen(cell);
-    return Math.hypot(x - middle.x, y - middle.y) < this.across * 0.24;
+    return Math.hypot(x - middle.x, y - middle.y) < this.across * within;
   }
 
   /** Is this point of the screen on a lamp, from its foot to its light? Exactly there, or as near as a finger gets. */

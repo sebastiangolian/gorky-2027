@@ -4,7 +4,7 @@ import { Sound } from './audio/sound';
 import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
-import { dareById, sent, taken } from './game/dares';
+import { dareById, sent, taken, tipsWith } from './game/dares';
 import { feats, newTally } from './game/feats';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
@@ -476,7 +476,7 @@ export class App {
     const first = this.campaign!.stars[mission.id] === undefined;
     // Whoever tries again is still dared to do the same.
     const again = (): void => this.start(mission, battle.dare?.id);
-    this.fight(battle, mission, {
+    this.fight(battle, { ...mission, tips: tipsWith(mission.tips, battle.dare) }, {
       kind: 'mission', mission: mission.id, kept, first, again,
       onDecided: (after) => {
         if (after.result !== 'won') return;
@@ -489,7 +489,7 @@ export class App {
       onEnd: (after) => {
         this.audio.play(after.result);
         this.audio.place(reward ? 'dawn' : 'shore');
-        if (reward) this.won(mission, reward, first, after.fallen);
+        if (reward) this.won(mission, reward, first, after.fallen, after.dare?.state === 'failed' ? again : undefined);
         else {
           const ward = wardOf(after);
           const fates = this.play?.fates ?? [];
@@ -507,21 +507,24 @@ export class App {
     });
   }
 
-  private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[]): void {
+  private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[], again?: () => void): void {
     // Nobody needs to rest at the end of the story, nor when nobody was hurt.
     const rest = mission === STORY.at(-1) || !reward.rested ? null : this.campaign!.difficulty === 'calm' ? t('Everybody rests until they are well.') : t('Everybody rests: 2 health back, and nobody starts with less than half.');
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && endsChapter(mission);
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
     const more = ending ? null : harder(this.campaign!);
-    if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });
-    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
-      if (ending) this.ashore();
-      const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());
+    // Whoever has won here for the first time hears what comes of it, wherever they go from here.
+    const story = (on: () => void): void => {
       const film = first ? mission.films?.after : undefined;
       if (film) this.screens.film(film, () => this.screens.talk(mission.after.filter(([who]) => who !== null), on, undefined, where));
       else this.screens.talk(first ? mission.after : [], on, undefined, where);
-    } }, where);
+    };
+    if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });
+    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
+      if (ending) this.ashore();
+      story(() => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title()));
+    }, ...(again ? { again: () => story(again) } : {}) }, where);
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */

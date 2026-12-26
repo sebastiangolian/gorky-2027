@@ -2,7 +2,7 @@ import type { Language } from './core/lang';
 import type { Campaign } from './game/campaign';
 import type { DailyRecord } from './game/daily';
 import { CREW, CREW_KINDS, FOES, type FoeKind } from './game/kinds';
-import { DARES } from './game/dares';
+import { dareById, taken, type Dared } from './game/dares';
 import { FEATS, type FeatId } from './game/feats';
 import { RIDDLES } from './game/riddles';
 import { THINGS } from './game/home';
@@ -37,6 +37,22 @@ export const DEFAULTS: Settings = { sound: true, music: true, quality: 'high' };
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const count = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+/** The dares of the game change now and then. What somebody has won stays written down, also when nobody can be dared to do it any more: it may come back. */
+const readDares = (value: readonly unknown[]): string[] => [...new Set(value.filter((id): id is string => typeof id === 'string' && /^[a-z]{1,20}-[a-z]{1,20}$/.test(id)))].slice(0, 200);
+
+/** What a dare asks and pays stands in the game, not in what was kept. One that does not exist any more is forgotten, and the battle goes on without it. */
+const readDared = (value: unknown): Dared | undefined => {
+  const dare = isRecord(value) && typeof value.id === 'string' ? dareById(value.id) : undefined;
+  if (!dare || !isRecord(value)) return undefined;
+  const did = Array.isArray(value.did) ? CREW_KINDS.filter((kind) => (value.did as unknown[]).includes(kind)) : [];
+  const { state } = value;
+  return { ...taken(dare), count: dare.kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(did.length > 0 ? { did } : {}) };
+};
+const mended = ({ dare, ...battle }: Battle): Battle => {
+  const good = readDared(dare);
+  return good ? { ...battle, dare: good } : battle;
+};
+
 /** Saved games can be old, cut short or edited by hand. Anything that does not fit is left out. */
 export const readCampaign = (value: unknown): Campaign | null => {
   if (!isRecord(value) || !isRecord(value.crew) || !isRecord(value.stars) || !count(value.salvage)) return null;
@@ -56,7 +72,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   const learned = Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [];
   // Older versions remembered only the last defeat, and only until the next one or another level.
   if (typeof value.lost === 'string' && stars[value.lost] === undefined && !learned.includes(`begun-${value.lost}`)) learned.push(`begun-${value.lost}`);
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(Array.isArray(value.dares) ? { dares: Object.values(DARES).flat().map(({ id }) => id).filter((id) => (value.dares as unknown[]).includes(id)) } : {}), ...(count(value.sea) ? { sea: value.sea } : {}) };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(Array.isArray(value.dares) ? { dares: readDares(value.dares) } : {}), ...(count(value.sea) ? { sea: value.sea } : {}) };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {
@@ -135,7 +151,7 @@ export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> =
     const { battle, turns } = value as unknown as Interrupted;
     const isWhole = (battle: Battle): boolean => battle.result === 'playing' && battle.terrain.length === battle.w * battle.h && battle.fire.length === battle.terrain.length && battle.units.some((unit) => unit.side === 'crew');
     if (!isWhole(battle)) return null;
-    return { ...(value as unknown as Interrupted), turns: Array.isArray(turns) && turns.every(isWhole) ? turns : undefined };
+    return { ...(value as unknown as Interrupted), battle: mended(battle), turns: Array.isArray(turns) && turns.every(isWhole) ? turns.map(mended) : undefined };
   } catch {
     return null;
   }

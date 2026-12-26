@@ -1,7 +1,8 @@
-import { walk, type Cell } from '../src/core/grid';
+import { spread, walk, type Cell } from '../src/core/grid';
 import { Random } from '../src/core/random';
 import { allowed, floodIn, floodRow, run } from '../src/game/battle';
 import { attackOf, cellOf, distances, lampsBy, reachable, targets, terrain, unitById, wardOf } from '../src/game/board';
+import { counts, isMet } from '../src/game/dares';
 import { FOES, type FoeKind } from '../src/game/kinds';
 import type { Battle, Command, Unit } from '../src/game/state';
 
@@ -17,6 +18,8 @@ export interface Player {
   leaves?: boolean;
   /** Has not been told about the dare. What it wins all the same is not much of a dare. */
   blind?: boolean;
+  /** Everything it does is written down here. */
+  log?: Command[];
 }
 
 /** What a dare is worth to somebody who means it: more than the mission, so nobody wins without it. */
@@ -33,6 +36,14 @@ const daring = (b: Battle): number => {
     const loose = foes.filter(({ kind }) => !FOES[kind as FoeKind].heavy && !FOES[kind as FoeKind].flies && !FOES[kind as FoeKind].swims);
     return dare.count * 60 + loose.reduce((sum, one) => sum + 12 - Math.min(6, ...sea.map((cell) => walk(cell, one))) * 1.5, 0);
   }
+  if (counts(dare)) {
+    if (isMet(dare)) return dare.n * 60;
+    if (dare.kind !== 'many') return dare.count * 60;
+    // One blow for many needs them weak and close together, best of all around something that blows up.
+    const bangs = [...b.props.filter(({ kind }) => kind === 'barrel'), ...foes.filter(({ kind }) => FOES[kind as FoeKind].bursts)];
+    const crowd = (centre: Cell, share: number): number => foes.filter((one) => spread(one, centre) <= 2).reduce((sum, { hp }) => sum + Math.max(0, 5 - hp) * share, 0);
+    return Math.max(0, ...foes.map((one) => crowd(one, 2)), ...bangs.map((one) => crowd(one, 4))) + bangs.length * 3;
+  }
   if (dare.kind !== 'last') return 0;
   // Whoever it is about stays near the last one.
   const wanted = foes.filter(({ kind }) => goal.kind !== 'hunt' || kind === goal.foe);
@@ -45,8 +56,8 @@ const value = (b: Battle, player: Player, caution: number): number => {
   if (b.result === 'lost') return -10_000;
   const people = b.units.filter((unit) => unit.side === 'crew');
   let score = b.salvage * 5 - b.fallen.length * 60 + (player.blind ? 0 : daring(b));
-  // Those that are to drown are not beaten first.
-  const spares = !player.blind && b.dare?.kind === 'drown' && b.dare.count < b.dare.n;
+  // Those that are still needed for the dare are not beaten first.
+  const spares = !player.blind && b.dare !== undefined && counts(b.dare) && !isMet(b.dare);
   for (const unit of b.units) {
     if (unit.side === 'crew') score += unit.hp * 3;
     else {
@@ -119,22 +130,27 @@ const options = (b: Battle, unit: Unit): Command[][] => {
 
 export const playTurn = (start: Battle, player: Player): Battle => {
   // Whatever is offered in a quiet hour is better than nothing.
-  let b = start.gifts?.length ? run(start, { do: 'gift', gift: player.random.pick(start.gifts) }).battle : start;
+  let b = start;
+  if (start.gifts?.length) {
+    const gift = { do: 'gift', gift: player.random.pick(start.gifts) } as const;
+    player.log?.push(gift);
+    b = run(start, gift).battle;
+  }
   const waiting = b.units.filter((unit) => unit.side === 'crew').map(({ id }) => id);
   while (waiting.length > 0 && b.result === 'playing') {
-    let best: { score: number; id: number; after: Battle } | null = null;
+    let best: { score: number; id: number; after: Battle; does: readonly Command[] } | null = null;
     // Whoever has the best idea goes first. A careless player goes in the order of the list.
     for (const id of player.care >= 0.9 ? waiting : waiting.slice(0, 1)) {
       const unit = unitById(b, id);
       if (!unit) continue;
       const all = options(b, unit);
-      const blows: { score: number; after: Battle }[] = [];
+      const blows: { score: number; after: Battle; does: readonly Command[] }[] = [];
       for (const commands of all) {
         if (commands.length > 0 && player.random.next() > player.care) continue;
         const after = commands.reduce((battle, command) => run(battle, command).battle, b);
         const score = value(after, player, player.care);
-        if (!best || score > best.score) best = { score, id, after };
-        if (player.leaves && commands.length === 1 && commands[0]!.do !== 'move' && after.result === 'playing') blows.push({ score, after });
+        if (!best || score > best.score) best = { score, id, after, does: commands };
+        if (player.leaves && commands.length === 1 && commands[0]!.do !== 'move' && after.result === 'playing') blows.push({ score, after, does: commands });
       }
       // Walking away is thought about only after the most promising blows.
       for (const blow of blows.sort((one, other) => other.score - one.score).slice(0, 5)) {
@@ -142,14 +158,16 @@ export const playTurn = (start: Battle, player: Player): Battle => {
         if (!there || there.moved) continue;
         for (const cell of reachable(blow.after, there)) {
           if (cell.path.length === 0 || player.random.next() > player.care) continue;
-          const after = run(blow.after, { do: 'move', id, to: { x: cell.x, y: cell.y } }).battle;
+          const move = { do: 'move', id, to: { x: cell.x, y: cell.y } } as const;
+          const after = run(blow.after, move).battle;
           const score = value(after, player, player.care);
-          if (score > best!.score) best = { score, id, after };
+          if (score > best!.score) best = { score, id, after, does: [...blow.does, move] };
         }
       }
     }
     if (!best) break;
     b = best.after;
+    player.log?.push(...best.does);
     waiting.splice(waiting.indexOf(best.id), 1);
   }
   return b;
@@ -169,7 +187,9 @@ export const playBattle = (start: Battle, player: Player, most = 25): Outcome =>
   // A dare that has failed is all there was to find out.
   while (b.result === 'playing' && b.turn <= most && b.dare?.state !== 'failed') {
     b = playTurn(b, player);
-    if (b.result === 'playing') b = run(b, { do: 'end' }).battle;
+    if (b.result !== 'playing') break;
+    player.log?.push({ do: 'end' });
+    b = run(b, { do: 'end' }).battle;
   }
   return { won: b.result === 'won', turns: b.turn, fallen: b.fallen.length, lost: health(start) - health(b), end: b };
 };

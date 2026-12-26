@@ -1,9 +1,9 @@
 import { Vector3 } from 'three';
-import { many, t } from '../core/lang';
+import { listed, many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
 import { tiltsTo } from '../lessons';
-import { taskOf, type Dared } from '../game/dares';
+import { counts, isMet, taskOf, type Dared } from '../game/dares';
 import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
 import { CREW, FOES, type CrewKind, type FoeKind } from '../game/kinds';
@@ -28,6 +28,9 @@ export interface Forecast {
   late?: boolean;
 }
 
+/** What would lose the dare: the order that is being aimed, or the end of the turn as everybody stands now. */
+export type Risk = 'order' | 'turn' | null;
+
 export interface HudState {
   battle: Battle;
   selected: Unit | null;
@@ -41,8 +44,8 @@ export interface HudState {
   vain: boolean;
   /** What the crew has dared to do. */
   dare: Dared | undefined;
-  /** What is about to be done, or the end of the turn, would lose the dare. */
-  risk: boolean;
+  /** What would lose the dare, if anything. */
+  risk: Risk;
   /** The last turn in which the star for being quick can be won. */
   par: number | undefined;
   /** Nothing can be ordered, not even for later. */
@@ -90,6 +93,8 @@ interface Label {
   /** Where its owner stood on the board when the places were chosen. */
   x: number;
   y: number;
+  /** Where they stood in the last picture. */
+  last: { x: number; y: number };
 }
 
 /** A bar or a sign on the screen. Now is where it is on the way to its place. */
@@ -115,17 +120,48 @@ const tilt = (b: Battle, sideways: boolean): { name: string; look: string; html:
 const SHIP = '<svg class="ship" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14h20l-3.500 6h-13zM7 13V8.500h7V13zM10 8V3.500l5 2.500-5 1.500z"/></svg>';
 const ARROW = '<svg class="way" viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.500h5V1.500L11.500 6 6 10.500v-3H1z"/></svg>';
 
-/** The flag of a dare: how far it is, a cross when it is lost, and nothing else for as long as it stands. */
-const flag = (dare: Dared, turn: number, risk: boolean): { name: string; look: string; html: string } => {
-  const lost = dare.state === 'failed';
-  const far = lost ? ICONS.close : dare.kind === 'drown' && dare.count >= dare.n ? ICONS.check : dare.n > 0 && dare.kind !== 'swift' ? `${dare.count}/${dare.n}` : '';
-  return { name: `${t('Dare')}: ${taskOf(dare)}. ${standing(dare, turn, risk)}`, look: `pennon ${lost ? 'lost' : risk ? 'risk' : ''}`, html: `<i>${ICONS.flag}${far}${risk && !lost ? '!' : ''}</i>` };
+/** Those who can still do something about the dare. */
+type Standing = { turn: number; units: readonly Pick<Unit, 'side' | 'kind'>[] };
+/** Of a dare that everybody has a part in: whoever has not done it yet. */
+const waiting = ({ did = [] }: Dared, { units }: Standing): CrewKind[] => units.flatMap(({ side, kind }) => (side === 'crew' && !did.includes(kind as CrewKind) ? [kind as CrewKind] : []));
+const faces = (kinds: readonly (CrewKind | FoeKind)[]): string => kinds.map((kind) => `<img src="${portrait(kind)}" alt="">`).join('');
+
+/** What a dare is about, as signs. A face beside a skull is whoever has to deal the blow. A number of two parts wants to be filled up. A single one is what is left, and must not run out. */
+const signsOf = (dare: Dared, b: Standing): string => {
+  const { kind, n, count, who } = dare;
+  const [whom, so] = [who ? faces([who]) : '', `${Math.min(count, n)}/${n}`];
+  if (kind === 'swift') return `${ICONS.end}${Math.max(0, n - b.turn + 1)}`;
+  if (kind === 'hurt') return `${ICONS.heart}${n > 0 ? Math.max(0, n - count) : ''}`;
+  if (kind === 'dark') return ICONS.dark;
+  if (kind === 'lamps') return ICONS.lamp;
+  if (kind === 'last') return `${whom}${ICONS.skull}`;
+  if (kind === 'drown') return `${ICONS.sea}${so}`;
+  if (kind === 'own') return `${faces(['shuck'])}${ICONS.skull}${so}`;
+  if (kind === 'each') return `${ICONS.skull}${faces(waiting(dare, b))}`;
+  if (kind === 'many') return `${ICONS.bang}${so}`;
+  if (kind === 'few') return `${ICONS.tent}${whom}`;
+  return ICONS.shield;
 };
-/** The same in words. */
-export const standing = ({ state, kind, count, n }: Dared, turn: number, risk: boolean): string => {
+
+/** The flag of a dare. It says what it is about and how far it is: pale while it stands, red in danger, gold with a tick when only the mission is left to win, grey with a cross when it is lost. */
+const flag = (dare: Dared, b: Standing, risk: Risk): { name: string; look: string; html: string } => {
+  const look = dare.state === 'failed' ? 'lost' : isMet(dare) ? 'met' : risk ? 'risk' : '';
+  // How far it was does not matter any more.
+  const signs = look === 'lost' || look === 'met' ? signsOf({ ...dare, did: b.units.map(({ kind }) => kind as CrewKind) }, b).replace(/[\d/]+$/, '') : signsOf(dare, b);
+  return { name: `${t('Dare')}: ${taskOf(dare)}. ${standing(dare, b, risk)}`, look: `pennon ${look}`, html: `<i>${signs}${{ lost: ICONS.close, met: ICONS.check, risk: '<b>!</b>', '': '' }[look]}</i>` };
+};
+/** The same in words, and what counts. */
+export const standing = (dare: Dared, b: Standing, risk: Risk): string => {
+  const { state, kind, count, n } = dare;
   if (state === 'failed') return t('That is over. The mission still counts.');
-  const far = kind === 'swift' ? t('This is turn {turn}.', { turn }) : kind === 'hurt' && n > 0 ? t('Lost so far: {n}.', { n: count }) : kind === 'drown' ? t('Drowned so far: {n}.', { n: count }) : t('So far so good.');
-  return risk ? `${far} ${t('It would be over if the turn ended now.')}` : far;
+  if (isMet(dare)) return t('That is done. Now win the mission.');
+  const far = kind === 'swift' ? t('This is turn {turn}.', { turn: b.turn })
+    : kind === 'hurt' && n > 0 ? count < n ? t('Lost so far: {n}. You can lose {left} more.', { n: count, left: n - count }) : t('Lost so far: {n}. Nothing more may be lost.', { n: count })
+    : kind === 'last' ? t('Only a blow counts. A fire, the sea or another creature must not be faster.')
+    : kind === 'each' ? t('Still to come: {names}. Only their own blows count.', { names: listed(waiting(dare, b).map((one) => CREW[one].name)) })
+    : counts(dare) ? `${t('{n} of {all} so far.', { n: count, all: n })} ${kind === 'drown' ? t('Whoever is pushed into the water counts.') : kind === 'own' ? t('It counts when one creature strikes another, or pushes it into the water.') : t('All in one blow, with everything it sets off.')}`
+    : t('So far so good.');
+  return risk === 'order' ? `${far} ${t('That is the end of the dare.')}` : risk ? `${far} ${t('It would be over if the turn ended now.')}` : far;
 };
 
 /** How far the goal is. */
@@ -173,6 +209,8 @@ export class Hud {
   private readonly shown = new Map<number, Label>();
   /** How wide a cell was when places were chosen for the labels. */
   private cell = 0;
+  /** Somebody was still walking when places were chosen, so the others kept theirs. */
+  private hasty = false;
   private readonly banner: HTMLElement;
   /** Why nothing happened. Whoever sees the red button does not need it. */
   private readonly refused: HTMLElement;
@@ -243,8 +281,7 @@ export class Hud {
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
     const { dare } = state;
-    const last = goal.kind === 'survive' ? goal.turns : dare?.kind === 'swift' && dare.state !== 'failed' ? dare.n : 0;
-    const turn = last > 0 ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, last), all: last }) : t('Turn {turn}', { turn: battle.turn });
+    const turn = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : t('Turn {turn}', { turn: battle.turn });
     const words = goal.kind === 'survive' ? turn : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${turn}${tideText(battle)}${goalText(battle)}`;
     const star = state.par && battle.turn <= state.par ? ` · ${t('★ until {n}', { n: state.par })}` : '';
     // A line ends between two things, not in the middle of one.
@@ -258,12 +295,14 @@ export class Hud {
       this.tilt.setAttribute('aria-label', ship.name);
     }
 
-    const waving = dare && flag(dare, battle.turn, state.risk);
+    const waving = dare && flag(dare, battle, state.risk);
     this.dare.hidden = !waving;
     if (waving && this.dare.getAttribute('aria-label') !== waving.name) {
-      // Only when something has changed, because it shakes when it is lost.
+      // It shakes when it is lost and jumps when it is met, once each: not when the page is opened, and not for every number after that.
+      const news = this.dare.className !== waving.look && this.dare.getAttribute('aria-label') !== null;
       this.dare.className = waving.look;
       this.dare.innerHTML = waving.html;
+      this.dare.firstElementChild!.classList.toggle('news', news);
       this.dare.setAttribute('aria-label', waving.name);
     }
 
@@ -310,7 +349,7 @@ export class Hud {
   private written(id: number, name: string, html: string): Label {
     let label = this.shown.get(id);
     if (!label) {
-      label = { root: make('div', `label ${name}`, this.labels), html: '', tags: [], x: NaN, y: NaN };
+      label = { root: make('div', `label ${name}`, this.labels), html: '', tags: [], x: NaN, y: NaN, last: { x: NaN, y: NaN } };
       this.shown.set(id, label);
     }
     if (html !== label.html) {
@@ -410,11 +449,17 @@ export class Hud {
       root.style.transform = `translate(${foot.x.toFixed(1)}px, ${foot.y.toFixed(1)}px) scale(${size.toFixed(2)})`;
     }
     // Places are chosen again only when somebody has moved or something else is said, not when somebody breathes or the camera leans in.
-    if (Math.abs(cell / this.cell - 1) > 0.12 || stands.some(({ on, label }) => !(Math.abs(label.x - on.x) + Math.abs(label.y - on.y) < 0.2))) {
+    const other = Math.abs(cell / this.cell - 1) > 0.12;
+    const needs = stands.map(({ on, label }) => other || !(Math.abs(label.x - on.x) + Math.abs(label.y - on.y) < 0.2));
+    // While somebody walks past, the signs of those who stand still do not jump about. Everybody's place is thought over when all of them rest.
+    const walks = stands.some(({ on, label: { last } }) => Math.abs(last.x - on.x) + Math.abs(last.y - on.y) > 0.01);
+    for (const { on, label } of stands) label.last = { x: on.x, y: on.y };
+    if (needs.includes(true) || (this.hasty && !walks)) {
+      this.hasty = walks && !other;
       this.cell = cell;
-      for (const { on, label } of stands) Object.assign(label, { x: on.x, y: on.y });
+      for (const [i, { on, label }] of stands.entries()) if (needs[i] || !this.hasty) Object.assign(label, { x: on.x, y: on.y });
       for (const { label: { tags } } of stands) for (const tag of tags) Object.assign(tag, { w: tag.element.offsetWidth * size, h: tag.element.offsetHeight * size });
-      arrange(stands, stage.size.w);
+      arrange(stands, stage.size.w, this.hasty ? (i) => !needs[i] : undefined);
     }
     for (const { x, y, label } of stands) {
       label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)})`;

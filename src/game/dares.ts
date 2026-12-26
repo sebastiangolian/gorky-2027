@@ -1,5 +1,5 @@
 import { many, t } from '../core/lang';
-import { CREW, type CrewKind } from './kinds';
+import { CREW, WARDS, type CrewKind, type WardKind } from './kinds';
 import type { Battle, Command, Event } from './state';
 
 export type DareKind =
@@ -7,8 +7,6 @@ export type DareKind =
   | 'swift'
   /** Lose no more health than this, all together. */
   | 'hurt'
-  /** Without the skills that run out. */
-  | 'bare'
   /** Nobody lights a lamp. */
   | 'dark'
   /** No lamp goes out. */
@@ -17,6 +15,12 @@ export type DareKind =
   | 'last'
   /** So many creatures drown. */
   | 'drown'
+  /** So many creatures fall to others of their kind. */
+  | 'own'
+  /** Everybody of the crew fells one. */
+  | 'each'
+  /** So many creatures fall to a single blow. */
+  | 'many'
   /** One person stays at home. */
   | 'few'
   /** What is guarded takes no harm. */
@@ -27,72 +31,108 @@ export interface Dare {
   /** The mission and the kind. It is written down when the dare has been won. */
   id: string;
   kind: DareKind;
-  /** Turns, health or creatures. */
+  /** Turns, health, creatures or people. */
   n: number;
   who?: CrewKind;
+  guards?: WardKind;
   /** Salvage, once. */
   pays: number;
 }
 /** A dare that was taken, as it is kept in the battle. */
-export type Dared = Dare & { /** Health lost, or creatures drowned. */ count: number; state: 'open' | 'failed' | 'won' };
+export type Dared = Dare & {
+  /** Health lost, creatures that are gone, the most that one blow has felled, or people who have done their part. */
+  count: number;
+  state: 'open' | 'failed' | 'won';
+  /** Everybody who has done their part. */
+  did?: readonly CrewKind[];
+};
 
-const dares = (all: Record<string, readonly (readonly [kind: DareKind, what: number | CrewKind | null, pays: number])[]>): Record<string, readonly Dare[]> =>
-  Object.fromEntries(Object.entries(all).map(([mission, list]) => [mission, list.map(([kind, what, pays]) => ({ id: `${mission}-${kind}`, kind, n: typeof what === 'number' ? what : 0, ...(typeof what === 'string' ? { who: what } : {}), pays }))]));
+type What = number | CrewKind | WardKind | null;
+const dares = (all: Record<string, readonly (readonly [kind: DareKind, what: What, pays: number])[]>): Record<string, readonly Dare[]> =>
+  Object.fromEntries(Object.entries(all).map(([mission, list]) => [mission, list.map(([kind, what, pays]): Dare => ({
+    id: `${mission}-${kind}`, kind, n: typeof what === 'number' ? what : 0, ...(typeof what !== 'string' ? {} : kind === 'ward' ? { guards: what as WardKind } : { who: what as CrewKind }), pays,
+  }))]));
 
-/** Chosen by hand: only what is fun there. `tests/dares.test.ts` wins every one of them with the crew one has by then. */
+/** Chosen by hand: only what is fun there. `tests/dares.test.ts` wins every one of them with the crew one has by then. An id stays what it is, also when the number changes: players have it in their games. */
 export const DARES = dares({
-  road: [['drown', 2, 2]],
-  infirmary: [['last', 'juno', 1]],
+  road: [['own', 2, 1]],
+  infirmary: [['last', 'juno', 2]],
   boilers: [['lamps', null, 2]],
-  toll: [['last', 'juno', 1], ['few', 'juno', 2]],
-  raking: [['ward', null, 2]],
-  engine: [['bare', null, 1]],
-  cottage: [['last', 'hessel', 1], ['hurt', 3, 2]],
-  choir: [['dark', null, 1], ['last', 'hessel', 1]],
-  cisterns: [['drown', 5, 1], ['hurt', 3, 2]],
-  causeway: [['drown', 3, 2], ['few', 'juno', 1]],
-  lamp: [['last', 'hessel', 2]],
+  toll: [['last', 'juno', 2], ['few', 'juno', 1]],
+  raking: [['many', 3, 2]],
+  engine: [['many', 3, 1]],
+  cottage: [['last', 'mara', 2], ['own', 2, 1]],
+  choir: [['dark', null, 1], ['last', 'hessel', 2]],
+  cisterns: [['drown', 6, 1], ['many', 3, 1]],
+  causeway: [['drown', 3, 2], ['own', 2, 2]],
+  lamp: [['last', 'hessel', 2], ['each', 4, 1]],
   ebb: [['drown', 3, 2]],
-  wrecks: [['last', 'mara', 1], ['drown', 4, 2]],
+  wrecks: [['last', 'mara', 2], ['drown', 4, 2]],
   channel: [['lamps', null, 2]],
-  legs: [['drown', 5, 1], ['last', 'edda', 1]],
+  legs: [['drown', 5, 1], ['last', 'edda', 2]],
   tide: [['drown', 4, 1]],
-  nine: [['last', 'rook', 1]],
-  castoff: [['last', 'juno', 1], ['drown', 3, 2]],
-  cargo: [['drown', 2, 1]],
-  lightship: [['lamps', null, 1], ['swift', 6, 2]],
-  patience: [['hurt', 2, 1]],
-  wake: [['last', 'edda', 1], ['swift', 8, 2]],
+  nine: [['last', 'rook', 2], ['each', 4, 1]],
+  castoff: [['last', 'juno', 2], ['drown', 3, 2]],
+  cargo: [['drown', 3, 1]],
+  lightship: [['own', 2, 2], ['swift', 6, 2]],
+  patience: [['hurt', 1, 1]],
+  wake: [['last', 'edda', 2], ['each', 4, 1]],
 
-  store: [['bare', null, 1], ['few', 'mara', 1]],
-  office: [['hurt', 3, 1]],
-  gallery: [['lamps', null, 2], ['swift', 5, 2]],
-  rope: [['ward', null, 1]],
+  store: [['many', 3, 2], ['few', 'mara', 1]],
+  office: [['many', 2, 2]],
+  gallery: [['lamps', null, 2], ['many', 3, 2]],
+  rope: [['many', 3, 2]],
   boy: [['hurt', 0, 1]],
-  constance: [['hurt', 2, 1]],
-  shift: [['ward', null, 2]],
+  constance: [['hurt', 0, 1]],
+  shift: [['ward', 'stove', 1]],
 });
 export const DARE_COUNT = Object.values(DARES).flat().length;
 export const dareById = (id: string | undefined): Dare | undefined => Object.values(DARES).flat().find((dare) => dare.id === id);
 
+/** What has to be reached. It can be done long before the mission is won, and then nothing takes it away. */
+const REACHED: ReadonlySet<DareKind> = new Set(['drown', 'own', 'each', 'many']);
+export const counts = ({ kind }: Dare): boolean => REACHED.has(kind);
+/** Nothing but the mission itself is left to win. */
+export const isMet = (dare: Dared): boolean => counts(dare) && dare.count >= dare.n && dare.state !== 'failed';
+
 /** The dare in one short sentence. */
-export const taskOf = ({ kind, n, who }: Dare): string => {
+export const taskOf = ({ kind, n, who, guards }: Dare): string => {
   const name = who ? CREW[who].name : '';
   if (kind === 'swift') return t('Win by turn {n}', { n });
-  if (kind === 'hurt') return n === 0 ? t('Nobody loses any health') : t('Together you lose {n} health at most', { n });
-  if (kind === 'bare') return t('Only skills without a number');
+  if (kind === 'hurt') return n === 0 ? t('Nobody loses any health') : many(n, 'Together you lose {n} health at most', 'Together you lose {n} health at most');
   if (kind === 'dark') return t('Nobody lights a lamp');
   if (kind === 'lamps') return t('No lamp may go out');
   if (kind === 'last') return t('{name} deals the last blow', { name });
   if (kind === 'drown') return many(n, 'Let the sea have {n} creature', 'Let the sea have {n} creatures');
+  if (kind === 'own') return many(n, 'The creatures fell {n} of their own', 'The creatures fell {n} of their own');
+  if (kind === 'each') return t('Everybody fells a creature');
+  if (kind === 'many') return many(n, 'Fell {n} creature with one blow', 'Fell {n} creatures with one blow');
   if (kind === 'few') return t('{name} stays in the camp', { name });
-  return t('Not a scratch on what you guard');
+  return t('{name} without a scratch', { name: guards ? WARDS[guards].name : '' });
 };
 
 /** Those who go when this dare has been taken. */
 export const sent = <P extends { kind: CrewKind }>(crew: readonly P[], dare?: Dare): P[] => crew.filter(({ kind }) => dare?.kind !== 'few' || kind !== dare.who);
 
+/** Tips that say the opposite of what the crew has dared to do. */
+const AGAINST: Readonly<Record<string, readonly number[]>> = { 'infirmary-last': [1], 'choir-dark': [1] };
+/** What there is to say about a mission, by turn, without that. */
+export const tipsWith = (tips: Partial<Record<number, string>> = {}, dare?: Dare): Partial<Record<number, string>> =>
+  Object.fromEntries(Object.entries(tips).filter(([turn]) => !(dare && AGAINST[dare.id]?.includes(Number(turn)))));
+
 export const taken = (dare: Dare): Dared => ({ ...dare, count: 0, state: 'open' });
+
+/** Creatures that fell to an attack of another one, and to whatever that attack set off. Fires, the sea and a tilting deck are nobody's work. */
+const byTheirOwn = (events: readonly Event[]): number => {
+  let striker: number | null = null;
+  let sum = 0;
+  for (const event of events) {
+    if (event.t === 'attack') striker = event.id;
+    else if (event.t === 'intents' || event.t === 'heel' || (event.t === 'hurt' && event.cause === 'fire') || (event.t === 'terrain' && event.terrain === 'water')) striker = null;
+    else if (event.t === 'die' && striker !== null && event.id !== striker) sum += 1;
+  }
+  return sum;
+};
 
 /** What has become of a dare after one more command. It is kept in the battle, so whoever takes a turn back takes this back as well. */
 export const judge = (dare: Dared, before: Battle, command: Command, events: readonly Event[], after: Battle): Dared => {
@@ -100,11 +140,11 @@ export const judge = (dare: Dared, before: Battle, command: Command, events: rea
   const { kind, n, who } = dare;
   const crew = (id: number): boolean => before.units.some((unit) => unit.id === id && unit.side === 'crew');
   const actor = 'id' in command ? before.units.find(({ id }) => id === command.id) : undefined;
-  let { count } = dare;
+  const fallen = events.filter((event) => event.t === 'die' && !crew(event.id));
+  let { count, did } = dare;
   let broken = false;
   for (const event of events) {
     if (kind === 'hurt' && event.t === 'hurt' && crew(event.id)) count += event.amount;
-    if (kind === 'drown' && event.t === 'die' && event.drowned && !crew(event.id)) count += 1;
     if (event.t !== 'prop') continue;
     const { prop } = event;
     if (kind === 'dark' && prop.kind === 'lamp' && prop.lit) broken = true;
@@ -112,9 +152,19 @@ export const judge = (dare: Dared, before: Battle, command: Command, events: rea
     // It says so only when it has lost some of it.
     if (kind === 'ward' && prop.hp !== undefined) broken = true;
   }
+  if (kind === 'drown') count += fallen.filter((event) => event.t === 'die' && event.drowned).length;
+  if (kind === 'own' && command.do === 'end') count += byTheirOwn(events.filter((event) => event.t !== 'die' || !crew(event.id)));
+  // Only what somebody does counts for them, not what burns or drowns afterwards.
+  if (kind === 'many' && actor) count = Math.max(count, fallen.length);
+  if (kind === 'each') {
+    const doer = actor?.kind as CrewKind | undefined;
+    if (doer && fallen.length > 0 && !did?.includes(doer)) did = [...(did ?? []), doer];
+    count = did?.length ?? 0;
+    if (after.fallen.some((one) => !did?.includes(one))) broken = true;
+  }
   if (kind === 'hurt' && count > n) broken = true;
   if (kind === 'swift' && after.turn > n) broken = true;
-  if (kind === 'bare' && command.do === 'attack' && actor?.charges[command.attack] !== undefined) broken = true;
-  if (after.result === 'won' && ((kind === 'drown' && count < n) || (kind === 'last' && actor?.kind !== who))) broken = true;
-  return { ...dare, count, state: broken || after.result === 'lost' ? 'failed' : after.result === 'won' ? 'won' : 'open' };
+  if (kind === 'last' && after.fallen.includes(who!)) broken = true;
+  if (after.result === 'won' && ((REACHED.has(kind) && count < n) || (kind === 'last' && actor?.kind !== who))) broken = true;
+  return { ...dare, count, ...(did ? { did } : {}), state: broken || after.result === 'lost' ? 'failed' : after.result === 'won' ? 'won' : 'open' };
 };

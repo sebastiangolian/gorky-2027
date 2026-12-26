@@ -367,15 +367,23 @@ test('a finger on the head of a creature means the creature, not the cell behind
     play.refresh();
     const foot = play.screen({ x: 3, y: 4 });
     const head = play.view.head(drudge.id)!;
-    const missed: number[] = [];
-    for (const k of [0.2, 0.4, 0.6, 0.8]) {
+    const missed: (number | string)[] = [];
+    // On a phone that lies the board lies too, so the cell behind it is another one than on a phone that stands.
+    const behind = [[2, 4], [4, 4], [3, 3], [3, 5]].map(([x, y]) => play.screen({ x: x!, y: y! }));
+    const across = Math.hypot(behind[3]!.x - foot.x, behind[3]!.y - foot.y);
+    let tried = 0;
+    for (const k of [0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) {
+      const [x, y] = [foot.x + (head.x - foot.x) * k, foot.y + (head.y - foot.y) * k];
+      // Around the middle of a cell the ground is meant.
+      if (behind.some((middle) => Math.hypot(middle.x - x, middle.y - y) < across * 0.36)) continue;
+      tried += 1;
       play.select(mara.id);
-      play.tap(foot.x + (head.x - foot.x) * k, foot.y + (head.y - foot.y) * k);
+      play.tap(x, y);
       if (play.busy || !document.querySelector('.hint')!.textContent!.includes('Drudge')) missed.push(k);
       play.cancel();
       play.cancel();
     }
-    return missed;
+    return tried > 2 ? missed : ['nothing was tried'];
   });
   expect(wrong).toEqual([]);
 });
@@ -407,6 +415,77 @@ test('a finger on the ground of a blue cell walks there, whatever stands in fron
     return missed;
   });
   expect(wrong).toEqual([]);
+});
+
+test('the middle of a blue cell is the ground, also behind somebody tall, but not for whoever looks at just them', async ({ page }) => {
+  await open(page, veteran({ met: ['drudge', 'shuck', 'gaff', 'murk'] }));
+  await go(page, 'The Salt Road');
+  const found = await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const drudge = play.battle.units.find(({ kind }) => kind === 'drudge')!;
+    const sent: string[] = [];
+    play.send = async (command) => { sent.push(command.do === 'move' ? `${command.to.x},${command.to.y}` : command.do); };
+    const hint = (): string => document.querySelector('.hint')!.textContent!;
+    return (['gaff', 'murk', 'drudge'] as const).map((kind) => {
+      play.battle = { ...play.battle, terrain: play.battle.terrain.map(() => 'floor'), props: [], marks: [], units: [{ ...mara, x: 1, y: 6, move: 5 }, { ...drudge, kind, id: 950, x: 3, y: 6, intents: [] }] };
+      play.view.show(play.battle);
+      play.select(mara.id);
+      const middle = play.screen({ x: 3, y: 5 });
+      play.tap(middle.x, middle.y);
+      const walks = sent.pop();
+      // Lower on the body it is the creature.
+      const foot = play.screen({ x: 3, y: 6 });
+      play.select(mara.id);
+      play.tap(foot.x, foot.y);
+      const body = hint();
+      // Whoever has it in hand already means it wherever it is seen.
+      play.tap(middle.x, middle.y);
+      return { kind, walks, body, then: sent.pop() };
+    });
+  });
+  for (const { kind, walks, body, then } of found) {
+    expect(walks, kind).toBe('3,5');
+    expect(body.toLowerCase(), kind).toContain(kind);
+    if (kind !== 'drudge') expect(then, kind).toBe('attack');
+  }
+});
+
+test('the signs of those who stand still stay where they are while somebody walks past', async ({ page }) => {
+  await open(page, veteran({ met: ['drudge', 'shuck', 'wheeze'] }));
+  await go(page, 'The Salt Road');
+  const jumps = await page.evaluate(async () => {
+    const play = window.app.play!;
+    const [mara, rook] = ['mara', 'rook'].map((kind) => play.battle.units.find((one) => one.kind === kind)!);
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    const kinds = ['shuck', 'drudge', 'angler', 'burr', 'gaff', 'wheeze', 'hullback', 'brood', 'murk', 'tender'] as const;
+    const cells = [[1, 3], [3, 3], [5, 3], [1, 5], [3, 5], [5, 5], [0, 4], [6, 4], [2, 6], [4, 6]] as const;
+    const { shown } = play.hud as unknown as { shown: Map<number, { tags: { spot?: number }[] }> };
+    let jumps = 0;
+    for (let round = 0; round < 4; round++) {
+      const others = cells.map(([x, y], i) => ({ ...shuck, id: 700 + round * 20 + i, kind: kinds[(i + round) % 10]!, x, y, hp: 3, maxHp: 5, intents: [{ attack: 'pinch' as const, aim: { dir: 0 as const } }] }));
+      play.battle = { ...play.battle, terrain: play.battle.terrain.map(() => 'floor'), props: [], marks: [], units: [{ ...mara!, x: 1, y: 4, move: 4, hp: 4 }, { ...rook!, x: 3, y: 7, hp: 3 }, ...others] };
+      play.view.show(play.battle);
+      play.select(mara!.id);
+      const places = (): (number | undefined)[] => others.flatMap(({ id }) => shown.get(id)?.tags.map(({ spot }) => spot) ?? []);
+      await new Promise((done) => setTimeout(done, 400));
+      const walk = play.send({ do: 'move', id: mara!.id, to: { x: 5, y: 4 } });
+      const { at } = play.view.units.get(mara!.id)!;
+      const near = (x: number): boolean => Math.abs(at.x - x) < 0.5;
+      // From the first step to the last one. When all of them rest everybody may look for a better place.
+      while (near(1)) await new Promise(requestAnimationFrame);
+      let before = places();
+      while (!near(5)) {
+        await new Promise(requestAnimationFrame);
+        const now = places();
+        jumps += now.filter((spot, i) => spot !== before[i]).length;
+        before = now;
+      }
+      await walk;
+    }
+    return jumps;
+  });
+  expect(jumps).toBe(0);
 });
 
 test('signs go while blows fall, and come back when everything rests', async ({ page }) => {
@@ -685,6 +764,22 @@ test('a lamp is lit by a tap on its head, and an attack that does not reach says
     const behind = play.screen({ x: 1, y: 3 });
     return { x: foot.x + (behind.x - foot.x) * 0.75, y: foot.y + (behind.y - foot.y) * 0.75 };
   });
+  // Mara's own head stands in front of that cell. She is chosen already, so it is the lamp that is meant.
+  const lamps = await page.evaluate(() => {
+    const play = window.app.play!;
+    return [0, 0.15, 0.3, 0.42].map((k) => {
+      // The board may give way to a longer text.
+      const [foot, near] = [play.screen({ x: 1, y: 4 }), play.screen({ x: 1, y: 5 })];
+      const [x, y] = [foot.x + (near.x - foot.x) * k, foot.y + (near.y - foot.y) * k];
+      const behind = play.view.drawnAt(x, y)?.kind;
+      play.tap(x, y);
+      const lit = document.querySelector('.hint')!.textContent!.includes('Light the lamp?');
+      play.cancel();
+      return { lit, behind };
+    });
+  });
+  expect(lamps.map(({ lit }) => lit)).toEqual([true, true, true, true]);
+  expect(lamps.map(({ behind }) => behind)).toContain('mara');
   await page.touchscreen.tap(head.x, head.y);
   await expect(page.locator('.hint')).toContainText('Light the lamp?');
   await page.getByRole('button', { name: 'Cancel' }).tap();

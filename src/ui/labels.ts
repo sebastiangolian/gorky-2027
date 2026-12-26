@@ -42,9 +42,10 @@ const whose = (stands: readonly Stand[], x: number, y: number): number => {
 
 /**
  * Finds a place for every bar and sign within the cell of its owner, so that nobody has to ask whose it is: not on
- * a face, not on another one, and as little as can be on somebody else. Wide is how wide the screen is.
+ * a face, not on another one, and as little as can be on somebody else. Wide is how wide the screen is. Whoever stays
+ * keeps the places they have.
  */
-export const arrange = (stands: readonly Stand[], wide: number): void => {
+export const arrange = (stands: readonly Stand[], wide: number, stays: (i: number) => boolean = () => false): void => {
   const taken: Box[] = [];
   const place = (i: number, tag: Tag): void => {
     const { x, y, across, deep, body, face } = stands[i]!;
@@ -69,10 +70,12 @@ export const arrange = (stands: readonly Stand[], wide: number): void => {
       if (cost < least) [least, best] = [cost, spot], Object.assign(tag, { x: box.left - x, y: box.top - y });
     }
     tag.spot = best;
-    taken.push({ left: x + tag.x, right: x + tag.x + tag.w, top: y + tag.y, bottom: y + tag.y + tag.h });
+    take(x, y, tag);
   };
+  const take = (x: number, y: number, tag: Tag): void => void taken.push({ left: x + tag.x, right: x + tag.x + tag.w, top: y + tag.y, bottom: y + tag.y + tag.h });
+  for (const [i, { x, y, tags }] of stands.entries()) if (stays(i)) for (const tag of tags) take(x, y, tag);
   // Bars first: those have fewer places.
   for (const bar of [true, false]) {
-    for (const first of [true, false]) for (const [i, one] of stands.entries()) if (one.first === first) for (const tag of one.tags) if (tag.bar === bar) place(i, tag);
+    for (const first of [true, false]) for (const [i, one] of stands.entries()) if (one.first === first && !stays(i)) for (const tag of one.tags) if (tag.bar === bar) place(i, tag);
   }
 };

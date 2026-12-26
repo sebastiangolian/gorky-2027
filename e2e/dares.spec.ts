@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Campaign } from '../src/game/campaign';
-import { endTurn, open, settled, tapCell, veteran, watch } from './helpers';
+import { open, seen, settled, tapCell, veteran, watch } from './helpers';
 
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign as Campaign);
 const flag = (page: Page) => page.locator('.pennon');
+
+/** Every mission won. */
+const everything = (): Campaign => veteran({ crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } }, stars: { ...veteran().stars, ...Object.fromEntries('lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake store office gallery rope boy constance shift'.split(' ').map((id) => [id, 3])) } });
 
 /** One weak creature between Juno and Mara, and nobody else to come. */
 const lastOne = (page: Page) => page.evaluate(() => {
@@ -17,7 +20,7 @@ const lastOne = (page: Page) => page.evaluate(() => {
 
 test('a dare is taken on the chart, won, and paid for', async ({ page }) => {
   const errors = watch(page);
-  await open(page, veteran({ stars: { ...veteran().stars, infirmary: 3 } }));
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge'], stars: { ...veteran().stars, infirmary: 3 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   // Where the game begins there is nothing to dare.
   await page.getByRole('button', { name: /^1\./ }).tap();
@@ -32,7 +35,10 @@ test('a dare is taken on the chart, won, and paid for', async ({ page }) => {
   await page.getByRole('button', { name: 'Back to the chart' }).tap();
   await page.getByRole('button', { name: 'Again' }).tap();
   await settled(page);
-  await expect(flag(page)).toHaveAccessibleName('Dare: Juno deals the last blow. So far so good.');
+  await expect(flag(page)).toHaveAccessibleName('Dare: Juno deals the last blow. Only a blow counts. A fire, the sea or another creature must not be faster.');
+  // Whose blow it has to be is seen without reading, and nobody gives advice against it.
+  await expect(flag(page).locator('img')).toHaveCount(1);
+  await expect(page.locator('.hint')).not.toContainText('let the others hit them');
   await lastOne(page);
 
   // The flag warns before the wrong person strikes.
@@ -40,20 +46,25 @@ test('a dare is taken on the chart, won, and paid for', async ({ page }) => {
   await tapCell(page, 3, 5);
   await expect(page.locator('.hint')).toContainText('That is the end of the dare.');
   await expect(flag(page)).toHaveClass(/risk/);
+  // It is this order that is dangerous, not the end of the turn.
+  await expect(flag(page)).toHaveAccessibleName(/That is the end of the dare\.$/);
   await page.getByRole('button', { name: /^Juno, / }).tap();
   await tapCell(page, 3, 5);
   await expect(page.locator('.hint')).not.toContainText('the dare');
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  // The yard was cleared long ago, but this blow is worth seeing twice.
+  await seen(page);
   await expect(page.locator('.earned .good').last()).toHaveText('Juno deals the last blow');
-  await expect(page.locator('.result .purse')).toContainText('+1 salvage');
-  expect(await saved(page)).toMatchObject({ salvage: 10, dares: ['infirmary-last'] });
+  await expect(page.locator('.result .purse')).toContainText('+2 salvage');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  expect(await saved(page)).toMatchObject({ salvage: 11, dares: ['infirmary-last'] });
 
   // The chart keeps a flag, and the notebook the count.
   await page.getByRole('button', { name: 'Go on' }).tap();
   const spot = page.getByRole('button', { name: /^3\./ });
   await expect(spot).toHaveAccessibleName(/dares won: 1/);
   await spot.tap();
-  await page.getByRole('button', { name: 'Dare', exact: true }).tap();
+  await page.getByRole('button', { name: 'Dare, 1 of 1 dares won here' }).tap();
   await expect(page.getByRole('button', { name: /Juno deals the last blow/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Back', exact: true }).tap();
   await page.getByRole('button', { name: 'Notes' }).tap();
@@ -62,26 +73,30 @@ test('a dare is taken on the chart, won, and paid for', async ({ page }) => {
 });
 
 test('a dare that is lost comes back with the turn, and survives a reload', async ({ page }) => {
-  await open(page, veteran());
+  await open(page, everything());
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  await page.getByRole('button', { name: /^10\./ }).tap();
+  await page.getByRole('button', { name: /^22\./ }).tap();
   await page.getByRole('button', { name: 'Dare', exact: true }).tap();
-  await page.getByRole('button', { name: /you lose 3 health at most/ }).tap();
+  await page.getByRole('button', { name: /you lose 1 health at most/ }).tap();
   await page.getByRole('button', { name: 'Again' }).tap();
   await settled(page);
-  await expect(flag(page)).toContainText('0/3');
+  // What may still be lost, not what has been.
+  await expect(flag(page)).toContainText(/^1!?$/);
   await page.evaluate(() => {
     const play = window.app.play!;
-    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const rook = play.battle.units.find(({ kind }) => kind === 'rook')!;
     const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
     const pinch = (id: number, x: number, dir: 1 | 3) => ({ ...shuck, id, x, y: 7, intents: [{ attack: 'pinch' as const, aim: { dir } }] });
-    play.battle = { ...play.battle, marks: [], units: [...play.battle.units.filter(({ side, kind }) => side === 'crew' && kind !== 'mara'), { ...mara, x: 3, y: 7, hp: 7 }, pinch(901, 2, 1), pinch(902, 4, 3)] };
+    play.battle = { ...play.battle, marks: [], units: [...[...play.battle.units.filter(({ side, kind }) => side === 'crew' && kind !== 'rook'), { ...rook, x: 3, y: 7, hp: 7 }].map((one) => ({ ...one, moved: true, acted: true })), pinch(901, 2, 1), pinch(902, 4, 3)] };
     (play as unknown as { turns: unknown[] }).turns = [play.battle];
     play.view.show(play.battle);
     play.refresh();
   });
   await expect(flag(page)).toHaveClass(/risk/);
-  await endTurn(page);
+  // Everybody is done and nobody would fall, so without the dare nothing would be asked.
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await expect(page.locator('.hint')).toContainText('That is the end of the dare. End the turn anyway?');
+  await page.getByRole('button', { name: 'End', exact: true }).tap();
   await settled(page);
   await expect(flag(page)).toHaveClass(/lost/);
   await flag(page).tap();
@@ -93,12 +108,104 @@ test('a dare that is lost comes back with the turn, and survives a reload', asyn
   await page.getByRole('button', { name: /^Take back a turn/ }).tap();
   await page.getByRole('button', { name: 'Go back' }).tap();
   await settled(page);
+  await expect(flag(page)).toContainText(/^1!?$/);
+});
+
+test('a walk that would win the battle and lose the dare asks first, and then one can try again', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^2\./ }).tap();
+  await page.getByRole('button', { name: 'Dare', exact: true }).tap();
+  await page.getByRole('button', { name: /The creatures fell 2 of their own/ }).tap();
+  await page.getByRole('button', { name: 'Again' }).tap();
+  await settled(page);
+  const gate = await page.evaluate(() => {
+    const play = window.app.play!;
+    const { terrain, w, units } = play.battle;
+    const [one, two] = terrain.flatMap((kind, i) => (kind === 'exit' ? [{ x: i % w, y: Math.floor(i / w) }] : []));
+    const [first, second] = units.filter(({ side }) => side === 'crew');
+    play.battle = { ...play.battle, marks: [], units: [{ ...first!, x: one!.x, y: one!.y + 1 }, { ...second!, ...two! }, { ...units.find(({ side }) => side === 'foe')!, x: 3, y: 8, intents: [] }] };
+    play.view.show(play.battle);
+    play.select(first!.id);
+    return one!;
+  });
+  const now = () => page.evaluate(() => window.app.play!.battle.result);
+  await tapCell(page, gate.x, gate.y);
+  await expect(page.locator('.hint')).toContainText('That is the end of the dare. Walk there anyway?');
+  await expect(flag(page)).toHaveClass(/risk/);
+  // No is an answer too, and other walks need none.
+  await page.getByRole('button', { name: 'Cancel' }).tap();
+  expect(await now()).toBe('playing');
+  await tapCell(page, gate.x, gate.y);
+  await tapCell(page, gate.x, gate.y);
+  await expect(page.locator('.earned')).toContainText('Not this time');
+  await expect(page.getByRole('button', { name: 'Go on' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => window.app.play!.battle)).toMatchObject({ turn: 1, dare: { id: 'road-own', state: 'open', count: 0 } });
+});
+
+test('a dare that is met jumps once, turns gold, and nothing takes it away', async ({ page }) => {
+  await open(page, everything());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Island' }).tap();
+  await page.getByRole('button', { name: 'Sea bed' }).tap();
+  await page.getByRole('button', { name: /^13\./ }).tap();
+  await page.getByRole('button', { name: 'Dare', exact: true }).tap();
+  await page.getByRole('button', { name: /Let the sea have 3 creatures/ }).tap();
+  await page.getByRole('button', { name: 'Again' }).tap();
+  await settled(page);
   await expect(flag(page)).toContainText('0/3');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const { terrain, w, units, dare } = play.battle;
+    const mara = units.find(({ kind }) => kind === 'mara')!;
+    const shuck = units.find(({ kind }) => kind === 'shuck')!;
+    const land = [...terrain];
+    land[5 * w + 1] = land[5 * w + 2] = 'floor';
+    land[5 * w + 3] = 'water';
+    play.battle = { ...play.battle, terrain: land, marks: [], dare: { ...dare!, count: 2 }, units: [{ ...mara, x: 1, y: 5 }, { ...units.find(({ kind }) => kind === 'rook')!, x: 1, y: 8 }, { ...shuck, x: 2, y: 5, intents: [] }, { ...shuck, id: 950, x: 5, y: 1, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: 2, y: 5 } });
+  });
+  await expect(flag(page)).toHaveClass(/met/);
+  await expect(flag(page).locator('.news')).toHaveCount(1);
+  await expect(flag(page)).toHaveAccessibleName(/That is done\. Now win the mission\.$/);
+  // On the page after a reload it is gold, but nothing has just happened.
+  await settled(page);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  await expect(flag(page)).toHaveClass(/met/);
+  await expect(flag(page).locator('.news')).toHaveCount(0);
+});
+
+test('whoever stays at home is not on the card, and the keyboard finds its way back from the list', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^5\./ }).tap();
+  const goes = page.locator('.about .goes');
+  await expect(goes).toHaveAccessibleName(/Goes: Mara, Rook, Juno/);
+  const button = page.getByRole('button', { name: 'Dare', exact: true });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.dares .round').focus();
+  await page.keyboard.press('Enter');
+  await expect(button).toBeFocused();
+  await button.tap();
+  await page.getByRole('button', { name: /Juno stays in the camp/ }).tap();
+  await expect(goes).toHaveAccessibleName(/^Goes: Mara, Rook(\. |$)/);
+  await expect(goes.locator('img')).toHaveCount(2);
+  await page.getByRole('button', { name: /^Camp/ }).tap();
+  await page.getByRole('button', { name: 'Juno' }).tap();
+  await expect(page.locator('.health')).toContainText('stays at home next');
+  await page.getByRole('button', { name: 'Mara' }).tap();
+  await expect(page.locator('.health')).toContainText('goes next');
 });
 
 test.describe('in Polish', () => {
   test.use({ locale: 'pl-PL', viewport: { width: 320, height: 568 } });
-  const everything = (): Campaign => veteran({ crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } }, stars: { ...veteran().stars, ...Object.fromEntries('lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake store office gallery rope boy constance shift'.split(' ').map((id) => [id, 3])) } });
   const tap = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true }).first().tap();
   /** Letters on some phones are wider than on a Mac. */
   const wide = (page: Page) => page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; letter-spacing: 0.02em; }' });
@@ -150,8 +257,12 @@ test.describe('in Polish', () => {
     };
     await open(page, everything());
     const most = await line('Do domu', /^20\./);
-    expect(await line('Do domu', /^20\./, /Oddajcie morzu/)).toBeLessThanOrEqual(most);
+    expect(await line('Do domu', /^20\./, /Utopcie/)).toBeLessThanOrEqual(most);
     expect(await line('Do domu', /^21\./, /najpóźniej w turze/)).toBeLessThanOrEqual(most);
-    expect(await line('Dno morza', /^16\./, /Oddajcie morzu/)).toBeLessThanOrEqual(most);
+    expect(await line('Do domu', /^21\./, /Stwory pokonują/)).toBeLessThanOrEqual(most);
+    expect(await line('Do domu', /^22\./, /Straćcie razem/)).toBeLessThanOrEqual(most);
+    // Four faces.
+    expect(await line('Do domu', /^23\./, /Każdy pokonuje/)).toBeLessThanOrEqual(most);
+    expect(await line('Dno morza', /^16\./, /Utopcie/)).toBeLessThanOrEqual(most);
   });
 });

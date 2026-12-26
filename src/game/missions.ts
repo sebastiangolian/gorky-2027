@@ -1,6 +1,7 @@
 import { spoken, told } from '../core/lang';
 import type { Theme } from '../render/themes';
 import type { Weather } from '../render/weather';
+import type { AttackId } from './attacks';
 import type { CrewKind } from './kinds';
 import * as crossing from './crossing';
 import * as ebb from './ebb';
@@ -24,6 +25,8 @@ export interface Mission extends MissionMap {
   /** What the player has to do, in a few words. */
   goalText: string;
   crew: readonly CrewKind[];
+  /** A skill that somebody has here even without having bought it, and how often. */
+  lends?: { who: CrewKind; skill: AttackId; uses: number };
   /** Somebody who joins the crew here. */
   joins?: CrewKind;
   before: readonly Line[];
@@ -32,7 +35,7 @@ export interface Mission extends MissionMap {
   /** A mission off the main way: it opens after the named one, and the story goes on without it. */
   opens?: string;
   /** Short films before and after the first visit. They tell what the first line of the conversation says otherwise. */
-  films?: { before?: 'opening' | 'ebb'; after?: 'bell' | 'voices' | 'dawn' | 'home' };
+  films?: { before?: 'opening' | 'ebb' | 'sail'; after?: 'bell' | 'voices' | 'dawn' | 'home' | 'harbour' };
   /** Turns for the third star, where the crates are the goal themselves. */
   par?: number;
   /** Place on the chart, in percent. */
@@ -436,13 +439,12 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
 
 export const EBB_MISSIONS: readonly Mission[] = ebb.EBB_MISSIONS.map(inWords);
 export const EBB_ASIDE: readonly Mission[] = ebb.EBB_ASIDE.map(inWords);
-/** The third chapter. It joins the story when its last night is there too. */
 export const WAY_MISSIONS: readonly Mission[] = crossing.WAY_MISSIONS.map(inWords);
 
 /** The whole story, one mission after another. */
-export const STORY: readonly Mission[] = [...MISSIONS, ...EBB_MISSIONS];
+export const STORY: readonly Mission[] = [...MISSIONS, ...EBB_MISSIONS, ...WAY_MISSIONS];
 
 /** Everything on the charts. New ones go to the end: the place in the list decides which creatures come up where. */
-export const ALL_MISSIONS: readonly Mission[] = [...MISSIONS, ...SIDE_MISSIONS, ...EBB_MISSIONS, ...EBB_ASIDE];
+export const ALL_MISSIONS: readonly Mission[] = [...MISSIONS, ...SIDE_MISSIONS, ...EBB_MISSIONS, ...EBB_ASIDE, ...WAY_MISSIONS];
 
 export const missionById = (id: string): Mission | undefined => ALL_MISSIONS.find((mission) => mission.id === id);

@@ -12,6 +12,9 @@
 
 :is(.film, .scene) svg path, :is(.film, .scene) svg rect, :is(.film, .scene) svg circle, :is(.film, .scene) svg ellipse { stroke: #0b1016; stroke-width: 0.5; stroke-linejoin: round; stroke-linecap: round; }
 :is(.film, .scene) svg .soft, :is(.film, .scene) svg .soft * { stroke: none; }
+.film svg .hums { animation: hums 0.16s linear infinite; }
+@keyframes hums { 50% { transform: translate(0.35px, -0.25px); } }
+@media (prefers-reduced-motion: reduce) { .film svg .hums { animation: none; } }
 :is(.film, .scene) svg .thin { fill: none; stroke-width: 0.4; }
 :is(.film, .scene) svg .foam { fill: none; stroke: #b9dfe2; stroke-width: 0.45; opacity: 0.55; }
 :is(.film, .scene) svg .grain { fill: none; }

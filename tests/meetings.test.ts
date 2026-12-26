@@ -7,8 +7,8 @@ import { meeting, meetingOf } from '../src/ui/meetings';
 const HUNTS = ALL_MISSIONS.flatMap(({ goal, theme, weather, crew }) => (goal.kind === 'hunt' && FOES[goal.foe].boss ? [{ foe: goal.foe as FoeKind, where: theme, weather, crew }] : []));
 
 describe('the first sight of a great creature', () => {
-  it('there is one for each of the four, and for nobody else', () => {
-    expect(HUNTS.map(({ foe }) => foe)).toEqual(['toll', 'choir', 'undertow', 'auger']);
+  it('there is one for each of the five, and for nobody else', () => {
+    expect(HUNTS.map(({ foe }) => foe)).toEqual(['toll', 'choir', 'undertow', 'auger', 'wake']);
     for (const kind of Object.keys(FOES) as FoeKind[]) expect(Boolean(meetingOf(kind)), kind).toBe(Boolean(FOES[kind].boss));
   });
 

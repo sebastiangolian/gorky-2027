@@ -17,11 +17,16 @@ export interface Upgrade {
   move?: number;
   learns?: AttackId;
   mod?: readonly [AttackId, Partial<Attack>];
+  /** Stays in place when the deck of a ship tilts. */
+  grip?: true;
+  /** A mission that has to be won before anybody would want it. */
+  after?: string;
   /** Another upgrade that has to come first. */
   needs?: string;
 }
 
 const life = (who: CrewKind): Upgrade => ({ id: `${who}-life`, who, name: 'Thick coat', text: '+2 health', cost: 3, hp: 2 });
+const grip = (who: CrewKind): Upgrade => ({ id: `${who}-grip`, who, name: 'Sea legs', text: 'Stays in place when the deck tilts', cost: 3, grip: true, after: 'nine' });
 
 /** What an upgrade changes about an attack is kept in battles, so that stays in English until it is shown. */
 export const UPGRADES: readonly Upgrade[] = ([
@@ -53,6 +58,7 @@ export const UPGRADES: readonly Upgrade[] = ([
   { id: 'edda-rope', who: 'edda', name: 'Spare coil', text: 'Life line: 5 uses', cost: 3, mod: ['rope', { charges: 5 }] },
   { id: 'edda-keg2', who: 'edda', name: 'Back room', text: 'Powder keg: 3 uses', cost: 4, needs: 'edda-keg', mod: ['keg', { charges: 3 }] },
   life('edda'),
+  ...CREW_KINDS.map(grip),
 ] as Upgrade[]).map((upgrade) => spoken(upgrade, 'name', 'text'));
 
 export interface Member {
@@ -102,7 +108,8 @@ export const healthOf = (campaign: Campaign, kind: CrewKind): number => {
 export const fighter = (campaign: Campaign, kind: CrewKind): Fighter => {
   const base = recruit(kind);
   const one: Fighter = { ...base, maxHp: maxHp(campaign, kind), hp: healthOf(campaign, kind) };
-  for (const { move = 0, learns, mod } of upgradesOf(campaign, kind)) {
+  for (const { move = 0, learns, mod, grip: holds } of upgradesOf(campaign, kind)) {
+    if (holds) one.grip = true;
     one.move += move;
     if (learns) one.attacks.push(learns);
     if (mod) one.mods[mod[0]] = { ...one.mods[mod[0]], ...mod[1] };
@@ -110,7 +117,13 @@ export const fighter = (campaign: Campaign, kind: CrewKind): Fighter => {
   return one;
 };
 
-export const crewFor = (campaign: Campaign, mission: Mission): Fighter[] => mission.crew.map((kind) => fighter(campaign, kind));
+export const crewFor = (campaign: Campaign, { crew, lends }: Mission): Fighter[] => crew.map((kind) => {
+  const one = fighter(campaign, kind);
+  if (lends?.who !== kind) return one;
+  if (!one.attacks.includes(lends.skill)) one.attacks.push(lends.skill);
+  one.mods[lends.skill] = { ...one.mods[lends.skill], charges: lends.uses };
+  return one;
+});
 
 export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
   if (mission.opens) return campaign.stars[mission.opens] !== undefined;
@@ -171,9 +184,9 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
 };
 
 /** Can this be bought at all, whatever it costs? */
-export const isOffered = (campaign: Campaign, { id, who, needs }: Upgrade): boolean => {
+export const isOffered = (campaign: Campaign, { id, who, needs, after }: Upgrade): boolean => {
   const own = campaign.crew[who]?.upgrades;
-  return own !== undefined && !own.includes(id) && (!needs || own.includes(needs));
+  return own !== undefined && !own.includes(id) && (!needs || own.includes(needs)) && (!after || campaign.stars[after] !== undefined);
 };
 
 export const buy = (campaign: Campaign, id: string): Campaign => {

@@ -11,7 +11,7 @@ import type { Aim, Battle, Cause, Command, Event, Prop, Unit } from './state';
 const SPIKE_DAMAGE = 2;
 const BLAST_DAMAGE = 2;
 const ROLL_DAMAGE = 2;
-/** What a barrel does to the drill that runs into it, on top of the explosion. */
+/** What a barrel does to the drill that runs into it, or to what hangs on the side of a ship, on top of the explosion. */
 const JAM_DAMAGE = 6;
 const FOE_LIMIT = 9;
 
@@ -438,6 +438,7 @@ class Turn {
       }
     }
     this.lean();
+    if (heelIn(b).turns === 0) this.cross();
     this.burn();
     this.rise(due);
     this.check();
@@ -480,7 +481,7 @@ class Turn {
     this.relight();
   }
 
-  /** The deck tilts, and whatever is loose slides one cell. Whoever has something solid beside them stays where they are. */
+  /** The deck tilts: people and creatures slide one cell, and what is round rolls on. Whoever has something solid beside them stays where they are. */
   private lean(): void {
     const { b } = this;
     const { turns, dir } = heelIn(b);
@@ -488,28 +489,67 @@ class Turn {
     this.say({ t: 'heel', dir });
     // The lowest first, so that a row slides together.
     const down = (thing: Cell): number => (dir === 1 ? -thing.x : thing.x);
-    const loose = [...b.units.filter((unit) => !flies(unit) && (!heavy(unit) || FOES[unit.kind as FoeKind].rolls) && !(swims(unit) && terrain(b, unit) === 'water')), ...b.props.filter(({ kind }) => kind === 'barrel')].sort((one, two) => down(one) - down(two));
+    const loose = [...b.units.filter((unit) => !unit.grip && !flies(unit) && (!heavy(unit) || FOES[unit.kind as FoeKind].rolls) && !(swims(unit) && terrain(b, unit) === 'water')), ...b.props.filter(({ kind }) => kind === 'barrel')].sort((one, two) => down(one) - down(two));
     for (const thing of loose) {
       if ('side' in thing && thing.side === 'foe' && FOES[thing.kind as FoeKind].rolls) {
         if (thing.hp > 0) this.roll(thing, dir);
         continue;
       }
-      const to = step(thing, dir);
-      if (['wall', 'rubble'].includes(terrain(b, to)) || unitAt(b, to) || blockAt(b, to)) continue;
-      if ('side' in thing) {
-        if (thing.hp > 0) this.push(thing, dir, 1);
+      if (!('side' in thing)) {
+        // It may have gone off by now.
+        if (b.props.includes(thing)) this.trundle(thing, dir);
         continue;
       }
-      // It may have gone off by now.
-      if (!b.props.includes(thing)) continue;
-      thing.x = to.x;
-      thing.y = to.y;
-      this.say({ t: 'roll', id: thing.id, to: { x: to.x, y: to.y } });
-      if (terrain(b, to) === 'water') {
-        b.props.splice(b.props.indexOf(thing), 1);
-        this.say({ t: 'gone', id: thing.id });
-      } else if (b.fire[at(b, to)]! > 0) this.strikeProp(thing, true, 0);
+      const to = step(thing, dir);
+      if (['wall', 'rubble'].includes(terrain(b, to)) || unitAt(b, to) || blockAt(b, to)) continue;
+      if (thing.hp > 0) this.push(thing, dir, 1);
     }
+  }
+
+  /** A barrel rolls until it lies against something. Fire sets it off, and so does whatever hangs on the side of the ship. */
+  private trundle(barrel: Prop, dir: Dir): void {
+    const { b } = this;
+    for (;;) {
+      const to = step(barrel, dir);
+      const other = unitAt(b, to);
+      if (other?.side === 'foe' && FOES[other.kind as FoeKind].pulls) {
+        this.strikeProp(barrel, true, 0);
+        this.hurt(other, JAM_DAMAGE, true, 'explosion');
+        return;
+      }
+      if (['wall', 'rubble'].includes(terrain(b, to)) || other || blockAt(b, to)) return;
+      barrel.x = to.x;
+      barrel.y = to.y;
+      this.say({ t: 'roll', id: barrel.id, to: { x: to.x, y: to.y } });
+      if (terrain(b, to) === 'water') {
+        b.props.splice(b.props.indexOf(barrel), 1);
+        this.say({ t: 'gone', id: barrel.id });
+        return;
+      }
+      if (b.fire[at(b, to)]! > 0) {
+        this.strikeProp(barrel, true, 0);
+        return;
+      }
+    }
+  }
+
+  /** What tilts the ship lets go, dives, and comes up on the other side: where most people are in front of it. */
+  private cross(): void {
+    const { b } = this;
+    const unit = puller(b);
+    if (!unit) return;
+    const left = unit.x * 2 + 2 > b.w;
+    const places = b.terrain.map((_, i) => cellOf(b, i))
+      .filter((cell) => (cell.x * 2 + 2 <= b.w) === left && cellsOf({ ...cell, size: 2 }).every((own) => terrain(b, own) === 'water' && !unitAt(b, own)))
+      .map((cell) => ({ cell, prey: b.units.filter(({ side, y }) => side === 'crew' && (y === cell.y || y === cell.y + 1)).length, far: Math.abs(cell.y - unit.y) }))
+      .sort((one, two) => two.prey - one.prey || two.far - one.far);
+    const [best] = places;
+    if (!best) return;
+    unit.x = best.cell.x;
+    unit.y = best.cell.y;
+    unit.facing = left ? 1 : 3;
+    this.say({ t: 'dive', id: unit.id, to: best.cell });
+    this.relight();
   }
 
   /** It goes on until something stops it, and whoever that is pays for it. */
@@ -666,10 +706,16 @@ class Turn {
   }
 }
 
+/** What hangs on to the side of the ship, if anything does. */
+const puller = ({ units = [] }: Partial<Pick<Battle, 'units'>>): Unit | undefined => units.find(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].pulls);
+
 /** Turns left until the deck tilts, 0 at the end of this one, and to which side. Never, except on a ship. */
-export const heelIn = ({ heel, turn }: Pick<Battle, 'heel' | 'turn'>): { turns: number; dir: 1 | 3 } => {
+export const heelIn = (b: Pick<Battle, 'heel' | 'turn'> & Partial<Pick<Battle, 'units' | 'w'>>): { turns: number; dir: 1 | 3 } => {
+  const { heel, turn } = b;
   if (!heel) return { turns: Infinity, dir: 1 };
   const turns = (heel.every - (turn % heel.every)) % heel.every;
+  const weight = puller(b);
+  if (weight) return { turns, dir: weight.x * 2 + 2 > b.w! ? 1 : 3 };
   const first = Math.round((turn + turns) / heel.every) % 2 === 1;
   return { turns, dir: first ? heel.to : heel.to === 1 ? 3 : 1 };
 };

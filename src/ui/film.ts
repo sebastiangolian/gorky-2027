@@ -12,7 +12,7 @@ import { townsperson } from './townsfolk';
  * scenery goes on from -60 to 160 for a phone on its side.
  */
 
-export type FilmId = 'opening' | 'bell' | 'voices' | 'dawn' | 'ebb' | 'home';
+export type FilmId = 'opening' | 'bell' | 'voices' | 'dawn' | 'ebb' | 'home' | 'sail' | 'harbour';
 
 interface Shot {
   picture: () => string;
@@ -60,6 +60,9 @@ const tug = (x: number, y: number, size: number, crew: string): string => `
     ${[-13, -5, 3, 11].map((dx) => `<circle cx="${dx}" cy="-3" r="1.700" fill="#25282c"/><circle cx="${dx}" cy="-3" r=".7" fill="#8f2f2a"/>`).join('')}
   </g></g>`;
 
+/** What they took from Number Nine, tied down with ropes. It shakes when it hums. */
+const DRILL = (x: number, y: number, hums = false): string => `<g transform="translate(${x} ${y}) scale(.8)"><g class="${hums ? 'hums' : ''}">${box(-9, -8, 4, 8, '#4f5f68')}${shape('M-5-8.500L10-4L-5 .5z', '#aab6bb')}<path class="thin" d="M-2-7.500q2 3.500 0 7M2-6.400q1.500 2.400 0 4.800M5.500-5.300q1 1.300 0 2.600"/></g><path d="M-7-9v9M-1-8.500v8" stroke="#e3d6b4" stroke-width="1" fill="none"/></g>`;
+const PIER = `${shape('M-60 100H64V104H-60z', '#9a7146')}<path class="thin" d="M-50 100v4M-36 100v4M-22 100v4M-8 100v4M6 100v4M20 100v4M34 100v4M48 100v4"/>${[-44, -14, 16, 46, 60].map((x) => box(x, 104, 3, 40, '#6d4a2c')).join('')}`;
 const arm = (x: number, y: number, side: 1 | -1, after: number): string => `<g class="arm" style="animation-delay:${after}s">${shape(`M${x} ${y}q${6 * side}-14 ${2 * side}-26q${-1 * side}-6 ${5 * side}-7q${-9 * side}-1 ${-10 * side} 8q${1 * side} 12 ${-6 * side} 25z`, '#274653')}${[8, 14, 20].map((up) => `<circle cx="${x + 0.6 * side}" cy="${y - up}" r=".9" fill="#dfe8e6"/>`).join('')}</g>`;
 
 export const rig = (x: number, y: number, state: string): string => `<g transform="translate(${x} ${y}) scale(.82)" class="rig ${state}">
@@ -117,6 +120,16 @@ const FILMS: Record<FilmId, readonly Shot[]> = {
   home: [
     { text: 'The drill stopped. For the first time in twenty years nobody on Varn Skerry could hear it, and everybody noticed.', sound: 'undo', picture: () => sky('#2b4766', '#9aa3a8') + cloud(28, 44, 1.1, '#6d7c90') + shape('M-60 86q50-4 110-2t110 0v100H-60z', '#a08a5e') + grit(89) + '<ellipse cx="24" cy="92" rx="7" ry="1.500" fill="#1d7384"/><ellipse cx="82" cy="96" rx="9" ry="1.700" fill="#1d7384"/>' + rig(53, 74, 'stops') + `<g class="rising">${waves(88, 1.8, '#2f8a96', 10)}${waves(95, 2.4, '#26798a', 7, 1)}${waves(104, 3, '#1d6678', 5)}</g>` },
     { text: 'The sea came home, and it was only water.', sound: 'splash', picture: () => sky(...MORNING) + sun + cloud(70, 48, 1, '#d99a7c') + gull(26, 60, 0) + gull(70, 66, 2) + gull(58, 54, 4) + waves(80, 1.4, '#4b9aa4', 14) + `<g transform="translate(48 38) scale(.42)">${island(100, 'on', 'on')}</g>` + waves(85, 1.8, '#3b8b98', 10, 2) + tug(47, 95, 1.05, person('mara', 15, -8, 0.95) + person('juno', 10, -8, 0.9) + person('rook', -13, -8, 1) + person('edda', -17.5, -7.6, 0.92) + person('hessel', 3, -16, 0.9)) + waves(97, 2.4, '#2c7a89', 6) + '<g class="leap"><path d="M72 104q4-3.500 8 0q-4 3.500-8 0zM80 104l3-2v4z" fill="#d98a6a"/></g>' + waves(108, 3, '#1f6677', 4.5, 1) },
+  ],
+  sail: [
+    { text: 'A week later the Petrel cast off. Half of Varn Skerry stood on the pier, and nobody there was made of salt.', sound: 'use-foghorn', picture: () => sky(...MORNING) + sun + cloud(24, 46, 1.1, '#d99a7c') + gull(70, 56, 1) + gull(60, 50, 3) + waves(80, 1.4, '#4b9aa4', 14) + `<g transform="translate(-6 30) scale(.5)">${island(100, 'on', 'on')}</g>` + tug(66, 88, 0.8, person('juno', 14, -8, 0.9, { action: 'raise', k: 0.5 }) + person('rook', -14, -8, 1)) + waves(90, 2, '#2f8593', 9, 1) + PIER + [[18, 100, 0], [30, 101, 1], [42, 100, 2], [54, 101, 3]].map(([x, y, who]) => `<g class="nod" style="animation-delay:${-x! / 9}s">${sheet(townsperson(who!, who === 3 ? 4 : undefined), x!, y!, 1.5)}</g>`).join('') },
+    { text: 'At her bow, under three ropes, lay the drill of Number Nine. Good steel. Somebody would pay for it.', picture: () => sky('#33507a', '#c98a72') + cloud(70, 40, 1.3, '#7a6f8a') + waves(82, 1.6, '#2f6f80', 12) + tug(44, 98, 1.45, person('edda', 12, -8, 0.85) + DRILL(17, -8)) + waves(99, 2.6, '#1f5a6a', 7, 1) + waves(110, 3, '#17495a', 5, 2) },
+    { text: 'That night it began to hum.', sound: 'rumble', picture: () => sky(...NIGHT) + stars + '<circle cx="26" cy="50" r="8" class="moon"/>' + waves(82, 1.6, '#17495a', 12) + eyes(12, 87, 1, 1.6) + eyes(24, 90, 1.3, 2.4) + eyes(6, 95, 1.5, 3.1) + tug(48, 98, 1.3, DRILL(17, -8, true)) + waves(99, 2.6, '#0e4152', 7, 1) + eyes(28, 103, 1.6, 3.8) + waves(110, 3, '#0a3140', 5, 2) },
+  ],
+  harbour: [
+    { text: 'Mara cut the last rope herself. The drill went over the bow, and the thing went after it, like a dog after a stick.', sound: 'splash', picture: () => sky(...NIGHT) + cloud(30, 40, 1.4, '#22344a') + cloud(76, 30, 1.2, '#1c3346', 70) + waves(82, 2, '#17495a', 10) + `<g>${shape('M74 100q-3-16 3-26q-9-2-14-10q11-2 18 5q5-9 17-9q-3 10-13 15q-4 10-1 25z', '#41407a')}</g>` + tug(37, 98, 1.05, person('mara', 14, -8, 0.95, { action: 'strike', k: 0.5 }) + person('edda', -14, -8, 0.95)) + `<g transform="translate(70 92) rotate(58) scale(1.2)">${DRILL(0, 0)}</g>` + waves(99, 2.8, '#0e4152', 6, 1) + waves(110, 3, '#0a3140', 5, 2) },
+    { text: 'The humming stopped. Behind the Petrel there was only a wake, and it was her own.', sound: 'undo', picture: () => sky('#1d3352', '#7a7f96') + stars + '<circle cx="70" cy="46" r="8" class="moon"/>' + waves(80, 1.2, '#2b5a70', 14) + '<path class="foam" d="M50 88q-6 8-20 16t-40 14M52 88q4 8 16 16t38 14" style="stroke-width:1.400"/>' + tug(50, 86, 0.75, '') },
+    { text: 'Nobody at home had kept them any supper. But everybody wanted to know where they had been.', sound: 'won', picture: () => sky(...MORNING) + sun + cloud(76, 48, 1, '#d99a7c') + gull(26, 54, 0) + gull(34, 60, 2) + gull(68, 58, 1) + waves(80, 1.2, '#4b9aa4', 14) + shape('M-60 84q40-10 76-6t60-4 84 4v20H-60z', '#4c7360') + house(20, 82, '#c7a678', '#9c4a3a', 'on') + house(32, 80, '#b06a4c', '#3f6f78', 'on') + house(66, 80, '#7f9a98', '#7a5a78', 'on') + house(78, 82, '#c8a97b', '#3f6f78', 'on') + waves(90, 1.8, '#3b8b98', 10, 2) + tug(50, 99, 1.15, person('mara', 15, -8, 0.95) + person('juno', 10, -8, 0.9, { action: 'raise', k: 0.5 }) + person('rook', -13, -8, 1) + person('edda', -17.5, -7.6, 0.92) + person('hessel', -9.5, -8, 0.95)) + waves(100, 2.4, '#2f7f8c', 7) + waves(111, 3, '#246d7a', 5, 1) },
   ],
 };
 

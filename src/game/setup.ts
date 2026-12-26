@@ -5,9 +5,9 @@ import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds
 import type { Battle, Goal, Heel, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
-const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit', '+': 'water' };
+const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit', '+': 'water', K: 'water' };
 export const FOE_LETTERS: Record<string, FoeKind> = {
-  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger', e: 'eel', q: 'ballast',
+  s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger', e: 'eel', q: 'ballast', K: 'wake',
 };
 const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda', B: 'tam' };
 
@@ -31,6 +31,8 @@ export interface Fighter {
   move: number;
   attacks: AttackId[];
   mods: Unit['mods'];
+  /** Does not slide on a tilting deck. */
+  grip?: boolean;
 }
 
 export const recruit = (kind: CrewKind): Fighter => {
@@ -67,7 +69,7 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
       if (fighter) {
         const unit: Unit = {
           id: battle.nextId++, side: 'crew', kind: fighter.kind, x, y, size: 1, hp: fighter.hp, maxHp: fighter.maxHp, move: fighter.move, attacks: [...fighter.attacks],
-          mods: structuredClone(fighter.mods), charges: {}, moved: false, acted: false, facing: 0, intents: [], count: 0,
+          mods: structuredClone(fighter.mods), charges: {}, moved: false, acted: false, facing: 0, intents: [], count: 0, ...(fighter.grip ? { grip: true } : {}),
         };
         for (const id of unit.attacks) {
           const { charges } = attackOf(unit, id);

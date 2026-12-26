@@ -265,6 +265,18 @@ const CREATURES: Record<FoeKind, Creature> = {
       arm(1, 226, 0.6, 4.2, 1, hit - wind * 0.6);
     },
   },
+  wake: {
+    height: 392, wide: 0.86, pose: (pen, { time, action, k, tense, hit, wind, hurt }) => {
+      const roar = action === 'shoot' || action === 'raise' ? bump(k) : 0.1 + tense * 0.1 + sin(time * 1.3) * 0.05;
+      pen.base(hit * 26 - wind * 10 - hurt * 12, sin(time * 1.1) * 5);
+      pen.put('paw', 126, 150, 0.12 + sin(time * 0.9) * 0.03 + wind * 0.6 - hit * 0.4, FAR, 0.9);
+      pen.put('body', -22, 22, sin(time * 0.7) * 0.012);
+      pen.put('jaw', 8, 112 - roar * 22, -roar * 0.28);
+      pen.put('head', 8, 134 + roar * 26, roar * 0.2 + sin(time * 0.8) * 0.02 + hurt * 0.06);
+      pen.put('foam', 0, 14, sin(time * 1.3) * 0.015, 1, 1 + sin(time * 2) * 0.02, 1 + sin(time * 1.7) * 0.08);
+      pen.put('paw', 58 + hit * 34, 112, -0.05 + sin(time * 0.9 + 1) * 0.03 + wind * 0.9 - hit * 0.5, 1, 0.9);
+    },
+  },
   auger: {
     height: 408, wide: 0.86, round: true, pose: (pen, mood) => {
       const { time, walk, stride, tense, action, k, hit, wind, hurt } = mood;

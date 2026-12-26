@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES } from '../src/game/campaign';
+import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
-import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, WAY_MISSIONS, missionById } from '../src/game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { beside } from '../src/ui/screens';
 import { distances, terrain } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
 
-describe.each([...ALL_MISSIONS, ...WAY_MISSIONS].map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
+describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
 
   it('has a place for everybody', () => {
@@ -79,7 +79,7 @@ describe('the campaign', () => {
     }
   });
 
-  it('goes on with the sea bed once the lamp burns, and ends after that', () => {
+  it('goes on with the sea bed once the lamp burns, then with the way home, and ends after that', () => {
     const campaign = newCampaign('steady');
     const lit = { ...campaign, stars: Object.fromEntries(MISSIONS.map(({ id }) => [id, 1])) };
     expect(EBB_MISSIONS.some((mission) => isOpen(campaign, mission))).toBe(false);
@@ -135,7 +135,7 @@ describe('the campaign', () => {
   });
 
   it('sells every upgrade once, and each one changes something', () => {
-    let campaign = { ...newCampaign('steady'), salvage: 999 };
+    let campaign: Campaign = { ...newCampaign('steady'), salvage: 999, stars: { nine: 1 } };
     for (const kind of ['juno', 'hessel', 'edda'] as const) campaign.crew[kind] = { hp: 6, upgrades: [] };
     for (const { id, who } of UPGRADES) {
       const before = fighter(campaign, who);
@@ -143,6 +143,17 @@ describe('the campaign', () => {
       expect(fighter(campaign, who), id).not.toEqual(before);
       expect(buy(campaign, id)).toBe(campaign);
     }
+  });
+
+  it('lends a skill for one night, to those who have it already as well', () => {
+    const night = missionById('wake')!;
+    const campaign = { ...newCampaign('steady'), salvage: 9, crew: { edda: { hp: 6, upgrades: [] } } };
+    for (const owner of [campaign, buy(campaign, 'edda-keg')]) {
+      const edda = crewFor(owner, night).find(({ kind }) => kind === 'edda')!;
+      expect(edda.attacks).toEqual(['weight', 'rope', 'keg']);
+      expect(createBattle(night, [edda], 1).units.find(({ kind }) => kind === 'edda')!.charges.keg).toBe(4);
+    }
+    expect(crewFor(campaign, missionById('castoff')!).find(({ kind }) => kind === 'edda')!.attacks).not.toContain('keg');
   });
 
   it('sells the better version only after the first one', () => {

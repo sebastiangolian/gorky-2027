@@ -31,7 +31,7 @@ describe('the boat house', () => {
   });
 
   it('can be paid with what is left when every upgrade has been bought', () => {
-    const left = 145 - UPGRADES.reduce((sum, { cost }) => sum + cost, 0);
+    const left = 165 - UPGRADES.reduce((sum, { cost }) => sum + cost, 0);
     expect(THINGS.reduce((sum, { cost }) => sum + cost, 0)).toBeLessThanOrEqual(left);
   });
 

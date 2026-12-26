@@ -11,7 +11,7 @@ export const upright = (x: number, y: number, draw: string): string => `<g class
 const windows = (x: number, y: number, gap: number, lit: string): string => [...lit].map((on, i) => `<rect x="${x + i * gap}" y="${y}" width="1.5" height="1.7" class="${on === '1' ? 'lit' : 'dim'}"/>`).join('');
 
 /** A house from the front. x is its middle, y the ground. */
-const house = (x: number, y: number, w: number, h: number, wall: string, roof: string, lit = '10'): string =>
+export const house = (x: number, y: number, w: number, h: number, wall: string, roof: string, lit = '10'): string =>
   box(x - w / 2, y - h, w, h, wall) + shape(`M${x - w / 2 - 1} ${y - h}l${w * 0.22} ${-h * 0.75}h${w * 0.56 + 2 - 0.02}l${w * 0.22} ${h * 0.75}z`, roof) + windows(x - ((lit.length - 1) * 2.6 + 1.5) / 2, y - h * 0.7, 2.6, lit);
 const pine = (x: number, y: number, size = 1): string => upright(x, y, shape(`M${x} ${y - 8 * size}l${2.6 * size} ${6 * size}h${-5.2 * size}z`, '#2f5a48') + shape(`M${x - 0.4 * size} ${y - 2 * size}h${0.8 * size}v${2 * size}h${-0.8 * size}z`, '#5a4330'));
 const hill = (x: number, y: number, w: number, h: number): string => upright(x, y, shape(`M${x - w / 2} ${y}q${w * 0.2} ${-h * 1.5} ${w * 0.5} ${-h}q${w * 0.3} ${-h * 0.5} ${w * 0.5} ${h}z`, '#4c7360') + shape(`M${x - w * 0.12} ${y - h * 0.86}l${w * 0.14} ${-h * 0.16}l${w * 0.12} ${h * 0.2}l${-w * 0.1} ${h * 0.12}z`, '#dfe9e4', 'class="soft"'));

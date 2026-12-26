@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { newCampaign } from '../src/game/campaign';
-import { EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY } from '../src/game/missions';
+import { EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, WAY_MISSIONS } from '../src/game/missions';
 import { island } from '../src/ui/island';
+import { passage } from '../src/ui/passage';
 import { seabed } from '../src/ui/seabed';
 
 test('every mission has its place on the chart, and places stay pale until the way there is open', () => {
@@ -26,4 +27,16 @@ test('the chart of the sea bed has its places too', () => {
   expect(home).not.toContain('class="wall"');
   expect(home).toContain('class="shallow"');
   expect(home.match(/class="place /g)).toHaveLength(EBB_MISSIONS.length + EBB_ASIDE.length);
+});
+
+test('the chart of the way home has its places, and the lightship is gone after her last night', () => {
+  const stars = (count: number) => Object.fromEntries(STORY.slice(0, count).map(({ id }) => [id, 1]));
+  const start = passage({ ...newCampaign('steady'), stars: stars(STORY.length - WAY_MISSIONS.length) });
+  expect(start).not.toMatch(/<g class="place[^>]*><\/g>|NaN|undefined/);
+  expect(start.match(/class="place far"/g)).toHaveLength(WAY_MISSIONS.length - 1);
+  expect(start).toContain('class="bob"');
+  const over = passage({ ...newCampaign('steady'), stars: stars(STORY.length) });
+  expect(over).not.toContain('class="place far"');
+  expect(over).toContain('class="glow"');
+  expect(start).not.toContain('class="glow"');
 });

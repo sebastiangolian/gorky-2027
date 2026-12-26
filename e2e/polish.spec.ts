@@ -146,10 +146,10 @@ for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
 test('the Polish chart fits on a small phone with every mission', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await wide(page);
-  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine'.split(' ');
+  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake'.split(' ');
   await open(page, veteran({ difficulty: 'grim', stars: Object.fromEntries(story.map((id) => [id, 3])) }));
   await tap(page, /^Graj dalej/);
-  for (const chart of ['Dno morza', 'Wyspa']) {
+  for (const chart of ['Dno morza', 'Do domu', 'Wyspa']) {
     for (const spot of await page.locator('.spot:not([disabled])').all()) {
       await spot.dispatchEvent('click');
       const name = await page.locator('.about b').first().textContent();

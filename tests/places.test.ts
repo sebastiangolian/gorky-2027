@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_MISSIONS, WAY_MISSIONS } from '../src/game/missions';
+import { ALL_MISSIONS } from '../src/game/missions';
 import { foePicture } from '../src/render/figures/foes';
 import { place } from '../src/ui/places';
 
-const THEMES = [...new Set([...ALL_MISSIONS, ...WAY_MISSIONS].flatMap(({ theme, scene }) => (scene ? [theme, scene] : [theme]))), 'camp' as const];
+const THEMES = [...new Set(ALL_MISSIONS.flatMap(({ theme, scene }) => (scene ? [theme, scene] : [theme]))), 'camp' as const];
 
 describe('places behind the pages', () => {
   it.each(THEMES)('draws %s for a standing and a lying phone', (theme) => {

@@ -15,7 +15,7 @@ const TRICKS = {
   lamps: { name: 'Lamplighter', text: 'Light three lamps in one mission.' },
   rings: { name: 'Not tonight', text: 'Keep three purple rings shut in one mission.' },
   rope: { name: 'Hand over hand', text: 'Drag a friend out of harm with the Life line.' },
-  boss: { name: 'Special delivery', text: 'Catch one of the big four in an explosion.' },
+  boss: { name: 'Special delivery', text: 'Catch one of the great creatures in an explosion.' },
   unhurt: { name: 'Not a scratch', text: 'Win a mission without losing any health.' },
   alone: { name: 'Last one standing', text: 'Win a mission with only one person left on their feet.' },
   watch: { name: 'The long night', text: 'Hold a night watch for 15 turns.' },

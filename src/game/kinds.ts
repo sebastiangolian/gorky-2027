@@ -2,7 +2,7 @@ import { table } from '../core/lang';
 import type { AttackId } from './attacks';
 
 export type CrewKind = 'mara' | 'rook' | 'juno' | 'hessel' | 'edda' | 'tam';
-export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender' | 'auger' | 'gaff' | 'eel' | 'ballast';
+export type FoeKind = 'shuck' | 'wheeze' | 'drudge' | 'wickeater' | 'angler' | 'burr' | 'hullback' | 'bloom' | 'toll' | 'choir' | 'undertow' | 'murk' | 'brood' | 'tender' | 'auger' | 'gaff' | 'eel' | 'ballast' | 'wake';
 export type Kind = CrewKind | FoeKind;
 
 export interface CrewInfo {
@@ -46,8 +46,8 @@ export interface FoeInfo {
   swims?: boolean;
   /** When the deck tilts it does not stop after one cell. */
   rolls?: boolean;
-  /** Belongs to a chapter that is not in the game yet, so the notebook has no page for it. */
-  later?: boolean;
+  /** Hangs on to a ship, so that the deck tilts towards it. After that it dives and comes up on the other side. */
+  pulls?: boolean;
   /** Goes for lamps before people. */
   hatesLight?: boolean;
   /** Blows up when it dies. */
@@ -78,8 +78,8 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
   murk: { name: 'Murk', text: 'Carries the dark along. Near it lamps and lanterns are no use, only flares, beams and fire.', hp: 4, move: 2, attacks: ['blot'], murk: 2 },
   brood: { name: 'Brood', text: 'Falls apart into two Shucks when it dies. Not if it drowns.', hp: 5, move: 2, attacks: ['pinch'], splits: { kind: 'shuck', count: 2 } },
   tender: { name: 'Tender', text: 'Does not attack. Every turn it gives 2 health back to each creature around it.', hp: 4, move: 3, attacks: [], mends: { reach: 2, amount: 2 } },
-  eel: { name: 'Eel', text: 'Swims, so it cannot drown. Whoever it bites cannot walk until it is dead or pushed away.', hp: 3, move: 3, attacks: ['coil'], swims: true, later: true },
-  ballast: { name: 'Ballast', text: 'Too heavy to push. When the deck tilts, it rolls until something stops it, and hits that for 2.', hp: 6, move: 1, attacks: ['thud'], heavy: true, rolls: true, later: true },
+  eel: { name: 'Eel', text: 'Swims, so it cannot drown. Whoever it bites cannot walk until it is dead or pushed away.', hp: 3, move: 3, attacks: ['coil'], swims: true },
+  ballast: { name: 'Ballast', text: 'Too heavy to push. When the deck tilts, it rolls until something stops it, and hits that for 2.', hp: 6, move: 1, attacks: ['thud'], heavy: true, rolls: true },
   toll: {
     name: 'The Toll', text: 'Peal hits two cells away. Crush hits whoever is next to it and throws them back. From half health down it does both.', hp: 32, move: 2,
     attacks: ['peal', 'crush'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 3, kind: 'shuck', most: 4 },
@@ -92,6 +92,10 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
   auger: {
     name: 'Number Nine', text: 'Bores in a straight line, or floods nine cells with brine, lamps too. A barrel in its way jams it for a turn. From half health down it does both.', hp: 44, move: 2,
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
+  },
+  wake: {
+    name: 'The Wake', text: 'The deck tilts towards it. Then it dives and comes up on the other side. A barrel that rolls into it goes off. From half health down it attacks twice.', hp: 44, move: 0,
+    attacks: ['surge', 'crush'], size: 2, heavy: true, swims: true, boss: true, fury: true, pulls: true, calls: { every: 3, kind: 'eel', most: 4 },
   },
 }, 'name', 'text');
 /** Things to guard. They cannot step aside, and when one breaks the mission is lost. */

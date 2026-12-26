@@ -62,8 +62,18 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.tell')).toContainText('The drill stopped');
   await skip(page);
-  await page.getByRole('button', { name: 'Good night' }).tap();
-  await expect(page.locator('.lead')).toHaveText('The light on Varn Skerry is burning.');
+  await expect(page.locator('.lead')).toHaveText('The light is burning. The Petrel is on her way home.');
+  // The third chapter has a chart of its own, and the others are still there.
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.getByRole('heading', { name: 'Homeward' })).toBeVisible();
+  await expect(page.locator('.about')).toContainText('Casting Off');
+  await expect(page.locator('.spot:not([disabled])')).toHaveCount(1);
+  for (const chart of ['Island', 'Sea bed', 'Homeward']) await page.getByRole('button', { name: chart, exact: true }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.locator('.tell')).toContainText('A week later the Petrel cast off.');
+  await skip(page);
+  await settled(page);
+  await expect(page.locator('.hud')).toContainText('tilts in 2 turns');
   expect(errors).toEqual([]);
 });
 

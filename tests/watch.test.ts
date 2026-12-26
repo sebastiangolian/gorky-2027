@@ -78,6 +78,13 @@ describe('the night watch', () => {
     expect(b.units).toHaveLength(4);
     expect(b.result).toBe('playing');
   });
+
+  it('hurries when only one person is left, but not before the tide', () => {
+    const start = createBattle(createWatch(3, CREW_KINDS), CREW_KINDS.map(recruit), 3);
+    const at = (turn: number, people: number) => floodIn({ ...start, turn, units: start.units.filter(({ side }) => side === 'crew').slice(0, people) });
+    expect([at(5, 1), at(TIDE.from, 1), at(TIDE.from + 1, 1), at(TIDE.from + 2, 1)]).toEqual([TIDE.from - 5, 0, 0, 0]);
+    expect([at(TIDE.from + 1, 2), at(TIDE.from + 2, 2)]).toEqual([2, 1]);
+  });
 });
 
 describe('a quiet hour', () => {

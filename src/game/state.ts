@@ -131,6 +131,8 @@ export type Event =
   | { t: 'dive'; id: number; to: Cell }
   /** A barrel has rolled. */
   | { t: 'roll'; id: number; to: Cell }
+  /** A barrel has come to rest against what hangs on the side of the ship, and goes off there. */
+  | { t: 'lodge'; id: number }
   | { t: 'die'; id: number; drowned: boolean }
   | { t: 'boom'; at: Cell }
   | { t: 'prop'; prop: Prop }

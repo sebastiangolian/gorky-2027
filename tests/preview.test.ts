@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import { heelIn, run } from '../src/game/battle';
+import type { AttackId } from '../src/game/attacks';
+import type { Kind } from '../src/game/kinds';
+import type { Battle, Command } from '../src/game/state';
+import { Play } from '../src/play';
+import type { Marks, Pushed } from '../src/render/board';
+import { declare, find, scene } from './helpers';
+
+/** What these tests look at. */
+interface Inside {
+  battle: Battle; pending: Command | null; cursor: { x: number; y: number } | null; selected: number | null; asking: boolean;
+  marks: Marks; signs: { doomed: ReadonlySet<number>; wet: ReadonlySet<number> }; log: string[];
+  choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: null) => void; key: (key: string) => void;
+  refresh: () => void; update: (dt: number) => void; describe: (command: Command) => { text: string };
+}
+
+/** The half of the game that thinks before an order, without a screen. */
+const table = (battle: Battle, who: Kind, riddle = false): Inside => {
+  const play = Object.create(Play.prototype) as Inside;
+  const log: string[] = [];
+  Object.assign(play, {
+    log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, swapped: null, undos: [], turns: [battle], rewinds: 1,
+    fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
+    view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
+    hud: { draw: () => {}, free: () => ({ top: 0, bottom: 0 }), nudge: () => log.push('refused'), label: (...all: unknown[]) => { play.signs = all[5] as Inside['signs']; } },
+    send: (command: Command) => { log.push(command.do); },
+  });
+  play.refresh();
+  return play;
+};
+const arrows = ({ marks }: Inside): string[] => (marks.pushed ?? []).map(({ from, to, slides }: Pushed) => `${from.x},${from.y} ${slides ?? 'pushed'} ${to.x},${to.y}`).sort();
+/** The deck tilts to the right at the end of this turn. */
+const deck = (map: string[], turn = 2): Battle => ({ ...scene(map, { heel: { every: 2, to: 1 } }), turn });
+
+describe('a barrel that is put down', () => {
+  /** The Wake hangs on the left side, and the deck tilts towards it after every second turn. */
+  const says = (row: string, turn: number, change: (b: Battle) => void = () => {}): string => {
+    const b = deck(['.......', `K~.${row}`, '~~.....', '....D..'], turn);
+    change(b);
+    Object.assign(find(b, 'edda'), { x: 4, y: 2 });
+    const play = table(b, 'edda');
+    play.choose('keg');
+    play.point({ x: 4, y: 1 }, null);
+    const { text } = play.describe(play.pending!);
+    // Whatever it promises for this turn is what comes.
+    const after = run(b, play.pending!).battle;
+    if (heelIn(after).turns === 0) expect(find(after, 'wake').hp - find(run(after, { do: 'end' }).battle, 'wake').hp).toBe(text.includes('−8') ? 8 : 0);
+    return text;
+  };
+
+  it('promises to hit the Wake only if nothing is in its way', () => {
+    expect(says('....', 2)).toContain('rolls into The Wake: −8');
+    expect(says('M...', 2)).toContain('in its way to The Wake');
+    expect(says('s...', 2)).toContain('in its way to The Wake');
+    expect(says('%...', 2)).toContain('in its way to The Wake');
+    // Another barrel goes the same way, and both arrive.
+    const b = deck(['.......', 'K~.o...', '~~.....', '....D..']);
+    Object.assign(find(b, 'edda'), { x: 4, y: 2 });
+    const play = table(b, 'edda');
+    play.choose('keg');
+    play.point({ x: 4, y: 1 }, null);
+    expect(play.describe(play.pending!).text).toContain('rolls into The Wake: −8');
+    const after = run(b, play.pending!).battle;
+    expect(find(after, 'wake').hp - find(run(after, { do: 'end' }).battle, 'wake').hp).toBe(16);
+  });
+
+  it('goes by where people stand when the deck tilts, and a turn before by where they stand now', () => {
+    // Mara is thrown in front of the barrel.
+    const thrown = (b: Battle): void => {
+      Object.assign(find(b, 'mara'), { x: 3, y: 2 });
+      Object.assign(find(b, 'shuck'), { x: 3, y: 3, intents: [{ attack: 'pinch', aim: { dir: 0 } }], mods: { pinch: { push: 1 } } });
+    };
+    expect(says('M.s.', 2, thrown)).toContain('in its way to The Wake');
+    expect(says('M.s.', 1, thrown)).toContain('rolls into The Wake: −8');
+    expect(says('M...', 1)).toContain('in its way to The Wake');
+  });
+});
+
+describe('the sign on a barrel that is set off before it can roll', () => {
+  const signs = (play: Inside): number => { play.update(0); return play.signs.doomed.size; };
+
+  it('goes while the blow that saves the barrel is being aimed, and the arrow says the same', () => {
+    const b = declare(deck(['.......', '.do....', '.M.....', '.......']), 'drudge', 'slam', { dir: 1 });
+    find(b, 'drudge').hp = 1;
+    const play = table(b, 'mara');
+    expect(signs(play)).toBe(1);
+    play.choose('hook');
+    play.point({ x: 1, y: 1 }, null);
+    expect(arrows(play)).toContain('2,1 rolls 6,1');
+    expect(signs(play)).toBe(0);
+  });
+
+  it('comes while a creature is being pushed towards a barrel, also some turns before the deck tilts', () => {
+    for (const turn of [1, 2]) {
+      const b = declare(deck(['Ms.....', '..o....', '.......'], turn), 'shuck', 'pinch', { dir: 2 });
+      find(b, 'shuck').hp = 9;
+      const play = table(b, 'mara');
+      expect(signs(play)).toBe(0);
+      play.choose('hook');
+      play.point({ x: 1, y: 0 }, null);
+      expect(signs(play)).toBe(1);
+      expect(arrows(play).some((arrow) => arrow.startsWith('2,1'))).toBe(false);
+    }
+  });
+});
+
+describe('arrows on a tilting deck', () => {
+  /** A Hullback runs into a Shuck, and then the deck takes the Shuck on. */
+  const shoved = (): Battle => {
+    const b = declare(deck(['.......', '...h...', '...s...', '.......', '.......', 'M......']), 'hullback', 'ram', { dir: 2 });
+    find(b, 'shuck').hp = 9;
+    return b;
+  };
+
+  it('show the push of a creature that slides on from there', () => {
+    expect(arrows(table(shoved(), 'mara'))).toEqual(['0,5 slides 1,5', '3,2 pushed 3,4', '3,4 slides 4,4']);
+  });
+
+  it('show it also while something else is being aimed', () => {
+    const play = table(shoved(), 'mara');
+    play.choose('hook');
+    play.point({ x: 1, y: 5 }, null);
+    expect(arrows(play)).toEqual(['0,5 slides 1,5', '3,2 pushed 3,4', '3,4 slides 4,4']);
+  });
+
+  it('do not begin where a creature only comes out later', () => {
+    const b = deck(['.......', '.M.....', '.......']);
+    b.units.push({ ...find(scene(['s']), 'shuck'), id: 900, kind: 'brood', x: 2, y: 1, hp: 1, maxHp: 5 });
+    const play = table(b, 'mara');
+    play.choose('hook');
+    play.point({ x: 2, y: 1 }, null);
+    expect(run(b, play.pending!).events.some(({ t }) => t === 'emerge')).toBe(true);
+    expect(arrows(play).filter((arrow) => !arrow.startsWith('1,1'))).toEqual([]);
+  });
+});
+
+it('the sign for a fall into the sea stays while the game asks whether to end the turn', () => {
+  const play = table(deck(['..M~...', '.......']), 'mara');
+  const wet = (): number => { play.update(0); return play.signs.wet.size; };
+  expect(wet()).toBe(1);
+  play.key('Enter');
+  expect(play.pending).toEqual({ do: 'end' });
+  expect(wet()).toBe(1);
+  // While something is being aimed, the signs are about that.
+  play.key('Escape');
+  play.choose('hook');
+  play.point({ x: 1, y: 0 }, null);
+  expect(wet()).toBe(0);
+});
+
+describe('the keyboard', () => {
+  const crowd = (riddle = false): Inside => {
+    const play = table(scene(['.......', '.sMR...', '.......']), 'mara', riddle);
+    play.choose('anchor');
+    return play;
+  };
+
+  it('does not hurt friends with Space, with or without a cursor, except in a riddle', () => {
+    for (const cursor of [null, { x: 1, y: 1 }]) {
+      const play = crowd();
+      play.cursor = cursor;
+      play.key(' ');
+      expect(play.log).toEqual(['refused']);
+      const riddle = crowd(true);
+      riddle.cursor = cursor;
+      riddle.key(' ');
+      expect(riddle.log).toEqual(['attack']);
+    }
+  });
+
+  it('confirms with Enter whatever it is, and with Space what hurts nobody', () => {
+    const play = crowd();
+    play.key('Enter');
+    expect(play.log).toEqual(['attack']);
+    const alone = table(scene(['.......', '.sM....', '.......']), 'mara');
+    alone.choose('anchor');
+    alone.key(' ');
+    expect(alone.log).toEqual(['attack']);
+  });
+
+  it('answers a question with Enter only: Space takes it back, as a tap on the board does', () => {
+    for (const cursor of [null, { x: 5, y: 2 }]) {
+      const play = table(scene(['.......', '.sM....', '.......']), 'mara');
+      play.key('Enter');
+      expect(play.pending).toEqual({ do: 'end' });
+      play.cursor = cursor;
+      play.key(' ');
+      expect([play.pending, play.log]).toEqual([null, []]);
+      play.asking = true;
+      play.key(' ');
+      expect(play.asking).toBe(false);
+    }
+  });
+});

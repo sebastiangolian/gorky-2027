@@ -69,7 +69,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'A Ballast rolls until something stops it. The barrel is in the way of one, and close to the Drudge that would stay.': 'Balast toczy się, aż coś go zatrzyma. Beczka stoi jednemu na drodze, a zarazem blisko tego Mozołu, który by został.',
   'This one can swim': 'Ten umie pływać',
   'There is one gap in the rail, and it does not help against an Eel.': 'W relingu jest jedna przerwa, a na Węgorza i tak nie działa.',
-  'The Eel on the left has rubble below it, and Mara has a harpoon. The other two stand close to a barrel.': 'Pod Węgorzem po lewej leży gruz, a Mara ma harpun. Dwa pozostałe stoją blisko beczki.',
+  'The Eel on the left has cargo below it, and Mara has a harpoon. The other two stand close to a barrel.': 'Pod Węgorzem po lewej leży ładunek pod siatką, a Mara ma harpun. Dwa pozostałe stoją blisko beczki.',
   'Everybody overboard': 'Wszyscy za burtę',
   'Four of them, all too much for the two of you. The deck tilts to the right.': 'Czterech, i żadnego nie pokonacie we dwie osoby. Pokład przechyli się w prawo.',
   'The barrel is in the way of both iron balls. The Drudge at the top needs a row with a gap at its end.': 'Beczka stoi na drodze obu żelaznym kulom. Mozół na górze musi trafić do rzędu, który kończy się przerwą w relingu.',

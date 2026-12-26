@@ -870,6 +870,10 @@ test('after a quiet turn of the watch one of three things can be chosen, also af
 test('after the way home there is a watch on the Petrel, kept beside the other one', async ({ page }) => {
   const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience'.split(' ');
   const stars = (more: string[]) => Object.fromEntries([...story, ...more].map((id) => [id, 2]));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text; } } });
+  });
   await open(page, veteran({ stars: stars([]) }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await expect(page.getByRole('button', { name: /^Another place/ })).toBeVisible();
@@ -893,6 +897,9 @@ test('after the way home there is a watch on the Petrel, kept beside the other o
     play.battle = { ...play.battle, turn: 4, marks: [], units: [{ ...mara!, hp: 1, x: 3, y: 8 }, { ...foe, kind: 'shuck', attacks: ['pinch'], x: 2, y: 8, intents: [{ attack: 'pinch', aim: { dir: 1 } }] }] };
     await play.send({ do: 'end' });
   });
+  await page.getByRole('button', { name: 'Tell somebody' }).tap();
+  await expect(page.getByRole('button', { name: /^Tell somebody/ })).toContainText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain('on the Petrel for 3 turns. Can');
   await page.getByRole('button', { name: 'Leave' }).tap();
   await expect(page.getByRole('button', { name: /^On the Petrel/ })).toContainText('Best: 3 turns');
   await expect(page.getByRole('button', { name: /^Another place/ })).toContainText('Go on, turn 1');

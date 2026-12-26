@@ -134,6 +134,8 @@ export class Hud {
   private readonly labels: HTMLElement;
   private readonly shown = new Map<number, Label>();
   private readonly banner: HTMLElement;
+  /** Why nothing happened. Whoever sees the red button does not need it. */
+  private readonly refused: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly top: HTMLElement;
   private old = '';
@@ -168,6 +170,8 @@ export class Hud {
     this.end.onclick = actions.end;
     this.banner = make('div', 'banner', this.root);
     this.banner.setAttribute('role', 'alert');
+    this.refused = make('p', 'heard', this.root);
+    this.refused.setAttribute('role', 'alert');
 
     // One listener for buttons that are drawn again and again.
     this.panel.addEventListener('click', (event) => {
@@ -190,6 +194,7 @@ export class Hud {
     const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done]);
     if (key === this.old) return;
     this.old = key;
+    this.refused.textContent = '';
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
     const words = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
@@ -202,7 +207,7 @@ export class Hud {
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.classList.toggle('blank', !hint || (!hint.title && !hint.text));
     this.hint.innerHTML = hint
-      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm">${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
@@ -392,6 +397,9 @@ export class Hud {
     button.classList.remove('nudge');
     void button.offsetWidth;
     button.classList.add('nudge');
+    // Only a change is read out, so the same words end in another space the next time.
+    const why = t('Nothing was done: it would hurt your own side. The button "{name}" does it anyway.', { name: button.textContent! });
+    this.refused.textContent = this.refused.textContent === why ? `${why}\u00a0` : why;
   }
 
   hush(): void {

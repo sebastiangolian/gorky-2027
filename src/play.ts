@@ -307,6 +307,9 @@ export class Play {
     return coming;
   }
 
+  /** Nobody was left to fight, so the crew did the rest by themselves. */
+  alone = false;
+
   /** The thing to guard, among those who are about to lose health. */
   private watch(coming: Map<number, Forecast>, after: Battle, threat: boolean): void {
     const ward = wardOf(this.battle);
@@ -876,6 +879,7 @@ export class Play {
     const tricks = this.options.onPlayed(before, command, events, battle);
     if (battle.result !== 'playing') {
       this.over = true;
+      this.alone = events.some((event) => event.t === 'end' && event.quiet === true);
       this.options.onDecided(battle);
     }
     this.busy = true;
@@ -907,7 +911,7 @@ export class Play {
       this.later = null;
       this.refresh();
       await this.view.wait(0.3);
-      if (events.some((event) => event.t === 'end' && event.quiet)) {
+      if (this.alone) {
         this.hud.announce(t('Nobody is left'), 'calm');
         await this.view.wait(1.1);
       }

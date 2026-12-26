@@ -194,7 +194,7 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
   // One turn can be taken back, also the one that lost everything.
-  await expect(page.locator('.fell')).toContainText('Mara turn 6: Pinch');
+  await expect(page.locator('.fell')).toContainText('Mara turn 6: Shuck');
   await page.getByRole('group', { name: 'Take back' }).getByRole('button').last().tap();
   await settled(page);
   await expect(page.locator('.screens.open')).toHaveCount(0);
@@ -441,6 +441,27 @@ test('the creature an explanation is about has an amber frame, until something e
   });
   expect(seen.framed).toEqual([seen.shore]);
   expect(seen.after).not.toEqual([seen.shore]);
+});
+
+test('a win because nobody was left says so, and a first watch says what it is about', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await expect(page.locator('.lead')).toHaveText('Creatures keep coming, all night. How many turns can you hold?');
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
+  await go(page, 'The Salt Road');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const shuck = play.battle.units.find(({ kind }) => kind === 'shuck')!;
+    play.battle = { ...play.battle, waves: {}, marks: [], units: [...play.battle.units.filter(({ side }) => side === 'crew'), { ...shuck, x: mara.x, y: mara.y - 1, hp: 1, intents: [] }] };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  const mara = await unit(page, 'mara');
+  await tapCell(page, mara.x, mara.y - 1);
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'The Salt Road' })).toBeVisible();
+  await expect(page.locator('.rest')).toHaveText('Nobody was left to fight, so the crew did the rest by themselves.');
 });
 
 test('a tap on the ground says what is there', async ({ page }) => {

@@ -74,14 +74,14 @@ export const redCells = (b: Battle, events: readonly Event[], only: number | nul
 /** What else than an attack costs health. */
 const CAUSES: Record<Cause, string> = { fire: t('fire'), ring: t('ring'), explosion: t('explosion'), water: t('water'), sea: t('sea'), spikes: t('spikes'), crystal: t('crystal'), crash: t('knocked into something') };
 
-/** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1". */
-export const reasons = (b: Battle, events: readonly Event[], id: number): string => {
+/** What the health somebody is about to lose is made of: "Breaker 2, Surge 2, crash 1", or by the names of the creatures: "Drudge 2". */
+export const reasons = (b: Battle, events: readonly Event[], id: number, creatures = false): string => {
   const parts: string[] = [];
   let attack = '';
   for (const event of events) {
     if (event.t === 'attack') {
       const unit = b.units.find((one) => one.id === event.id);
-      attack = unit ? attackOf(unit, event.attack).name : '';
+      attack = !unit ? '' : creatures && unit.side === 'foe' ? FOES[unit.kind as FoeKind].name : attackOf(unit, event.attack).name;
     } else if (event.t === 'hurt' && event.id === id) parts.push(`${event.cause ? CAUSES[event.cause] : attack} ${event.amount}`.trim());
   }
   return parts.join(', ');
@@ -131,7 +131,7 @@ export const inVain = (b: Battle, command: Command): boolean => {
 export interface Fate {
   kind: CrewKind;
   turn: number;
-  /** "Pinch 2, Pinch 2", or nothing when it is not known. */
+  /** "Shuck 2, Drudge 3", or nothing when it is not known. */
   how: string;
   /** The rising water took them. */
   sea: boolean;
@@ -141,7 +141,7 @@ export const fates = (b: Battle, events: readonly Event[]): Fate[] =>
   events.flatMap((event) => {
     const unit = event.t === 'die' ? b.units.find((one) => one.id === event.id) : undefined;
     if (event.t !== 'die' || unit?.side !== 'crew') return [];
-    const how = reasons(b, events, unit.id);
+    const how = reasons(b, events, unit.id, true);
     const last = events.flatMap((one) => (one.t === 'hurt' && one.id === unit.id ? [one] : [])).at(-1);
     const sea = event.drowned || last?.cause === 'sea';
     return [{ kind: unit.kind as CrewKind, turn: b.turn, how: how || (sea ? t('the sea') : ''), sea }];

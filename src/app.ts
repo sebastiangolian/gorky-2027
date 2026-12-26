@@ -403,7 +403,7 @@ export class App {
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
-    this.screens.won(this.campaign!, mission, reward, rest, fallen, { go: () => {
+    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { go: () => {
       if (ending) this.ashore();
       const on = (): void => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title());
       const film = first ? mission.films?.after : undefined;

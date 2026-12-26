@@ -52,6 +52,8 @@ svg { width: 24px; height: 24px; flex: none; }
 .hint img { width: 48px; height: 48px; border-radius: 10px; background: #14303a; }
 .yes, .no { height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
 .yes { background: var(--amber); color: #2a1a04; padding: 0 16px 0 12px; }
+.yes.nudge { animation: nudge 0.45s; }
+@keyframes nudge { 25%, 75% { transform: translateX(-5px); } 50% { transform: scale(1.06) translateX(5px); } }
 .no { width: 48px; border: 1px solid var(--line); background: var(--panel); }
 .attacks { display: flex; gap: 8px; min-height: 56px; }
 .attacks button {
@@ -191,7 +193,7 @@ svg { width: 24px; height: 24px; flex: none; }
   .attacks svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .end.ready, .signs b, .cast img { animation: none !important; }
+  .end.ready, .yes.nudge, .signs b, .cast img { animation: none !important; }
 }
 
 /* Pages between battles */

@@ -94,7 +94,7 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
   },
   wake: {
-    name: 'The Wake', text: 'The deck tilts towards it. Then it dives and comes up on the other side. A barrel that rolls into it goes off. From half health down it attacks twice.', hp: 44, move: 0,
+    name: 'The Wake', text: 'The deck tilts towards it. Then it dives and comes up on the other side. A barrel that rolls into it costs it 8. From half health down it attacks twice.', hp: 44, move: 0,
     attacks: ['surge', 'crush'], size: 2, heavy: true, swims: true, boss: true, fury: true, pulls: true, calls: { every: 3, kind: 'eel', most: 4 },
   },
 }, 'name', 'text');

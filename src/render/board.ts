@@ -235,6 +235,8 @@ export interface Pushed {
   to: { x: number; y: number };
   /** Stopped by something in that cell. */
   crash: boolean;
+  /** The deck does this, not an attack: one cell, or a long way for what is round. */
+  slides?: 'slides' | 'rolls';
 }
 
 const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted'] as const;

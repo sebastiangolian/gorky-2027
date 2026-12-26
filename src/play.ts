@@ -3,7 +3,7 @@ import { same, spread, step, towards, walk, type Cell, type Dir } from './core/g
 import { remark, type Remark } from './barks';
 import { listed, many, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
-import { allowed, floodIn, floodRow, run } from './game/battle';
+import { allowed, floodIn, floodRow, heelIn, puller, run } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, blasts, carried, fates, hunted, idle, inVain, LESSONS, reasons, redCells, type Fate } from './lessons';
@@ -62,6 +62,9 @@ export interface PlayOptions {
 /** While the creatures move, their attacks are new ones, about which nothing is known yet. */
 const NOBODY: ReadonlySet<number> = new Set();
 
+/** An order that puts a barrel down. */
+const puts = (b: Battle, command: Command): boolean => command.do === 'attack' && attackOf(unitById(b, command.id)!, command.attack).keg === true;
+
 /** Lamps that go out among these events. */
 const darkened = (events: readonly Event[]): Cell[] => events.flatMap((event) => (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit ? [event.prop] : []));
 
@@ -78,7 +81,7 @@ const pushes = (events: readonly Event[], b: Battle): Pushed[] => {
   return [...tracks.values()].filter(({ from, to }) => !same(from, to));
 };
 
-/** The one cell that everything on a tilting deck slides. */
+/** Where everything on a tilting deck goes: most of it one cell, and what is round a long way. */
 const slides = (events: readonly Event[]): Pushed[] => {
   const [first] = events;
   if (first?.t !== 'heel') return [];
@@ -86,7 +89,8 @@ const slides = (events: readonly Event[]): Pushed[] => {
   for (const event of events) {
     if ((event.t !== 'push' || event.drag) && event.t !== 'roll') continue;
     // Something that rolls goes on in the same direction.
-    ways.set(event.id, { from: ways.get(event.id)?.from ?? step(event.to, first.dir, -1), to: event.to, crash: false });
+    const way = ways.get(event.id);
+    ways.set(event.id, { from: way?.from ?? step(event.to, first.dir, -1), to: event.to, crash: false, slides: event.t === 'roll' || way ? 'rolls' : 'slides' });
   }
   return [...ways.values()];
 };
@@ -125,6 +129,8 @@ export class Play {
   private lit = new Set<number>();
   /** Where the creatures' turn would throw people. */
   private thrown: Pushed[] = [];
+  /** Barrels on a ship that somebody sets off before they can roll. */
+  private doomed: ReadonlySet<number> = new Set();
   /** The turn from which on somebody may speak again. */
   private quiet = 1;
   /** People whom the rising sea will carry off at the end of the turn. */
@@ -326,20 +332,28 @@ export class Play {
 
   /** What the creatures' turn will do to people where they stand now. */
   private foresee(): Map<number, Forecast> {
-    const coming = new Map<number, Forecast>();
-    const { battle: after, events } = run(this.battle, { do: 'end' });
+    const { coming, events, swept, thrown, doomed } = this.outlook(this.battle);
     this.ahead = events;
-    const { swept, moves } = carried(events);
     this.swept = swept;
     this.spent = idle(this.battle, events);
+    this.thrown = thrown;
+    this.doomed = doomed;
+    return coming;
+  }
+
+  /** The same for any battle, such as the one there will be after an order. */
+  private outlook(battle: Battle): { coming: Map<number, Forecast>; events: readonly Event[]; swept: ReadonlySet<number>; thrown: Pushed[]; doomed: ReadonlySet<number> } {
+    const coming = new Map<number, Forecast>();
+    const { battle: after, events } = run(battle, { do: 'end' });
+    const { swept, moves } = carried(events);
     const tilt = events.findIndex(({ t }) => t === 'heel');
     // Before the deck tilts one sees where everything goes, also those who go over the side.
-    const thrown = pushes(moves.filter((event) => unitById(this.battle, event.id)?.side === 'crew' && (tilt < 0 || events.indexOf(event) < tilt)), this.battle);
+    const thrown = pushes(moves.filter((event) => unitById(battle, event.id)?.side === 'crew' && (tilt < 0 || events.indexOf(event) < tilt)), battle);
     // Whom the sea takes after the tilt, it leaves somewhere else than where they slid.
-    const washed = tilt < 0 ? [] : this.crew().filter(({ id }) => swept.has(id) && unitById(after, id));
+    const washed = tilt < 0 ? [] : battle.units.filter(({ id, side }) => side === 'crew' && swept.has(id) && unitById(after, id));
     const slid = tilt < 0 ? [] : slides(events.slice(tilt)).filter(({ from }) => !washed.some((unit) => same(unit, from)));
-    this.thrown = [...thrown, ...slid, ...washed.map((unit) => { const { x, y } = unitById(after, unit.id)!; return { from: { x: unit.x, y: unit.y }, to: { x, y }, crash: false }; }).filter(({ from, to }) => !same(from, to))];
-    for (const unit of this.battle.units) {
+    const all = [...thrown, ...slid, ...washed.map((unit) => { const { x, y } = unitById(after, unit.id)!; return { from: { x: unit.x, y: unit.y }, to: { x, y }, crash: false }; }).filter(({ from, to }) => !same(from, to))];
+    for (const unit of battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (!this.options.riddle && unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
       const later = unitById(after, unit.id);
@@ -349,7 +363,8 @@ export class Play {
       if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true, late });
     }
     this.watch(coming, after, true);
-    return coming;
+    const doomed = new Set(battle.heel ? events.slice(0, tilt < 0 ? undefined : tilt).flatMap((event) => (event.t === 'gone' && battle.props.some(({ id, kind }) => id === event.id && kind === 'barrel') ? [event.id] : [])) : []);
+    return { coming, events, swept, thrown: all, doomed };
   }
 
   /** The rows that are shown since this turn began. */
@@ -381,6 +396,14 @@ export class Play {
     const { battle } = this;
     const { battle: after, events } = run(battle, command);
     marks.pushed = pushes(events, battle);
+    // Where the deck would take everybody after that. A slide can finish what a push begins.
+    const then = after.result === 'playing' && (heelIn(after).turns === 0 || puts(battle, command)) ? this.outlook(after) : null;
+    if (then) marks.pushed = [...marks.pushed, ...then.thrown.filter(({ slides }) => slides)];
+    // Something that is only put down changes nothing until the turn ends.
+    if (then && puts(battle, command)) {
+      this.forecast = then.coming;
+      this.doomed = then.doomed;
+    }
     // An explosion reaches further than the attack that sets it off, and puts lamps out.
     marks.aim = blasts(battle, events);
     marks.danger = [...(marks.danger ?? []), ...darkened(events).map((lamp) => at(battle, lamp))];
@@ -448,9 +471,13 @@ export class Play {
       hint = { title: text === t('Everybody is done. End the turn.') ? '' : `${CREW[unit.kind as CrewKind].name}.`, text };
     }
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
-    const harm = this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss }]) => loss > 0 && unitById(battle, id)?.side !== 'foe');
     const vain = this.pending?.do === 'attack' && inVain(this.battle, this.pending);
-    return { battle, harm, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done };
+    return { battle, harm: this.harms, vain, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done };
+  }
+
+  /** What is being aimed hurts friends, or what they guard. */
+  private get harms(): boolean {
+    return this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
   }
 
   private get done(): boolean {
@@ -533,7 +560,7 @@ export class Play {
     const red = (text: string): string => `<i class="harm">${text}</i>`;
     // Friends and what is guarded come first: that must never be among the "more".
     const mine = (id: number): boolean => unitById(this.battle, id)?.side !== 'foe';
-    for (const [id, { loss, dies, heal }] of [...this.forecast].sort(([one], [two]) => Number(mine(two)) - Number(mine(one)))) {
+    for (const [id, { loss, dies, heal }] of [...this.forecast].filter(([, { threat }]) => !threat).sort(([one], [two]) => Number(mine(two)) - Number(mine(one)))) {
       const other = unitById(this.battle, id);
       if (!other) {
         const ward = wardOf(this.battle)!;
@@ -554,9 +581,9 @@ export class Play {
     const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(this.battle, id)).filter((one): one is Unit => one !== undefined);
     // Nobody is hurt, but somebody ends up elsewhere. A push over two cells is still one push.
     const elsewhere = new Set<number>();
-    let friends = [...this.forecast.keys()].filter(mine).length;
+    let friends = [...this.forecast].filter(([id, { threat }]) => !threat && mine(id)).length;
     for (const event of events) {
-      if (event.t !== 'push' || this.forecast.has(event.id) || elsewhere.has(event.id)) continue;
+      if (event.t !== 'push' || (this.forecast.has(event.id) && !this.forecast.get(event.id)!.threat) || elsewhere.has(event.id)) continue;
       elsewhere.add(event.id);
       const other = unitById(this.battle, event.id);
       const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
@@ -574,7 +601,7 @@ export class Play {
     // Where the lamps are the goal, that comes before everything else.
     if (out > 0 && this.battle.goal.kind === 'lamps') parts.unshift(goes);
     else if (out > 0) parts.push(goes);
-    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attackOf(unit, command.attack).keg ? t('a barrel here. When it is hit: 2 damage all around, and fire') : t('a new lamp here'));
+    if (parts.length === 0) parts.push(after.props.length <= this.battle.props.length ? inVain(this.battle, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attackOf(unit, command.attack).keg ? this.kegText(after, command.at) : t('a new lamp here'));
     // It lights the ground, so one would think that it lights a lamp.
     if (command.do === 'attack' && attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && this.battle.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push(t('the lamp has to be lit by hand'));
     // "Shuck falls ×3" instead of the same words three times.
@@ -586,6 +613,15 @@ export class Play {
     const more = `${fall > 0 ? `, ${many(fall, '1 more falls', '{n} more fall')}` : ''}${rest.some(({ text }) => !ends.has(text)) ? `, ${t('the rest is on the board')}` : ''}`;
     const instead = this.swapped?.command === command ? `${t('{name} does not reach.', { name: attackOf(unit, this.swapped.from).name })} ` : '';
     return { title: `${instead}${name}:`, text: `${grouped.slice(0, most).map(({ text, times }) => (times > 1 ? `${text} ×${times}` : text)).join(', ')}${more}.${dark.length > 0 ? ` ${dark.length < this.forecast.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.')}` : ''}` };
+  }
+
+  /** What becomes of a barrel that is put down here. */
+  private kegText(after: Battle, cell: Cell): string {
+    const barrel = after.props.find((prop) => prop.kind === 'barrel' && same(prop, cell));
+    if (barrel && this.doomed.has(barrel.id)) return t('a barrel here. An attack sets it off before the deck tilts');
+    const weight = puller(after);
+    if (weight && cellsOf(weight).some(({ y }) => y === cell.y)) return t('a barrel here. When the deck tilts, it rolls into The Wake: −8');
+    return t('a barrel here. When it is hit: 2 damage all around, and fire');
   }
 
   /** True if this has to wait until the walk or the blow is over. In the creatures' half of the turn nothing is remembered. */
@@ -814,6 +850,12 @@ export class Play {
       // The second tap in the same direction confirms.
       const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell)) ? this.pending : null;
       if (again && this.alike(again, this.pending)) {
+        // A second tap may only be meant for a creature nearby. What hurts friends needs the red button, except in a riddle, where every step can be undone.
+        if (this.harms && !this.options.riddle) {
+          this.options.sound('tap');
+          this.hud.nudge();
+          return;
+        }
         void this.send(this.pending);
         return;
       }
@@ -914,7 +956,10 @@ export class Play {
         const command = { do: 'attack', id: unit.id, attack, at: { x, y } } as const;
         if (!allowed(this.battle, command) || !(unitAt(this.battle, { x, y })?.id === foe.id)) continue;
         const loss = foe.hp - (unitById(run(this.battle, command).battle, foe.id)?.hp ?? 0);
-        const score = loss - (info.charges === undefined ? 0 : 1.5);
+        const after = run(this.battle, command).battle;
+        const harm = this.crew().some(({ id, hp }) => (unitById(after, id)?.hp ?? 0) < hp) || (wardOf(after)?.hp ?? 0) < (wardOf(this.battle)?.hp ?? 0);
+        // What hurts friends is only offered if nothing else reaches.
+        const score = loss - (info.charges === undefined ? 0 : 1.5) - (harm ? 100 : 0);
         if (loss > 0 && (!best || score > best.score)) best = { command, score };
         break;
       }
@@ -1146,7 +1191,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed });
   }
 
   /** For tests: the middle of a cell on the screen. */

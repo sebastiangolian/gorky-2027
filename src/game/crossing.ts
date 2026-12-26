@@ -148,6 +148,6 @@ export const WAY_MISSIONS: readonly Mission[] = [
       ['rook', 'What do we declare, Captain?'],
       ['mara', 'One bell, one ledger, three men and a teapot. And all of us.', 'glad'],
     ],
-    tips: { 1: 'The deck tilts towards the Wake every second turn, and then it comes up on the other side. A barrel in one of its two rows rolls into it and costs it 8 health. Edda has four of them tonight.' },
+    tips: { 1: 'The deck tilts towards the Wake every second turn, and then it comes up on the other side. A barrel in one of its two rows rolls into it and costs it 8 health. Edda has four of them tonight.', 2: 'First the creatures attack, then the deck tilts. Whoever stands in its two rows makes it strike there, and its blow sets off the barrels before they roll.' },
   },
 ];

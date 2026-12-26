@@ -278,6 +278,59 @@ test('after the last film the game says what is left to do', async ({ page }) =>
   await expect(page.locator('.about .yes')).toHaveText('Go');
 });
 
+test('a blow that hurts friends waits for the red button, and the board only offers it if nothing else reaches', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'Landfall');
+  const mara = await page.evaluate(() => {
+    const play = window.app.play!;
+    const people = play.battle.units.filter(({ side }) => side === 'crew');
+    const foe = play.battle.units.find(({ side }) => side === 'foe')!;
+    const [one, two] = people;
+    play.battle = { ...play.battle, waves: {}, marks: [], props: [], units: [
+      { ...one!, x: 2, y: 4, attacks: ['hook', 'anchor'], charges: { anchor: 1 }, mods: { anchor: { damage: 5 } } }, { ...two!, x: 3, y: 4 }, { ...foe, x: 1, y: 4, hp: 5, intents: [] },
+    ], terrain: play.battle.terrain.map((kind, i) => (i >= 21 && i < 42 ? 'floor' : kind)) };
+    play.view.show(play.battle);
+    play.select(one!.id);
+    return one!.id;
+  });
+  const state = () => page.evaluate((id) => { const play = window.app.play!; return { acted: play.battle.units.find((one) => one.id === id)!.acted, busy: play.busy }; }, mara);
+  await tapCell(page, 1, 4);
+  await expect(page.locator('.hint')).toContainText('Boat hook:');
+  await page.getByRole('button', { name: /^Anchor/ }).tap();
+  await expect(page.locator('.yes.harm')).toBeVisible();
+  await tapCell(page, 1, 4);
+  await expect(page.locator('.yes.nudge')).toBeVisible();
+  expect(await state()).toEqual({ acted: false, busy: false });
+  await page.locator('.yes.harm').tap();
+  await expect.poll(state).toEqual({ acted: true, busy: false });
+});
+
+test('a barrel says before it is put down that it will roll into the Wake, and whether something sets it off first', async ({ page }) => {
+  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience'.split(' ').map((id) => [id, 2]));
+  await open(page, veteran({ stars, crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } } }));
+  await go(page, 'The Wake');
+  /** Edda stands below its rows, in the turn in which the deck tilts. */
+  const aim = (crowd: boolean) => page.evaluate((near) => {
+    const play = window.app.play!;
+    const wake = play.battle.units.find(({ kind }) => kind === 'wake')!;
+    const edda = play.battle.units.find(({ kind }) => kind === 'edda')!;
+    play.battle = { ...play.battle, turn: 2, marks: [], props: play.battle.props.filter(({ kind }) => kind !== 'barrel'), units: [
+      { ...edda, x: 3, y: wake.y + 2 }, { ...wake, intents: near ? [{ attack: 'surge', aim: { dir: 1 } }] : [] },
+    ] };
+    play.view.show(play.battle);
+    play.select(edda.id);
+    play.choose('keg');
+    return { x: 3, y: wake.y + 1 };
+  }, crowd);
+  const cell = await aim(false);
+  await tapCell(page, cell.x, cell.y);
+  await expect(page.locator('.hint')).toContainText('it rolls into The Wake: −8');
+  await expect(page.locator('.label.foe .own')).toHaveText('−8');
+  await aim(true);
+  await tapCell(page, cell.x, cell.y);
+  await expect(page.locator('.hint')).toContainText('An attack sets it off before the deck tilts');
+});
+
 test('on a lying phone nothing of a long page is out of reach above the edge', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await open(page, veteran());

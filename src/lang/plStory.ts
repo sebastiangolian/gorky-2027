@@ -647,7 +647,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'I wrote down biscuits. Nobody said anything about a cat.': 'Zapisałam herbatniki. O kocie nie było mowy.',
   // The way home.
   'The Wake': 'Kilwater',
-  'The deck tilts towards it. Then it dives and comes up on the other side. A barrel that rolls into it goes off. From half health down it attacks twice.': 'Pokład przechyla się w jego stronę. Potem nurkuje i wynurza się po drugiej stronie. Beczka, która się na niego stoczy, wybucha. Od połowy zdrowia atakuje dwa razy.',
+  'The deck tilts towards it. Then it dives and comes up on the other side. A barrel that rolls into it costs it 8. From half health down it attacks twice.': 'Pokład przechyla się w jego stronę. Potem nurkuje i wynurza się po drugiej stronie. Beczka, która się na niego stoczy, odbiera mu 8. Od połowy zdrowia atakuje dwa razy.',
   'It is owed something, and it knows where we keep it. Roll barrels at it. That is the only interest I pay.': 'Coś mu się należy i wie, gdzie to trzymamy. Toczyć na niego beczki. Innych odsetek nie płacę.',
   'Drive off what follows you': 'Odpędźcie to, co za wami płynie',
   'That is not our wake. Ours is behind us. That one is overtaking.': 'To nie nasz kilwater. Nasz jest za nami. Ten nas wyprzedza.',
@@ -662,6 +662,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'What do we declare, Captain?': 'Co zgłaszamy do oclenia, pani kapitan?',
   'One bell, one ledger, three men and a teapot. And all of us.': 'Jeden dzwon, jedną księgę, trzech ludzi i czajnik. I nas wszystkich.',
   'The deck tilts towards the Wake every second turn, and then it comes up on the other side. A barrel in one of its two rows rolls into it and costs it 8 health. Edda has four of them tonight.': 'Co drugą turę pokład przechyla się w stronę Kilwatera, a on wynurza się potem po drugiej stronie. Beczka w jednym z jego dwóch rzędów stoczy się na niego i odbierze mu 8 zdrowia. Edda ma dziś cztery.',
+  'First the creatures attack, then the deck tilts. Whoever stands in its two rows makes it strike there, and its blow sets off the barrels before they roll.': 'Najpierw atakują stwory, potem przechyla się pokład. Kto stoi w jego dwóch rzędach, ściąga tam jego cios, a ten wysadzi beczki, zanim się potoczą.',
   'It did not want them. It wanted its steel back.': 'Nie chciał ich. Chciał z powrotem swojej stali.',
   'A week later the Petrel cast off. Half of Varn Skerry stood on the pier, and nobody there was made of salt.': 'Tydzień później „Petrel” odbił od brzegu. Na molo stało pół Varn Skerry i nikt tam nie był z soli.',
   'At her bow, under three ropes, lay the drill of Number Nine. Good steel. Somebody would pay for it.': 'Na dziobie, pod trzema linami, leżał świder Dziewiątki. Dobra stal. Ktoś za nią zapłaci.',

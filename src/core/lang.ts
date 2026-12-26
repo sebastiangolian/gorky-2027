@@ -17,7 +17,8 @@ export const OTHER = language === 'pl' ? ({ id: 'en', name: 'English' } as const
 export const LOCALE = { en: 'en-GB', pl: 'pl-PL' }[language];
 
 /** Polish leaves no word of one letter at the end of a line, and a number stays with what it counts. */
-const bound = (text: string): string => text.replace(/(?<![\p{L}\d])([aiouwz]|\d+|\{n\}) /giu, '$1\u00a0');
+export const bound = (text: string): string =>
+  text.replace(/(^|[^\p{L}\d])((?:(?:[aiouwz]|\d+|\{n\}) )+)/giu, (_, before: string, words: string) => before + words.replaceAll(' ', '\u00a0'));
 
 const fill = (text: string, parts: Parts): string => text.replace(/\{([\w/]+)\}/g, (_, name: string) => String(parts[name] ?? ''));
 

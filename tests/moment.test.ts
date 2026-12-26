@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { unitById } from '../src/game/board';
+import { taken, type Dare } from '../src/game/dares';
 import { momentOf, type Moment } from '../src/game/moment';
 import type { Battle, Command } from '../src/game/state';
 import { lasts, tempo } from '../src/reel';
 import { find, scene } from './helpers';
 
-const won = (b: Battle, command: Command, first = true): Moment | null => {
+const won = (b: Battle, command: Command, first = true, dare?: Pick<Dare, 'kind' | 'n' | 'who'>): Moment | null => {
+  if (dare) b = { ...b, dare: taken({ id: 'here', pays: 1, ...dare }) };
   const { battle, events } = run(b, command);
   expect(battle.result).toBe('won');
-  return momentOf(b, command, events, first);
+  return momentOf(b, command, events, first, battle.dare);
 };
 const hook = (b: Battle, x: number, y: number): Command => ({ do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x, y } });
 const barrels = (): [Battle, Command] => {
@@ -69,6 +71,25 @@ describe('the last blow is shown once more', () => {
     expect(won(plain, hook(plain, 2, 0), false)).toBeNull();
     const [b, command] = barrels();
     expect(won(b, command, false)?.events.filter(({ t }) => t === 'boom').length).toBeGreaterThan(1);
+  });
+
+  it('and whenever a dare was won with it', () => {
+    const plain = scene(['.Ms~.'], { goal: { kind: 'clear' } });
+    expect(won(plain, hook(plain, 2, 0), false, { kind: 'last', n: 0, who: 'mara' })).not.toBeNull();
+    // Not when it was lost.
+    expect(won(plain, hook(plain, 2, 0), false, { kind: 'last', n: 0, who: 'rook' })).toBeNull();
+  });
+
+  it('but where one holds out until dawn, a death in the last minute has decided nothing', () => {
+    const b = scene(['M.....s', '.......', 'ss.....'], { goal: { kind: 'survive', turns: 1 } });
+    const [far, one, two] = b.units.filter(({ side }) => side === 'foe');
+    one!.intents = [{ attack: 'pinch', aim: { dir: 1 } }];
+    two!.hp = far!.hp = 1;
+    b.fire[6] = 1;
+    expect(won(b, { do: 'end' })).toBeNull();
+    // Unless a dare still hung on it.
+    expect(won(b, { do: 'end' }, false, { kind: 'own', n: 1 })).not.toBeNull();
+    expect(won(b, { do: 'end' }, false, { kind: 'hurt', n: 99 })).toBeNull();
   });
 
   it('slowly, but nobody waits long, whatever there is to see', () => {

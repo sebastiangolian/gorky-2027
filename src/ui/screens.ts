@@ -1,7 +1,7 @@
 import { buy, chestsIn, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, treat, TREAT_COST, UPGRADES, type Campaign, type Upgrade, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
-import { DARE_COUNT, DARES, taskOf } from '../game/dares';
+import { DARE_COUNT, DARES, sent, taskOf, type Dare } from '../game/dares';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, WAY_MISSIONS, missionById, type Feeling, type Line, type Mission } from '../game/missions';
 import { NOTES } from '../game/notes';
@@ -81,6 +81,9 @@ export const whereOf = ({ scene, theme, weather }: Mission): Where => ({ theme: 
 export const endsChapter = (mission: Mission): boolean => [MISSIONS, EBB_MISSIONS, WAY_MISSIONS].some((chapter) => chapter.at(-1) === mission);
 /** Nights that are held until morning end with one, and so do all chapters. */
 export const bringsDawn = (mission: Mission): boolean => mission.goal.kind === 'survive' || endsChapter(mission);
+
+/** Those who go, with this dare or with none. */
+const going = ({ crew }: Mission, dare?: Dare): CrewKind[] => sent(crew.map((kind) => ({ kind })), dare).map(({ kind }) => kind);
 
 /** What a lost battle can go back to. */
 export interface Chance {
@@ -166,12 +169,16 @@ export class Screens {
   private picked: string | null = null;
   /** The dare that was taken there, for as long as that mission is on the card. */
   private dared: string | null = null;
+  /** A tap is being answered right now. */
+  private tapped = false;
 
   constructor(parent: HTMLElement, private readonly sound: (name: string) => void) {
     this.root = document.createElement('div');
     this.root.className = 'screens';
     parent.append(this.root);
+    this.root.addEventListener('click', () => (this.tapped = true), true);
     this.root.addEventListener('click', (event) => {
+      this.tapped = false;
       if ((event.target as HTMLElement).closest('button:not(:disabled)')) this.sound('tap');
     });
   }
@@ -227,18 +234,23 @@ export class Screens {
   private show(name: string, html: string, actions: Record<string, unknown>, retreat = actions.back): HTMLElement {
     window.clearInterval(this.chatter);
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
+    // Some pages come up under a finger that is still tapping, on the board or at the end of a talk. A tap that was not meant for them does nothing.
+    const wait = /^result|gifts/.test(name) ? 700 : this.tapped && /talk|film/.test(this.root.className) && !/^(talk|film)/.test(name) ? 350 : 0;
     this.root.className = `screens open ${name}`;
     // The place behind a page stays from one page to the next, for as long as people are there.
     if (name.startsWith('film')) this.root.querySelector('.scene')?.remove();
     this.root.querySelector('.page')?.remove();
     const page = document.createElement('section');
     page.className = 'page';
+    page.classList.toggle('deaf', wait > 0);
+    // Counted from the moment when it can be seen.
+    if (wait > 0) requestAnimationFrame(() => setTimeout(() => page.classList.remove('deaf'), wait));
     page.innerHTML = html;
     this.root.append(page);
     page.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
       const action = button && !button.disabled ? actions[button.dataset.go!] : undefined;
-      if (typeof action === 'function') action(button!.dataset.value ?? '');
+      if (typeof action === 'function' && !page.classList.contains('deaf')) action(button!.dataset.value ?? '');
     });
     (page.querySelector<HTMLElement>('[data-first]') ?? page.querySelector('button'))?.focus({ preventScroll: true });
     return page;
@@ -358,6 +370,8 @@ export class Screens {
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const unseen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] === undefined).length;
     const cold = campaign.grim.length;
+    // Some that were won do not exist any more.
+    const dared = Object.values(DARES).flat().filter((dare) => hasDared(campaign, dare)).length;
     const line = (go: string, text: string, more: string): string => `<button type="button" data-go="${go}">${text}<small>${more}</small></button>`;
     this.cover(campaign);
     this.show('choice menu left', `
@@ -366,7 +380,7 @@ export class Screens {
       <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Good night')}</button>
       ${unseen > 0 ? line('side', many(unseen, '{n} place nobody has been to', '{n} places nobody has been to'), t('Show me')) : ''}
       ${total < ALL_MISSIONS.length * 3 ? line('chart', t('{some} of {all} stars', { some: total, all: ALL_MISSIONS.length * 3 }), t('Chart')) : ''}
-      ${(campaign.dares ?? []).length < DARE_COUNT ? line('chart', t('{some} of {all} dares', { some: (campaign.dares ?? []).length, all: DARE_COUNT }), t('Chart')) : ''}
+      ${dared < DARE_COUNT ? line('chart', t('{some} of {all} dares', { some: dared, all: DARE_COUNT }), t('Chart')) : ''}
       ${tricks < FEAT_IDS.length ? line('notes', t('{some} of {all} tricks', { some: tricks, all: FEAT_IDS.length }), t('Notes')) : ''}
       ${cold < ALL_MISSIONS.length ? line('grim', t('Won on Grim: {some} of {all}', { some: cold, all: ALL_MISSIONS.length }), t('Begin')) : ''}
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
@@ -421,7 +435,10 @@ export class Screens {
       },
       pick: (id: string) => {
         this.picked = id;
+        // From the list of dares back to the card, also for whoever plays with the keyboard.
+        const back = about.querySelector('.dares')?.contains(document.activeElement);
         describe(missionById(id)!);
+        if (back) about.querySelector<HTMLElement>('.dared')?.focus({ preventScroll: true });
       },
       play: (id: string) => actions.play(missionById(id)!, this.dared ?? undefined),
       // The card turns over, and shows what the crew can be dared to do there.
@@ -429,9 +446,9 @@ export class Screens {
         const mission = missionById(id)!;
         about.innerHTML = `<div class="dares"><p><b>${t('Dares')}</b><small>${t('One that fails costs nothing.')}</small></p><button type="button" class="round" data-go="pick" data-value="${id}" aria-label="${t('Back')}">${ICONS.close}</button>
           ${daresOf(campaign, mission).map((dare) => (hasDared(campaign, dare)
-            ? `<button type="button" disabled>${ICONS.flag}<span>${taskOf(dare)}</span><em aria-label="${t('won')}">${ICONS.check}</em></button>`
+            ? `<button type="button" class="has" disabled>${ICONS.flag}<span>${taskOf(dare)}</span><em aria-label="${t('won')}">${ICONS.check}</em></button>`
             : `<button type="button" data-go="dare" data-value="${dare.id}" aria-pressed="${dare.id === this.dared}">${ICONS.flag}<span>${taskOf(dare)}</span><em aria-label="${t('+{n} salvage', { n: dare.pays })}">${ICONS.salvage}${dare.pays}</em></button>`)).join('')}</div>`;
-        about.querySelector<HTMLElement>('[data-go=dare]')?.focus({ preventScroll: true });
+        (about.querySelector<HTMLElement>('[data-go=dare]') ?? about.querySelector<HTMLElement>('[data-go=pick]'))!.focus({ preventScroll: true });
         this.retreat = () => describe(mission);
       },
       // A second tap takes it back.
@@ -460,13 +477,14 @@ export class Screens {
       const offered = daresOf(campaign, mission);
       const dare = offered.find((one) => one.id === this.dared && !hasDared(campaign, one));
       if (!dare) this.dared = null;
-      const hurt = mission.crew.filter((kind) => health(kind) && health(kind)!.hp * 2 <= health(kind)!.most);
+      const crew = going(mission, dare);
+      const hurt = crew.filter((kind) => health(kind) && health(kind)!.hp * 2 <= health(kind)!.most);
       page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? t('{n} are hurt', { n: hurt.length }) : hurt[0] ? t('{name} is hurt', { name: CREW[hurt[0]].name }) : canSpend(campaign) ? t('Salvage to spend') : '';
       const stars = campaign.stars[mission.id] ?? 0;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
       about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: chestsIn(mission) + 4 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('every chest') : t('the chest')}</span></small><span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
-        <span class="goes" role="img" aria-label="${t('Goes: {names}', { names: mission.crew.map((kind) => CREW[kind].name).join(', ') })}${hurt.length > 0 ? `. ${t('Hurt: {who}', { who: hurt.map((kind) => `${CREW[kind].name}, ${t('{hp} of {most} health', health(kind)!)}`).join('; ') })}` : ''}">${mission.crew.map((kind) => `<span><img src="${portrait(kind)}" alt="">${bar(kind)}</span>`).join('')}</span></span></div>
-        <div class="start"><button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>${offered.length > 0 ? `<button type="button" class="dared" data-go="dares" data-value="${mission.id}" aria-pressed="${dare !== undefined}">${ICONS.flag}${t('Dare')}</button>` : ''}</div>`;
+        <span class="goes" role="img" aria-label="${t('Goes: {names}', { names: crew.map((kind) => CREW[kind].name).join(', ') })}${hurt.length > 0 ? `. ${t('Hurt: {who}', { who: hurt.map((kind) => `${CREW[kind].name}, ${t('{hp} of {most} health', health(kind)!)}`).join('; ') })}` : ''}">${crew.map((kind) => `<span><img src="${portrait(kind)}" alt="">${bar(kind)}</span>`).join('')}</span></span></div>
+        <div class="start"><button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>${offered.length > 0 ? `<button type="button" class="dared" data-go="dares" data-value="${mission.id}" aria-pressed="${dare !== undefined}"${won(mission.id) > 0 ? ` aria-label="${t('Dare')}, ${t('{some} of {all} dares won here', { some: won(mission.id), all: offered.length })}"` : ''}><span>${offered.map((one) => (hasDared(campaign, one) ? `<b>${ICONS.flag}</b>` : ICONS.flag)).join('')}</span>${t('Dare')}</button>` : ''}</div>`;
     };
     // On the other chart: the next mission there, or the last one that can be played.
     describe(home === here ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
@@ -585,14 +603,15 @@ export class Screens {
     // The mission chosen on the chart, or else the next one.
     const ahead = (this.picked === null ? undefined : missionById(this.picked)) ?? nextMission(campaign);
     // Whoever stays at home may still be worth something: so it is said when they go again.
-    const later = ahead && !ahead.crew.includes(who) ? nextFor(campaign, who, ahead) : undefined;
+    const goes = ahead !== undefined && going(ahead, DARES[ahead.id]?.find(({ id }) => id === this.dared)).includes(who);
+    const later = ahead && !goes ? nextFor(campaign, who, ahead) : undefined;
     this.set({ theme: 'camp', things: campaign.home });
     this.show('camp', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Camp')}</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
       <nav class="people">${people.map((kind) => {
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
-      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${ahead.crew.includes(who) ? t('goes next') : t('stays at home next')}</span>` : ''}${later ? `<span>${t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
+      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : t('stays at home next')}</span>` : ''}${later ? `<span>${t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
         ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div>
       <div class="list">${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
@@ -687,16 +706,16 @@ export class Screens {
     });
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void; level?: Offer }, where?: Where): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer }, where?: Where): void {
     this.set(where);
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
     this.show('result won', `
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
-      <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'))}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? '' : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
+      <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'))}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
-      <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
+      <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, again: actions.again, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
   lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; level?: Offer }, where?: Where): void {

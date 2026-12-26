@@ -28,6 +28,32 @@ test('the last blow is shown once more, and one tap leads to the result', async 
   expect(errors).toEqual([]);
 });
 
+test('a second tap in a hurry does not throw the result away', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  await lastBlow(page);
+  await runs(page);
+  const left = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    /** A finger where the button is, whatever lies there. */
+    const tap = (): void => {
+      const { x, y, width, height } = document.querySelector('.result .big')!.getBoundingClientRect();
+      (document.elementFromPoint(x + width / 2, y + height / 2) as HTMLElement).click();
+    };
+    document.querySelector<HTMLElement>('.reel')!.click();
+    while (!document.querySelector('.result .big')) await wait(20);
+    await wait(400);
+    tap();
+    // The same with the keyboard: the button has the focus.
+    document.querySelector<HTMLElement>('.result .big')?.click();
+    const stays = document.querySelector('.result.won') !== null;
+    await wait(700);
+    tap();
+    return [stays, document.querySelector('.result.won') === null];
+  });
+  expect(left).toEqual([true, true]);
+});
+
 test('it ends by itself, also on a phone that is turned in the middle of it', async ({ page }) => {
   const errors = watch(page);
   await open(page);

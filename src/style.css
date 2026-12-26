@@ -461,6 +461,10 @@ svg { width: 24px; height: 24px; flex: none; }
 .earned .good { color: var(--ink); }
 .earned .good svg { color: var(--amber); }
 .result .purse { font-size: 18px; margin: 0; }
+.deaf { pointer-events: none; }
+.result .stack.two { display: grid; grid-template-columns: 1fr 1.25fr; }
+.result .stack.two > button { justify-content: center; text-align: center; padding-inline: 10px; }
+.result .stack.two > .offer { grid-column: 1 / -1; }
 .stack .offer { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; }
 /* One more button than there is room for. */
 .result .stack.three { display: grid; grid-template-columns: 1.4fr 1fr; }
@@ -657,13 +661,15 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
   .about .yes { min-width: 66px; padding: 0 10px; }
 }
 
-/* Dares: a flag on the chart, over the board and on the slip of a won mission. */
-.flag { width: 18px; height: 18px; flex: none; color: #ff7a5c; }
+/* Dares: a flag on the chart, over the board and on the slip of a won mission. Pale while it is open, gold when it was won. Red is for danger. */
+.flag { width: 18px; height: 18px; flex: none; color: #dfe9e2; }
+:is(.spot em, .dared b, .dares .has, .earned .good, .tricks) .flag { color: #ffc53d; }
 .about > .start { flex: none; display: grid; gap: 8px; }
 .dared { min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: #12303a; display: flex; align-items: center; justify-content: center; gap: 5px; font: 600 14px system-ui; color: var(--dim); }
-.dared .flag { color: #7c979a; }
+.dared span { display: flex; }
+.dared b { display: contents; }
+.dared .flag + .flag, .dared b + .flag, .dared .flag + b .flag, .dared b + b .flag { margin-left: -4px; }
 .dared[aria-pressed='true'] { border-color: var(--amber); color: var(--ink); }
-.dared[aria-pressed='true'] .flag { color: #ff7a5c; }
 .about .aside .flag { width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; }
 .dares { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .dares p { margin: 0; }
@@ -677,19 +683,23 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .spot em .flag { width: 20px; height: 20px; }
 .spot em .flag + .flag { margin-left: -5px; }
 .earned li small { display: block; font-size: 14px; }
-.earned li .flag { color: #35525a; }
-.earned .good .flag { color: #ff7a5c; }
+.earned li:not(.good) .flag { color: #35525a; }
 /* One line more than the slip was made for. */
 @media (max-height: 640px) { .earned.four { gap: 6px; margin: 0; font-size: 16px; line-height: 1.2; } .earned.four svg { width: 24px; height: 24px; } .earned.four ~ .rest { margin: 0; font-size: 14px; line-height: 1.3; } }
 @media (max-height: 620px) { .slip:has(.four) { gap: 8px; padding: 12px 14px; } .won .slip:has(.four) h2 { font-size: 24px; } }
+/* A flag on a pole: pale while the dare stands, red in danger, gold when it is met, grey when it is lost. */
 .pennon { margin-left: -4px; }
+.pennon i { gap: 3px; padding: 0 13px 0 6px; border-left: 3px solid #a9895a; border-radius: 3px 0 0 3px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 50%, 100% 100%, 0 100%); }
+.pennon svg { width: 15px; height: 15px; stroke-width: 2.4; }
+.pennon img { width: 20px; height: 20px; margin: 0 -1px; }
 .pennon.risk i { background: #ff6a50; }
-.pennon.risk .flag { color: #fff; }
-.pennon.lost i { background: #29424a; color: #b9cccb; animation: nudge 0.45s; }
-@media (prefers-reduced-motion: reduce) { .pennon.lost i { animation: none; } }
-.pennon.lost .flag { color: #7c979a; }
-.pennon svg { width: 13px; height: 13px; }
-.pennon .flag { width: 15px; height: 15px; }
+.pennon.met i { background: #ffc53d; border-color: #fff0c0; }
+.pennon.lost i { background: #29424a; border-color: #4b646b; color: #b9cccb; }
+.pennon.lost img { filter: grayscale(1); opacity: 0.6; }
+.pennon.lost .news { animation: nudge 0.45s; }
+.pennon.met .news { animation: hoist 0.7s; }
+@keyframes hoist { 30% { transform: scale(1.5) rotate(-6deg); } 55% { transform: scale(0.94); } 75% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .pennon .news { animation: none; } }
 /* The faces stand beside the lower button, not under it. */
 @media (max-width: 350px), (orientation: landscape) and (max-height: 620px) { /* With a dare on the card there is no room for everything else that can be won. */ .about .daring :is(.terms, .aside:not(.task)) { display: none; } .dared { flex-direction: column; gap: 1px; padding: 0 5px; font-size: 12px; line-height: 1.1; } .dared .flag { width: 16px; height: 16px; } .about .line { gap: 5px; } .about .goes { gap: 2px; } .about .stars svg { width: 16px; height: 16px; } .about .goes img { width: 21px; height: 21px; } }
 @media (max-width: 350px) { .dares { gap: 6px; } .dares p b { font-size: 17px; } .dares button:not(.round) { min-height: 44px; padding: 3px 10px; gap: 8px; font-size: 14px; line-height: 1.2; } }

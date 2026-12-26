@@ -20,7 +20,7 @@ import type { Stage } from './render/stage';
 import type { Theme } from './render/themes';
 import { BattleView } from './render/view';
 import type { Weather } from './render/weather';
-import { Hud, standing, type Forecast, type HudState } from './ui/hud';
+import { Hud, standing, type Forecast, type HudState, type Risk } from './ui/hud';
 
 /** What helps with a riddle after two tries, and how often it did not work out. That is counted here. */
 export interface Tried {
@@ -474,7 +474,8 @@ export class Play {
       if (change !== 0) this.forecast.set(unit.id, { loss: Math.max(0, -change), heal: Math.max(0, change), dies: !later, threat: false });
     }
     this.watch(this.forecast, after, false);
-    if (command.do !== 'move') {
+    if (command.do === 'move') marks.chosen = [at(battle, command.to)];
+    else {
       // What gets light from it, and who loses the crust.
       const [now, then] = [lightOf(battle), lightOf(after)];
       marks.lit = then.flatMap((light, i) => (light === 1 && now[i] !== 1 && battle.terrain[i] !== 'wall' ? [i] : []));
@@ -520,13 +521,13 @@ export class Play {
     else if (this.busy) hint = { title: '', text: this.theirs ? t('Tap the board to go faster.') : '' };
     else if (this.pending) {
       hint = this.describe(this.pending);
-      if (risk) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
+      if (risk && hint.title !== t('That is the end of the dare.')) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
       confirm = { kindle: t('Light|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
       hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${why ? ` ${why}` : info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
-    } else if (this.read === 'dare') hint = battle.dare ? { title: `${taskOf(battle.dare)}.`, text: standing(battle.dare, battle.turn, risk) } : null;
+    } else if (this.read === 'dare') hint = battle.dare ? { title: `${taskOf(battle.dare)}.`, text: standing(battle.dare, battle, risk) } : null;
     else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
@@ -546,10 +547,15 @@ export class Play {
     return this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
   }
 
+  /** This order would be the end of a dare that still stands. */
+  private loses(command: Command): boolean {
+    return this.battle.dare?.state === 'open' && run(this.battle, command).battle.dare?.state === 'failed';
+  }
+
   /** What is being aimed would lose the dare, or else the end of the turn as everybody stands now. */
-  private get risks(): boolean {
-    const { battle } = this;
-    return battle.dare?.state === 'open' && !this.busy && !this.over && run(battle, this.pending ?? { do: 'end' }).battle.dare?.state === 'failed';
+  private get risks(): Risk {
+    if (this.busy || this.over || !this.loses(this.pending ?? { do: 'end' })) return null;
+    return this.pending && this.pending.do !== 'end' ? 'order' : 'turn';
   }
 
   /** Nobody would be hit, and the action would be gone. */
@@ -646,9 +652,11 @@ export class Play {
       const falling = this.crew().filter(({ id }) => this.forecast.get(id)?.dies).map(({ kind }) => CREW[kind as CrewKind].name);
       const ward = wardOf(this.battle);
       if (ward && this.forecast.get(ward.id)?.dies) return { title: t('{name} will break.', { name: WARDS[ward.kind].name }), text: t('End the turn anyway? The mission would be lost.') };
-      return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : this.idle || !this.unit ? t('Nobody has done anything yet.') : t('{name} has not done anything yet.', { name: CREW[this.unit.kind as CrewKind].name }), text: t('End the turn anyway?') };
+      return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : this.loses(command) ? t('That is the end of the dare.') : this.idle || !this.unit ? t('Nobody has done anything yet.') : t('{name} has not done anything yet.', { name: CREW[this.unit.kind as CrewKind].name }), text: t('End the turn anyway?') };
     }
     if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. It takes the action of this turn.') };
+    // Any other walk is done at once.
+    if (command.do === 'move') return { title: t('That is the end of the dare.'), text: t('Walk there anyway?') };
     if (command.do !== 'attack') return { title: '', text: '' };
     const unit = unitById(this.battle, command.id)!;
     const name = attackOf(unit, command.attack).name;
@@ -781,7 +789,7 @@ export class Play {
     this.refresh();
   }
 
-  /** Ends the turn, but asks first when that would cost a life, or when nobody has done anything, or one person has not: that is a slip of the finger. */
+  /** Ends the turn, but asks first when that would cost a life or the dare, or when nobody has done anything, or one person has not: that is a slip of the finger. */
   private end(): void {
     if (this.over || this.waits(() => this.end())) return;
     if (this.pending?.do === 'end') {
@@ -789,7 +797,7 @@ export class Play {
       return;
     }
     // Worked out again: while an attack is being aimed, the numbers on the board are about that attack.
-    const asks = this.idle || this.anybodyFalls();
+    const asks = this.idle || this.anybodyFalls() || this.loses({ do: 'end' });
     const left = asks ? null : this.overlooked();
     if (!asks && !left) {
       void this.send({ do: 'end' });
@@ -848,7 +856,7 @@ export class Play {
       return;
     }
     // Whoever ends the turn all the same has left them alone on purpose, and is not asked again in this battle.
-    if (this.pending?.do === 'end' && this.warned === this.battle.turn && !this.idle && !this.anybodyFalls()) this.warned = Infinity;
+    if (this.pending?.do === 'end' && this.warned === this.battle.turn && !this.idle && !this.anybodyFalls() && !this.loses(this.pending)) this.warned = Infinity;
     if (this.pending) await this.send(this.pending);
   }
 
@@ -942,9 +950,9 @@ export class Play {
     if (this.over) return;
     this.cursor = null;
     const picked = this.stage.pick(x, y);
-    const near = picked !== null && this.view.inside(picked, x, y);
     // The board is blue where one can walk to, as long as nothing is being aimed. There a finger on the ground means the ground.
-    const blue = picked !== null && !this.attack && !this.pending && this.unit !== null && allowed(this.battle, { do: 'move', id: this.unit.id, to: picked });
+    const blue = picked !== null && !this.attack && (!this.pending || this.pending.do === 'move') && this.unit !== null && allowed(this.battle, { do: 'move', id: this.unit.id, to: picked });
+    const near = picked !== null && this.view.inside(picked, x, y, blue ? 0.33 : 0.24);
     const body = this.pointed(picked, near, blue, this.view.drawnAt(x, y));
     if (body) {
       const [px, py] = [picked?.x ?? body.x, picked?.y ?? body.y];
@@ -962,6 +970,10 @@ export class Play {
     // In the middle of a cell it is whoever stands there. A friend never is in the way of a walk or a blow.
     const other = unitAt(this.battle, cell);
     if (other) return near || (body.side === 'crew' && this.attack) ? null : body;
+    // A step can be undone and a blow cannot, so there the ground counts for more than a head, unless somebody is having a look at just that creature.
+    if (blue && near && (this.looked !== body.id || this.fresh === body.id)) return null;
+    // Whoever is chosen already does not need to be chosen again, but the lamp behind their head may be meant.
+    if (body.id === this.unit?.id && !body.acted && lampsBy(this.battle, body).some((lamp) => same(lamp, cell))) return null;
     return body.side === 'crew' && (blue || this.attack) ? null : body;
   }
 
@@ -1006,7 +1018,7 @@ export class Play {
     }
     if (this.pending && cell && unit) {
       // The second tap in the same direction confirms.
-      const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell)) ? this.pending : null;
+      const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : (this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell))) || (this.pending.do === 'move' && same(this.pending.to, cell)) ? this.pending : null;
       if (again && this.alike(again, this.pending)) {
         this.again();
         return;
@@ -1042,7 +1054,13 @@ export class Play {
     const thing = cell && battle.props.some((prop) => same(prop, cell));
     const who = target ?? (walk || thing ? undefined : under ? unitById(battle, under.id) : undefined);
     if (walk) {
-      void this.send({ do: 'move', id: unit.id, to: cell });
+      const command = { do: 'move', id: unit.id, to: cell } as const;
+      if (this.loses(command)) {
+        // It ends the battle, and there is no undoing that.
+        this.pending = command;
+        this.options.sound('tap');
+        this.refresh();
+      } else void this.send(command);
       return;
     }
     if (who?.side === 'crew') {
@@ -1202,7 +1220,7 @@ export class Play {
         this.hud.announce(t('Nobody is left'), 'calm');
         await this.view.wait(1.1);
       }
-      const moment = this.view.still ? null : momentOf(before, command, events, this.options.first);
+      const moment = this.view.still ? null : momentOf(before, command, events, this.options.first, battle.dare);
       if (moment && !this.gone) {
         this.reel = new Reel(this.parent, this.stage, this.view, moment);
         await this.reel.ended;

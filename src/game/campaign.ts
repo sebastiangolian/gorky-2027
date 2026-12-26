@@ -168,7 +168,7 @@ export interface Reward {
   /** Somebody was hurt, and got some health back. */
   rested: boolean;
   /** What the crew had dared to do, if anything. */
-  dare: { task: string; won: boolean; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
+  dare: { task: string; won: boolean; /** What else the crew can be dared to do there. */ open: readonly string[]; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
 
 export const chestsIn = ({ map }: Pick<Mission, 'map'>): number => map.join('').split('$').length - 1;
@@ -212,7 +212,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     after.crew[kind]!.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
     if (after.crew[kind]!.hp > (hp ?? 0)) rested = true;
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, dare: dare ? { task: taskOf(dare), won: dared, ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
 
 /** Can this be bought at all, whatever it costs? */

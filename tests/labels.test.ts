@@ -46,6 +46,20 @@ describe('bars and signs', () => {
     }
   });
 
+  it('stay where they are while somebody else walks past, and make room for whoever walks', () => {
+    const stands = crowd();
+    arrange(stands, 390);
+    const places = (one: Stand) => one.tags.map(({ x, y }) => [x, y]);
+    const [, ...others] = stands.map(places);
+    // The first one steps to the other side of the crowd, where signs are already.
+    const walker = { ...stand(0, 2, 30, 14, []), tags: stands[0]!.tags };
+    const now = [walker, ...stands.slice(1)];
+    arrange(now, 390, (i) => i > 0);
+    expect(now.slice(1).map(places)).toEqual(others);
+    const boxes = now.map((one) => one.tags.map((each) => boxOf(one, each)));
+    for (const box of boxes[0]!) for (const other of boxes.slice(1).flat()) expect(touch(box, other)).toBe(false);
+  });
+
   it('stay where they are when somebody moves a little', () => {
     const stands = crowd();
     arrange(stands, 390);

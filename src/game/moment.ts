@@ -1,5 +1,6 @@
 import { cellsOf, unitById } from './board';
 import type { Cell } from '../core/grid';
+import { counts, isMet, type Dared } from './dares';
 import { FOES, type FoeKind } from './kinds';
 import type { Battle, Command, Event, Unit } from './state';
 
@@ -50,11 +51,14 @@ const begins = (events: readonly Event[], i: number): boolean => {
 
 /**
  * What is worth seeing once more at the end of a battle that was won: somebody has to fall for it, and nobody of ours.
- * Whoever has won here before has seen enough of plain blows. A chain of explosions or a whole crowd is worth it every time.
+ * Whoever has won here before has seen enough of plain blows. A chain of explosions, a whole crowd or a dare that was won is worth it every time.
  */
-export const momentOf = (before: Battle, command: Command, events: readonly Event[], first: boolean): Moment | null => {
+export const momentOf = (before: Battle, command: Command, events: readonly Event[], first: boolean, dare?: Dared): Moment | null => {
   const end = events.at(-1);
   if (end?.t !== 'end' || end.result !== 'won' || end.quiet) return null;
+  const won = dare?.state === 'won';
+  // Whoever holds out until dawn wins by that, whoever falls in the last minute. Only a dare can still hang on it.
+  if (before.goal.kind === 'survive' && !(won && counts(dare) && !isMet(before.dare!))) return null;
   const known = new Map([...before.units, ...events.flatMap((event) => (event.t === 'emerge' ? [event.unit] : []))].map((unit) => [unit.id, unit]));
   const falls = (event: Event): boolean => event.t === 'die' && known.get(event.id)?.side === 'foe';
   const lastFall = events.reduce((found, event, i) => (falls(event) ? i : found), -1);
@@ -68,7 +72,7 @@ export const momentOf = (before: Battle, command: Command, events: readonly Even
   const dead = shown.filter((event): event is Extract<Event, { t: 'die' }> => event.t === 'die');
   if (dead.some(({ id }) => known.get(id)?.side === 'crew')) return null;
   const blasts = shown.filter(({ t }) => t === 'boom').length;
-  if (!first && blasts < 2 && dead.length < 3) return null;
+  if (!first && !won && blasts < 2 && dead.length < 3) return null;
   const great = dead.find(({ id }) => FOES[known.get(id)!.kind as FoeKind].boss) ?? dead.at(-1)!;
   const start = follow(before, events.slice(0, from));
   const cells: Cell[] = [];

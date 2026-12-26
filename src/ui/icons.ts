@@ -29,6 +29,12 @@ export const ICONS = {
   skull: svg('<path d="M5 11a7 7 0 0 1 14 0c0 3-2 4-2 6H7c0-2-2-3-2-6zM10 17v4M14 17v4"/><circle cx="9.500" cy="11.500" r="1"/><circle cx="14.500" cy="11.500" r="1"/>'),
   burst: svg('<path d="m12 2 2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/>'),
   sea: svg('<path d="M2 9c2.500-3 4.500-3 7 0s4.500 3 7 0 4-3 6-1M2 16c2.500-3 4.500-3 7 0s4.500 3 7 0 4-3 6-1"/>'),
+  heart: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21C5 16 2.500 12 2.500 8.500A4.700 4.700 0 0 1 12 6.500a4.700 4.700 0 0 1 9.500 2C21.500 12 19 16 12 21z"/></svg>',
+  /** One blow for many. */
+  bang: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 .5 2.400 6.600L20 3l-1.700 6.500 5.700 1-5.200 3.200 3.700 5.300-6.400-1.200L14.500 23 11 18l-5.500 4.500.5-6.700L.500 14l5-3.200L2 5l6.700 2z"/></svg>',
+  tent: svg('<path d="M2 20 12 4l10 16zM12 11l-4 9M12 11l4 9"/>'),
+  shield: svg('<path d="M12 2.500c3 2 5.500 2.500 8 2.500 0 8-2 13-8 16.500C6 18 4 13 4 5c2.500 0 5-.5 8-2.500z"/>'),
+  dark: svg('<path d="M9 3h6M8 7h8l1 10H7zM12 3v4M6 21h12M3 3l18 18"/>'),
   grip: svg('<path d="M8 3h7v9l5 3v4H6V9z"/><path d="M6 19v2.500M10 19v2.500M14 19v2.500M18 19v2.500M12 6h3M12 9h3"/>'),
   salvage: svg('<path d="M4 8h16v11H4zM4 8l3-4h10l3 4M9 12h6"/>'),
   flag: '<svg class="flag" viewBox="0 0 24 24" stroke="#0c1318" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.500h3v19H4z" fill="#e9dcc0"/><path d="M7 3.500c5-2 9 2 14 .5L18 8.500l3 4.500c-5 1.500-9-2-14 0z" fill="currentColor"/></svg>',

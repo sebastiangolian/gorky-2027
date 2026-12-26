@@ -180,6 +180,24 @@ test('a talk is on the screen before its board is built, and skipping it at once
   expect(errors).toEqual([]);
 });
 
+test('one tap too many on a talk does not start the next mission', async ({ page }) => {
+  await open(page, veteran());
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await page.getByRole('button', { name: 'Landfall' }).tap();
+  // To the notes, where a finger in a hurry would open the next talk.
+  const found = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('.skip')!.click();
+    const next = (): void => document.querySelector<HTMLElement>('[data-go=tell]')!.click();
+    next();
+    const still = document.querySelector('.notes') !== null;
+    await new Promise((done) => setTimeout(done, 500));
+    next();
+    return [still, document.querySelector('.notes') !== null];
+  });
+  expect(found).toEqual([true, false]);
+});
+
 test('a great creature is seen from close by before the first battle with it, by whoever hears the talk out', async ({ page }) => {
   const errors = watch(page);
   await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1 } }));

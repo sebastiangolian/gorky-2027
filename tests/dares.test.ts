@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { daresOf, finish, newCampaign, UPGRADES, type Campaign } from '../src/game/campaign';
-import { DARE_COUNT, dareById, DARES, sent, taken, taskOf, type Dare } from '../src/game/dares';
+import { DARE_COUNT, dareById, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
 import { THINGS } from '../src/game/home';
 import { ALL_MISSIONS, missionById, STORY } from '../src/game/missions';
 import type { Battle } from '../src/game/state';
@@ -12,6 +12,7 @@ import { attack, declare, find, play, scene } from './helpers';
 import { typical } from './typical';
 
 const dares = (battle: Battle, dare: Partial<Dare> & Pick<Dare, 'kind'>): Battle => ({ ...battle, dare: taken({ id: 'here', n: 0, pays: 1, ...dare }) });
+const before = (id: string): Campaign => typical(missionById(id)!, 'steady');
 const all = Object.entries(DARES).flatMap(([mission, list]) => list.map((dare) => ({ mission: missionById(mission)!, dare })));
 
 describe('a dare follows from the battle', () => {
@@ -25,11 +26,54 @@ describe('a dare follows from the battle', () => {
     expect(play({ ...before, dare: { ...before.dare!, n: 2 } }, { do: 'end' }).dare).toMatchObject({ count: 2, state: 'open' });
   });
 
-  it('knows a skill that runs out from one that does not', () => {
-    const b = dares(scene(['.....', '.M.s.', '.....']), { kind: 'bare' });
-    expect(attack(b, 'mara', 'harpoon', { x: 3, y: 1 }).dare!.state).toBe('failed');
-    const near = dares(scene(['.....', '.Ms..', '.....']), { kind: 'bare' });
-    expect(attack(near, 'mara', 'hook', { x: 2, y: 1 }).dare!.state).toBe('open');
+  it('counts the creatures that fall to one of their own, and nobody else', () => {
+    const b = scene(['..ks...', '..b....', '.M...s.'], { goal: { kind: 'clear' } });
+    const [wick, shuck, burr, far] = b.units.filter(({ side }) => side === 'foe');
+    for (const one of [shuck!, burr!, far!]) one.hp = 1;
+    shuck!.intents = [{ attack: 'pinch', aim: { dir: 3 } }];
+    wick!.hp = 9;
+    // The Shuck hits the Wick-eater, which bears it. The Burr blows itself up and takes the Shuck along. The last one burns.
+    burr!.intents = [{ attack: 'burst', aim: { dir: 0 } }];
+    b.fire[2 * b.w + 5] = 2;
+    const after = play(dares(b, { kind: 'own', n: 1 }), { do: 'end' });
+    expect(after.events.filter(({ t }) => t === 'die')).toHaveLength(3);
+    expect(after.dare).toMatchObject({ count: 1, state: 'open' });
+    expect(isMet(after.dare!)).toBe(true);
+    // What the crew does is the work of the crew.
+    const near = scene(['.....', '.Ms..', '....s'], { goal: { kind: 'clear' } });
+    find(near, 'shuck').hp = 1;
+    expect(attack(dares(near, { kind: 'own', n: 1 }), 'mara', 'hook', { x: 2, y: 1 }).dare).toMatchObject({ count: 0 });
+  });
+
+  it('writes down who has felled one, and gives up when somebody falls before that', () => {
+    const b = scene(['.....', '.Ms..', '.Rs..', '....s'], { goal: { kind: 'clear' } });
+    b.units = b.units.filter(({ side, kind }) => side === 'foe' || kind === 'mara' || kind === 'rook');
+    for (const one of b.units) if (one.side === 'foe') one.hp = 1;
+    const one = attack(dares(b, { kind: 'each', n: 2 }), 'mara', 'hook', { x: 2, y: 1 });
+    expect(one.dare).toMatchObject({ count: 1, did: ['mara'], state: 'open' });
+    const both = attack(one, 'rook', 'rivet', { x: 2, y: 2 });
+    expect(both.dare).toMatchObject({ count: 2, did: ['mara', 'rook'], state: 'open' });
+    expect(isMet(both.dare!)).toBe(true);
+    const falls = (kind: 'mara' | 'rook') => {
+      const now = structuredClone(one) as Battle;
+      find(now, kind).hp = 1;
+      now.fire[find(now, kind).y * now.w + find(now, kind).x] = 1;
+      return play(now, { do: 'end' }).dare!.state;
+    };
+    expect(falls('rook')).toBe('failed');
+    expect(falls('mara')).toBe('open');
+  });
+
+  it('counts the most that fell to one blow, with everything it sets off', () => {
+    const b = scene(['s.....s', 'R..o...', '..s.s..', 'M......'], { goal: { kind: 'clear' } });
+    for (const one of b.units) if (one.side === 'foe') one.hp = 1;
+    const after = attack(dares(b, { kind: 'many', n: 2 }), 'rook', 'rivet', { x: 3, y: 1 });
+    expect(after.dare).toMatchObject({ count: 2, state: 'open' });
+    expect(isMet(after.dare!)).toBe(true);
+    // Two blows are not one.
+    const row = scene(['.....', '.Ms..', '.Rs..', '....s'], { goal: { kind: 'clear' } });
+    for (const one of row.units) if (one.side === 'foe') one.hp = 1;
+    expect(attack(attack(dares(row, { kind: 'many', n: 2 }), 'mara', 'hook', { x: 2, y: 1 }), 'rook', 'rivet', { x: 2, y: 2 }).dare).toMatchObject({ count: 1 });
   });
 
   it('sees lamps that are lit, put up and put out', () => {
@@ -48,6 +92,13 @@ describe('a dare follows from the battle', () => {
     find(b, 'shuck').hp = 1;
     expect(attack(dares(b, { kind: 'last', who: 'mara' }), 'mara', 'hook', { x: 2, y: 1 }).dare!.state).toBe('won');
     expect(attack(dares(b, { kind: 'last', who: 'juno' }), 'mara', 'hook', { x: 2, y: 1 }).dare!.state).toBe('failed');
+    // A fire is nobody's blow, and whoever has fallen deals none.
+    b.fire[b.w + 2] = 1;
+    expect(play(dares(b, { kind: 'last', who: 'mara' }), { do: 'end' })).toMatchObject({ result: 'won', dare: { state: 'failed' } });
+    const burning = scene(['.....', '.M..s', '.R...'], { goal: { kind: 'clear' } });
+    find(burning, 'mara').hp = 1;
+    burning.fire[burning.w + 1] = 1;
+    expect(play(dares(burning, { kind: 'last', who: 'mara' }), { do: 'end' }).dare!.state).toBe('failed');
   });
 
   it('counts those who drown, and a mission won too early is not a dare won', () => {
@@ -67,9 +118,16 @@ describe('a dare follows from the battle', () => {
 
   it('says how it stands', () => {
     const dare = taken({ id: 'here', kind: 'hurt', n: 3, pays: 1 });
-    expect(standing({ ...dare, count: 2 }, 4, false)).toBe('Lost so far: 2.');
-    expect(standing({ ...dare, count: 2 }, 4, true)).toContain('It would be over if the turn ended now.');
-    expect(standing({ ...dare, state: 'failed' }, 4, false)).toBe('That is over. The mission still counts.');
+    const now = { turn: 4, units: scene(['MR']).units };
+    expect(standing({ ...dare, count: 2 }, now, null)).toBe('Lost so far: 2. You can lose 1 more.');
+    expect(standing({ ...dare, count: 2 }, now, 'turn')).toContain('It would be over if the turn ended now.');
+    // An order that is being aimed has nothing to do with the end of the turn.
+    expect(standing({ ...dare, count: 2 }, now, 'order')).toContain('That is the end of the dare.');
+    expect(standing({ ...dare, count: 2 }, now, 'order')).not.toContain('if the turn ended');
+    expect(standing({ ...dare, state: 'failed' }, now, null)).toBe('That is over. The mission still counts.');
+    expect(standing({ ...dare, kind: 'drown', count: 3 }, now, null)).toBe('That is done. Now win the mission.');
+    expect(standing({ ...dare, kind: 'each', n: 2, count: 1, did: ['mara'] }, now, null)).toContain('Still to come: Rook.');
+    expect(standing({ ...dare, kind: 'last', who: 'mara' }, now, null)).toContain('A fire, the sea or another creature must not be faster.');
   });
 });
 
@@ -82,9 +140,10 @@ describe('the dares of the missions', () => {
       expect(taskOf(dare).length, dare.id).toBeLessThan(45);
       expect(dare.pays, dare.id).toBeGreaterThan(0);
       if (['last', 'few'].includes(dare.kind)) expect(mission.crew, dare.id).toContain(dare.who);
-      if (dare.kind === 'ward') expect(mission.ward, dare.id).toBeDefined();
+      if (dare.kind === 'ward') expect(mission.ward, dare.id).toBe(dare.guards);
+      if (dare.kind === 'each') expect(dare.n, dare.id).toBe(mission.crew.length);
       if (dare.kind === 'dark') expect(mission.goal.kind, dare.id).not.toBe('lamps');
-      if (['swift', 'drown'].includes(dare.kind)) expect(dare.n, dare.id).toBeGreaterThan(1);
+      if (['swift', 'drown', 'own', 'many'].includes(dare.kind)) expect(dare.n, dare.id).toBeGreaterThan(1);
       if (dare.kind === 'few') expect(sent(mission.crew.map((kind) => ({ kind })), dare).length, dare.id).toBe(mission.crew.length - 1);
     }
   });
@@ -103,9 +162,20 @@ describe('the dares of the missions', () => {
   });
 
   it('are worth having, but nobody needs them', () => {
-    // The missions alone pay for everything in the camp and in the boat house. All dares together would pay for a third of it.
+    // The missions alone pay for everything in the camp and in the boat house. All dares together would pay for less than half of it.
     const price = [...UPGRADES, ...THINGS].reduce((sum, { cost }) => sum + cost, 0);
-    expect(all.reduce((sum, { dare }) => sum + dare.pays, 0) / price).toBeLessThan(0.4);
+    expect(all.reduce((sum, { dare }) => sum + dare.pays, 0) / price).toBeLessThan(0.45);
+  });
+});
+
+describe('a tip', () => {
+  it('is left out when it says the opposite of the dare', () => {
+    for (const id of ['infirmary', 'choir']) {
+      const { tips } = missionById(id)!;
+      expect(tipsWith(tips)[1]).toBeDefined();
+      expect(tipsWith(tips, dareById(id === 'choir' ? 'choir-dark' : 'infirmary-last'))[1]).toBeUndefined();
+    }
+    expect(tipsWith(missionById('choir')!.tips, dareById('choir-last'))[1]).toBeDefined();
   });
 });
 
@@ -116,16 +186,18 @@ describe('the reward', () => {
 
   it('is paid once, and a dare that failed costs nothing', () => {
     const first = finish(before, toll, end('toll-last', 'won'));
-    expect(first.reward.parts).toContainEqual(['dare', 1]);
-    expect(first.reward.dare).toEqual({ task: 'Juno deals the last blow', won: true });
+    expect(first.reward.parts).toContainEqual(['dare', 2]);
+    expect(first.reward.dare).toEqual({ task: 'Juno deals the last blow', won: true, open: ['Juno stays in the camp'] });
     expect(first.campaign.dares).toEqual(['toll-last']);
     const again = finish(first.campaign, toll, end('toll-last', 'won'));
     expect(again.reward.parts.map(([name]) => name)).not.toContain('dare');
     expect(again.campaign.dares).toEqual(['toll-last']);
+    // With both won nothing else is open there.
+    expect(finish(first.campaign, toll, end('toll-few', 'won')).reward.dare!.open).toEqual([]);
     const failed = finish(before, toll, end('toll-last', 'failed'));
     expect(failed.campaign.stars.toll).toBeGreaterThan(0);
     expect(failed.campaign.dares).toBeUndefined();
-    expect(failed.reward.salvage).toBe(first.reward.salvage - 1);
+    expect(failed.reward.salvage).toBe(first.reward.salvage - 2);
   });
 
   it('is not paid for by whoever stayed in the camp', () => {
@@ -138,10 +210,12 @@ describe('the reward', () => {
 });
 
 describe('what is kept', () => {
-  it('reads old games, and leaves out dares that do not exist', () => {
+  it('reads old games, and keeps what was won, also when nobody can be dared to do it any more', () => {
     const old = JSON.parse(JSON.stringify(newCampaign('steady')));
     expect(readCampaign(old)!.dares).toBeUndefined();
-    expect(readCampaign({ ...old, dares: ['toll-last', 'toll-dance', 7] })!.dares).toEqual(['toll-last']);
+    expect(readCampaign({ ...old, dares: ['toll-last', 'engine-bare', 'toll-last', 7, '<b>'] })!.dares).toEqual(['toll-last', 'engine-bare']);
+    // It is neither shown nor paid for, and it is in nobody's way.
+    expect(daresOf({ ...readCampaign({ ...old, dares: ['engine-bare'] })!, stars: { engine: 1 } }, missionById('engine')!)).toEqual(DARES.engine);
     expect(readCampaign({ ...old, dares: 'all' })!.dares).toBeUndefined();
   });
 
@@ -153,11 +227,26 @@ describe('what is kept', () => {
   it('goes on in the middle of a battle', () => {
     const kept = new Map<string, string>();
     const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key) };
-    const battle = declare(dares(scene(['.....', '.Ms..', '.....']), { kind: 'hurt', n: 3 }), 'shuck', 'pinch', { dir: 3 });
+    const battle = declare(dares(scene(['.....', '.Ms..', '.....']), { id: 'constance-hurt', kind: 'hurt', n: 2 }), 'shuck', 'pinch', { dir: 3 });
     const { battle: after } = run(battle, { do: 'end' });
     saveBattle('mission', { mission: 'toll', theme: 'chapel', battle: after, rewinds: 1, turns: [battle, after] }, storage);
     const back = loadBattle('mission', storage)!;
     expect(back.battle.dare).toMatchObject({ kind: 'hurt', count: 2, state: 'open' });
     expect(back.turns![0]!.dare).toMatchObject({ count: 0 });
+  });
+
+  it('puts a damaged dare right, or goes on without it', () => {
+    const read = (dare: unknown) => {
+      const battle = { ...scene(['.....', '.Ms..', '.....']), dare };
+      const text = JSON.stringify({ version: 1, mission: 'toll', theme: 'chapel', battle, rewinds: 1, turns: [battle] });
+      const back = loadBattle('mission', { getItem: () => text })!;
+      expect(back.turns![0]!.dare).toEqual(back.battle.dare);
+      return back.battle;
+    };
+    // What it pays and asks is in the game, whatever the file says.
+    expect(read({ ...dareById('toll-last')!, pays: '5', who: 'rook', count: 'x', state: 'won' }).dare).toEqual({ ...taken(dareById('toll-last')!), state: 'won' });
+    const forged = finish(before('toll'), missionById('toll')!, { ...read({ id: 'toll-last', pays: '5', state: 'won' }), result: 'won' });
+    expect(typeof forged.campaign.salvage).toBe('number');
+    for (const wrong of [{}, 'x', 5, null, { id: 'engine-bare', kind: 'bare', state: 'won', pays: 9 }]) expect('dare' in read(wrong)).toBe(false);
   });
 });

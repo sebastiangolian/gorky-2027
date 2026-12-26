@@ -5,6 +5,7 @@ import { blockAt, cellOf, distances, terrain } from './board';
 import { recruit, createBattle, type MissionMap } from './setup';
 import { isQuiet } from './gifts';
 import type { CrewKind, FoeKind } from './kinds';
+import type { Heel } from './state';
 
 /** The night watch: a different place every time, and creatures that never stop coming. */
 
@@ -13,6 +14,9 @@ const COST: readonly (readonly [FoeKind, number, number])[] = [
   ['shuck', 1, 1], ['wheeze', 1.5, 2], ['burr', 1.5, 3], ['wickeater', 1.5, 3], ['drudge', 2.5, 4], ['brood', 3, 6], ['gaff', 2.5, 5], ['angler', 2.5, 6], ['tender', 2, 7], ['murk', 2.5, 7], ['hullback', 4, 8],
 ];
 
+/** On a ship there is more in the water. */
+const AT_SEA: typeof COST = [...COST, ['eel', 1.5, 1], ['ballast', 3, 6]];
+
 /** The watch begins as if some turns had gone by. */
 const EARLY = 3;
 
@@ -20,17 +24,19 @@ const EARLY = 3;
 export const TIDE = { from: 11, every: 3 };
 
 /** Who comes up at the end of a turn. A quiet turn now and then lets people breathe. */
-export const waveFor = (turn: number, random: Random): FoeKind[] => {
+export const waveFor = (turn: number, random: Random, sea = false): FoeKind[] => {
   if (isQuiet(turn)) return [];
   // The first hours are not for warming up.
   const night = turn + EARLY;
-  let budget = 3 + night * 0.9;
+  // The open rail does some of the work on a ship.
+  let budget = sea ? 4 + night * 1.1 : 3 + night * 0.9;
   const wave: FoeKind[] = [];
-  while (wave.length < 5) {
+  const most = sea ? 6 : 5;
+  while (wave.length < most) {
     // One creature that mends is enough, and late at night there is no room left for the smallest ones.
-    const able = COST.filter(([foe, cost, first]) => cost <= budget && first <= night && !(foe === 'tender' && wave.includes(foe)));
+    const able = (sea ? AT_SEA : COST).filter(([foe, cost, first]) => cost <= budget && first <= night && !(foe === 'tender' && wave.includes(foe)));
     if (able.length === 0) break;
-    const big = able.filter(([, cost]) => cost * (5 - wave.length) >= budget * 0.6);
+    const big = able.filter(([, cost]) => cost * (most - wave.length) >= budget * 0.6);
     const [foe, cost] = random.pick(big.length > 0 ? big : able);
     wave.push(foe);
     budget -= cost;
@@ -75,15 +81,46 @@ const draw = (random: Random, crew: readonly CrewKind[]): string[] => {
   return cells.map((row) => row.join(''));
 };
 
+/** The deck of the Petrel: gaps in the rail on both sides, hatches at the stern, and more that is round. */
+const drawDeck = (random: Random, crew: readonly CrewKind[]): string[] => {
+  const cells = Array.from({ length: H }, () => Array<string>(W).fill('.'));
+  const put = (letter: string, count: number, from: number, to: number, xs: readonly [number, number] = [0, W - 1]): void => {
+    for (let tries = 0; count > 0 && tries < 60; tries++) {
+      const x = random.int(...xs);
+      const y = random.int(from, to);
+      if (cells[y]![x] !== '.') continue;
+      cells[y]![x] = letter;
+      count -= 1;
+    }
+  };
+  for (const x of [1, 2, 4, 5]) if (random.chance(0.75)) cells[0]![x] = '#';
+  cells[0]![3] = '*';
+  // Here the rail is missing. Eels come up there as well.
+  for (const x of [0, W - 1]) for (const [from, to] of [[1, 3], [4, 6]] as const) cells[random.int(from, to)]![x] = '+';
+  // Crates in the middle are what people hold on to.
+  put('%', random.int(3, 4), 2, 6, [1, W - 2]);
+  put('L', 1, 3, 5, [2, W - 3]);
+  put('l', 1, 1, 6, [1, W - 2]);
+  put('o', random.int(3, 4), 1, 6);
+  put('$', 1, 1, 5);
+  put('*', 4, 1, 5);
+  put('s', 2, 1, 2);
+  crew.forEach((kind, i) => (cells[H - 1]![Math.floor((W - crew.length) / 2) + i] = START[kind]));
+  return cells.map((row) => row.join(''));
+};
+
+/** Nothing takes the Petrel under, but the sea gets rougher, so that this watch does not go on for ever either. */
+export const ROUGH: Heel = { every: 3, to: 1, rises: 6 };
+
 export interface Watch extends MissionMap {
   theme: Theme;
 }
 
 /** A place where everybody can get everywhere. */
-export const createWatch = (seed: number, crew: readonly CrewKind[]): Watch => {
+export const createWatch = (seed: number, crew: readonly CrewKind[], sea = false): Watch => {
   for (let round = 0; ; round++) {
     const random = Random.for(seed, round);
-    const watch: Watch = { map: draw(random, crew), goal: { kind: 'watch' }, flood: TIDE.from, theme: random.pick(THEMES) };
+    const watch: Watch = sea ? { map: drawDeck(random, crew), goal: { kind: 'watch' }, heel: ROUGH, theme: 'deck' } : { map: draw(random, crew), goal: { kind: 'watch' }, flood: TIDE.from, theme: random.pick(THEMES) };
     const battle = createBattle(watch, crew.map(recruit), seed);
     const start = battle.units.find((unit) => unit.side === 'crew')!;
     const far = distances(battle, start, [start]);

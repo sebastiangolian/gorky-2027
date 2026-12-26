@@ -302,13 +302,14 @@ const stern = (s: Shapes, x: number, h: number): void => {
 };
 
 /** Her bow, and what they took from Number Nine lashed to it. */
-const bow = (s: Shapes, x: number, h: number): void => {
+const bow = (s: Shapes, x: number, h: number, bare = false): void => {
   const rows = [6.7, 6, 4.9, 3.3, 1.3];
   rows.forEach((wide, i) => {
     const y = h - 0.27 + i * 0.5;
     s.box(0x7e2a24, wide, 0.5, 0.5, { at: [x, -0.38 + i * 0.015, y], shade: 0.5 }).box(0xb58a58, wide - 0.1, 0.08, 0.49, { at: [x, -0.06 + i * 0.015, y], drawn: 'boards' });
     for (const side of [-1, 1]) s.box(0xb23a2c, 0.12, 0.2, 0.62, { at: [x + side * (wide / 2 - 0.06), 0.06 + i * 0.015, y + 0.06], turn: [0, side * -0.16 * i, 0] });
   });
+  if (bare) return;
   // The drill: they never could leave anything behind that was worth money.
   s.cone(0xaab6bb, 0.46, 1.3, 12, { at: [x + 0.1, 0.36, h + 0.75], turn: [Math.PI / 2, 0, -1.2], shade: 0.4 }).tube(0x4f5f68, 0.5, 0.5, 0.26, 12, { at: [x - 0.6, 0.38, h + 0.5], turn: [Math.PI / 2, 0, -1.2], shade: 0.3 });
   for (const [dx, r] of [[-0.3, 0.42], [0.02, 0.31], [0.34, 0.2]] as const) s.ring(0x6b7a83, r, 0.035, { at: [x + dx, 0.37, h + 0.61 + dx * 0.36], turn: [0, 1.2, 0] });
@@ -497,6 +498,14 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       bow(s, mid, h);
       return [...BACK, ...cells(ALONG, [-1, h, h + 1, h + 2])];
     },
+    // Afterwards: the drill has gone over the side.
+    (s, { w, h, mid }) => {
+      wheelhouse(s, mid, -2.1);
+      dinghy(s, mid - 3.4, -1.7);
+      bow(s, mid, h, true);
+      gulls(s, w + 1.6, 3.5);
+      return [...BACK, ...cells(ALONG, [-1, h, h + 1, h + 2])];
+    },
   ],
   lightship: [
     (s, { h, mid }) => {
@@ -557,12 +566,15 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
 export const viewFor = (theme: Theme, { w, terrain, gates, goal }: Pick<Battle, 'w' | 'terrain' | 'gates' | 'goal'>): number => {
   // The green ship lies where her chests are looked for, and nowhere else in the story.
   if (theme === 'ebb' && goal.kind === 'gather') return HULL;
+  if (theme === 'deck' && goal.kind === 'watch') return BARE;
   const walls = terrain.flatMap((kind, i) => (kind === 'wall' ? [i] : []));
-  const view = Random.for(SALT[theme], w, terrain.length, ...walls, ...gates.map(({ x, y }) => -1 - x - y * w)).int(0, SIGHTS[theme].length - 1);
+  const view = Random.for(SALT[theme], w, terrain.length, ...walls, ...gates.map(({ x, y }) => -1 - x - y * w)).int(0, theme === 'deck' ? BARE - 1 : SIGHTS[theme].length - 1);
   return theme === 'ebb' && view === HULL && goal.kind !== 'watch' ? GRAVES : view;
 };
 /** Two of the sights of the sea bed. */
 const [GRAVES, HULL] = [2, 4];
+/** The deck of the Petrel without the drill. */
+const BARE = 3;
 
 /** Chosen so that missions in the same kind of place all look different. */
 const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };

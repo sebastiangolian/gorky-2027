@@ -867,6 +867,37 @@ test('after a quiet turn of the watch one of three things can be chosen, also af
   expect(await page.evaluate(() => [window.app.play!.battle.turn, window.app.play!.chances])).toEqual([1, null]);
 });
 
+test('after the way home there is a watch on the Petrel, kept beside the other one', async ({ page }) => {
+  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience'.split(' ');
+  const stars = (more: string[]) => Object.fromEntries([...story, ...more].map((id) => [id, 2]));
+  await open(page, veteran({ stars: stars([]) }));
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await expect(page.getByRole('button', { name: /^Another place/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^On the Petrel/ })).toHaveCount(0);
+  await page.evaluate((all) => { const saved = JSON.parse(localStorage.getItem('saltlight')!); saved.campaign.stars = all; localStorage.setItem('saltlight', JSON.stringify(saved)); }, stars(['wake']));
+  await page.reload();
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^Another place/ }).tap();
+  await settled(page);
+  await page.reload();
+  await page.getByRole('button', { name: /^Night watch/ }).tap();
+  await page.getByRole('button', { name: /^On the Petrel/ }).tap();
+  await settled(page);
+  await expect(page.getByRole('img', { name: /^deck tilts in 2 turns/ })).toBeVisible();
+  expect(await page.evaluate(() => [window.app.play!.theme, window.app.play!.battle.goal.kind])).toEqual(['deck', 'watch']);
+  // It ends, and has a record of its own.
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    const [mara] = play.battle.units.filter(({ side }) => side === 'crew');
+    const foe = play.battle.units.find(({ side }) => side === 'foe')!;
+    play.battle = { ...play.battle, turn: 4, marks: [], units: [{ ...mara!, hp: 1, x: 3, y: 8 }, { ...foe, kind: 'shuck', attacks: ['pinch'], x: 2, y: 8, intents: [{ attack: 'pinch', aim: { dir: 1 } }] }] };
+    await play.send({ do: 'end' });
+  });
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await expect(page.getByRole('button', { name: /^On the Petrel/ })).toContainText('Best: 3 turns');
+  await expect(page.getByRole('button', { name: /^Another place/ })).toContainText('Go on, turn 1');
+});
+
 test('a turn can still be taken back to its start after the page was closed in the middle of it', async ({ page }) => {
   await open(page, veteran());
   await page.getByRole('button', { name: /^Night watch/ }).tap();

@@ -300,8 +300,9 @@ export class Screens {
   }
 
   /** The watch of the day, and the one with a random place. */
-  watches(state: { tonight: Daily; kept: Interrupted | null; today: number | null; streak: number; record: number; other: Interrupted | null; best: number }, actions: { tonight: () => void; other: () => void; back: () => void }): void {
-    const { tonight, kept, today, streak, record, other, best } = state;
+  watches(state: { tonight: Daily; kept: Interrupted | null; today: number | null; streak: number; record: number; other: Interrupted | null; best: number; sea: { kept: Interrupted | null; best: number } | null }, actions: { tonight: () => void; other: () => void; sea: () => void; back: () => void }): void {
+    const { tonight, kept, today, streak, record, other, best, sea } = state;
+    const place = (go: string, name: string, was: Interrupted | null, most: number, fresh: string): string => `<button type="button" data-go="${go}">${name}<small>${was ? t('Go on, turn {turn}', { turn: was.battle.turn }) : most > 0 ? many(most, 'Best: {n} turn', 'Best: {n} turns') : fresh}</small></button>`;
     const date = new Date(`${tonight.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
     const marks = [today !== null ? many(today, 'Tonight: {n} turn', 'Tonight: {n} turns') : '', record > 0 ? many(record, 'Longest: {n} turn', 'Longest: {n} turns') : '', streak > 1 ? many(streak, '{n} night in a row', '{n} nights in a row') : ''].filter(Boolean);
     // Whoever has never held one is told what it is about.
@@ -314,7 +315,8 @@ export class Screens {
         <ul>${tonight.gifts.map(({ who, name, text }) => `<li><img src="${portrait(who)}" alt=""><span><b>${CREW[who].name}</b> ${name}<small>${text}</small></span></li>`).join('')}</ul>
         ${marks.length > 0 ? `<p class="marks">${marks.join(' · ')}</p>` : ''}
         <button type="button" class="yes" data-go="tonight" data-first>${kept ? t('Go on, turn {turn}', { turn: kept.battle.turn }) : today !== null ? t('Again') : t('Take the watch')}</button></section>
-      <div class="stack"><button type="button" data-go="other">${t('Another place')}<small>${other ? t('Go on, turn {turn}', { turn: other.battle.turn }) : best > 0 ? many(best, 'Best: {n} turn', 'Best: {n} turns') : t('With your own crew')}</small></button>
+      <div class="stack">${place('other', t('Another place'), other, best, t('With your own crew'))}
+      ${sea ? place('sea', t('On the Petrel'), sea.kept, sea.best, t('The deck tilts')) : ''}
       <button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
 

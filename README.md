@@ -40,7 +40,7 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 - **How dark the night is** (Calm, Steady, Grim) can be changed in the settings at any time. Stars won on Grim shine cold.
 
 Three chapters with twenty-three missions and seven side missions, five people and a boy, five bosses, 33 upgrades and three difficulties. After
-the first boss there is an endless night watch, with something to choose after every fifth turn, and every day a watch that is the same for everybody. Twenty-four riddles
+the first boss there is an endless night watch, with something to choose after every fifth turn (after the way home also on the deck of the Petrel), and every day a watch that is the same for everybody. Twenty-four riddles
 are small boards where nothing may be left standing after a single turn. Every day there is one more, the same for everybody,
 easy on Mondays and hard on Sundays. A notebook keeps what is
 known about the creatures, every talk and film to see again, and twelve tricks to try. Salvage that is left in the second chapter makes the boat house a home. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a

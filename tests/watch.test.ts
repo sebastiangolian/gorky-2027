@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
-import { allowed, floodIn, floodRow, run } from '../src/game/battle';
+import { allowed, floodIn, floodRow, heelIn, run } from '../src/game/battle';
 import { GIFT_IDS, offer, type GiftId } from '../src/game/gifts';
-import { createWatch, TIDE, waveFor } from '../src/game/watch';
+import { createWatch, ROUGH, TIDE, waveFor } from '../src/game/watch';
 import { attackOf, blockAt, distances, terrain } from '../src/game/board';
 import { playBattle } from './bot';
 
@@ -24,6 +24,28 @@ describe('the night watch', () => {
       });
       expect(battle.props.some(({ kind, lit }) => kind === 'lamp' && lit)).toBe(true);
     }
+  });
+
+  it('on the Petrel has a deck everybody can cross, and gaps in the rail on both sides', () => {
+    for (let seed = 0; seed < 150; seed++) {
+      const place = createWatch(seed, CREW_KINDS, true);
+      expect(place).toMatchObject({ theme: 'deck', heel: ROUGH });
+      expect(place.flood).toBeUndefined();
+      const battle = createBattle(place, CREW_KINDS.map(recruit), seed);
+      expect(battle.units.filter(({ side }) => side === 'crew')).toHaveLength(4);
+      for (const x of [0, battle.w - 1]) expect(battle.terrain.filter((kind, i) => kind === 'water' && i % battle.w === x).length, `${seed}`).toBeGreaterThan(0);
+      expect(battle.props.filter(({ kind }) => kind === 'barrel').length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('on the Petrel tilts more and more often, always to the other side, and brings eels that nobody meets on land', () => {
+    const tilts = Array.from({ length: 24 }, (_, i) => i + 1).flatMap((turn) => { const { turns, dir } = heelIn({ heel: ROUGH, turn }); return turns === 0 ? [[turn, dir]] : []; });
+    const gaps = tilts.slice(1).map(([turn], i) => turn! - tilts[i]![0]!);
+    expect(gaps).toEqual([...gaps].sort((one, two) => two - one));
+    expect([gaps[0], gaps.at(-1)]).toEqual([3, 1]);
+    for (const [i, [, dir]] of tilts.entries()) if (i > 0) expect(dir, `tilt ${i}`).not.toBe(tilts[i - 1]![1]);
+    const seen = (sea: boolean) => new Set(Array.from({ length: 200 }, (_, seed) => waveFor(9, new Random(seed), sea)).flat());
+    expect([seen(true).has('eel'), seen(true).has('ballast'), seen(false).has('eel'), seen(false).has('ballast')]).toEqual([true, true, false, false]);
   });
 
   it('gets harder and has quiet turns', () => {

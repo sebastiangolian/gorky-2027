@@ -518,6 +518,25 @@ test('a mission that was begun before starts at once, and its talk is in the not
   }
 });
 
+test('a battle from an older version counts as begun once it goes on', async ({ page }) => {
+  await open(page);
+  await newGame(page);
+  // Older versions did not write down which missions have been begun.
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('saltlight')!);
+    saved.campaign.learned = saved.campaign.learned.filter((id: string) => !id.startsWith('begun-'));
+    localStorage.setItem('saltlight', JSON.stringify(saved));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await settled(page);
+  await expect(page.locator('.screens.open')).toHaveCount(0);
+});
+
 test('an explanation waits while a new creature is introduced', async ({ page }) => {
   await open(page, veteran({ learned: ['walk'] }));
   await go(page, 'The Boiler House');

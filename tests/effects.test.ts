@@ -1,6 +1,7 @@
 import { Mesh, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import type { InterleavedBufferAttribute } from 'three';
+import { celSkin } from '../src/render/cels';
 import { Effects } from '../src/render/effects';
 
 const at = new Vector3(2, 0, 3);
@@ -31,9 +32,18 @@ it.each(Object.entries(all))('%s is drawn, and is over after a moment', (_, show
     for (let i = 0; i < array.length; i += 16) {
       expect(array[i + 7], 'life').toBeGreaterThan(0);
       expect(array[i + 9], 'kind').toBeGreaterThanOrEqual(0);
+      expect([array[i + 9]! % 1, array[i + 10]! % 1], 'kind and seed are whole numbers').toEqual([0, 0]);
     }
   }
   for (let i = 0; i < 30; i++) effects.update(0.1);
   expect(sheets(effects).some(({ visible }) => visible)).toBe(false);
   effects.dispose();
+});
+
+// The two halves of a drawing get the same number with another last digit on some graphics chips. In a seed that is another drawing, and the star is torn.
+it('rounds the kind, the seed and the points of a star before they are used', () => {
+  const { fragmentShader } = celSkin();
+  const uses = fragmentShader.match(/.{6}(vLook\.[yz]|vTint\.a)/g)!;
+  expect(uses).toHaveLength(3);
+  for (const use of uses) expect(use).toMatch(/^whole\(/);
 });

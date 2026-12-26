@@ -14,6 +14,7 @@ interface Inside {
   marks: Marks; signs: { doomed: ReadonlySet<number>; wet: ReadonlySet<number> }; log: string[];
   choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: null) => void; key: (key: string) => void;
   options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { hint: { title: string; text: string } | null };
+  send: (command: Command) => Promise<void>; undo: () => void; during?: (() => void) | undefined; hud: { free: () => { top: number; bottom: number } }; fitted: { bottom: number };
   explain: (begins?: boolean) => void; settle: () => void; select: (id: number) => void;
   refresh: () => void; update: (dt: number) => void; describe: (command: Command) => { text: string };
 }
@@ -248,6 +249,53 @@ describe('one text at a time', () => {
     expect(text(play)).toContain('New: Wheeze');
   });
 
+  /** The same table, but orders are carried out. What is tapped during the walk is done by `during`. */
+  const played = (): Inside => {
+    const play = night();
+    Object.assign(play, {
+      send: (Play.prototype as unknown as Inside).send, turns: [play.battle], quiet: 99, later: null,
+      options: { ...play.options, said: new Set(), onChange: () => {}, onPlayed: () => [] },
+      view: { mark: () => {}, show: () => {}, wait: async () => {}, play: async () => { await null; play.during?.(); play.during = undefined; } },
+    });
+    Object.assign(play.hud, { hush: () => {}, announce: () => {} });
+    play.explain();
+    return play;
+  };
+  const walk = (play: Inside): Promise<void> => play.send({ do: 'move', id: find(play.battle, 'mara').id, to: { x: 1, y: 0 } });
+
+  it('does not lose the creature to a tap during the walk', async () => {
+    const play = played();
+    play.during = () => play.select(find(play.battle, 'mara').id);
+    await walk(play);
+    expect(text(play)).toContain('New: Shuck');
+    expect(play.options.met).toEqual(['shuck']);
+  });
+
+  it('keeps the creature for later while an attack is in hand', async () => {
+    const play = played();
+    play.during = () => play.choose('hook');
+    await walk(play);
+    expect(text(play)).toContain('Boat hook');
+    expect(play.options.met).toEqual([]);
+    play.settle();
+    play.explain(false);
+    expect(text(play)).toContain('New: Shuck');
+  });
+
+  it('does not lose the creature when the step is taken back', async () => {
+    const play = played();
+    await walk(play);
+    expect(text(play)).toContain('New: Shuck');
+    play.undo();
+    expect(find(play.battle, 'mara').y).toBe(1);
+    expect(text(play)).toContain('New: Shuck');
+    expect(play.options.met).toEqual(['shuck']);
+    // Read and put away it does not come again.
+    play.select(find(play.battle, 'mara').id);
+    await walk(play);
+    expect(play.looked).toBeNull();
+  });
+
   it('keeps both for later while there is a gift to choose', () => {
     const play = night();
     play.battle.gifts = ['soup'];
@@ -276,6 +324,22 @@ describe('a creature that was tapped and cannot be hit', () => {
     expect(card(['MR...s.'], 'mara')).toContain('Out of reach. Rook is in the way.');
     // Nothing left to throw.
     expect(card(['M...s..'], 'mara', (b) => { find(b, 'mara').charges.harpoon = 0; })).toContain('Out of reach. Boat hook only hits the next cell.');
+  });
+
+  it('says it only where that takes no room from the board', () => {
+    const b = scene(['.......', '.M.....', '.......', '.....s.']);
+    const play = table(b, 'mara');
+    // The panel is as high as its text is long. The board has given way for the card once already.
+    play.hud.free = () => ({ top: 0, bottom: 500 - (play.shown?.hint?.text.length ?? 0) });
+    const { x, y } = find(b, 'shuck');
+    play.fitted.bottom = 400;
+    play.point({ x, y }, null);
+    expect(play.shown.hint!.text).toContain('Out of reach.');
+    play.settle();
+    play.fitted.bottom = 415;
+    play.point({ x, y }, null);
+    expect(play.shown.hint!.text).toContain('Pale frames: where it can walk.');
+    expect(play.shown.hint!.text).not.toContain('Out of reach.');
   });
 
   it('says nothing of it to somebody who has acted', () => {

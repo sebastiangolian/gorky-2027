@@ -236,8 +236,14 @@ export class Play {
     // The page with the gifts lies on top. Afterwards it can be read.
     if (this.battle.gifts?.length) return;
     if (this.options.learned.includes('walk') && this.teach(true)) return;
-    if (this.owed) this.introduce();
+    const foe = this.owed ? this.stranger() : undefined;
+    // What the player is aiming or reading lies on top. The card would count as read without having been seen, so it waits for the next order.
+    if (foe && (this.attack || this.pending || this.asking || this.read || this.looked !== null)) return;
     this.owed = false;
+    if (foe) {
+      this.options.met.push(foe.kind as FoeKind);
+      this.looked = this.fresh = foe.id;
+    }
     if (this.looked === null) this.teach();
   }
 
@@ -287,16 +293,13 @@ export class Play {
     this.refresh();
   }
 
-  /** Shows one creature the player has not seen before, but not before the player knows how to walk. */
-  private introduce(): void {
-    if (!this.options.learned.includes('walk')) return;
+  /** One creature the player has not seen before, but not before the player knows how to walk. */
+  private stranger(): Unit | undefined {
+    if (!this.options.learned.includes('walk')) return undefined;
     // Nobody needs to know what will be gone in a moment.
     const { goal, turn } = this.battle;
-    if (goal.kind === 'survive' && turn >= goal.turns) return;
-    const foe = this.battle.units.find((unit) => unit.side === 'foe' && !this.options.met.includes(unit.kind as FoeKind));
-    if (!foe) return;
-    this.options.met.push(foe.kind as FoeKind);
-    this.looked = this.fresh = foe.id;
+    if (goal.kind === 'survive' && turn >= goal.turns) return undefined;
+    return this.battle.units.find((unit) => unit.side === 'foe' && !this.options.met.includes(unit.kind as FoeKind));
   }
 
   get theme(): Theme {
@@ -356,6 +359,11 @@ export class Play {
     // Rows that have gone under need no room: the camera comes nearer, or goes back if the turn is taken back.
     if (!this.busy && rows > 0 && rows !== this.rows()) this.resize(w, h, !this.view.still);
     else if (free.bottom < bottom - 1 || free.top > top + 1) this.resize(w, h);
+    // Why nothing gets to this creature is said only where that costs no board. Whoever tries an attack on it is told in any case.
+    const why = this.distance();
+    if (!why) return;
+    this.hud.draw(this.state(why));
+    if (this.hud.free(w, h).bottom < this.fitted.bottom - 1) this.hud.draw(this.state());
   }
 
   /** What the creatures' turn will do to people where they stand now. */
@@ -479,7 +487,8 @@ export class Play {
     }));
   }
 
-  private state(): HudState {
+  /** With `why` the card of a creature says what keeps it out of reach, instead of where it can walk: that is on the board as well. */
+  private state(why = ''): HudState {
     const { unit, battle } = this;
     let hint: HudState['hint'] = null;
     let confirm: string | null = null;
@@ -495,7 +504,7 @@ export class Play {
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
-      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}${this.fresh !== foe.id && unit && !unit.acted ? this.short(unit, foe) : ''}`, picture: portrait(foe.kind) };
+      hint = { title: `${this.fresh === foe.id ? `${t('New:')} ` : ''}${info.name}.`, text: `${info.text}${foe.stuck === battle.turn ? ` ${t('It is stuck and will do nothing this turn.')}` : ''}${foe.intents.length > 1 ? ` ${t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) })}` : ''}${why ? ` ${why}` : info.move > 0 && (this.fresh !== foe.id || this.options.met.length <= 3) ? ` ${t('Pale frames: where it can walk.')}` : ''}`, picture: portrait(foe.kind) };
     } else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.lesson) hint = { title: '', text: this.lesson };
@@ -572,8 +581,11 @@ export class Play {
     return t('{name} cannot hit {foe} from here.', { name, foe: FOES[target.kind as FoeKind].name });
   }
 
-  /** The attack that nearly gets to a creature, and what is missing. Nothing if one does get there. */
-  private short(unit: Unit, foe: Unit): string {
+  /** The attack that nearly gets to the creature that is being looked at, and what is missing. Nothing if one does get there. */
+  private distance(): string {
+    const { unit, pending } = this;
+    const foe = this.looked === null || this.looked === this.fresh ? undefined : unitById(this.battle, this.looked);
+    if (!foe || !unit || unit.acted || pending || this.asking || this.busy || this.over) return '';
     const cells = cellsOf(foe);
     const blows = unit.attacks.filter((id) => attackOf(unit, id).damage > 0 && unit.charges[id] !== 0);
     if (blows.length === 0 || blows.some((id) => targets(this.battle, unit, id).some((cell) => cells.some((one) => same(one, cell))))) return '';
@@ -583,7 +595,7 @@ export class Play {
       const straight = !['lob', 'around', 'ring'].includes(shape);
       return Math.min(...cells.map((cell) => Math.max(straight ? Math.min(Math.abs(cell.x - unit.x), Math.abs(cell.y - unit.y)) : 0, walk(unit, cell) - range)));
     };
-    return `<br>${t('Out of reach.')} ${this.why(unit, blows.reduce((best, id) => (missing(id) < missing(best) ? id : best)), foe)}`;
+    return `${t('Out of reach.')} ${this.why(unit, blows.reduce((best, id) => (missing(id) < missing(best) ? id : best)), foe)}`;
   }
 
   /** Those who have not walked yet and have somewhere to go. */
@@ -837,6 +849,9 @@ export class Play {
   }
 
   private restore(battle: Battle): void {
+    // Taking a step back does not take away the card of a new creature. If the creature is gone as well, both come back together.
+    const card = this.fresh !== null && this.looked === this.fresh ? unitById(this.battle, this.fresh) : undefined;
+    if (card) this.options.met.splice(this.options.met.indexOf(card.kind as FoeKind), 1);
     this.battle = battle;
     this.fates = this.fates.filter(({ kind }) => battle.fallen.includes(kind));
     this.recheck();
@@ -844,6 +859,10 @@ export class Play {
     this.options.onChange(battle, this.rewinds, this.turns);
     this.view.show(battle);
     this.settle();
+    if (card) {
+      this.owed = true;
+      this.explain(false);
+    }
     if (!this.unit) this.selected = this.crew()[0]?.id ?? null;
     this.refresh();
     this.offer();
@@ -1134,13 +1153,23 @@ export class Play {
       // Go on to whoever still has something to do.
       this.selected = (this.unit && !this.unit.moved ? this.unit : this.crew().find((unit) => !unit.acted) ?? this.unit ?? this.crew()[0])?.id ?? null;
     }
-    this.explain(command.do === 'end' || command.do === 'gift');
+    if (command.do === 'end' || command.do === 'gift') this.owed = true;
+    const { later } = this;
+    this.later = null;
+    if (later) {
+      // Before anything is explained, or this tap would take away a text that nobody has seen.
+      this.refresh();
+      later();
+      // It was the next order. Everything else waits until that one is done.
+      if (this.busy) {
+        if (words) this.options.said.delete(words.text);
+        return;
+      }
+    }
+    this.explain(false);
     this.refresh();
     if (words && command.do !== 'end' && this.looked !== null) this.options.said.delete(words.text);
     else if (words && command.do !== 'end') void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2, events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew'));
-    const { later } = this;
-    this.later = null;
-    later?.();
     if (command.do === 'end') this.offer();
   }
 

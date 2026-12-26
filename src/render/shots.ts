@@ -87,6 +87,7 @@ export class Strip {
       fragmentShader: /* glsl */ `
         uniform float uTime, uWide, uThin; uniform vec3 uColor, uInkColor; varying vec2 vAt; varying float vLong;
         float hash(float n) { return fract(sin(n * 91.7) * 4375.5); }
+        // Only for small numbers: added to a large one, a place along the band would lose its digits. So the time starts again every 64 seconds.
         float jag(float x) { return mix(hash(floor(x)), hash(floor(x) + 1.0), fract(x)); }
         void main() {
           // How far from the middle line, with round ends.
@@ -97,13 +98,14 @@ export class Strip {
           vec3 color = uColor;
           ${[
     `far -= 0.0; if (fract(vAt.x * 7.0 + vAt.y * 9.0) < 0.28) color *= 0.62;`,
-    `float shape = 0.66 + 0.34 * jag(vAt.x * 6.0 - uTime * 26.0 + step(0.0, vAt.y) * 37.0); half2 *= shape; if (far < half2 * 0.5) color = mix(color, vec3(1.0), 0.8);`,
-    `float beat = floor(uTime * 24.0) * 13.0; float ends = smoothstep(0.0, 0.12, vAt.x) * smoothstep(0.0, 0.12, vLong - vAt.x);
+    `float shape = 0.66 + 0.34 * jag(vAt.x * 6.0 - mod(uTime, 64.0) * 26.0 + step(0.0, vAt.y) * 37.0); half2 *= shape; if (far < half2 * 0.5) color = mix(color, vec3(1.0), 0.8);`,
+    `float beat = floor(mod(uTime, 64.0) * 24.0) * 13.0; float ends = smoothstep(0.0, 0.12, vAt.x) * smoothstep(0.0, 0.12, vLong - vAt.x);
      far = max(over, abs(vAt.y - (jag(vAt.x * 7.0 + beat) - 0.5) * 1.3 * uWide * ends)); half2 *= 0.3; if (far < half2 * 0.5) color = vec3(1.0);`,
     `half2 *= smoothstep(0.0, vLong, vAt.x); if (far < half2 * 0.5) color = mix(color, vec3(1.0), 0.7);`,
   ].map((code, i) => (i === BANDS[band] ? code : '')).join('')}
-          if (half2 < 0.004 || far > half2 + line) discard;
+          // Before anything is thrown away: next to a pixel that is gone the width would be unknown.
           float soft = max(fwidth(far), 0.0005);
+          if (half2 < 0.004 || far > half2 + line) discard;
           color = mix(color, uInkColor, smoothstep(half2 - soft, half2, far));
           gl_FragColor = vec4(color, 1.0 - smoothstep(half2 + line - soft, half2 + line, far));
           #include <colorspace_fragment>

@@ -37,8 +37,8 @@ const torn = (gap: number, rough: number, seed: number): string => {
   return `M${[side(left, top, right, top, 17), side(right, top, right, bottom, 26), side(right, bottom, left, bottom, 17), side(left, bottom, left, top, 26)].join('L')}z`;
 };
 
-/** How deep it is, in fathoms. */
-const DEPTHS = [[50, 32, 7], [82, 40, 9], [64, 45, 14], [12, 59, 18], [37, 52, 21], [94, 53, 26], [36, 104, 31], [88, 98, 24], [49, 128, 12], [70, 128, 16], [34, 142, 5]] as const;
+/** How deep it is, in fathoms. The missions have numbers as well, so none of these may look like one of theirs. */
+const DEPTHS = [[50, 32, 7], [82, 40, 9], [64, 45, 44], [12, 59, 48], [37, 52, 51], [94, 53, 56], [36, 104, 71], [88, 98, 64], [49, 128, 42], [70, 128, 46], [34, 142, 5]] as const;
 const ROSE = [88, 121] as const;
 const gull = (x: number, y: number): string => `<path class="foam" style="stroke-width:1.6" d="M${x} ${y}q1.500-2 3 0q1.500-2 3 0"/>`;
 

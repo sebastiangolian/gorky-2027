@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDaily, dayOf, keepDaily, streakOn } from '../src/game/daily';
 import { createBattle } from '../src/game/setup';
-import { boast } from '../src/share';
+import { boast, boastSea } from '../src/share';
 import { readDaily } from '../src/store';
 
 describe('the watch of the day', () => {
@@ -56,5 +56,7 @@ describe('what is told to a friend', () => {
     expect(boast('2026-12-26', 11, 3)).toBe('Saltlight, the watch of 26 December: I held for 11 turns, 3 nights in a row. Can you hold longer?');
     expect(boast('2026-12-26', 1, 1)).toContain('I held for 1 turn. Can');
     expect(boast(null, 23)).toBe('Saltlight: I held a night watch for 23 turns before the sea had the place. Can you hold longer?');
+    // Nothing goes under on the ship.
+    expect(boastSea(5)).toBe('Saltlight: I held a night watch on the Petrel for 5 turns. Can you hold longer?');
   });
 });

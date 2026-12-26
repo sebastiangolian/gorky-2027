@@ -21,7 +21,7 @@ import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
-import { boast, boastRiddle, share } from './share';
+import { boast, boastRiddle, boastSea, share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, endsChapter, Screens, whereOf, type Chance, type Moving } from './ui/screens';
@@ -547,7 +547,7 @@ export class App {
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(boast(null, after.turn - 1)) }, { theme, tonight: false });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(after.turn - 1) : boast(null, after.turn - 1)) }, { theme, tonight: false });
       },
     });
   }

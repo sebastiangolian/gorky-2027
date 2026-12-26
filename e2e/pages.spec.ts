@@ -303,8 +303,18 @@ test('a blow that hurts friends waits for the red button, and the board only off
   await tapCell(page, 1, 4);
   await expect(page.locator('.yes.nudge')).toBeVisible();
   expect(await state()).toEqual({ acted: false, busy: false });
+  // It can be seen without motion as well, and heard, also the second time.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.locator('.yes.nudge').evaluate((button) => { const { animationName, outlineStyle, outlineWidth } = getComputedStyle(button); return [animationName, outlineStyle, outlineWidth]; })).toEqual(['none', 'solid', '3px']);
+  await expect(page.getByRole('button', { name: 'Go, hurts your own side' })).toBeVisible();
+  const why = page.getByRole('alert').filter({ hasText: 'Nothing was done' });
+  await expect(why).toHaveText('Nothing was done: it would hurt your own side. The button "Go" does it anyway.');
+  const said = await why.evaluate((one) => one.textContent);
+  await tapCell(page, 1, 4);
+  expect(await why.evaluate((one) => one.textContent)).not.toBe(said);
   await page.locator('.yes.harm').tap();
   await expect.poll(state).toEqual({ acted: true, busy: false });
+  await expect(why).toHaveCount(0);
 });
 
 test('a barrel says before it is put down that it will roll into the Wake, and whether something sets it off first', async ({ page }) => {
@@ -498,7 +508,8 @@ test('the riddle in which a friend has to be pushed can be solved with a finger'
   const strike = async (skill: RegExp, x: number, y: number) => {
     await page.locator('.attacks').getByRole('button', { name: skill }).tap();
     await tapCell(page, x, y);
-    await page.getByRole('button', { name: 'Go', exact: true }).tap();
+    // Where a friend is hurt on purpose, its name says so.
+    await page.getByRole('button', { name: /^Go(, hurts your own side)?$/ }).tap();
     await page.waitForFunction(() => !window.app.play || !window.app.play.busy);
   };
   await walk('Mara', 4, 4);

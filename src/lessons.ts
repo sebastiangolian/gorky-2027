@@ -27,6 +27,13 @@ const dangerous = (b: Battle): Cell[] =>
 /** Creatures next to such ground that can be pushed onto it, and would mind. */
 const foeBy = (b: Battle, kind: Terrain): Unit | undefined => b.units.find((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && !(kind === 'water' && swims(unit)) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
 
+/** Whom the tilting deck itself throws into the sea: not a blow before it, and not the sea that rises after it. */
+const tipped = (events: readonly Event[]): number[] => {
+  const tilt = events.findIndex(({ t }) => t === 'heel');
+  const rises = events.findIndex((event) => event.t === 'terrain' && event.terrain === 'water');
+  return tilt < 0 ? [] : events.slice(tilt, rises < tilt ? undefined : rises).flatMap((event) => (event.t === 'splash' ? [event.id] : []));
+};
+
 export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Everybody can walk once and strike once in a turn. Tap a blue cell to walk. Then tap a creature to see what a blow would do, and again to do it.', when: () => true },
   { id: 'grim', text: 'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.', when: (b) => b.grim && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
@@ -45,8 +52,8 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
   { id: 'heel', urgent: true, text: 'First the creatures strike, then the deck tilts. Everybody slides one cell, and whatever is round rolls on. The arrows show where to.', when: (b) => heelIn(b).turns === 0 },
-  { id: 'overboard', urgent: true, text: 'The deck will throw somebody into the sea, where the rail is missing. Whoever falls in loses 2 health and climbs back. Next to something solid nobody slides.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) && run(b, { do: 'end' }).events.some((event) => event.t === 'splash' && b.units.some(({ id, side }) => id === event.id && side === 'crew')) },
-  { id: 'brace', text: 'Whoever has something solid beside them does not slide when the deck tilts: a wall, crates, a lamp or somebody who stands firm.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) },
+  { id: 'overboard', urgent: true, text: 'The deck will throw somebody into the sea, where the rail is missing. Whoever falls in loses 2 health and climbs back. Next to something solid nobody slides.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) && tipped(run(b, { do: 'end' }).events).some((id) => b.units.some((unit) => unit.id === id && unit.side === 'crew')) },
+  { id: 'brace', text: 'Whoever has something solid beside them does not slide when the deck tilts: a wall, cargo under a net, a lamp or somebody who stands firm.', when: (b) => b.heel !== undefined && heelIn(b).turns === 0 && b.turn > (b.heel?.every ?? 0) },
   { id: 'together', urgent: true, text: 'Wait here for the others. You win when everybody stands in the marked cells at the same time.', when: (b) => { const crew = b.units.filter(({ side }) => side === 'crew'); return b.goal.kind === 'exit' && crew.length > 1 && crew.some((unit) => terrain(b, unit) === 'exit'); } },
   { id: 'rough', urgent: true, text: 'The sea gets rougher. From now on the deck tilts more often.', when: (b) => b.heel?.rises !== undefined && b.turn > b.heel.rises },
   { id: 'held', urgent: true, text: 'An Eel has got hold of somebody. They cannot walk, but they can strike. Kill it or push it away, and they are free at once.', when: (b) => b.units.some(({ held }) => held !== undefined) },
@@ -171,7 +178,8 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
     spikes: { title: t('Salt spikes.'), text: t('2 damage to whatever is pushed onto them, unless it flies.') },
     crystal: { title: t('Crystal.'), text: t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
     brine: { title: t('Brine.'), text: t('Carries the arc welder to everyone in the pool.') },
-    rubble: { title: t('Rubble.'), text: t('Blocks the way, not the light. Whoever is pushed into it loses 1 health.') },
+    // On a ship it is boxes under a net.
+    rubble: { title: b.heel ? t('Cargo.') : t('Rubble.'), text: t('Blocks the way, not the light. Whoever is pushed into it loses 1 health.') },
     wall: { title: t('Wall.'), text: t('Blocks the way, shots and light. Whoever is pushed into it loses 1 health.') },
   };
   return ground[terrain(b, cell)] ?? null;

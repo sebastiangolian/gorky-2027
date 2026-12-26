@@ -163,7 +163,7 @@ export const RIDDLES: readonly Riddle[] = ([
   {
     id: 'swimmer', name: 'This one can swim', theme: 'deck', after: 'cargo', heel: 3,
     text: 'There is one gap in the rail, and it does not help against an Eel.',
-    hint: 'The Eel on the left has rubble below it, and Mara has a harpoon. The other two stand close to a barrel.',
+    hint: 'The Eel on the left has cargo below it, and Mara has a harpoon. The other two stand close to a barrel.',
     map: ['~eq.e..', '....o..', '.%..Ls.', '.H.....', '..M....', '.......'],
   },
   {

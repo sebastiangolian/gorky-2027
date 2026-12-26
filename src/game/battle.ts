@@ -512,6 +512,8 @@ class Turn {
       if (['wall', 'rubble'].includes(terrain(b, to)) || unitAt(b, to) || blockAt(b, to)) continue;
       if (thing.hp > 0) this.push(thing, dir, 1);
     }
+    // Said after everything has rolled: things that move at the same time are shown together.
+    for (const { id } of primed) this.say({ t: 'lodge', id });
     for (const barrel of primed) {
       const weight = puller(b);
       if (!weight) return;

@@ -11,6 +11,10 @@ export const boast = (day: string | null, turns: number, streak = 0): string => 
   return t('Saltlight, the watch of {date}: I held {held}. Can you hold longer?', { date, held });
 };
 
+/** The same for a watch on the ship, where the sea takes nothing. */
+export const boastSea = (turns: number): string =>
+  t('Saltlight: I held a night watch on the Petrel {held}. Can you hold longer?', { held: many(turns, 'for {n} turn', 'for {n} turns') });
+
 /** The same for the riddle of a day. It gives nothing away. */
 export const boastRiddle = (day: string, tries: number): string =>
   t('Saltlight, the riddle of {date}: solved {tries}. Can you do it?', { date: new Date(`${day}T12:00:00`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' }), tries: many(tries, 'at the first try', 'after {n} tries') });

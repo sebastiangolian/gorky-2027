@@ -68,29 +68,39 @@ const puts = (b: Battle, command: Command): boolean => command.do === 'attack' &
 /** Lamps that go out among these events. */
 const darkened = (events: readonly Event[]): Cell[] => events.flatMap((event) => (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit ? [event.prop] : []));
 
+/** Does this barrel get to what tilts the ship? Before the last turn: would it, as everybody stands now? */
+const arrives = (b: Battle, id: number): boolean => {
+  const { turns } = heelIn(b);
+  const due = turns === 0 ? b : { ...b, turn: b.turn + turns, units: b.units.map((unit) => ({ ...unit, intents: [] })) };
+  return run(due, { do: 'end' }).events.some((event) => event.t === 'lodge' && event.id === id);
+};
+
+/** An arrow, and whose it is. */
+type Track = Pushed & { id: number };
+
 /** Where things go when they are pushed: from their cell to the last one, or into whatever stops them. */
-const pushes = (events: readonly Event[], b: Battle): Pushed[] => {
-  const tracks = new Map<number, Pushed>();
+const pushes = (events: readonly Event[], b: Battle): Track[] => {
+  const tracks = new Map<number, Track>();
   for (const event of events) {
     if (event.t !== 'push' && event.t !== 'bump') continue;
     const unit = unitById(b, event.id);
     if (!unit) continue;
-    const track = tracks.get(event.id) ?? { from: { x: unit.x, y: unit.y }, to: { x: unit.x, y: unit.y }, crash: false };
+    const track = tracks.get(event.id) ?? { id: event.id, from: { x: unit.x, y: unit.y }, to: { x: unit.x, y: unit.y }, crash: false };
     tracks.set(event.id, event.t === 'push' ? { ...track, to: event.to } : { ...track, to: step(track.to, event.dir), crash: true });
   }
   return [...tracks.values()].filter(({ from, to }) => !same(from, to));
 };
 
 /** Where everything on a tilting deck goes: most of it one cell, and what is round a long way. */
-const slides = (events: readonly Event[]): Pushed[] => {
+const slides = (events: readonly Event[]): Track[] => {
   const [first] = events;
   if (first?.t !== 'heel') return [];
-  const ways = new Map<number, Pushed>();
+  const ways = new Map<number, Track>();
   for (const event of events) {
     if ((event.t !== 'push' || event.drag) && event.t !== 'roll') continue;
     // Something that rolls goes on in the same direction.
     const way = ways.get(event.id);
-    ways.set(event.id, { from: way?.from ?? step(event.to, first.dir, -1), to: event.to, crash: false, slides: event.t === 'roll' || way ? 'rolls' : 'slides' });
+    ways.set(event.id, { id: event.id, from: way?.from ?? step(event.to, first.dir, -1), to: event.to, crash: false, slides: event.t === 'roll' || way ? 'rolls' : 'slides' });
   }
   return [...ways.values()];
 };
@@ -345,17 +355,17 @@ export class Play {
   }
 
   /** The same for any battle, such as the one there will be after an order. */
-  private outlook(battle: Battle): { coming: Map<number, Forecast>; events: readonly Event[]; swept: ReadonlySet<number>; thrown: Pushed[]; doomed: ReadonlySet<number> } {
+  private outlook(battle: Battle): { coming: Map<number, Forecast>; events: readonly Event[]; swept: ReadonlySet<number>; thrown: Track[]; doomed: ReadonlySet<number> } {
     const coming = new Map<number, Forecast>();
     const { battle: after, events } = run(battle, { do: 'end' });
     const { swept, moves } = carried(events);
     const tilt = events.findIndex(({ t }) => t === 'heel');
-    // Before the deck tilts one sees where everything goes, also those who go over the side.
-    const thrown = pushes(moves.filter((event) => unitById(battle, event.id)?.side === 'crew' && (tilt < 0 || events.indexOf(event) < tilt)), battle);
     // Whom the sea takes after the tilt, it leaves somewhere else than where they slid.
     const washed = tilt < 0 ? [] : battle.units.filter(({ id, side }) => side === 'crew' && swept.has(id) && unitById(after, id));
-    const slid = tilt < 0 ? [] : slides(events.slice(tilt)).filter(({ from }) => !washed.some((unit) => same(unit, from)));
-    const all = [...thrown, ...slid, ...washed.map((unit) => { const { x, y } = unitById(after, unit.id)!; return { from: { x: unit.x, y: unit.y }, to: { x, y }, crash: false }; }).filter(({ from, to }) => !same(from, to))];
+    const slid = tilt < 0 ? [] : slides(events.slice(tilt)).filter(({ id }) => !washed.some((unit) => unit.id === id) && [...battle.units, ...battle.props].some((one) => one.id === id));
+    // Before the deck tilts one sees where everything goes, also those who go over the side. A creature that is pushed first slides from there, so its push is shown as well.
+    const thrown = pushes(moves.filter(({ id }) => unitById(battle, id)?.side === 'crew' || slid.some((one) => one.id === id)).filter((event) => tilt < 0 || events.indexOf(event) < tilt), battle);
+    const all = [...thrown, ...slid, ...washed.map((unit) => { const { x, y } = unitById(after, unit.id)!; return { id: unit.id, from: { x: unit.x, y: unit.y }, to: { x, y }, crash: false }; }).filter(({ from, to }) => !same(from, to))];
     for (const unit of battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (!this.options.riddle && unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
@@ -400,13 +410,13 @@ export class Play {
     const { battle: after, events } = run(battle, command);
     marks.pushed = pushes(events, battle);
     // Where the deck would take everybody after that. A slide can finish what a push begins.
-    const then = after.result === 'playing' && (heelIn(after).turns === 0 || puts(battle, command)) ? this.outlook(after) : null;
-    if (then) marks.pushed = [...marks.pushed, ...then.thrown.filter(({ slides }) => slides)];
+    const then = after.result === 'playing' && (after.heel || puts(battle, command)) ? this.outlook(after) : null;
+    // Whoever is pushed by a creature before they slide has two arrows. Whoever only comes out with this attack stands nowhere yet, and has none.
+    if (then) marks.pushed = [...marks.pushed, ...then.thrown.filter(({ id }, _, all) => all.some((one) => one.id === id && one.slides) && (unitById(battle, id) || after.props.some((prop) => prop.id === id)))];
+    // The signs on the barrels are about the same board as the arrows.
+    this.doomed = then?.doomed ?? NOBODY;
     // Something that is only put down changes nothing until the turn ends.
-    if (then && puts(battle, command)) {
-      this.forecast = then.coming;
-      this.doomed = then.doomed;
-    }
+    if (then && puts(battle, command)) this.forecast = then.coming;
     // An explosion reaches further than the attack that sets it off, and puts lamps out.
     marks.aim = blasts(battle, events);
     marks.danger = [...(marks.danger ?? []), ...darkened(events).map((lamp) => at(battle, lamp))];
@@ -623,7 +633,7 @@ export class Play {
     const barrel = after.props.find((prop) => prop.kind === 'barrel' && same(prop, cell));
     if (barrel && this.doomed.has(barrel.id)) return t('a barrel here. An attack sets it off before the deck tilts');
     const weight = puller(after);
-    if (weight && cellsOf(weight).some(({ y }) => y === cell.y)) return t('a barrel here. When the deck tilts, it rolls into The Wake: −8');
+    if (barrel && weight && cellsOf(weight).some(({ y }) => y === cell.y)) return arrives(after, barrel.id) ? t('a barrel here. When the deck tilts, it rolls into The Wake: −8') : t('a barrel here. Somebody or something is in its way to The Wake');
     return t('a barrel here. When it is hit: 2 damage all around, and fire');
   }
 
@@ -831,6 +841,14 @@ export class Play {
     return touched ? null : friend;
   }
 
+  /** A second tap on what is being aimed at. It may only be meant for a creature nearby, so what hurts friends needs the red button, except in a riddle, where every step can be undone. */
+  private again(): void {
+    if (this.harms && !this.options.riddle) {
+      this.options.sound('tap');
+      this.hud.nudge();
+    } else if (this.pending) void this.send(this.pending);
+  }
+
   /** Somebody points at a cell, with a finger or with the keyboard. */
   private point(cell: Cell | null, under: Unit | null, onBody = false): void {
     const { unit, battle } = this;
@@ -853,13 +871,7 @@ export class Play {
       // The second tap in the same direction confirms.
       const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell)) ? this.pending : null;
       if (again && this.alike(again, this.pending)) {
-        // A second tap may only be meant for a creature nearby. What hurts friends needs the red button, except in a riddle, where every step can be undone.
-        if (this.harms && !this.options.riddle) {
-          this.options.sound('tap');
-          this.hud.nudge();
-          return;
-        }
-        void this.send(this.pending);
+        this.again();
         return;
       }
       if (again) {
@@ -1147,9 +1159,11 @@ export class Play {
     if (attack && !(attackOf(this.unit!, attack).charges !== undefined && !this.unit!.charges[attack])) this.choose(attack);
     const arrow = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(key);
     if (arrow >= 0) this.steer(arrow);
+    // Space is a tap on the board, without a cursor on what is being aimed at. It answers no question, just as a tap does not: that is for Enter and the button.
     if (key === ' ') {
       if (this.cursor) this.point(this.cursor, null);
-      else if (this.pending) void this.confirm();
+      else if (this.asking || this.pending?.do === 'end') this.cancel();
+      else this.again();
     }
     if (key === 'Enter') void (this.pending || this.asking ? this.confirm() : this.end());
     if (key === 'u' || key === 'Backspace') this.undo();
@@ -1194,7 +1208,7 @@ export class Play {
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || this.pending ? NOBODY : this.wet });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, aiming: this.attack !== null || (this.darkness && this.lesson !== null && !this.busy), focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || (this.pending && this.pending.do !== 'end') ? NOBODY : this.wet });
   }
 
   /** For tests: the middle of a cell on the screen. */

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { about, blasts, carried, fates, idle, inVain, LESSONS, reasons, redCells } from '../src/lessons';
+import { PL } from '../src/lang/pl';
 import { declare, find, scene } from './helpers';
 
 describe('explanations', () => {
@@ -12,11 +13,31 @@ describe('explanations', () => {
     // The second time the deck tilts to the other side.
     expect(on('overboard', ['~M..'], 4)).toBe(true);
     expect(on('overboard', ['..M~'], 4)).toBe(false);
+    // A blow before the tilt, or the sea that rises after it, is not the deck.
+    const heel = { every: 2, to: 1 } as const;
+    const thrown = { ...declare(scene(['~Ms'], { heel }), 'shuck', 'pinch', { dir: 3 }), turn: 4 };
+    Object.assign(find(thrown, 'mara'), { grip: true });
+    find(thrown, 'shuck').mods = { pinch: { push: 1 } };
+    const rising = { ...scene(['....', '....', '....', '.M..'], { heel, flood: 1 }), turn: 4 };
+    for (const b of [thrown, rising]) {
+      expect(run(b, { do: 'end' }).events.some((event) => event.t === 'splash' && event.id === find(b, 'mara').id)).toBe(true);
+      expect(LESSONS.find(({ id }) => id === 'overboard')!.when(b, { threatened: false, canRewind: false })).toBe(false);
+    }
     const gate = (map: string[]): boolean => LESSONS.find((lesson) => lesson.id === 'together')!.when(scene(map, { goal: { kind: 'exit' } }), { threatened: false, canRewind: false });
     expect(gate(['E.MR'])).toBe(false);
     const there = scene(['E.MR'], { goal: { kind: 'exit' } });
     there.units.find(({ kind }) => kind === 'mara')!.x = 0;
     expect(LESSONS.find((lesson) => lesson.id === 'together')!.when(there, { threatened: false, canRewind: false })).toBe(true);
+  });
+
+  it('call the boxes under a net by the name one reads when they are tapped', () => {
+    const ship = scene(['M%'], { heel: { every: 2, to: 1 } });
+    expect(about(ship, { x: 1, y: 0 })!.title).toBe('Cargo.');
+    expect(about(scene(['M%']), { x: 1, y: 0 })!.title).toBe('Rubble.');
+    const { text } = LESSONS.find(({ id }) => id === 'brace')!;
+    expect(PL[text]).toContain('ładunek');
+    // That is what a chest is called, and nobody can hold on to one.
+    expect(PL[text]).not.toContain('skrzyni');
   });
 
   it('of water and spikes wait for a creature that can be pushed in', () => {

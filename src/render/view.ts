@@ -634,6 +634,7 @@ export class BattleView {
           if (view.unit.side === 'foe') view.lit = cellsOf({ x: Math.round(view.at.x - (view.unit.size - 1) / 2), y: Math.round(view.at.z - (view.unit.size - 1) / 2), size: view.unit.size }).some((cell) => event.light[cell.y * this.battle.w + cell.x] === 1);
         }
         break;
+      case 'lodge':
       case 'phase':
       case 'end':
         break;

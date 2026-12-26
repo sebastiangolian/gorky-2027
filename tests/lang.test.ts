@@ -5,6 +5,7 @@ import { bound, form } from '../src/core/lang';
 import { ATTACKS } from '../src/game/attacks';
 import { UPGRADES } from '../src/game/campaign';
 import { FEATS } from '../src/game/feats';
+import { TALKS } from '../src/game/fireside';
 import { GIFTS } from '../src/game/gifts';
 import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
@@ -30,6 +31,7 @@ const TABLES: Record<string, string[]> = {
   missions: ALL_MISSIONS.flatMap(({ name, goalText, before, after, tips = {} }) => [name, goalText, ...[...before, ...after].map(([, text]) => text), ...Object.values(tips).map((tip) => tip!)]),
   riddles: RIDDLES.flatMap(({ name, text, hint }) => [name, text, hint]),
   home: THINGS.flatMap(({ name, says }) => [name, says]),
+  fireside: TALKS.flatMap(({ name, lines }) => [name, ...lines.map(([, text]) => text)]),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };
 const holes = (text: string): string[] => [...text.matchAll(/\{[\w/]+\}/g)].map(([hole]) => hole).sort();

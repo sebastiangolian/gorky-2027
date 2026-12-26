@@ -1,3 +1,5 @@
+import { FIRESIDE_PL } from './plFireside';
+
 /**
  * What stands in the tables of the game, in Polish: names, rules, the story, remarks. The key is the English text.
  * Nobody says whether Juno is a woman or a man, so the lines of Juno do not say it either.
@@ -712,4 +714,6 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Fifty years. That is a good long shift.': 'Pięćdziesiąt lat. Porządna, długa zmiana.',
   'Good night, Patience.': 'Dobranoc, „Cierpliwości”.',
   'The lowest row goes under at the end of every turn, and every second time the deck tilts too. Do not stand beside a gap in the rail when it does.': 'Na koniec każdej tury najniższy rząd idzie pod wodę, a co drugi raz pokład się też przechyla. Nie stójcie wtedy obok przerwy w relingu.',
+
+  ...FIRESIDE_PL,
 };

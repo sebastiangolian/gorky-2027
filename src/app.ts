@@ -209,7 +209,7 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
+    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
       go: () => {
         if (!this.resume('mission')) this.chart();
@@ -217,7 +217,7 @@ export class App {
       fresh: () => this.screens.difficulty(this.campaign, {
         pick: (difficulty) => {
           saveBattle('mission', null);
-          saveBattle('watch', null);
+          for (const kind of ['watch', 'sea'] as const) saveBattle(kind, null);
           this.keep(newCampaign(difficulty));
           this.brief(MISSIONS[0]!);
         },
@@ -272,7 +272,7 @@ export class App {
         const found = unpack(text);
         if (!found) return false;
         // Battles that were going on belong to the game that was here.
-        for (const kind of ['mission', 'watch', 'daily'] as const) saveBattle(kind, null);
+        for (const kind of ['mission', 'watch', 'sea', 'daily'] as const) saveBattle(kind, null);
         this.daily = found.daily;
         if (found.daily) saveDaily(found.daily);
         // Tricks done here are not lost.
@@ -361,6 +361,7 @@ export class App {
     this.screens.watches({
       tonight: createDaily(day), kept: this.tonight(), today: this.daily?.day === day ? this.daily.best : null, streak: streakOn(this.daily, day), record: this.daily?.record ?? 0,
       other: loadBattle('watch'), best: this.campaign!.watch,
+      sea: this.campaign!.stars.wake === undefined ? null : { kept: loadBattle('sea'), best: this.campaign!.sea ?? 0 },
     }, {
       tonight: () => {
         // The page may have been open since yesterday.
@@ -369,6 +370,9 @@ export class App {
       },
       other: () => {
         if (!this.resume('watch')) this.watch();
+      },
+      sea: () => {
+        if (!this.resume('sea')) this.watch(undefined, true);
       },
       back: () => this.title(),
     });
@@ -521,29 +525,29 @@ export class App {
   }
 
   /** Holds out in a random place for as long as possible, with everybody rested. */
-  watch(seed = Date.now() % 1_000_000): void {
+  watch(seed = Date.now() % 1_000_000, sea = false): void {
     const campaign = this.campaign!;
     const all = CREW_KINDS.filter((kind) => campaign.crew[kind]);
     // Four at a time. Who stays at home is another matter every night.
     const home = all.length > 4 ? new Random(seed).pick(all) : null;
     const kinds = all.filter((kind) => kind !== home);
-    const place = createWatch(seed, kinds);
+    const place = createWatch(seed, kinds, sea);
     const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
-    this.enterWatch(place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));
+    this.enterWatch(sea ? 'sea' : 'watch', place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));
     this.begin();
   }
 
-  private enterWatch(theme: Theme, battle: Battle, kept?: Kept): void {
+  private enterWatch(kind: 'watch' | 'sea', theme: Theme, battle: Battle, kept?: Kept): void {
     let best = false;
     this.fight(battle, { theme, goalText: t('Hold as long as you can') }, {
-      kind: 'watch', mission: null, kept, again: () => this.watch(),
+      kind, mission: null, kept, again: () => this.watch(undefined, kind === 'sea'),
       onDecided: (after) => {
-        best = after.turn - 1 > this.campaign!.watch;
-        if (best) this.keep({ ...this.campaign!, watch: after.turn - 1 });
+        best = after.turn - 1 > (this.campaign![kind] ?? 0);
+        if (best) this.keep({ ...this.campaign!, [kind]: after.turn - 1 });
       },
       onEnd: (after) => {
         this.audio.play('lost');
-        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(), back: () => this.watches(), share: () => share(boast(null, after.turn - 1)) }, { theme, tonight: false });
+        this.screens.watched(after.turn - 1, after.beaten ?? 0, best, wereThere(after), this.play?.fates ?? [], { rewind: this.revival(), again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(boast(null, after.turn - 1)) }, { theme, tonight: false });
       },
     });
   }
@@ -555,7 +559,7 @@ export class App {
     const mission = kind !== 'mission' || kept.mission === null ? undefined : missionById(kept.mission);
     try {
       if (kind === 'mission' && mission) this.enter(mission, kept.battle, kept);
-      else if (kind === 'watch' && kept.theme in PALETTES) this.enterWatch(kept.theme as Theme, kept.battle, kept);
+      else if ((kind === 'watch' || kind === 'sea') && kept.theme in PALETTES) this.enterWatch(kind, kept.theme as Theme, kept.battle, kept);
       else if (kind === 'daily' && kept.theme in PALETTES) this.enterDaily(kept.mission!, kept.theme as Theme, kept.battle, kept);
       else return false;
       this.begin();

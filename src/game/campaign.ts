@@ -76,6 +76,8 @@ export interface Campaign {
   crew: Partial<Record<CrewKind, Member>>;
   /** Longest night watch. */
   watch: number;
+  /** The same on the deck of the Petrel. */
+  sea?: number;
   /** Creatures the player has already been told about. */
   met: FoeKind[];
   /** Explanations that have been shown. */

@@ -74,6 +74,8 @@ export interface Mark extends Cell {
 export interface Heel {
   every: number;
   to: 1 | 3;
+  /** The sea gets rougher: after this many turns, and as many again, it comes a turn sooner. */
+  rises?: number;
 }
 
 export interface Battle {

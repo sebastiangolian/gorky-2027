@@ -683,7 +683,7 @@ class Turn {
     b.random = random.int(0, 2 ** 30);
     const free = (cell: Cell, foe?: FoeKind): boolean =>
       (['floor', 'brine'].includes(terrain(b, cell)) || (foe !== undefined && FOES[foe].swims === true && terrain(b, cell) === 'water')) && !unitAt(b, cell) && !b.props.some((prop) => same(prop, cell)) && !b.marks.some((mark) => same(mark, cell));
-    const wave = b.goal.kind === 'watch' ? waveFor(b.turn, random) : b.waves[b.turn] ?? [];
+    const wave = b.goal.kind === 'watch' ? waveFor(b.turn, random, b.heel !== undefined) : b.waves[b.turn] ?? [];
     // On the hardest setting nobody comes alone, except to a crew of two, who would drown in them.
     const crew = b.units.filter((unit) => unit.side === 'crew').length + b.fallen.length;
     const coming: FoeKind[] = b.grim && crew > 2 && wave.length > 0 ? [...wave, 'shuck'] : wave;
@@ -729,10 +729,14 @@ export const puller = ({ units = [] }: Partial<Pick<Battle, 'units'>>): Unit | u
 export const heelIn = (b: Pick<Battle, 'heel' | 'turn'> & Partial<Pick<Battle, 'units' | 'w'>>): { turns: number; dir: 1 | 3 } => {
   const { heel, turn } = b;
   if (!heel) return { turns: Infinity, dir: 1 };
-  const turns = (heel.every - (turn % heel.every)) % heel.every;
+  const every = (at: number): number => Math.max(1, heel.every - (heel.rises ? Math.floor((at - 1) / heel.rises) : 0));
+  const tilts = (at: number): boolean => at % every(at) === 0;
+  let turns = 0;
+  while (!tilts(turn + turns)) turns += 1;
   const weight = puller(b);
   if (weight) return { turns, dir: weight.x * 2 + 2 > b.w! ? 1 : 3 };
-  const first = Math.round((turn + turns) / heel.every) % 2 === 1;
+  // To one side, and then to the other.
+  const first = Array.from({ length: turn + turns }, (_, i) => i + 1).filter(tilts).length % 2 === 1;
   return { turns, dir: first ? heel.to : heel.to === 1 ? 3 : 1 };
 };
 

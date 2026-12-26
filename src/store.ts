@@ -52,7 +52,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   if (!crew.mara || !crew.rook) return null;
   // The level could not be changed before the missions won on Grim were written down: there every star was won on it.
   const stars = Object.fromEntries(Object.entries(value.stars).filter((entry): entry is [string, number] => count(entry[1]) && entry[1] <= 3));
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [], home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}) };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [], home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(count(value.sea) ? { sea: value.sea } : {}) };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {
@@ -106,8 +106,8 @@ export interface Interrupted {
 }
 
 /** Kept side by side: starting one must not throw away the others. */
-export type BattleKind = 'mission' | 'watch' | 'daily';
-const BATTLE_KEYS: Record<BattleKind, string> = { mission: 'saltlight-battle', watch: 'saltlight-watch', daily: 'saltlight-tonight' };
+export type BattleKind = 'mission' | 'watch' | 'sea' | 'daily';
+const BATTLE_KEYS: Record<BattleKind, string> = { mission: 'saltlight-battle', watch: 'saltlight-watch', sea: 'saltlight-sea', daily: 'saltlight-tonight' };
 const DAILY_KEY = 'saltlight-daily';
 export const BATTLE_VERSION = 1;
 

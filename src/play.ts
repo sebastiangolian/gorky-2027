@@ -174,6 +174,8 @@ export class Play {
   private asking = false;
   /** The creatures are having their turn. */
   private theirs = false;
+  /** Blows are falling, of one side or the other. */
+  private blows = false;
   /** An attack that was swapped for one that reaches. */
   private swapped: { command: Command; from: AttackId } | null = null;
   /** The screen the board was last fitted to, where the panel began, and how many rows are seen. */
@@ -880,23 +882,37 @@ export class Play {
     if (this.busy) {
       this.view.speed = 3;
       // A tap on the ground only hurries: remembered, it would send off whoever is chosen next.
-      const met = this.view.unitUnder(x, y)?.unit.id;
+      const met = this.view.drawnAt(x, y)?.id;
       if (met !== undefined) this.waits(() => {
         const one = unitById(this.battle, met);
-        if (one) this.point({ x: one.x, y: one.y }, one, true);
+        if (one) this.point({ x: one.x, y: one.y }, one);
       });
       return;
     }
     if (this.over) return;
     this.cursor = null;
     const picked = this.stage.pick(x, y);
-    const body = this.view.unitUnder(x, y);
-    const middle = picked && this.view.screen(picked);
-    // The finger is on somebody's head, although the ground behind it belongs to the next cell.
-    const onBody = body && (!middle || body.far < Math.hypot(x - middle.x, y - middle.y) * 0.45);
+    const near = picked !== null && this.view.inside(picked, x, y);
+    // The board is blue where one can walk to, as long as nothing is being aimed. There a finger on the ground means the ground.
+    const blue = picked !== null && !this.attack && !this.pending && this.unit !== null && allowed(this.battle, { do: 'move', id: this.unit.id, to: picked });
+    const body = this.pointed(picked, near, blue, this.view.drawnAt(x, y));
+    if (body) {
+      const [px, py] = [picked?.x ?? body.x, picked?.y ?? body.y];
+      this.point({ x: Math.min(Math.max(px, body.x), body.x + body.size - 1), y: Math.min(Math.max(py, body.y), body.y + body.size - 1) }, body);
+      return;
+    }
     // A lamp that can be lit is as tall as a person, and its head stands in front of the next cell.
-    const lamp = this.unit && !this.unit.acted && !onBody ? lampsBy(this.battle, this.unit).find((one) => this.view.onLamp(one, x, y)) : undefined;
-    this.point(lamp ? { x: lamp.x, y: lamp.y } : picked, body?.unit ?? null, Boolean(onBody));
+    const lamp = this.unit && !this.unit.acted && !(blue && near) ? lampsBy(this.battle, this.unit).find((one) => this.view.onLamp(one, x, y, blue)) : undefined;
+    this.point(lamp ? { x: lamp.x, y: lamp.y } : picked, this.view.unitUnder(x, y));
+  }
+
+  /** The finger is on somebody. Is it them that are meant, if their head stands in front of another cell? */
+  private pointed(cell: Cell | null, near: boolean, blue: boolean, body: Unit | null): Unit | null {
+    if (!body || !cell || cellsOf(body).some((one) => same(one, cell))) return body;
+    // In the middle of a cell it is whoever stands there. A friend never is in the way of a walk or a blow.
+    const other = unitAt(this.battle, cell);
+    if (other) return near || (body.side === 'crew' && this.attack) ? null : body;
+    return body.side === 'crew' && (blue || this.attack) ? null : body;
   }
 
   /** A friend was tapped, and the attack in hand would do nothing but harm them: that finger wanted to choose them. */
@@ -921,7 +937,7 @@ export class Play {
   }
 
   /** Somebody points at a cell, with a finger or with the keyboard. */
-  private point(cell: Cell | null, under: Unit | null, onBody = false): void {
+  private point(cell: Cell | null, under: Unit | null): void {
     const { unit, battle } = this;
     let tried: AttackId | null = null;
     // An introduction must not swallow the first tap.
@@ -970,10 +986,10 @@ export class Play {
       this.attack = null;
     }
     const target = (cell ? unitAt(battle, cell) : undefined) ?? undefined;
-    // An empty cell in reach wins over the head of somebody who stands in front of it.
-    const walk = cell && !target && !(onBody && under?.side === 'foe') && unit && allowed(battle, { do: 'move', id: unit.id, to: cell });
-    // The same goes for a lamp, a barrel or a crate, unless the finger is right on the body.
-    const thing = cell && !onBody && battle.props.some((prop) => same(prop, cell));
+    // An empty cell in reach wins over somebody who is only near the finger.
+    const walk = cell && !target && unit && allowed(battle, { do: 'move', id: unit.id, to: cell });
+    // The same goes for a lamp, a barrel or a crate.
+    const thing = cell && battle.props.some((prop) => same(prop, cell));
     const who = target ?? (walk || thing ? undefined : under ? unitById(battle, under.id) : undefined);
     if (walk) {
       void this.send({ do: 'move', id: unit.id, to: cell });
@@ -1089,6 +1105,7 @@ export class Play {
     }
     this.busy = true;
     this.theirs = command.do === 'end';
+    this.blows = command.do === 'end' || command.do === 'attack';
     this.settle();
     this.lesson = null;
     this.refresh();
@@ -1292,8 +1309,11 @@ export class Play {
 
   /** Runs after the picture is drawn, so that labels sit where the camera is now. */
   update(dt: number): void {
+    const about = this.looked ?? (this.explaining ? this.meant : null);
+    this.view.about = about;
+    this.hud.hushed = this.blows && (this.busy || this.over);
     this.view.update(dt);
-    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, this.looked ?? (this.explaining ? this.meant : null), { lit: this.lit, spent: this.busy ? NOBODY : this.spent, within: this.within, taught: this.darkness && this.lesson !== null && !this.busy, focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || (this.pending && this.pending.do !== 'end') ? NOBODY : this.wet });
+    this.hud.label(this.view.units.values(), this.battle.props, this.stage, this.busy ? new Map() : this.forecast, about, { lit: this.lit, spent: this.busy ? NOBODY : this.spent, within: this.within, taught: this.darkness && this.lesson !== null && !this.busy, focus: this.looked !== null && this.looked !== this.fresh, marks: this.busy ? [] : this.battle.marks, turn: this.battle.turn, doomed: this.busy ? NOBODY : this.doomed, wet: this.busy || (this.pending && this.pending.do !== 'end') ? NOBODY : this.wet });
   }
 
   /** For tests: the middle of a cell on the screen. */

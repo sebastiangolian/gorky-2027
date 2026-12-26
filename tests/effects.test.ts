@@ -7,6 +7,7 @@ import { Effects } from '../src/render/effects';
 const at = new Vector3(2, 0, 3);
 const all: Record<string, (effects: Effects) => void> = {
   boom: (effects) => effects.boom(at),
+  burst: (effects) => effects.burst(at),
   splash: (effects) => effects.splash(at, 0.5, 0.1),
   drip: (effects) => effects.drip(at),
   pow: (effects) => effects.pow(at, 0xff0000, 1),

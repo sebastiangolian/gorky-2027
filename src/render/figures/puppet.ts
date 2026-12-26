@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Group, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, ShaderMaterial, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Group, LessStencilFunc, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, ReplaceStencilOp, ShaderMaterial, SRGBColorSpace, type IUniform } from 'three';
 import { INK } from '../../ui/drawn';
+import { paint } from '../cels';
 import { LIGHT, shared, type SurfaceUniforms } from '../materials';
 import { PITCH } from '../stage';
 import type { Figure, Mood } from './figure';
@@ -109,17 +110,24 @@ const sheetOf = (name: string, parts: Parts, fine?: number): Sheet => {
   return sheet;
 };
 
-const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
-  const own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 }, uSunk: { value: 0 }, uOurs: { value: 0 } };
+interface Paper extends ShaderMaterial {
+  own: SurfaceUniforms;
+  /** 0 for the figure itself. For what is seen of it through somebody in front: how clearly. */
+  peek: IUniform<number>;
+}
+
+/** With `own` it is a second look at the same figure. */
+const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust: { value: 0 }, uGone: { value: 0 }, uSunk: { value: 0 }, uOurs: { value: 0 } }): Paper => {
+  const peek = { value: 0 };
   const material = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: DoubleSide,
-    uniforms: { ...shared, ...own, uSheet: { value: sheet.texture } },
+    uniforms: { ...shared, ...own, uPeek: peek, uSheet: { value: sheet.texture } },
     vertexShader: /* glsl */ `
-      attribute float tint; varying vec2 vSpot; varying float vTint; varying vec3 vAt, vFoot; varying float vHigh;
+      attribute float tint; varying vec2 vSpot; varying float vTint, vLine; varying vec3 vAt, vFoot; varying float vHigh;
       void main() {
-        vSpot = uv; vTint = tint; vHigh = position.y * ${STRETCH.toFixed(4)};
+        vSpot = uv; vTint = abs(tint); vLine = step(tint, 0.0); vHigh = position.y * ${STRETCH.toFixed(4)};
         vec4 foot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec2 size = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
         vFoot = foot.xyz;
@@ -133,7 +141,7 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
         gl_Position.z = (stands.z / stands.w - 0.0012) * gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone, uSunk, uOurs; varying vec2 vSpot; varying float vTint, vHigh; varying vec3 vAt, vFoot;
+      uniform sampler2D uSheet; uniform float uHit, uCrust, uGone, uSunk, uOurs, uPeek; varying vec2 vSpot; varying float vTint, vLine, vHigh; varying vec3 vAt, vFoot;
       ${LIGHT}
       void main() {
         vec4 paint = texture2D(uSheet, vSpot);
@@ -152,12 +160,21 @@ const paper = (sheet: Sheet): ShaderMaterial & { own: SurfaceUniforms } => {
         color = mix(color, grey * vec3(0.42, 0.44, 0.85), murk * (0.6 - 0.45 * uOurs));
         color = mix(color, uMistColor, uMist * 0.32 * exp(-max(vHigh, 0.0) * 4.0) * (1.0 - clamp(bright, 0.0, 1.0)));
         color = mix(color, vec3(1.0, 0.95, 0.86), uHit);
-        gl_FragColor = vec4(color, paint.a * (1.0 - uGone));
+        float solid = paint.a * (1.0 - uGone);
+        if (uPeek > 0.0) {
+          // Through somebody in front: a chalk line around it, and the paint thin. Every pixel is drawn once, so soft edges would leave holes.
+          if (paint.a < 0.5) discard;
+          color = mix(color, ${paint('#fff3da')}, vLine);
+          solid *= uPeek * mix(0.62, 0.95, vLine);
+        }
+        gl_FragColor = vec4(color, solid);
         #include <colorspace_fragment>
       }`,
-  }) as ShaderMaterial & { own: SurfaceUniforms };
-  material.own = own;
-  return material;
+  }) as Paper;
+  // Everybody leaves a number behind, larger the further in front they are. So it is known where somebody is covered.
+  material.stencilWrite = true;
+  material.stencilZPass = ReplaceStencilOp;
+  return Object.assign(material, { own, peek });
 };
 
 const pool = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
@@ -227,7 +244,12 @@ export const onPaper = (parts: Parts, pose: (pen: Pen) => void, [x, y, w, h]: re
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${x} ${-y} ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">${layer((part) => (part.inside ? '' : shadowOf(part.draw, part.scale ?? 1)))}${layer((part) => bolder(part.draw))}</svg>`;
 };
 
+/** The heads of people have their faces drawn on them, creatures have a picture for each: from the brow to the chin, around the neck. */
+const BUSTS: ReadonlySet<string> = new Set(['still', 'blink', 'talk', 'ouch']);
+const BUST = [-34, -72, 68, 66] as const;
 const QUADS = 64;
+/** How many figures have been drawn in this picture. They are drawn from the back to the front. */
+const drawn = { picture: -1, count: 0 };
 const corners = [0, 1, 2, 2, 1, 3];
 
 export class Puppet extends Hand {
@@ -248,9 +270,13 @@ export class Puppet extends Hand {
   private below = 0;
   /** Seen from behind. */
   back = false;
+  /** Where the face is, in cells from the feet as one sees it. Without a width there is none. */
+  readonly gaze = { x: 0, y: 0, w: 0, h: 0 };
+  /** The same figure once more, over whoever stands in front of it. Most never need it. */
+  private ghost: Mesh<BufferGeometry, Paper> | null = null;
 
   /** Width is half of its shadow, near how far in front of the middle it stands, both in cells. */
-  constructor(name: string, parts: () => Parts, private readonly size: number, width: number, private readonly near = 0.2, fine?: number, order = 2) {
+  constructor(name: string, parts: () => Parts, private readonly size: number, private readonly width: number, private readonly near = 0.2, fine?: number, order = 2) {
     super();
     this.parts = parts();
     this.sheet = sheetOf(name, this.parts, fine);
@@ -263,10 +289,45 @@ export class Puppet extends Hand {
     mesh.renderOrder = order;
     // The feet are a little nearer than the middle of the cell, so that the head does not cover the cell behind.
     mesh.position.set(0, 0.02, near);
+    mesh.onBeforeRender = ({ info }) => {
+      if (drawn.picture !== info.render.frame) Object.assign(drawn, { picture: info.render.frame, count: 0 });
+      this.skin.stencilRef = ++drawn.count;
+      if (this.ghost) this.ghost.material.stencilRef = drawn.count;
+    };
     this.shade.position.set(0, 0.03, near - width * 0.12);
     this.shade.scale.set(width, 1, width * 0.5);
     this.shade.renderOrder = 0;
     this.root.add(this.shade, mesh);
+  }
+
+  /** How clearly it is seen through whoever stands in front of it, 0 to 1. */
+  peek(clear: number): void {
+    if (clear <= 0.01) {
+      if (this.ghost) this.ghost.visible = false;
+      return;
+    }
+    if (!this.ghost) {
+      const skin = paper(this.sheet, this.skin.own);
+      // Only where somebody in front has been drawn, and there only once: the picture on top comes first.
+      skin.stencilFunc = LessStencilFunc;
+      const geometry = new BufferGeometry();
+      geometry.setIndex(Array.from({ length: QUADS }, (_, i) => corners.map((c) => c + (QUADS - 1 - i) * 4)).flat());
+      for (const [name, data] of [['position', this.place], ['uv', this.spot], ['tint', this.tint]] as const) geometry.setAttribute(name, data);
+      this.ghost = new Mesh(geometry, skin);
+      this.ghost.frustumCulled = false;
+      this.ghost.renderOrder = 2.5;
+      this.ghost.position.set(0, 0.02, this.near);
+      this.root.add(this.ghost);
+      this.aside();
+    }
+    this.ghost.visible = true;
+    this.ghost.material.peek.value = clear;
+  }
+
+  /** The same pictures as in the figure itself, from the last one to the first. */
+  private aside(): void {
+    const { start, count } = this.geometry.drawRange;
+    this.ghost?.geometry.setDrawRange(QUADS * 6 - start - count, count);
   }
 
   /** Decides which way the figure looks. The turn is 0 when it faces the player and grows to the right. */
@@ -304,6 +365,8 @@ export class Puppet extends Hand {
     const { side, squeeze } = this;
     const wide = unit * side * (1 - 0.24 * squeeze + 0.3 * squeeze * (1 - squeeze));
     const high = unit * (1 + 0.1 * squeeze - 0.24 * squeeze * (1 - squeeze));
+    const { gaze } = this;
+    gaze.w = 0;
     this.list.forEach((item, i) => {
       const [bx, by, bw, bh] = roomy(this.parts[item.name]!);
       const [ma, mb, mc, md, me, mf] = item.matrix;
@@ -317,6 +380,14 @@ export class Puppet extends Hand {
       const small = apart > 0.7 ? 1 - (apart - 0.7) * 2.4 : 1;
       const dx = (cx * 1.5 + luck * 170) * apart;
       const dy = Math.max(26 - cy, (270 + luck * 180) * apart - 700 * apart * apart) * (apart > 0 ? 1 : 0);
+      const face = item.up ? this.parts[item.name]!.box : BUSTS.has(item.name) ? BUST : null;
+      if (face) {
+        const [fx, fy, fw, fh] = face;
+        gaze.x = (me + (fx + fw / 2) * ma + (fy + fh / 2) * mc) * wide;
+        gaze.y = (mf + (fx + fw / 2) * mb + (fy + fh / 2) * md) * high;
+        gaze.w = (Math.abs(fw * ma) + Math.abs(fh * mc)) * unit;
+        gaze.h = (Math.abs(fw * mb) + Math.abs(fh * md)) * unit;
+      }
       for (const layer of LAYERS) {
         const spot = this.sheet[layer][item.name];
         if (!spot) continue;
@@ -329,11 +400,12 @@ export class Puppet extends Hand {
           if (apart > 0) [x, y] = [cx + dx + ((x - cx) * sc - (y - cy) * ss) * small, cy + dy + ((x - cx) * ss + (y - cy) * sc) * small];
           this.place.setXYZ(at * 4 + c, (x * fc - y * fs + mx) * wide, (x * fs + y * fc + my) * high, 0);
           this.spot.setXY(at * 4 + c, spot[c & 1 ? 2 : 0], spot[c & 2 ? 3 : 1]);
-          this.tint.setX(at * 4 + c, item.tint);
+          this.tint.setX(at * 4 + c, layer === 'line' ? -item.tint : item.tint);
         }
       }
     });
     this.geometry.setDrawRange(0, paint * 6);
+    this.aside();
     for (const data of [this.place, this.spot, this.tint]) data.needsUpdate = true;
     this.list.length = 0;
     this.base(0, 0);
@@ -347,6 +419,6 @@ export class Puppet extends Hand {
   /** Height and top in units of the drawing. */
   done(height: number, top: number, pose: (mood: Mood) => void): Figure {
     const up = (this.size / UNITS) * STRETCH;
-    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, hand: () => (this.back ? this.goal : 0), free: () => this.geometry.dispose() };
+    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, wide: this.width, gaze: this.gaze, peek: (clear) => this.peek(clear), hand: () => (this.back ? this.goal : 0), free: () => { this.geometry.dispose(); this.ghost?.geometry.dispose(); this.ghost?.material.dispose(); } };
   }
 }

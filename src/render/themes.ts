@@ -32,3 +32,5 @@ export const PALETTES: Record<Theme, Palette> = {
 export const isIron = (theme: Theme): boolean => theme === 'rig' || theme === 'stage' || theme === 'lightship';
 /** Something that swims: no posts in the water, no rocks near it, and a hull under the edge. */
 export const isShip = (theme: Theme): boolean => theme === 'deck' || theme === 'lightship';
+/** A floor with more blue in it than red. */
+export const isBlue = (theme: Theme): boolean => PALETTES[theme].floor.filter((color) => (color & 255) > color >> 16).length * 2 > PALETTES[theme].floor.length;

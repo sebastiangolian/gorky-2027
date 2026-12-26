@@ -60,7 +60,7 @@ export class Stage {
   leans = 0;
 
   constructor(canvas: HTMLCanvasElement, quality: Quality) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({ canvas, antialias: quality !== 'low', stencil: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.25;

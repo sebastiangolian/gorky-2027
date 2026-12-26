@@ -3,6 +3,7 @@ import { run } from '../src/game/battle';
 import { isLit, lightOf, targets } from '../src/game/board';
 import type { Battle, Unit } from '../src/game/state';
 import { crewFor, finish } from '../src/game/campaign';
+import { taken } from '../src/game/dares';
 import { CREW, CREW_KINDS } from '../src/game/kinds';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -98,6 +99,57 @@ describe('creatures of the sea bed', () => {
     const hurt = { ...b, units: b.units.map((unit) => (unit.kind === 'drudge' ? { ...unit, hp: 1, move: 0 } : unit.kind === 'hullback' ? { ...unit, move: 0 } : unit)) };
     const far = (battle: Battle): number => Math.abs(one(battle, 'tender').x - 6) + Math.abs(one(battle, 'tender').y - 6);
     expect(far(run(hurt, { do: 'end' }).battle)).toBeLessThan(far(hurt));
+  });
+});
+
+describe('creatures that never strike', () => {
+  const left = (map: string[], rest: Parameters<typeof battleOf>[1] = {}) => run(battleOf(map, { goal: { kind: 'clear' }, ...rest }), { do: 'end' });
+  const gone = ({ events }: ReturnType<typeof run>) => events.flatMap((event) => (event.t === 'leave' ? [event] : []));
+
+  it('go into the water by themselves when nothing else is left, and the mission is won', () => {
+    const after = left(['M......', '....t..', '..t....', '~~~~~~~']);
+    expect(after.battle.result).toBe('won');
+    expect(gone(after)).toHaveLength(2);
+    // Each of them walks to the edge, and then in.
+    expect(gone(after)[0]).toMatchObject({ path: [{ x: 4, y: 2 }], into: { x: 4, y: 3 } });
+    expect(gone(after)[1]).toMatchObject({ path: [], into: { x: 2, y: 3 } });
+    expect(after.events.some(({ t }) => t === 'die')).toBe(false);
+  });
+
+  it('go into the ground where there is no water, or no way to it', () => {
+    expect(gone(left(['M..t..']))).toMatchObject([{ path: [], into: null }]);
+    expect(gone(left(['M..t#~']))).toMatchObject([{ path: [], into: null }]);
+  });
+
+  it('stay as long as there is somebody to look after, or somebody still to come', () => {
+    expect(gone(left(['M.....t', '......s', '~~~~~~~']))).toEqual([]);
+    expect(gone(left(['M.....t', '.......', '~~~~~~~'], { waves: { 3: ['shuck'] } }))).toEqual([]);
+    const cracked = battleOf(['M.....t', '.......', '~~~~~~~'], { goal: { kind: 'clear' } });
+    cracked.marks = [{ x: 3, y: 0, foe: 'shuck' }];
+    expect(gone(run(cracked, { do: 'end' }))).toEqual([]);
+    // A Bloom does not strike either, but it calls those that do.
+    expect(gone(left(['M.....t', '....f..', '~~~~~~~']))).toEqual([]);
+  });
+
+  it('do not end a riddle or a watch', () => {
+    expect(left(['M.....t', '~~~~~~~'], { goal: { kind: 'riddle' } }).battle.result).toBe('lost');
+    const watch = left(['M.....t', '~~~~~~~'], { goal: { kind: 'watch' } });
+    expect(gone(watch)).toEqual([]);
+    expect(watch.battle.result).toBe('playing');
+  });
+
+  it('count for no dare, but do not spoil the last blow', () => {
+    const b = battleOf(['.......', '.Ms...t', '.......', '~~~~~~~'], { goal: { kind: 'clear' } });
+    one(b, 'shuck').hp = 1;
+    const end = (kind: 'last' | 'drown', who?: 'mara' | 'rook') => {
+      const start = { ...b, dare: taken({ id: 'here', kind, n: kind === 'drown' ? 1 : 0, pays: 1, ...(who ? { who } : {}) }) };
+      const struck = run(start, { do: 'attack', id: one(b, 'mara').id, attack: 'hook', at: { x: 2, y: 1 } }).battle;
+      expect(struck).toMatchObject({ result: 'playing', dare: { state: 'open' } });
+      return run(struck, { do: 'end' }).battle;
+    };
+    expect(end('last', 'mara')).toMatchObject({ result: 'won', dare: { state: 'won' } });
+    expect(end('last', 'rook')).toMatchObject({ result: 'won', dare: { state: 'failed' } });
+    expect(end('drown')).toMatchObject({ result: 'won', dare: { state: 'failed', count: 0 } });
   });
 });
 

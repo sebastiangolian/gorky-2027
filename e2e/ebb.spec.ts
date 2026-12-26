@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Campaign } from '../src/game/campaign';
-import { go, open, seen, settled, skip, tapCell, unit, veteran, watch } from './helpers';
+import { endTurn, go, open, seen, settled, skip, tapCell, unit, veteran, watch } from './helpers';
 
 const { stars, crew } = veteran();
 /** The lamp burns. `done` more missions of the second chapter are over. */
@@ -145,4 +145,24 @@ test('three in a column each keep their label in their own cell', async ({ page 
     return boxes.length === 3 && boxes.every((box, i) => Math.abs(box.bottom - feet[i]!) < (next!.x - one!.x) * 0.6 && (i === 0 || box.top >= boxes[i - 1]!.bottom - 3));
   });
   await expect.poll(labels).toBe(true);
+});
+
+test('on the landing stage those that never strike go into the water by themselves, and that is known before', async ({ page }) => {
+  test.slow();
+  const errors = watch(page);
+  await open(page, { ...ashore(3), met: ['tender'] });
+  await go(page, 'The Landing Stage');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const { w, terrain, units } = play.battle;
+    play.battle = { ...play.battle, turn: 6, marks: [], waves: {}, terrain: terrain.map((kind, i) => (i >= 8 * w ? 'water' as const : kind)), props: play.battle.props.filter(({ y }) => y < 8), units: units.filter(({ side, kind }) => side === 'crew' || kind === 'tender').map((one, i) => (one.side === 'crew' ? { ...one, y: 5, x: 1 + i } : one)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect(page.locator('.hint')).toContainText('The others go into the water by themselves when the turn ends, and the mission is won.');
+  await endTurn(page);
+  // Without a graphics card everybody walks slowly.
+  await expect(page.locator('.screens.open')).toBeVisible({ timeout: 60_000 });
+  expect(await page.evaluate(() => window.app.play?.battle.result ?? 'won')).toBe('won');
+  expect(errors).toEqual([]);
 });

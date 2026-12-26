@@ -259,6 +259,18 @@ vec2 drawing() {
     float ridge = step(0.0, way) * step(way, 0.045 * run);
     return vec2(stroke(way, 0.007 * run) * step(0.02, run) * 0.75, ridge * 0.7 + smoothstep(0.5, 0.52, vnoise(at * 0.7 + 9.0)) * 0.4 - 0.2);
   }
+  if (kind == 16) {
+    // The planks of a ship from bow to stern, with sand over them, and bare here and there.
+    if (vUp.y < 0.9) return vec2(0.0);
+    vec2 at = vAt.xz + 40.5 + hand;
+    float board = floor(at.x * 3.0);
+    float side = abs(fract(at.x * 3.0) - 0.5);
+    float end = abs(fract(at.y * 0.45 + hash21(vec2(board, 4.0))) - 0.5) / 0.45;
+    float bare = smoothstep(0.42, 0.45, vnoise(at * vec2(1.7, 0.8) + 11.0) * 0.7 + 0.3 * vnoise(at * vec2(6.0, 3.0)));
+    float seam = max(stroke((0.5 - side) / 3.0, 0.008), stroke(end, 0.007));
+    float nails = stroke(length(vec2((abs(side - 0.3)) / 3.0, end - 0.07)), 0.012);
+    return vec2(max(seam, nails) * bare * 0.75, mix(0.35 + smoothstep(0.5, 0.52, vnoise(at * 0.7 + 9.0)) * 0.5, (hash21(vec2(board, 7.0)) - 0.5) - 1.5, bare));
+  }
   if (kind != 5) return vUp.y < 0.9 ? vec2(0.0) : paved(kind, vAt.xz + 40.5 + hand);
   // Rock: a few cracks and short strokes along them.
   float hatch = stroke(fract((p.x + p.y * 0.6) * 9.0) - 0.5, 0.03) * smoothstep(0.62, 0.68, vnoise(p * 3.3 + 17.0));

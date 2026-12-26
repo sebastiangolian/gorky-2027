@@ -26,6 +26,8 @@ export interface Forecast {
   threat: boolean;
   /** A creature that falls in its own turn, but only after it has struck. */
   late?: boolean;
+  /** A creature that goes by itself. */
+  leaves?: boolean;
 }
 
 /** What would lose the dare: the order that is being aimed, or the end of the turn as everybody stands now. */
@@ -387,7 +389,7 @@ export class Hud {
     const size = Math.min(1, Math.max(0.74, cell / 46));
     let boss = '';
     for (const view of all) {
-      const { unit, at, figure } = view;
+      const { unit, at, stand, figure } = view;
       seen.add(unit.id);
       const coming = forecast.get(unit.id);
       // One sign for every attack that is coming.
@@ -403,7 +405,8 @@ export class Hud {
         : `<span class="pips${shown === unit.maxHp ? ' full' : ''}">${pips(shown, unit.maxHp)}</span>`;
       let news = '';
       const kind = !coming?.threat ? (unit.side === 'crew' ? 'friend' : 'loss') : unit.side === 'foe' ? 'own' : 'threat';
-      if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${unit.side === 'foe' && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull}</b>`;
+      if (coming?.leaves) news = `<b class="own" title="${t('Goes into the water by itself.')}">${ICONS.sea}</b>`;
+      else if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${unit.side === 'foe' && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull}</b>`;
       else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>`;
       else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
       const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
@@ -421,12 +424,12 @@ export class Hud {
       label.root.classList.toggle('grave', unit.side === 'crew' && news !== '');
       label.root.classList.toggle('marked', marked === unit.id);
       const { x, y } = stage.toScreen(at.clone());
-      const foot = stage.over(at, 0, figure.near);
+      const foot = stage.over(stand, 0, figure.near);
       const { gaze } = figure;
       const wide = figure.wide * cell * 1.15;
       stands.push({
         x, y, label, on: { x: at.x, y: at.z }, across: (cell * unit.size) / 2, deep: (deep * unit.size) / 2 - 1, first: unit.side === 'crew' && news !== '', tags: label.tags,
-        body: { left: foot.x - wide, right: foot.x + wide, top: stage.over(at, figure.top, figure.near).y, bottom: foot.y },
+        body: { left: foot.x - wide, right: foot.x + wide, top: stage.over(stand, figure.top, figure.near).y, bottom: foot.y },
         face: gaze.w > 0 ? { left: foot.x + (gaze.x - gaze.w / 2) * cell, right: foot.x + (gaze.x + gaze.w / 2) * cell, top: foot.y - (gaze.y + gaze.h / 2) * cell, bottom: foot.y - (gaze.y - gaze.h / 2) * cell } : null,
       });
     }

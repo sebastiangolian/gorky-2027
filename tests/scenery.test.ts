@@ -1,12 +1,13 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { createBattle } from '../src/game/setup';
 import { Random } from '../src/core/random';
 import { gate } from '../src/render/gate';
-import { viewFor } from '../src/render/landmarks';
+import { landmarks, lookOf, viewFor } from '../src/render/landmarks';
 import { floor, rubble, wall } from '../src/render/scenery';
 import { Shapes } from '../src/render/shapes';
+import { PITCH } from '../src/render/stage';
 import { PALETTES, type Theme } from '../src/render/themes';
 
 it.each(Object.keys(PALETTES) as Theme[])('missions in the same kind of place (%s) look different', (theme) => {
@@ -28,6 +29,32 @@ it('the green ship lies where her chests are looked for', () => {
   const view = (id: string) => viewFor('ebb', createBattle(ALL_MISSIONS.find((mission) => mission.id === id)!, [], 1));
   expect(view('constance')).toBe(4);
   for (const { id, theme } of ALL_MISSIONS) if (theme === 'ebb' && id !== 'constance') expect(view(id)).not.toBe(4);
+});
+
+describe('on the sea bed', () => {
+  const places = ALL_MISSIONS.filter(({ theme }) => theme === 'ebb').map((mission) => [mission.id, createBattle(mission, [], 1)] as const);
+
+  it('the first three missions have an hour, a ground and stones of their own', () => {
+    const looks = ['ebb', 'wrecks', 'channel'].map((id) => lookOf('ebb', places.find(([one]) => one === id)![1]));
+    for (const what of [looks.map(({ hour }) => `${hour!.moon}`), looks.map(({ floor }) => `${floor}`), looks.map(({ stands }) => `${stands}`)]) expect(new Set(what).size).toBe(3);
+  });
+
+  it.each(places)('nothing large (%s) stands on the board or hides a cell, also when the board lies on its side', (_, battle) => {
+    const shapes = new Shapes();
+    landmarks(shapes, 'ebb', battle);
+    const position = shapes.build().getAttribute('position');
+    const { w, h } = battle;
+    // How far something reaches over what is behind it, as the camera sees it.
+    const over = 1 / Math.tan(PITCH);
+    for (let i = 0; i < position.count; i++) {
+      const [x, high, y] = [position.getX(i), position.getY(i), position.getZ(i)];
+      expect(Number.isFinite(x + high + y)).toBe(true);
+      const [across, along] = [x > -0.45 && x < w - 0.55, y > -0.45 && y < h - 0.55];
+      if (across && along) expect(high).toBeLessThan(0.1);
+      if (across && y >= h - 0.55) expect(y - high * over).toBeGreaterThan(h - 0.7);
+      if (along && x <= -0.45) expect(x + high * over).toBeLessThan(-0.3);
+    }
+  });
 });
 
 it('there is a gate wherever everybody has to go, and it hides nobody', () => {

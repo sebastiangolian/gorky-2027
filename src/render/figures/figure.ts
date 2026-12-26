@@ -50,6 +50,8 @@ export interface Figure {
   gaze: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
   /** Shows it through whoever stands in front of it, 0 to 1. */
   peek: (clear: number) => void;
+  /** A pale edge where it covers somebody. */
+  edge: (on: boolean) => void;
   /** Where the hand with the tool is when seen from behind: 1 on the right, -1 on the left. */
   hand: () => number;
   /** Frees what is not shared with others of its kind. */

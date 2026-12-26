@@ -1,6 +1,19 @@
 export type Theme = 'pier' | 'town' | 'works' | 'pans' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck' | 'lightship';
 
-interface Palette {
+/** The light of a certain time of the evening. How bright it is stays the same: what is lit and what is dark must be as clear as anywhere. */
+export interface Hour {
+  /** What one sees where there is nothing. */
+  far: number;
+  /** Light from above and from below, and of the sun or the moon. */
+  sky: number;
+  earth: number;
+  moon: number;
+  mist: number;
+  /** How thick the mist is, 0 to 1. */
+  thick: number;
+}
+
+export interface Palette {
   floor: readonly number[];
   wall: number;
   trim: number;
@@ -36,4 +49,4 @@ export const isIron = (theme: Theme): boolean => theme === 'rig' || theme === 's
 /** Something that swims: no posts in the water, no rocks near it, and a hull under the edge. */
 export const isShip = (theme: Theme): boolean => theme === 'deck' || theme === 'lightship';
 /** A floor with more blue in it than red. */
-export const isBlue = (theme: Theme): boolean => PALETTES[theme].floor.filter((color) => (color & 255) > color >> 16).length * 2 > PALETTES[theme].floor.length;
+export const isBlue = (floor: readonly number[]): boolean => floor.filter((color) => (color & 255) > color >> 16).length * 2 > floor.length;

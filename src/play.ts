@@ -3,7 +3,7 @@ import { same, spread, step, towards, walk, type Cell, type Dir } from './core/g
 import { remark, type Remark } from './barks';
 import { listed, many, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
-import { allowed, floodIn, floodRow, heelIn, puller, run } from './game/battle';
+import { allowed, floodIn, floodRow, heelIn, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, reasons, redCells, roughNews } from './lessons';
@@ -412,6 +412,10 @@ export class Play {
     for (const unit of battle.units) {
       // One that blows itself up is no surprise. One that is hit by its own side is.
       if (!this.options.riddle && unit.intents.some(({ attack }) => attackOf(unit, attack).last)) continue;
+      if (events.some((event) => event.t === 'leave' && event.id === unit.id)) {
+        coming.set(unit.id, { loss: 0, dies: false, heal: 0, threat: true, leaves: true });
+        continue;
+      }
       const later = unitById(after, unit.id);
       const loss = unit.hp - (later?.hp ?? 0);
       const strikes = events.findIndex((event) => event.t === 'attack' && event.id === unit.id);
@@ -419,9 +423,13 @@ export class Play {
       if (loss !== 0) coming.set(unit.id, { loss: Math.max(0, loss), dies: !later, heal: Math.max(0, -loss), threat: true, late });
     }
     this.watch(coming, after, true);
+    if (battle === this.battle) this.parting = !events.some(({ t: what }) => what === 'leave') ? null : after.result === 'won' ? t('Nobody is left that attacks. The others go into the water by themselves when the turn ends, and the mission is won.') : t('Nobody is left that attacks. The others go into the water by themselves when the turn ends.');
     const doomed = new Set(battle.heel ? events.slice(0, tilt < 0 ? undefined : tilt).flatMap((event) => (event.t === 'gone' && battle.props.some(({ id, kind }) => id === event.id && kind === 'barrel') ? [event.id] : [])) : []);
     return { coming, events, swept, thrown: all, doomed };
   }
+
+  /** What there is to say when the creatures that are left go by themselves. */
+  private parting: string | null = null;
 
   /** The rows that are shown since this turn began. */
   private seen = 0;
@@ -532,6 +540,7 @@ export class Play {
     } else if (this.read === 'dare') hint = battle.dare ? { title: `${taskOf(battle.dare)}.`, text: standing(battle.dare, battle, risk) } : null;
     else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
+    else if (this.parting) hint = { title: '', text: this.parting };
     else if (this.lesson) hint = { title: '', text: this.lesson };
     // The text of a riddle stays until there is nothing left to do.
     else if (this.tip !== null && !(this.options.riddle && this.done) && !this.grave) hint = { title: '', text: this.tip };
@@ -577,9 +586,15 @@ export class Play {
   private advice(unit: Unit): string {
     const coming = this.forecast.get(unit.id);
     const what = coming?.threat ? reasons(this.battle, this.ahead, unit.id) : '';
+    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) {
+      const said = { n: coming.loss };
+      const sum = what.includes(',') ? ` ${t('Would lose {n}: {what}.', { n: coming.loss, what })}` : '';
+      // Over a wall it costs more. That has to be known before, not found out.
+      const over = this.ahead.some((event) => event.t === 'hurt' && event.id === unit.id && event.cause === 'sea' && event.amount > SEA_DAMAGE);
+      return `${sum ? over ? t('Goes with the sea over what is in the way, to where the arrow points.') : t('Goes with the sea to where the arrow points.') : over ? t('Goes with the sea over what is in the way, to where the arrow points, for {n} health.', said) : t('Goes with the sea to where the arrow points, for {n} health.', said)}${sum} ${this.next(unit)}`;
+    }
     // One number needs no sum.
     const sum = what.includes(',') ? t('Would lose {n}: {what}.', { n: coming!.loss, what }) : '';
-    if (coming?.threat && this.swept.has(unit.id) && !coming.dies) return `${what.includes(',') ? `${t('Will be thrown where the arrow points.')} ${sum}` : t('Will be thrown where the arrow points, for 2 health.')} ${this.next(unit)}`;
     return `${sum ? `${sum} ` : ''}${this.next(unit)}`;
   }
 
@@ -1276,7 +1291,9 @@ export class Play {
 
   /** Now and then somebody says something, but not every turn. Only a friend who falls is never passed over in silence. */
   private words(before: Battle, command: Command, events: readonly Event[], battle: Battle): Remark | null {
-    if (battle.result !== 'playing' || this.options.riddle) return null;
+    const parts = events.some((event) => event.t === 'leave') && battle.result !== 'lost';
+    if ((battle.result !== 'playing' && !parts) || this.options.riddle) return null;
+    if (parts) return remark(before, command, events, battle, this.options.said);
     const falls = events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew');
     if (battle.turn < this.quiet && !falls) return null;
     const next = command.do === 'end' ? run(battle, { do: 'end' }).battle : null;

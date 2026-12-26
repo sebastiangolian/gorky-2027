@@ -13,6 +13,7 @@ import { crewFigure } from './figures/crew';
 import { Flames } from './fire';
 import { spun, type Action, type Face, type Figure } from './figures/figure';
 import { foeFigure } from './figures/foes';
+import { lookOf } from './landmarks';
 import { LightField } from './lightField';
 import { shared } from './materials';
 import { NightShift } from './shift';
@@ -26,6 +27,11 @@ export interface UnitView {
   figure: Figure;
   /** Where the figure stands on the screen, in cells. It lags behind the rules while things move. */
   at: Vector3;
+  /** Where it is drawn: there, or a little to the side if a creature stands right in front of it. */
+  readonly stand: Vector3;
+  /** How far it has stepped aside: to the right as one sees it, and back, in cells. */
+  aside: number;
+  back: number;
   turn: number;
   turnGoal: number;
   walk: number;
@@ -164,7 +170,9 @@ export class BattleView {
     this.board = new BoardView(battle, theme);
     this.shift = wardOf(battle)?.kind === 'stove' ? new NightShift(battle) : null;
     if (this.shift) this.root.add(this.shift.root);
-    this.overlay = new Overlay(battle.w, battle.h, isBlue(theme));
+    const { floor, hour } = lookOf(theme, battle);
+    stage.hour = hour ?? null;
+    this.overlay = new Overlay(battle.w, battle.h, isBlue(floor));
     this.field = new LightField(battle);
     this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.flames.root);
     stage.scene.add(this.root);
@@ -207,6 +215,7 @@ export class BattleView {
       view.turnGoal = FACING[unit.facing];
       view.fall = 0;
       view.sunk = 0;
+      this.stood(view);
     }
     for (const id of [...this.props.keys()]) if (!battle.props.some((prop) => prop.id === id)) this.removeProp(id);
     for (const prop of battle.props) {
@@ -287,7 +296,7 @@ export class BattleView {
   private addUnit(unit: Unit): UnitView {
     const figure = unit.side === 'crew' ? crewFigure(unit.kind as CrewKind) : foeFigure(unit.kind as FoeKind);
     const view: UnitView = {
-      unit, figure, at: this.place(unit), turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
+      unit, figure, at: this.place(unit), stand: this.place(unit), aside: 0, back: 0, turn: FACING[unit.facing], turnGoal: FACING[unit.facing], walk: 0, stride: Math.random(), action: 'idle', using: undefined, since: 0, length: 1, hit: 0,
       crust: 0, calm: 1, look: 0, fall: 0, sunk: 0, beaten: false, knock: null, afloat: 0, lit: true, through: 0, outline: { x: 0, wide: figure.wide, foot: 0, top: 0, near: 0 }, head: { x: 0, wide: 0, foot: 0, top: 0, near: 0 },
     };
     this.units.set(unit.id, view);
@@ -358,6 +367,31 @@ export class BattleView {
     this.removeUnit(view);
   }
 
+  /** Into the water of its own accord, without a cry and without a hurry. Where there is none, down through the ground. */
+  private async slip(view: UnitView, into: Cell | null): Promise<void> {
+    if (!into) return this.leave(view);
+    const from = view.at.clone();
+    view.turnGoal = Math.atan2(into.x - from.x, into.y - from.z);
+    const to = new Vector3(into.x, 0, into.y);
+    let wet = false;
+    for (let k = 0; k < 1 && !this.stopped;) {
+      await this.wait(0);
+      k = Math.min(1, k + this.lastStep / 1.1);
+      const over = Math.min(1, k / 0.35);
+      view.at.lerpVectors(from, to, over);
+      view.at.y = Math.sin(over * Math.PI) * 0.1 + (over < 1 ? 0 : SEA * Math.min(1, (k - 0.35) * 6));
+      if (over >= 1 && !wet) {
+        wet = true;
+        this.effects.splash(new Vector3(into.x, SEA, into.y), 0.7);
+        this.signals.sound('sink');
+      }
+      view.sunk = Math.max(0, (k - 0.35) / 0.65) ** 1.5;
+      this.animate(view, this.lastStep);
+      view.figure.skin.own.uSunk.value = wet ? 1 : 0;
+    }
+    this.removeUnit(view);
+  }
+
   /** Whoever falls in goes under, comes up once for air, and is hauled out. A creature does not come up again, see fall. */
   private async dip(id: number): Promise<void> {
     const view = this.units.get(id);
@@ -411,6 +445,10 @@ export class BattleView {
       if (event.t === 'move' && this.units.get(event.id)?.unit.side === 'foe' && this.units.get(event.id)?.action !== 'strike') {
         walks.set(event.id, this.one(event));
         await this.wait(0.14);
+      } else if (event.t === 'leave') {
+        walks.set(event.id, this.one(event));
+        past?.(i);
+        await this.wait(0.3);
       } else if (event.t === 'intents' && walks.has(event.id)) {
         // It turns to its target when it gets there.
         walks.set(event.id, walks.get(event.id)!.then(() => this.one(event)));
@@ -580,6 +618,14 @@ export class BattleView {
         await this.wait(view.unit.kind === 'choir' ? 1.7 : FOES[view.unit.kind as FoeKind]?.boss ? 1.5 : view.unit.side === 'crew' ? 0.6 : 0.2);
         break;
       }
+      case 'leave': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        await this.one({ t: 'move', id: event.id, path: event.path });
+        this.units.delete(event.id);
+        await this.slip(view, event.into);
+        break;
+      }
       case 'boom':
         this.source = new Vector3(event.at.x, 0, event.at.y);
         if (event.thorns) effects.burst(this.source);
@@ -741,11 +787,11 @@ export class BattleView {
   }
 
   private chest(view: UnitView): Vector3 {
-    return view.at.clone().setY(view.figure.height * 0.6);
+    return view.stand.clone().setY(view.figure.height * 0.6);
   }
 
   /** The side of somebody that a blow comes from, as one sees it. Without a source it comes from the ground. A star there leaves the face alone. */
-  private edge({ at, figure, unit }: UnitView, from: Vector3 | null): Vector3 {
+  private edge({ stand: at, figure, unit }: UnitView, from: Vector3 | null): Vector3 {
     const { front } = this.stage;
     const [dx, dz] = from ? [from.x - at.x, from.z - at.z] : [0, 0];
     const turn = Math.hypot(dx, dz) < 0.3 ? 0 : Math.atan2(dx, dz) - front;
@@ -754,7 +800,7 @@ export class BattleView {
 
   /** Where shots leave: the end of whatever points at the target. */
   private muzzle(view: UnitView): Vector3 {
-    const { figure, at, turnGoal } = view;
+    const { figure, stand: at, turnGoal } = view;
     const { front } = this.stage;
     const [across, up] = [Math.sin(turnGoal - front), -Math.cos(turnGoal - front)];
     const hand = view.unit.side === 'crew' ? figure.hand() * 0.16 : 0;
@@ -798,7 +844,7 @@ export class BattleView {
       effects.spray({ at: end, color: 0xe8f1ef, count: 9, size: 0.09 });
     } else if (event.attack === 'spit') {
       await this.fly('brine', start, end, { size: 0.7, high: 0.1, seconds: 0.24 });
-      effects.spray({ at: end, color: 0x6fc7b0, count: 14, size: 0.1 });
+      effects.spray({ at: end, color: 0x9db552, count: 14, size: 0.1 });
     } else if (event.attack === 'flare' || event.attack === 'oil' || event.attack === 'wave' || event.attack === 'spoil') {
       const wet = event.attack === 'wave' || event.attack === 'spoil';
       const target = 'dx' in event.aim ? new Vector3(view.at.x + event.aim.dx - (view.unit.size - 1) / 2, 0.2, view.at.z + event.aim.dy - (view.unit.size - 1) / 2) : end;
@@ -1004,7 +1050,7 @@ export class BattleView {
     view.turn += turn * Math.min(1, dt * 14);
     view.hit = Math.max(0, view.hit - dt * 5);
     view.crust += ((unit.side === 'foe' && !view.lit ? 1 : 0) - view.crust) * Math.min(1, dt * 4);
-    figure.root.position.copy(view.at);
+    figure.root.position.copy(this.stood(view));
     figure.root.rotation.y = front;
     // A blow squeezes the body for a moment, as in a cartoon.
     const squeeze = this.still ? 0 : view.action === 'hurt' ? squash(view.since) * (unit.size === 2 ? 0.1 : 0.2) : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
@@ -1042,6 +1088,7 @@ export class BattleView {
     for (const kind of PEOPLE) if (![...this.units.values()].some((view) => view.unit.kind === kind)) shared.uLantern.value[CREW_LIGHT[kind]]!.w *= 0.9;
     for (const view of this.units.values()) this.animate(view, quick);
     const { front } = this.stage;
+    this.spread(dt);
     this.reveal(dt);
     this.shift?.update(this.still ? 1 : time, front);
     for (const { root, update } of this.props.values()) {
@@ -1060,6 +1107,43 @@ export class BattleView {
     this.stage.shake = this.still ? 0 : this.effects.shake;
   }
 
+  /** Works out where it is drawn. */
+  private stood({ at, stand, aside, back }: UnitView): Vector3 {
+    const { front } = this.stage;
+    const [cos, sin] = [Math.cos(front), Math.sin(front)];
+    return stand.set(at.x + aside * cos - back * sin, at.y, at.z - aside * sin - back * cos);
+  }
+
+  /** Two creatures one behind the other must not look like one long one: the one behind looks out at the side, to the left and to the right in turns. */
+  private spread(dt: number): void {
+    const { front } = this.stage;
+    const [cos, sin] = [Math.cos(front), Math.sin(front)];
+    for (const view of this.units.values()) {
+      const { unit, at } = view;
+      let side = 0;
+      let left = false;
+      let right = false;
+      if (unit.side === 'foe' && unit.size === 1) {
+        for (const other of this.units.values()) {
+          if (other === view) continue;
+          const half = (other.unit.size - 1) / 2;
+          const across = (other.at.x - at.x) * cos - (other.at.z - at.z) * sin;
+          const near = (other.at.x - at.x) * sin + (other.at.z - at.z) * cos;
+          if (other.unit.side === 'foe' && Math.abs(across) < 0.4 + half && near > 0.5 && near < 1.5 + half) side = Math.round(at.x * sin + at.z * cos) % 2 === 0 ? 1 : -1;
+          if (Math.abs(near) < 0.5 + half && Math.abs(across) < 1.4 + half) {
+            left ||= across < 0;
+            right ||= across >= 0;
+          }
+        }
+        // Not into whoever stands beside it, if there is room on the other side.
+        if (left !== right && side) side = left ? 1 : -1;
+      }
+      const share = Math.min(1, dt * 7);
+      view.aside += (side * 0.2 - view.aside) * share;
+      view.back += ((side ? 0.13 : 0) - view.back) * share;
+    }
+  }
+
   /** Whom the explanation or the card is about. It has to be seen, also where others lose no more than their feet. */
   about: number | null = null;
 
@@ -1067,7 +1151,7 @@ export class BattleView {
   private reveal(dt: number): void {
     const { front } = this.stage;
     const [cos, sin] = [Math.cos(front), Math.sin(front)];
-    for (const { at, figure, outline, head } of this.units.values()) {
+    for (const { stand: at, figure, outline, head } of this.units.values()) {
       const { gaze } = figure;
       outline.x = at.x * cos - at.z * sin;
       outline.near = head.near = at.x * sin + at.z * cos + figure.near;
@@ -1084,15 +1168,24 @@ export class BattleView {
       const goal = Math.min(1, Math.max(0, (hidden - (view.unit.id === this.about ? 0.05 : 0.3)) / 0.12));
       view.through += (goal - view.through) * Math.min(1, dt * 6);
       view.figure.peek(view.through);
+      view.figure.edge(view.unit.side === 'foe' && this.covers(view));
     }
+  }
+
+  /** Is there a creature behind this one that it hides a part of? */
+  private covers({ outline }: UnitView): boolean {
+    for (const { unit, outline: other } of this.units.values()) {
+      if (unit.side === 'foe' && other.near < outline.near && Math.abs(other.x - outline.x) < other.wide + outline.wide && other.foot < outline.top && other.top > outline.foot) return true;
+    }
+    return false;
   }
 
   /** Whoever is nearest to a point of the screen, if a finger there can mean them. */
   unitUnder(x: number, y: number): Unit | null {
     let best: { unit: Unit; far: number } | null = null;
     for (const view of this.units.values()) {
-      const foot = this.stage.toScreen(view.at.clone());
-      const head = this.stage.over(view.at, view.figure.height, view.figure.near);
+      const foot = this.stage.toScreen(view.stand.clone());
+      const head = this.stage.over(view.stand, view.figure.height, view.figure.near);
       const tall = Math.hypot(head.x - foot.x, head.y - foot.y);
       // Distance to the line from the feet to the head.
       const along = Math.min(1, Math.max(0, ((x - foot.x) * (head.x - foot.x) + (y - foot.y) * (head.y - foot.y)) / Math.max(1, tall * tall)));
@@ -1107,7 +1200,7 @@ export class BattleView {
   drawnAt(x: number, y: number): Unit | null {
     let front: UnitView | null = null;
     for (const view of this.units.values()) {
-      const { at, figure, outline } = view;
+      const { stand: at, figure, outline } = view;
       const foot = this.stage.over(at, 0, figure.near);
       const wide = figure.wide * this.across * 1.15;
       const tall = foot.y - this.stage.over(at, figure.top, figure.near).y;
@@ -1143,7 +1236,7 @@ export class BattleView {
   /** The top of a figure on the screen. */
   head(id: number): { x: number; y: number } | null {
     const view = this.units.get(id);
-    return view ? this.stage.over(view.at, view.figure.height, view.figure.near) : null;
+    return view ? this.stage.over(view.stand, view.figure.height, view.figure.near) : null;
   }
 
   /** The middle of a cell on the screen. */

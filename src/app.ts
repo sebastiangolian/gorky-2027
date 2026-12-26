@@ -568,6 +568,6 @@ export class App {
         else this.watches();
       },
       change: (settings) => this.change(settings),
-    });
+    }, this.fighting === 'riddle');
   }
 }

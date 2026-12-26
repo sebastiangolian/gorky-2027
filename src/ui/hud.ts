@@ -184,7 +184,7 @@ export class Hud {
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${heelText(battle)}${goalText(battle)}`;
+    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? `${goalText(battle)}${heelText(battle)}`.slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${heelText(battle)}${goalText(battle)}`;
     if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${t('{n} salvage', { n: battle.salvage })}`;
 
     if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ${t('★ until {n}', { n: state.par })}`;

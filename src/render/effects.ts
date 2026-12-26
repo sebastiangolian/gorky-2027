@@ -27,7 +27,7 @@ class Grains {
   private readonly look = new BufferAttribute(new Float32Array(COUNT * 4), 4);
   private readonly born = new BufferAttribute(new Float32Array(COUNT * 2).fill(-99), 2);
 
-  constructor(glow: boolean) {
+  constructor(glow: boolean, private readonly now: { value: number }) {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', this.from);
     geometry.setAttribute('speed', this.speed);
@@ -35,11 +35,11 @@ class Grains {
     geometry.setAttribute('born', this.born);
     const material = new ShaderMaterial({
       transparent: true, depthWrite: false, blending: glow ? AdditiveBlending : NormalBlending,
-      uniforms: { uTime: shared.uTime, uScale: Grains.scale },
+      uniforms: { uNow: now, uScale: Grains.scale },
       vertexShader: /* glsl */ `
-        attribute vec4 speed, look; attribute vec2 born; uniform float uTime, uScale; varying vec4 vC; varying float vTurn;
+        attribute vec4 speed, look; attribute vec2 born; uniform float uNow, uScale; varying vec4 vC; varying float vTurn;
         void main() {
-          float age = uTime - born.x, k = age / born.y;
+          float age = uNow - born.x, k = age / born.y;
           vec3 p = position + speed.xyz * age * (1.0 - 0.35 * k) + vec3(0.0, -0.5 * speed.w * age * age, 0.0);
           p.y = max(p.y, 0.03 * step(0.001, speed.w) + p.y * step(speed.w, 0.001));
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -81,7 +81,7 @@ class Grains {
       this.from.setXYZ(n, at.x + (Math.random() - 0.5) * spread * 2, at.y + (Math.random() - 0.5) * spread, at.z + (Math.random() - 0.5) * spread * 2);
       this.speed.setXYZW(n, Math.cos(angle) * fast, up * (0.3 + Math.random() * 0.7), Math.sin(angle) * fast, gravity);
       this.look.setXYZW(n, tint.r * vary, tint.g * vary, tint.b * vary, size * (0.6 + Math.random() * 0.8));
-      this.born.setXY(n, shared.uTime.value, life * (0.6 + Math.random() * 0.4));
+      this.born.setXY(n, this.now.value, life * (0.6 + Math.random() * 0.4));
     }
     for (const one of [this.from, this.speed, this.look, this.born]) one.needsUpdate = true;
   }
@@ -99,9 +99,11 @@ const some = (from: number, to: number): number => from + Math.random() * (to - 
 
 export class Effects {
   readonly root = new Group();
-  private readonly dust = new Grains(false);
-  private readonly sparks = new Grains(true);
   private readonly skin = celSkin();
+  /** The clock of everything here. It starts with the battle: the one for waves and rain begins again in between. */
+  private readonly clock = this.skin.uniforms.uNow as { value: number };
+  private readonly dust = new Grains(false, this.clock);
+  private readonly sparks = new Grains(true, this.clock);
   /** Behind people and creatures: smoke, the far side of a splash, rings on the ground. Nobody is hidden by it. */
   private readonly behind = new Cels(this.skin, 1.7);
   private readonly front = new Cels(this.skin, 4.5);
@@ -277,7 +279,7 @@ export class Effects {
     this.flash = Math.max(0, this.flash - dt * this.flashFade);
     shared.uFlash.value.w = this.flash;
     this.shake = Math.max(0, this.shake - dt * 0.9);
-    const now = (this.skin.uniforms.uNow!.value += dt) as number;
+    const now = (this.clock.value += dt);
     this.behind.update(now);
     this.front.update(now);
     for (let i = this.timed.length - 1; i >= 0; i--) {

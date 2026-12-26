@@ -349,4 +349,8 @@ it('knows which missions have been begun, won or not, also after a defeat in an 
   const saved = readCampaign(JSON.parse(JSON.stringify({ ...fresh, learned: ['walk', 'begun-landfall'] })))!;
   expect([isBegun(saved, first), isBegun(saved, second)]).toEqual([true, false]);
   expect(isBegun({ ...fresh, stars: { landfall: 1 } }, first)).toBe(true);
+  // The older version forgets its last defeat with the next one, and with another level.
+  const old = readCampaign(JSON.parse(JSON.stringify(lose(fresh, first))))!;
+  expect(isBegun(changeLevel(old, 'calm'), first)).toBe(true);
+  expect(isBegun(lose(old, second), first)).toBe(true);
 });

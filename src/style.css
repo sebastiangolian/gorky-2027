@@ -309,8 +309,6 @@ svg { width: 24px; height: 24px; flex: none; }
 .isle svg.over .current { fill: #226d7c; }
 .isle svg.over text { fill: #b4dde0; }
 .isle svg.over .main { fill: #2a7d8b; }
-.isle svg .depth { fill: none; stroke: #2b6f7e; stroke-width: 1.6; }
-.isle svg.over .depth { stroke: #46a0ab; }
 .isle svg .glow { fill: #ffe29a; fill-opacity: 0.45; stroke: none; }
 .isle svg .bubble { fill: none; stroke: #cfe6ee; }
 .isle svg .rose { fill: #12333f; fill-opacity: 0.55; }

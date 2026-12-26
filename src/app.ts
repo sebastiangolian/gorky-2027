@@ -163,7 +163,8 @@ export class App {
     if (lower) this.show(lower);
     this.last = now;
     if (!this.paused) {
-      shared.uTime.value += dt;
+      // From the start again after an hour. The graphics card has few digits: rain and waves would begin to stutter on a page that stays open.
+      shared.uTime.value = (shared.uTime.value + dt) % 3600;
       if (this.play) this.play.view.still = this.still.matches;
       // A new board is still drawn for a moment, so that everything is ready when the battle begins.
       this.hidden = this.play && this.screens.covers ? this.hidden + dt : 0;
@@ -425,8 +426,6 @@ export class App {
     }
     const begin = (met = false): void => {
       this.build();
-      // Written down with the battle, which is kept as soon as it begins.
-      this.campaign!.learned.push(`begun-${mission.id}`);
       this.begin(met);
     };
     const film = mission.films?.before;
@@ -603,6 +602,9 @@ export class App {
       } }),
       onChange: (now, left, starts) => {
         keep(now, left, starts);
+        // Whoever stands on the board has begun this mission, also in a battle from a version that did not write it down.
+        const { stars, learned } = this.campaign!;
+        if (kind === 'mission' && stars[mission!] === undefined && !learned.includes(`begun-${mission}`)) learned.push(`begun-${mission}`);
         saveSaid(this.said);
         this.keep();
       },

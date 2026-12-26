@@ -46,3 +46,9 @@ test('the chart of the way home has its places, and the lightship is gone after 
   const one = ships(STORY.length - 5);
   expect([ships(STORY.length - 3), ships(STORY.length - 2), ships(STORY.length - 1)]).toEqual([one, one, 0]);
 });
+
+test('writes no depth on the chart of the voyage that could be the number of a mission there', () => {
+  const depths = [...passage(newCampaign('steady')).matchAll(/<text[^>]*>(\d+)</g)].map(([, deep]) => Number(deep));
+  expect(depths.length).toBeGreaterThan(5);
+  expect(depths.filter((deep) => deep >= 10 && deep <= STORY.length + 10)).toEqual([]);
+});

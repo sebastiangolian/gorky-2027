@@ -26,6 +26,8 @@ export interface Drawn {
 
 const COUNT = 192;
 const FIELDS = 16;
+/** How many different drawings there are of one kind. */
+const LUCKS = 1024;
 
 /** A color of the palette, as the shader wants it. */
 export const paint = (hex: number | string): string => `vec3(${new Color(hex).toArray().map((n) => n.toFixed(4)).join(', ')})`;
@@ -43,8 +45,8 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
     void main() {
       float age = uNow - start.w, k = age / way.w;
       if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-      float size = look.x, seed = look.z, fall = look.w; int kind = int(look.y);
-      vP = position.xy * 1.3; vLook = vec4(size, look.y, seed, k); vTint = tint;
+      float size = look.x, seed = look.z / ${LUCKS}.0, fall = look.w; int kind = int(look.y);
+      vP = position.xy * 1.3; vLook = vec4(size, look.yz, k); vTint = tint;
       vec3 at = start.xyz + (fall > 0.0 ? way.xyz * age - vec3(0.0, 0.5 * fall * age * age, 0.0) : way.xyz * (1.0 - (1.0 - k) * (1.0 - k)));
       float turn = 0.0;
       if (kind == SHARD) {
@@ -77,7 +79,12 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
   fragmentShader: /* glsl */ `
     ${NAMES}
     varying vec2 vP; varying vec4 vLook; varying vec4 vTint;
-    float luck(float n) { return fract(sin(n * 91.7 + vLook.z * 437.3) * 4375.5); }
+    // What is the same at all four corners still arrives a little different from pixel to pixel on some graphics chips, and the
+    // smallest difference in the seed is another drawing. So the kind, the seed and the points of a star are sent as whole numbers
+    // and rounded here. (Not flat: on Metal the browser would have to write the list of corners anew for that.)
+    float whole(float n) { return floor(n + 0.5); }
+    float seed;
+    float luck(float n) { return fract(sin(n * 91.7 + seed * 437.3) * 4375.5); }
     float smin(float a, float b, float r) { float h = max(r - abs(a - b), 0.0) / r; return min(a, b) - h * h * r * 0.25; }
     /** Holes that open in a shape and leave rings and crescents of it. */
     float eaten(vec2 p, float d, float open) {
@@ -124,21 +131,24 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
       return d;
     }
     void main() {
-      vec2 p = vP; float size = vLook.x, k = vLook.w; int kind = int(vLook.y + 0.5);
+      vec2 p = vP; float size = vLook.x, k = vLook.w, extra = whole(vTint.a); int kind = int(whole(vLook.y));
+      seed = whole(vLook.z) / ${LUCKS}.0;
       float px = max(length(vec2(dFdx(p.x), dFdy(p.x))), 0.0001);
       // The line is as wide as the one around people, and thinner around small things.
       float line = max(mix(0.02, 0.05, smoothstep(0.05, 0.5, size)) / size, 1.3 * px);
       float d = 9.0; vec3 color = vTint.rgb;
       if (kind == STAR) {
         float grow = k < 0.25 ? 0.45 + k * 2.2 : 1.0;
-        float part = 6.2832 / vTint.a, a = atan(p.y, p.x), id = floor(a / part + 0.5);
+        float part = 6.2832 / extra, a = atan(p.y, p.x), id = floor(a / part + 0.5);
         a = abs(a - id * part);
         vec2 q = length(p) * vec2(cos(a), sin(a));
-        vec2 tip = vec2((vTint.a < 6.0 ? 0.92 : 0.7 + 0.3 * luck(mod(id + 40.0, vTint.a))) * grow, 0.0);
+        // Both sides of the cut on the left belong to the same point.
+        if (id < 0.0) id += extra;
+        vec2 tip = vec2((extra < 6.0 ? 0.92 : 0.7 + 0.3 * luck(id)) * grow, 0.0);
         vec2 dent = vec2(cos(part * 0.5), sin(part * 0.5)) * 0.44 * grow;
         vec2 side = normalize(dent - tip);
         d = dot(q - tip, vec2(side.y, -side.x));
-        d = vTint.a < 6.0 ? d : max(d, length(p) - 1.05);
+        d = extra < 6.0 ? d : max(d, length(p) - 1.05);
         if (d < -0.09) color = mix(color, vec3(1.0), 0.75);
         // Then it bursts from the middle.
         d = max(d, (k - 0.7) * 3.4 - length(p));
@@ -157,9 +167,9 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
         vec2 l = lobes(p / grow, 1.0, 1.0) * grow;
         d = eaten(p / grow, l.x, (k - 0.42) * 1.9);
         bool lit = l.y < 0.0;
-        if (!lit) color *= vTint.a > 0.5 ? vec3(0.42, 0.4, 0.5) : vec3(0.6, 0.62, 0.68);
+        if (!lit) color *= extra > 0.5 ? vec3(0.42, 0.4, 0.5) : vec3(0.6, 0.62, 0.68);
         // Fresh from the fire it still glows from below.
-        if (vTint.a > 0.5 && p.y < 0.5 - k * 5.0) color = lit ? ${paint('#ff9a3c')} : ${paint('#e8552d')};
+        if (extra > 0.5 && p.y < 0.5 - k * 5.0) color = lit ? ${paint('#ff9a3c')} : ${paint('#e8552d')};
         line *= min(1.0, (1.0 - k) * 4.0);
       } else if (kind == RIM || kind == CROWN) {
         float back = kind == RIM ? 1.0 : 0.0;
@@ -179,7 +189,7 @@ export const celSkin = (): ShaderMaterial => new ShaderMaterial({
       } else if (kind == RIPPLE) {
         float r = 0.25 + 0.75 * (1.0 - (1.0 - k) * (1.0 - k));
         float a = atan(p.y, p.x);
-        float thin = min(0.062, 0.12 / size) * (1.0 - k * 0.6) * smoothstep(k * 1.5 - 0.75, k * 1.5 - 0.35, 0.5 + 0.5 * sin(a * 3.0 + vLook.z * 6.0));
+        float thin = min(0.062, 0.12 / size) * (1.0 - k * 0.6) * smoothstep(k * 1.5 - 0.75, k * 1.5 - 0.35, 0.5 + 0.5 * sin(a * 3.0 + seed * 6.0));
         d = abs(length(p) - r) - thin;
         px = max(fwidth(length(p)), 0.0001);
         line = max(0.026 / size, 1.2 * px) * step(0.002, thin);
@@ -232,7 +242,7 @@ export class Cels {
     // From the start again whenever nothing is left, so that new ones are nearly always in front.
     if (this.now >= this.until) this.next = 0;
     const { r, g, b } = this.tint.set(color);
-    this.data.array.set([at.x, at.y, at.z, this.now + wait, ...go, life, size, KINDS.indexOf(kind), Math.random(), gravity, r, g, b, extra], this.next * FIELDS);
+    this.data.array.set([at.x, at.y, at.z, this.now + wait, ...go, life, size, KINDS.indexOf(kind), Math.floor(Math.random() * LUCKS), gravity, r, g, b, extra], this.next * FIELDS);
     this.next = (this.next + 1) % COUNT;
     this.data.needsUpdate = true;
     this.until = Math.max(this.until, this.now + wait + life);

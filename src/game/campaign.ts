@@ -2,6 +2,7 @@ import { spoken } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
 import { DARES, taskOf, type Dare } from './dares';
 import type { Fireside } from './fireside';
+import type { Ending } from './hindsight';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import { EBB_MISSIONS, STORY, WAY_MISSIONS, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
@@ -90,6 +91,8 @@ export interface Campaign {
   dares?: string[];
   /** The mission that was lost last, until one is won. */
   lost?: string;
+  /** What the last defeat was like, and where, until that mission is won. */
+  ended?: { of: string; how: Ending };
   /** New missions won in a row at the first try and with every star. */
   clean?: number;
   /** What the crew talks about in the camp. */
@@ -202,6 +205,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   after.stars[mission.id] = Math.max(before, stars);
   if (first) after.clean = stars === 3 && campaign.lost !== mission.id ? (campaign.clean ?? 0) + 1 : 0;
   delete after.lost;
+  if (after.ended?.of === mission.id) delete after.ended;
   if (battle.grim && !after.grim.includes(mission.id)) after.grim.push(mission.id);
   if (dared && !hasDared(campaign, dare)) after.dares = [...(campaign.dares ?? []), dare.id];
   after.salvage += salvage;
@@ -261,14 +265,15 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
   return after;
 };
 
-export const lose = (campaign: Campaign, mission: Mission): Campaign => ({ ...campaign, lost: mission.id, clean: 0 });
+export const lose = (campaign: Campaign, mission: Mission, how?: Ending): Campaign => ({ ...campaign, lost: mission.id, clean: 0, ...(how ? { ended: { of: mission.id, how } } : {}) });
 
 /** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row, and what there was to talk about. */
-export const unlose = (campaign: Campaign, { lost, clean, fire }: Campaign): Campaign => {
+export const unlose = (campaign: Campaign, { lost, clean, fire, ended }: Campaign): Campaign => {
   const after = { ...campaign, clean: clean ?? 0 };
   delete after.lost;
   delete after.fire;
-  return { ...after, ...(lost === undefined ? {} : { lost }), ...(fire ? { fire } : {}) };
+  delete after.ended;
+  return { ...after, ...(lost === undefined ? {} : { lost }), ...(ended ? { ended } : {}), ...(fire ? { fire } : {}) };
 };
 
 /** The level to offer to somebody who has just lost the same mission for the second time in a row. */

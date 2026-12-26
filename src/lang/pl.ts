@@ -53,6 +53,16 @@ export const PL = {
   'Wall.': 'Ściana.',
   'Blocks the way, shots and light. Whoever is pushed into it loses 1 health.': 'Zagradza drogę, strzały i światło. Kto na nią wpadnie, traci 1 zdrowia.',
 
+  // One mission helps another
+  'One helps the other': 'Jedno pomaga drugiemu',
+  'Waits here: {names}': 'Czeka: {names}',
+  'Could wait here: {names}': 'Do zdobycia: {names}',
+  'Of use later: {names}': 'Na później: {names}',
+  'From: {name}': 'Skąd: {name}',
+  'Still to be had: {name}': 'Jeszcze do zdobycia: {name}',
+  'Of use: {name}': 'Przyda się: {name}',
+  'Of use later on': 'Przyda się w dalszej drodze',
+
   // Lessons
   'Everybody can walk once and strike once in a turn. Tap a blue cell to walk. Then tap a creature to see what a blow would do, and again to do it.': 'W turze każdy może raz pójść i raz zaatakować. Dotknij niebieskiego pola, żeby pójść. Potem dotknij stwora, żeby zobaczyć skutek ciosu, i jeszcze raz, żeby uderzyć.',
   'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.': 'W mroczną noc po ataku można przejść już tylko 1 pole. Najpierw myśl, potem bij.',

@@ -7,6 +7,8 @@ import { UPGRADES } from '../src/game/campaign';
 import { FEATS } from '../src/game/feats';
 import { TALKS } from '../src/game/fireside';
 import { GIFTS } from '../src/game/gifts';
+import { HELPS } from '../src/game/helps';
+import { HINDSIGHT } from '../src/game/hindsight';
 import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS } from '../src/game/missions';
@@ -32,6 +34,8 @@ const TABLES: Record<string, string[]> = {
   riddles: RIDDLES.flatMap(({ name, text, hint }) => [name, text, hint]),
   home: THINGS.flatMap(({ name, says }) => [name, says]),
   fireside: TALKS.flatMap(({ name, lines }) => [name, ...lines.map(([, text]) => text)]),
+  helps: HELPS.flatMap(({ name, text, says }) => [name, text, says]),
+  hindsight: Object.values(HINDSIGHT).map(([, text]) => text),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };
 const holes = (text: string): string[] => [...text.matchAll(/\{[\w/]+\}/g)].map(([hole]) => hole).sort();

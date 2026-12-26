@@ -38,6 +38,9 @@ export const many = (n: number, one: string, more: keyof typeof MANY_PL, parts: 
 /** What comes out of a table: the story, names, rules. A test sees to it that all of it is translated. */
 export const told = (text: string): string => (language === 'pl' ? bound(TOLD_PL[text] ?? text) : text);
 
+/** A name in the middle of a sentence. */
+export const small = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
+
 /** Lists of people: "Rook, Hessel and Edda". */
 export const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} ${t('and')}${language === 'pl' ? '\u00a0' : ' '}${names.at(-1)}`);
 

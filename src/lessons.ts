@@ -6,6 +6,7 @@ import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/
 import { at, blockAt, cellOf, covered, attackOf, flies, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
 import { floodIn, floodRow, growth, heelIn, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
+import { helpAt } from './game/helps';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
@@ -228,6 +229,8 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
   if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
+  const brought = helpAt(b, cell);
+  if (brought) return { title: `${brought.name}.`, text: brought.text };
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
   if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') };
   if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: t('Blows up when it is hit: 2 damage all around, and fire.') };

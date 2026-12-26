@@ -1,14 +1,17 @@
 import type { AttackId } from './attacks';
 import { attackOf } from './board';
 import { createFoe, open } from './battle';
+import { loosened } from './helps';
 import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds';
-import type { Battle, Goal, Heel, Terrain, Unit } from './state';
+import type { AidKind, Battle, Goal, Heel, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
 const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit', '+': 'water', K: 'water' };
 export const FOE_LETTERS: Record<string, FoeKind> = {
   s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger', e: 'eel', q: 'ballast', K: 'wake',
 };
+/** Whoever is hurt gets some health back from these. */
+const AID_LETTERS: Record<string, AidKind> = { x: 'medicine', y: 'basket', z: 'teapot' };
 const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda', B: 'tam' };
 
 export interface MissionMap {
@@ -21,6 +24,8 @@ export interface MissionMap {
   heel?: Heel;
   /** What stands on the letter W and has to be kept whole. */
   ward?: WardKind;
+  /** What waits here because the crew was somewhere else before, by id. It is on the map already, see `helped`. */
+  helps?: readonly string[];
 }
 
 /** A person as they go into a mission, with everything gathered on the way. */
@@ -48,7 +53,7 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
   const w = mission.map[0]!.length;
   const battle: Battle = {
     w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: together(mission.waves, grim ? mission.grimmer : undefined), gates: [],
-    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}),
+    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}), ...(mission.helps ? { helps: mission.helps } : {}),
   };
   mission.map.forEach((row, y) => {
     if (row.length !== w) throw new Error(`Row ${y} is ${row.length} cells wide instead of ${w}`);
@@ -59,6 +64,8 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
       if (letter === 'L' || letter === 'l') battle.props.push({ id: battle.nextId++, kind: 'lamp', x, y, lit: letter === 'L' });
       if (letter === 'o') battle.props.push({ id: battle.nextId++, kind: 'barrel', x, y, lit: false });
       if (letter === '$') battle.props.push({ id: battle.nextId++, kind: 'crate', x, y, lit: false });
+      const aid = AID_LETTERS[letter];
+      if (aid) battle.props.push({ id: battle.nextId++, kind: aid, x, y, lit: false });
       if (letter === 'W' && mission.ward) {
         // On the hardest setting every blow is heavier, and there are more of them.
         const hp = WARDS[mission.ward].hp + (grim ? 3 : 0);
@@ -82,7 +89,10 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
   // After the crew, so that people always come first in the list.
   mission.map.forEach((row, y) => [...row].forEach((letter, x) => {
     const foe = FOE_LETTERS[letter];
-    if (foe) battle.units.push(createFoe(battle, foe, { x, y }));
+    if (!foe) return;
+    const unit = createFoe(battle, foe, { x, y });
+    unit.hp -= loosened(mission.helps, unit);
+    battle.units.push(unit);
   }));
   return open(battle);
 };

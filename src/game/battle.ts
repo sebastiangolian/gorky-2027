@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, walk, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
+import { AID, at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isAid, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
 import { judge } from './dares';
 import { fallsIn } from './falls';
 import { plan } from './foes';
@@ -82,6 +82,7 @@ class Turn {
   }
 
   private open(unit: Unit): void {
+    this.mend(unit);
     const crate = this.b.props.find((prop) => prop.kind === 'crate' && same(prop, unit));
     if (!crate) return;
     this.b.props.splice(this.b.props.indexOf(crate), 1);
@@ -98,6 +99,17 @@ class Turn {
       unit.hp += amount;
       this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });
     }
+  }
+
+  /** Bandages and the like are for whoever is hurt. Whoever is well leaves them where they are. */
+  private mend(unit: Unit): void {
+    const aid = unit.hp < unit.maxHp ? this.b.props.find((prop) => isAid(prop) && same(prop, unit)) : undefined;
+    if (!aid) return;
+    this.b.props.splice(this.b.props.indexOf(aid), 1);
+    this.say({ t: 'gone', id: aid.id });
+    const amount = Math.min(AID, unit.maxHp - unit.hp);
+    unit.hp += amount;
+    this.say({ t: 'heal', id: unit.id, amount, hp: unit.hp });
   }
 
   /** Damage to one unit. Creatures in the dark have a hard crust, which halves it. */

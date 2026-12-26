@@ -52,3 +52,16 @@ test('writes no depth on the chart of the voyage that could be the number of a m
   expect(depths.length).toBeGreaterThan(5);
   expect(depths.filter((deep) => deep >= 10 && deep <= STORY.length + 10)).toEqual([]);
 });
+
+test('the brine draws back on the island, windows light up, and the sea comes nearer over its bed', () => {
+  const after = (count: number) => ({ ...newCampaign('steady'), stars: Object.fromEntries(STORY.slice(0, count).map(({ id }) => [id, 1])) });
+  const pools = Array.from({ length: MISSIONS.length + 1 }, (_, count) => (island(after(count)).match(/class="bed" d="([^"]*)"/)?.[1]!.match(/M/g) ?? []).length);
+  expect(pools).toEqual(Array.from({ length: MISSIONS.length + 1 }, (_, i) => MISSIONS.length - i));
+  const lit = (count: number) => island(after(count)).match(/class="lit"/g)?.length ?? 0;
+  expect(lit(0)).toBe(0);
+  expect(lit(4)).toBeGreaterThan(lit(2));
+  const out = EBB_MISSIONS.findIndex(({ id }) => id === 'tide');
+  const fronts = Array.from({ length: out + 1 }, (_, i) => Number(seabed(after(MISSIONS.length + i)).match(/class="wall" d="M-3 (\d+)V/)![1]));
+  expect(fronts).toEqual([...new Set(fronts)].sort((one, two) => one - two));
+  expect(seabed(after(MISSIONS.length + out + 1))).toContain('class="shallow"');
+});

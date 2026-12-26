@@ -45,9 +45,12 @@ export interface Unit {
   held?: number[];
 }
 
+/** One time, whoever walks there and is hurt gets some health back. They do not stand in anybody's way. */
+export type AidKind = 'medicine' | 'basket' | 'teapot';
+
 export interface Prop {
   id: number;
-  kind: 'lamp' | 'barrel' | 'crate' | WardKind;
+  kind: 'lamp' | 'barrel' | 'crate' | AidKind | WardKind;
   x: number;
   y: number;
   lit: boolean;
@@ -114,6 +117,8 @@ export interface Battle {
   beaten?: number;
   /** What the crew has dared to do in this mission, and how it stands. */
   dare?: Dared;
+  /** What is on this board because the crew was somewhere else before, by id. */
+  helps?: readonly string[];
   /** What people did for each other so far. The rules do not look at it. */
   deeds?: Deeds;
   /** How everybody in `fallen` fell. Battles from older versions do not know it. */

@@ -6,6 +6,8 @@ import { DARE_KINDS, dareById, isWhole, taken, type Dared, type DareKind } from 
 import { readDeeds } from './game/deeds';
 import { readFalls } from './game/falls';
 import { readFire } from './game/fireside';
+import { isEnding } from './game/hindsight';
+import { HELPS } from './game/helps';
 import { FEATS, readTally, type FeatId } from './game/feats';
 import { RIDDLES } from './game/riddles';
 import { THINGS } from './game/home';
@@ -63,9 +65,10 @@ const readDared = (value: unknown): Dared | undefined => {
   return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(did.length > 0 ? { did } : {}) };
 };
 /** What the rules do not need can be missing or damaged. A battle must not stop over it. */
-const mended = ({ dare, deeds, falls, tally, ...battle }: Battle): Battle => {
+const mended = ({ dare, deeds, falls, tally, helps, ...battle }: Battle): Battle => {
+  const goodHelps = Array.isArray(helps) ? HELPS.map(({ id }) => id).filter((id) => helps.includes(id)) : [];
   const [goodDare, goodDeeds, goodFalls, goodTally] = [readDared(dare), readDeeds(deeds), readFalls(falls), readTally(tally)];
-  return { ...battle, ...(goodDare ? { dare: goodDare } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}) };
+  return { ...battle, ...(goodDare ? { dare: goodDare } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}), ...(goodHelps.length > 0 ? { helps: goodHelps } : {}) };
 };
 
 /** Saved games can be old, cut short or edited by hand. Anything that does not fit is left out. */
@@ -88,7 +91,8 @@ export const readCampaign = (value: unknown): Campaign | null => {
   // Older versions remembered only the last defeat, and only until the next one or another level.
   if (typeof value.lost === 'string' && stars[value.lost] === undefined && !learned.includes(`begun-${value.lost}`)) learned.push(`begun-${value.lost}`);
   const fire = readFire(value.fire);
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(Array.isArray(value.dares) ? { dares: readDares(value.dares) } : {}), ...(count(value.sea) ? { sea: value.sea } : {}), ...(fire ? { fire } : {}) };
+  const { of, how } = isRecord(value.ended) ? value.ended : {};
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(typeof value.lost === 'string' ? { lost: value.lost } : {}), ...(typeof of === 'string' && isEnding(how) ? { ended: { of, how } } : {}), ...(count(value.clean) ? { clean: value.clean } : {}), ...(Array.isArray(value.dares) ? { dares: readDares(value.dares) } : {}), ...(count(value.sea) ? { sea: value.sea } : {}), ...(fire ? { fire } : {}) };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {

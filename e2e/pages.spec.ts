@@ -75,10 +75,10 @@ for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
 
 test('the chart fits on a small phone with every mission, and says when the sea has come back over one', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine'.split(' ');
+  const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake'.split(' ');
   await open(page, veteran({ difficulty: 'grim', stars: Object.fromEntries(story.map((id) => [id, 3])) }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  for (const chart of ['Sea bed', 'Island']) {
+  for (const chart of ['Sea bed', 'Homeward', 'Island']) {
     for (const spot of await page.locator('.spot:not([disabled])').all()) {
       await spot.dispatchEvent('click');
       const name = await page.locator('.about b').first().textContent();
@@ -254,18 +254,18 @@ test('the level can be changed in the middle of a game', async ({ page }) => {
 });
 
 test('after the last film the game says what is left to do', async ({ page }) => {
-  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide'.split(' ').map((id) => [id, 2]));
+  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience'.split(' ').map((id) => [id, 2]));
   await open(page, veteran({ stars, grim: ['landfall'], crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } } }));
-  await go(page, 'Number Nine');
+  await go(page, 'The Wake');
   await page.evaluate(() => {
     const play = window.app.play!;
     // One blow is enough, and it stands next to Mara.
-    play.battle = { ...play.battle, marks: [], units: play.battle.units.filter(({ kind, side }) => side === 'crew' || kind === 'auger').map((one) => (one.side === 'foe' ? { ...one, hp: 1, intents: [] } : one)) };
-    const nine = play.battle.units.find(({ kind }) => kind === 'auger')!;
+    play.battle = { ...play.battle, marks: [], units: play.battle.units.filter(({ kind, side }) => side === 'crew' || kind === 'wake').map((one) => (one.side === 'foe' ? { ...one, hp: 1, intents: [] } : one)) };
+    const wake = play.battle.units.find(({ kind }) => kind === 'wake')!;
     const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
-    Object.assign(mara, { x: nine.x, y: nine.y + 2 });
+    Object.assign(mara, { x: wake.x + 2, y: wake.y });
     play.view.show(play.battle);
-    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: nine.x, y: nine.y + 1 } });
+    void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: wake.x + 1, y: wake.y } });
   });
   await page.getByRole('button', { name: 'Go on' }).tap();
   while ((await page.getByRole('heading', { name: 'The light is burning' }).count()) === 0) {

@@ -2,7 +2,7 @@ import { buy, giveBack, canSpend, healthOf, isOffered, isOpen, lampBurns, maxHp,
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
-import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, missionById, type Feeling, type Line, type Mission } from '../game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, WAY_MISSIONS, missionById, type Feeling, type Line, type Mission } from '../game/missions';
 import { NOTES } from '../game/notes';
 import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
@@ -16,6 +16,7 @@ import { sign } from './signs';
 import { island } from './island';
 import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
+import { passage } from './passage';
 import { seabed } from './seabed';
 import { LOCALE, many, OTHER, t, told } from '../core/lang';
 import { isKnown, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
@@ -75,8 +76,10 @@ export interface Where extends Look {
 /** The place of a mission. */
 export const whereOf = ({ scene, theme, weather }: Mission): Where => ({ theme: scene ?? theme, weather });
 
-/** Nights that are held until morning end with one, and so do both chapters. */
-export const bringsDawn = (mission: Mission): boolean => mission.goal.kind === 'survive' || mission === MISSIONS.at(-1) || mission === STORY.at(-1);
+/** The last mission of a chapter. */
+export const endsChapter = (mission: Mission): boolean => [MISSIONS, EBB_MISSIONS, WAY_MISSIONS].some((chapter) => chapter.at(-1) === mission);
+/** Nights that are held until morning end with one, and so do all chapters. */
+export const bringsDawn = (mission: Mission): boolean => mission.goal.kind === 'survive' || endsChapter(mission);
 
 /** What a lost battle can go back to. */
 export interface Chance {
@@ -197,7 +200,7 @@ export class Screens {
   private cover(campaign: Campaign | null): void {
     const dawn = lampBurns(campaign);
     const order: CrewKind[] = ['rook', 'mara', 'edda', 'juno', 'hessel'];
-    this.set({ theme: 'cover', dawn, dry: dawn && nextMission(campaign!) !== undefined, crew: order.filter((kind) => (campaign ? campaign.crew[kind] : kind === 'mara' || kind === 'rook')) });
+    this.set({ theme: 'cover', dawn, dry: dawn && campaign!.stars.nine === undefined, crew: order.filter((kind) => (campaign ? campaign.crew[kind] : kind === 'mara' || kind === 'rook')) });
   }
 
   /** Puts a drawn place behind the pages that follow. */
@@ -242,7 +245,7 @@ export class Screens {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, ${t('turn {turn}', { turn: kept.mission.battle.turn })}` : next ? next.name : t('{some} of {all} stars', { some: Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0), all: ALL_MISSIONS.length * 3 });
     const lit = lampBurns(campaign);
-    const lead = !lit ? t('The light on Varn Skerry has gone out.') : next ? t('The light is burning. The sea has gone out.') : t('The light on Varn Skerry is burning.');
+    const lead = !lit ? t('The light on Varn Skerry has gone out.') : next && WAY_MISSIONS.includes(next) ? t('The light is burning. The Petrel is on her way home.') : next ? t('The light is burning. The sea has gone out.') : t('The light on Varn Skerry is burning.');
     this.cover(campaign);
     this.show(lit ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
@@ -354,7 +357,7 @@ export class Screens {
     this.cover(campaign);
     this.show('choice menu left', `
       <h2>${t('The light is burning')}</h2>
-      <p>${t('The story is over. The island is still there.')}</p>
+      <p>${t('The story is over. The Petrel is home, and the island is still there.')}</p>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Good night')}</button>
       ${unseen > 0 ? line('side', many(unseen, '{n} place nobody has been to', '{n} places nobody has been to'), t('Show me')) : ''}
       ${total < ALL_MISSIONS.length * 3 ? line('chart', t('{some} of {all} stars', { some: total, all: ALL_MISSIONS.length * 3 }), t('Chart')) : ''}
@@ -363,7 +366,7 @@ export class Screens {
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, far?: boolean): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission) => void; camp: () => void; notes: () => void; back: () => void }, turned?: number): void {
     this.cover(campaign);
     const next = nextMission(campaign);
     const picked = this.picked === null ? undefined : missionById(this.picked);
@@ -371,34 +374,40 @@ export class Screens {
     const start = picked && isOpen(campaign, picked) ? picked : next ?? ALL_MISSIONS.find(({ id }) => campaign.stars[id] === undefined) ?? STORY.at(-1)!;
     const cold = (id: string): string => (campaign.grim.includes(id) ? `, ${t('won on Grim')}` : '');
     const shine = (id: string): string => (cold(id) ? ' class="cold"' : '');
-    // Two charts: the island, and what the sea left behind.
-    const out = [...EBB_MISSIONS, ...EBB_ASIDE].includes(start);
-    const ebb = far ?? out;
-    const missions = ebb ? EBB_MISSIONS : MISSIONS;
+    // Three charts: the island, what the sea left behind, and the way home.
+    const sheets = [
+      { name: 'Varn Skerry', leaf: t('Island'), draw: island, missions: MISSIONS, aside: SIDE_MISSIONS },
+      { name: t('Sea bed'), leaf: t('Sea bed'), draw: seabed, missions: EBB_MISSIONS, aside: EBB_ASIDE },
+      { name: t('Homeward'), leaf: t('Homeward'), draw: passage, missions: WAY_MISSIONS, aside: [] },
+    ].slice(0, campaign.stars.nine !== undefined ? 3 : lampBurns(campaign) ? 2 : 1);
+    const home = Math.max(0, sheets.findIndex(({ missions, aside }) => [...missions, ...aside].includes(start)));
+    const here = turned ?? home;
+    const { name: title, draw, missions, aside: extras } = sheets[here]!;
+    const after = (here + 1) % sheets.length;
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Title')}">${ICONS.undo}</button><h2>${ebb ? t('Sea bed') : 'Varn Skerry'}${campaign.difficulty === 'steady' ? '' : `<small class="${campaign.difficulty}">${LEVELS[campaign.difficulty].name}</small>`}</h2>
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Title')}">${ICONS.undo}</button><h2>${title}${campaign.difficulty === 'steady' ? '' : `<small class="${campaign.difficulty}">${LEVELS[campaign.difficulty].name}</small>`}</h2>
       <span class="purse">${ICONS.star}${total}<span class="gap"></span>${ICONS.salvage}${campaign.salvage}</span></header>
       <div class="sheet"><div class="isle">
-        ${ebb ? seabed(campaign) : island(campaign)}
+        ${draw(campaign)}
         ${missions.map((mission) => {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
           const number = STORY.indexOf(mission) + 1;
           return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}` : open ? '' : `, ${t('closed')}`}"><span>${number}</span>${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
-        ${(ebb ? EBB_ASIDE : SIDE_MISSIONS).filter((mission) => isOpen(campaign, mission)).map((mission) => {
+        ${extras.filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
           return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}` : ''}"><span></span>${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
-        ${lampBurns(campaign) ? `<button type="button" class="leaf" data-go="leaf">${ebb ? t('Island') : t('Sea bed')}</button>` : ''}
+        ${sheets.length > 1 ? `<button type="button" class="leaf" data-go="leaf">${sheets[after]!.leaf}</button>` : ''}
       </div></div>
       <section class="card about" aria-live="polite"></section>
       <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">${t('Camp')}<small></small></button><button type="button" class="wide" data-go="notes">${t('Notes')}</button></div>`, {
       ...actions,
       leaf: () => {
         this.picked = null;
-        this.chart(campaign, actions, !ebb);
+        this.chart(campaign, actions, after);
       },
       pick: (id: string) => {
         this.picked = id;
@@ -430,7 +439,7 @@ export class Screens {
         <button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>`;
     };
     // On the other chart: the next mission there, or the last one that can be played.
-    describe(out === ebb ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
+    describe(home === here ? start : missions.filter((mission) => isOpen(campaign, mission)).at(-1)!);
     page.querySelector<HTMLElement>('.about .yes')?.focus({ preventScroll: true });
   }
 
@@ -583,7 +592,6 @@ export class Screens {
   notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
     this.cover(campaign);
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
-    const pages = FOE_KINDS.filter((kind) => known.includes(kind) || !FOES[kind].later);
     const card = (kind: FoeKind): string => {
       const { name, text, hp, move, attacks, boss } = FOES[kind];
       // On Grim they are stronger, and these pages have to agree with the board.
@@ -594,10 +602,10 @@ export class Screens {
     };
     const seen = ALL_MISSIONS.filter(({ id }) => campaign.stars[id] !== undefined);
     const page = this.show('notes', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: pages.length })}</span></header>
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: FOE_KINDS.length })}</span></header>
       <div class="paper"><h3>${t('What comes up at night')}</h3>
       ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : `<p>${t('Nothing yet. That will change.')}</p>`}
-      ${known.length < pages.length ? `<p class="blank">${many(pages.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
+      ${known.length < FOE_KINDS.length ? `<p class="blank">${many(FOE_KINDS.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
       <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${FEAT_IDS.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
       ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}</div>`, {
       ...actions,

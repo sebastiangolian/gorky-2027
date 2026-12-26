@@ -3,7 +3,7 @@ import type { Mission } from './missions';
 /** The third chapter: the way home, on the deck of the Petrel, with a piece of Number Nine on board. */
 export const WAY_MISSIONS: readonly Mission[] = [
   {
-    id: 'castoff', name: 'Casting Off', theme: 'deck', goalText: 'Clear the deck', crew: ['mara', 'rook', 'juno', 'edda'], spot: [22, 86],
+    id: 'castoff', name: 'Casting Off', theme: 'deck', goalText: 'Clear the deck', crew: ['mara', 'rook', 'juno', 'edda'], spot: [22, 86], films: { before: 'sail' },
     goal: { kind: 'clear' }, heel: { every: 3, to: 1 }, waves: { 1: ['shuck', 'eel'], 2: ['eel', 'burr'], 3: ['drudge', 'wheeze'], 4: ['eel', 'shuck', 'shuck'] }, grimmer: { 3: ['gaff'] },
     map: [
       '.##*##.',
@@ -117,5 +117,37 @@ export const WAY_MISSIONS: readonly Mission[] = [
       ['hessel', 'Good night, Patience.'],
     ],
     tips: { 1: 'The lowest row goes under at the end of every turn, and every second time the deck tilts too. Do not stand beside a gap in the rail when it does.' },
+  },
+  {
+    id: 'wake', name: 'The Wake', theme: 'deck', weather: 'storm', goalText: 'Drive off what follows you', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 22], films: { after: 'harbour' }, lends: { who: 'edda', skill: 'keg', uses: 4 },
+    goal: { kind: 'hunt', foe: 'wake' }, heel: { every: 2, to: 3 }, waves: { 1: ['shuck'], 2: ['eel'], 4: ['shuck', 'wheeze'], 6: ['drudge', 'burr'], 8: ['shuck', 'gaff'] }, grimmer: { 3: ['burr'] },
+    map: [
+      '.##*##.',
+      '*.....*',
+      '~~...~~',
+      '~~...~~',
+      'K~.o.~~',
+      '~~...~~',
+      '%..L..%',
+      'o.....o',
+      '$..%...',
+      '.MJHD..',
+    ],
+    before: [
+      ['juno', 'That is not our wake. Ours is behind us. That one is overtaking.', 'surprised'],
+      ['hessel', 'It has been behind us since the island. I thought it was the moon on the water.', 'worried'],
+      ['edda', 'It wants the drill. Everything that thing ever pumped up wants to know where it went.', 'stern'],
+      ['rook', 'Somebody has to steer, Captain. I will try to keep her level. I promise nothing.', 'worried'],
+      ['mara', 'Edda. Every barrel we have.', 'stern'],
+    ],
+    after: [
+      ['edda', 'Four tons of good steel.', 'worried'],
+      ['mara', 'Write it off, Edda.'],
+      ['edda', 'I have never written anything off in my life. Give me the pencil. There. Oh, that is rather nice.', 'glad'],
+      ['hessel', 'The light on that pier turns every nine seconds. Far too fast. Somebody ought to talk to them.', 'glad'],
+      ['rook', 'What do we declare, Captain?'],
+      ['mara', 'One bell, one ledger, three men and a teapot. And all of us.', 'glad'],
+    ],
+    tips: { 1: 'The deck tilts towards the Wake every second turn, and then it comes up on the other side. A barrel in one of its two rows rolls into it and costs it 8 health. Edda has four of them tonight.' },
   },
 ];

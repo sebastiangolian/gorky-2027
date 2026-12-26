@@ -35,6 +35,8 @@ export interface Unit {
   count: number;
   /** The turn in which it can neither walk nor attack, because something has got into its works. */
   stuck?: number;
+  /** Does not slide when the deck tilts. */
+  grip?: boolean;
   /** The creature that has got hold of this person, who cannot walk until it lets go. */
   held?: number;
 }
@@ -123,6 +125,8 @@ export type Event =
   | { t: 'splash'; id: number; at: Cell }
   /** The deck tilts. Everything loose slides. */
   | { t: 'heel'; dir: 1 | 3 }
+  /** Under the ship and up again on the other side. */
+  | { t: 'dive'; id: number; to: Cell }
   /** A barrel has rolled. */
   | { t: 'roll'; id: number; to: Cell }
   | { t: 'die'; id: number; drowned: boolean }

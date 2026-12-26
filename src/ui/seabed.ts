@@ -1,4 +1,4 @@
-import { isOpen, nextMission, type Campaign } from '../game/campaign';
+import { isOpen, type Campaign } from '../game/campaign';
 import { EBB_ASIDE, EBB_MISSIONS, missionById, type Mission } from '../game/missions';
 import { at, trail, upright, wave } from './island';
 import { box, rods, SHADE, shape, strokes } from './sketch';
@@ -11,7 +11,7 @@ const ribs = (x: number, y: number, size: number): string =>
 const lamp = (x: number, y: number): string => shape(`M${x - 0.5} ${y}v-6h1v6z`, '#4a5359') + `<circle cx="${x}" cy="${y - 7.200}" r="1.500" class="lit"/>`;
 const coral = (x: number, y: number, color: string): string => upright(x, y, rods('twig', `M${x} ${y}v-4M${x} ${y - 1.5}l-2.2-2.600M${x} ${y - 2}l2.200-2.200`, `stroke:${color}`));
 const pool = (x: number, y: number, w: number, h: number): string => `<path class="pool" d="M${x - w} ${y}q${w * 0.1} ${-h * 1.1} ${w * 0.8} ${-h * 0.9}t${w * 0.9} ${h * 0.1}q${w * 0.5} ${h * 0.5} ${w * 0.1} ${h * 1.1}q${-w * 0.5} ${h * 0.9} ${-w * 1.1} ${h * 0.5}q${-w * 0.7} ${h * 0.2} ${-w * 0.7} ${-h * 0.8}z"/><path class="glint" d="M${x - w * 0.5} ${y - h * 0.35}q${w * 0.2} ${-h * 0.3} ${w * 0.5} ${-h * 0.2}M${x - w * 0.2} ${y + h * 0.25}q${w * 0.25} ${-h * 0.25} ${w * 0.55} 0"/>`;
-const ripples = (x: number, y: number): string => `<path class="ripple" d="M${x} ${y}q3-1.500 6 0t6 0M${x + 3} ${y + 2.6}q3-1.500 6 0"/>`;
+export const ripples = (x: number, y: number): string => `<path class="ripple" d="M${x} ${y}q3-1.500 6 0t6 0M${x + 3} ${y + 2.6}q3-1.500 6 0"/>`;
 
 const PLACES: Record<string, string> = {
   boy: '<g transform="translate(-34 12)">' + shape('M82 121q1-7 5-9t6 1 5 8z', '#4d5560') + shape('M88.600 111.500v-4.600h3.200v4.600z', '#e8e0cc') + '<path class="thin" d="M88.600 108.600h3.200M88.600 110.200h3.200"/><circle cx="90.200" cy="105.600" r="1.500" fill="#f0c3a0"/>' + shape('M88.300 104.900q1.900-2.200 3.800 0z', '#22384a') + '</g>',
@@ -28,10 +28,10 @@ const PLACES: Record<string, string> = {
 /** What lies on the ground is under water again, and what stands on legs is not. */
 const SUNK = ['wrecks', 'boy', 'constance'];
 const fish = (x: number, y: number, after: number): string => `<g class="fish" style="animation-delay:${-after}s">${upright(x, y, `<path d="M${x} ${y}q3-2.600 6 0l2-1.600v3.200l-2-1.600q-3 2.600-6 0z" fill="#e09a4e"/>`)}</g>`;
-const tug = (x: number, y: number): string => `<g class="bob">${upright(x, y, shape(`M${x - 8} ${y - 3}h14q1.600 0 3-1.600l-1.600 5.400q-.6 1.600-2 1.600h-11.400q-1.600 0-2-2z`, '#8f2f2a') + box(x - 3, y - 8, 6, 5, '#f0e8d6') + box(x - 3.6, y - 9, 7.2, 1.2, '#2f6b74') + box(x - 6.4, y - 9.5, 2, 6.5, '#d9772e') + `<rect x="${x - 1.6}" y="${y - 6.6}" width="3" height="1.800" class="lit"/>`)}<path class="foam" d="M${x - 11} ${y + 3}q4 2 9 .6t11 .2"/></g>`;
+export const tug = (x: number, y: number): string => `<g class="bob">${upright(x, y, shape(`M${x - 8} ${y - 3}h14q1.600 0 3-1.600l-1.600 5.400q-.6 1.600-2 1.600h-11.400q-1.600 0-2-2z`, '#8f2f2a') + box(x - 3, y - 8, 6, 5, '#f0e8d6') + box(x - 3.6, y - 9, 7.2, 1.2, '#2f6b74') + box(x - 6.4, y - 9.5, 2, 6.5, '#d9772e') + `<rect x="${x - 1.6}" y="${y - 6.6}" width="3" height="1.800" class="lit"/>`)}<path class="foam" d="M${x - 11} ${y + 3}q4 2 9 .6t11 .2"/></g>`;
 
 export const seabed = (campaign: Campaign): string => {
-  const over = !nextMission(campaign);
+  const over = campaign.stars.nine !== undefined;
   const open = EBB_MISSIONS.filter((mission) => isOpen(campaign, mission));
   const aside = EBB_ASIDE.filter((mission) => isOpen(campaign, mission));
   const all = [...EBB_MISSIONS, ...EBB_ASIDE].sort((one, two) => one.spot[1] - two.spot[1]);

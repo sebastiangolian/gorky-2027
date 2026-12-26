@@ -17,14 +17,23 @@ describe('a deck that tilts', () => {
     expect(heelIn({ turn: 4 }).turns).toBe(Infinity);
   });
 
-  it('moves people and barrels one cell, a row together, and nobody who has something solid beside them', () => {
+  it('leaves whoever has sea legs where they are, and those behind them too', () => {
+    const b = deck(['MR.....', '..J....']);
+    find(b, 'rook').grip = true;
+    const after = end(b).battle;
+    expect(where(after, 'rook')).toEqual([1, 0]);
+    expect(where(after, 'mara')).toEqual([0, 0]);
+    expect(where(after, 'juno')).toEqual([3, 1]);
+  });
+
+  it('moves people one cell, a row together, and nobody who has something solid beside them, and lets barrels roll', () => {
     const b = deck(['MR.....', '.M%....'.replace('M', 'J'), '..o....', '......H']);
     const after = end(b).battle;
     expect(where(after, 'mara')).toEqual([1, 0]);
     expect(where(after, 'rook')).toEqual([2, 0]);
     expect(where(after, 'juno')).toEqual([1, 1]);
     expect(where(after, 'hessel')).toEqual([6, 3]);
-    expect(after.props.find(({ kind }) => kind === 'barrel')).toMatchObject({ x: 3, y: 2 });
+    expect(after.props.find(({ kind }) => kind === 'barrel')).toMatchObject({ x: 6, y: 2 });
     for (const kind of ['mara', 'rook', 'juno', 'hessel'] as const) expect(find(after, kind).hp).toBe(find(b, kind).hp);
     // In the other turns nothing moves.
     expect(where(end({ ...b, turn: 1 }).battle, 'mara')).toEqual([0, 0]);

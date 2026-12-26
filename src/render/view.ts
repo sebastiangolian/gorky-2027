@@ -508,17 +508,39 @@ export class BattleView {
         // By then the next turn may have begun, with a list of its own.
         void this.wait(0.7).then(() => { if (Math.abs(this.stage.leans) > 0.1) this.stage.leans = 0; });
         break;
+      case 'dive': {
+        const view = this.units.get(event.id);
+        if (!view) return;
+        const half = (view.unit.size - 1) / 2;
+        const swim = async (from: number, to: number): Promise<void> => {
+          for (let k = 0; k < 1 && !this.stopped;) {
+            await this.wait(0);
+            k = Math.min(1, k + this.lastStep / 0.42);
+            view.sunk = from + (to - from) * k * k * (3 - 2 * k);
+          }
+        };
+        signals.sound('sink');
+        effects.splash(new Vector3(event.to.x < this.battle.w / 2 ? this.battle.w - 1.5 : 0.5, 0, view.at.z));
+        await swim(0, 1);
+        view.unit = { ...view.unit, x: event.to.x, y: event.to.y };
+        view.at.set(event.to.x + half, 0, event.to.y + half);
+        view.turn = view.turnGoal = event.to.x < this.battle.w / 2 ? Math.PI / 2 : -Math.PI / 2;
+        effects.splash(view.at.clone());
+        signals.sound('splash');
+        await swim(1, 0);
+        break;
+      }
       case 'roll': {
         const view = this.props.get(event.id);
         if (!view) return;
         const from = view.root.position.clone();
         const to = new Vector3(event.to.x, 0, event.to.y);
-        signals.sound('bump');
+        signals.sound('rolling');
         let k = 0;
         while (k < 1 && !this.stopped) {
           await this.wait(0);
-          k = Math.min(1, k + this.lastStep / 0.24);
-          view.root.position.lerpVectors(from, to, k * k * (3 - 2 * k));
+          k = Math.min(1, k + this.lastStep / 0.16);
+          view.root.position.lerpVectors(from, to, k);
         }
         if (terrain(this.battle, event.to) === 'water') {
           effects.splash(to);
@@ -820,13 +842,13 @@ export class BattleView {
     figure.root.rotation.y = front;
     // A blow squeezes the body for a moment, as in a cartoon.
     const squeeze = this.still ? 0 : Math.sin(Math.min(1, view.hit) * Math.PI) * 0.16;
-    const size = unit.kind === 'undertow' ? 1.08 : 1;
+    const size = unit.kind === 'undertow' ? 1.08 : unit.kind === 'wake' ? 1.2 : 1;
     figure.root.scale.set(size * (1 + squeeze * 0.8), size * (1 - squeeze), size * (1 + squeeze * 0.8));
     figure.skin.own.uHit.value = view.hit * 0.85;
     figure.skin.own.uCrust.value = view.crust;
     figure.skin.own.uOurs.value = unit.side === 'crew' ? 1 : 0;
     if (swims(unit)) {
-      view.afloat += ((terrain(this.battle, { x: Math.round(view.at.x), y: Math.round(view.at.z) }) === 'water' ? 0.24 : 0) - view.afloat) * Math.min(1, dt * 12);
+      view.afloat += ((terrain(this.battle, { x: Math.round(view.at.x), y: Math.round(view.at.z) }) === 'water' ? (unit.size === 2 ? 0.02 : 0.24) : 0) - view.afloat) * Math.min(1, dt * 12);
       figure.skin.own.uSunk.value = view.sunk > 0 || view.afloat > 0.02 ? 1 : 0;
     }
     const time = shared.uTime.value + unit.id * 1.7;

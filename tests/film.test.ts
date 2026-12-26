@@ -8,7 +8,7 @@ const FILMS = ALL_MISSIONS.flatMap(({ films }) => [films?.before, films?.after])
 describe('films', () => {
   it('each belongs to one mission', () => {
     expect(new Set(FILMS).size).toBe(FILMS.length);
-    expect(FILMS).toEqual(['opening', 'bell', 'voices', 'dawn', 'ebb', 'home']);
+    expect(FILMS).toEqual(['opening', 'bell', 'voices', 'dawn', 'ebb', 'home', 'sail', 'harbour']);
   });
 
   it.each(FILMS)('%s has whole pictures, words, and sounds that exist', (id) => {

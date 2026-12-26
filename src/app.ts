@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, easier, fighter, finish, harder, lampBurns, lose, unlose, maxHp, newCampaign, nextMission, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, easier, fighter, finish, harder, lampBurns, lose, unlose, maxHp, newCampaign, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { feats, newTally } from './game/feats';
@@ -24,7 +24,7 @@ import { Awake } from './awake';
 import { boast, boastRiddle, share } from './share';
 import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
-import { bringsDawn, Screens, whereOf, type Chance, type Moving } from './ui/screens';
+import { bringsDawn, endsChapter, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -421,7 +421,7 @@ export class App {
     const film = this.campaign!.stars[mission.id] === undefined ? mission.films?.before : undefined;
     const { goal } = mission;
     // After the end the sea is back over these places.
-    const before: readonly Line[] = nextMission(this.campaign!) === undefined && [...EBB_MISSIONS, ...EBB_ASIDE].includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
+    const before: readonly Line[] = this.campaign!.stars.nine !== undefined && [...EBB_MISSIONS, ...EBB_ASIDE].includes(mission) ? [[null, t('This was before the sea came home.')], ...mission.before] : mission.before;
     // A great creature is seen once from close by. Whoever skips the talk wants to fight.
     const meet = this.campaign!.stars[mission.id] === undefined && goal.kind === 'hunt' && meetingOf(goal.foe)
       ? () => this.screens.meet(goal.foe, mission.crew, { theme: mission.theme, weather: mission.weather }, () => begin(true), () => this.chart())
@@ -461,7 +461,7 @@ export class App {
       kind: 'mission', mission: mission.id, kept, again: () => this.start(mission),
       onDecided: (after) => {
         if (after.result !== 'won') return;
-        if (mission.goal.kind === 'survive' || mission === STORY.at(-1)) this.stage.dawn = true;
+        if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;
         const result = finish(this.campaign!, mission, after);
         reward = result.reward;
         settle();
@@ -492,7 +492,7 @@ export class App {
     // Nobody needs to rest at the end of the story.
     const rest = mission === STORY.at(-1) ? null : this.campaign!.difficulty === 'calm' ? t('Everybody rests until they are well.') : t('Everybody rests: 2 health back, and nobody starts with less than half.');
     // Side missions can be left for after the end. They lead back to the chart.
-    const ending = first && (mission === MISSIONS.at(-1) || mission === STORY.at(-1));
+    const ending = first && endsChapter(mission);
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
     const more = ending ? null : harder(this.campaign!);
     if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });

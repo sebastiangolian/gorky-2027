@@ -25,6 +25,7 @@ const MEETINGS: Partial<Record<FoeKind, Meeting>> = {
   choir: { text: 'They stopped singing. Then all three turned round.', sound: 'use-hymn', show: { action: 'shoot', k: 0.5 } },
   undertow: { text: 'It opened its eyes. It took a while, there were six.', sound: 'use-surge', show: { action: 'strike', k: 0.5 } },
   auger: { text: 'Twenty years without a day off. And now this.', sound: 'rumble', show: { action: 'strike', k: 0.5 }, turn: 0 },
+  wake: { text: 'It did not want them. It wanted its steel back.', sound: 'use-surge', show: { action: 'shoot', k: 0.5 } },
 };
 
 export const meetingOf = (kind: FoeKind): Meeting | undefined => MEETINGS[kind];
@@ -61,5 +62,5 @@ export const meeting = (kind: FoeKind, where: Exclude<Place, 'cover'>, look: Loo
   return `<svg viewBox="${viewOf(wide)}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${FOES[kind].name}">${SHADE}
     <g transform="translate(50 92) scale(1.3) translate(-50 -92)">${setting(where, look)}</g>
     ${kind === 'toll' || kind === 'choir' ? rings(50, foot - size * 0.5) : ''}${creature}
-    ${kind === 'undertow' ? waves(foot - size * 0.12, 2.6, '#122f42', 6, 1) + QUAY : ''}${backs(crew, wide)}</svg>`;
+    ${kind === 'undertow' || kind === 'wake' ? waves(foot - size * 0.12, 2.6, '#122f42', 6, 1) + QUAY : ''}${backs(crew, wide)}</svg>`;
 };

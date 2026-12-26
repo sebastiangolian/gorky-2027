@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reachable } from '../src/game/board';
-import { createFoe, run } from '../src/game/battle';
+import { createFoe, heelIn, run } from '../src/game/battle';
+import { buy, fighter, newCampaign } from '../src/game/campaign';
 import type { Battle, Heel } from '../src/game/state';
 import { attack, declare, find, has, play, scene } from './helpers';
 
@@ -81,4 +82,41 @@ describe('the Ballast', () => {
     expect(b.events.some(({ t }) => t === 'boom')).toBe(true);
     expect(find(play(deck(['q..#', 'M...']), END), 'ballast')).toMatchObject({ hp: 6 });
   });
+});
+
+describe('the Wake', () => {
+  const ship = (turn = 2): Battle => {
+    const b = deck(['.....', '~~.~~', '~~.~~', '..M..'].map((row) => row.replace('~~.', '~~..').replace('..M..', '..M...').replace('.....', '......')), turn);
+    b.units.push({ ...createFoe(b, 'wake', { x: 0, y: 1 }), intents: [] });
+    return b;
+  };
+
+  it('pulls the deck towards it, dives, and comes up on the other side', () => {
+    const b = ship();
+    expect(heelIn(b)).toEqual({ turns: 0, dir: 3 });
+    const after = play(b, END);
+    expect(after.events).toContainEqual({ t: 'heel', dir: 3 });
+    expect(after.events).toContainEqual({ t: 'dive', id: find(b, 'wake').id, to: { x: 4, y: 1 } });
+    expect(find(after, 'mara').x).toBe(1);
+    expect(heelIn(after)).toEqual({ turns: 1, dir: 1 });
+    // Without a tilt it stays.
+    expect(find(play(ship(1), END), 'wake')).toMatchObject({ x: 0, y: 1 });
+  });
+
+  it('is hurt by a barrel that slides into it', () => {
+    const b = ship();
+    b.props.push({ id: 80, kind: 'barrel', x: 2, y: 1, lit: false }, { id: 81, kind: 'lamp', x: 3, y: 2, lit: true });
+    const after = play(b, END);
+    expect(find(after, 'wake').hp).toBe(44 - 8);
+    expect(after.props.some(({ kind }) => kind === 'barrel')).toBe(false);
+  });
+});
+
+it('sells sea legs only to those who are about to sail', () => {
+  const crew = { ...newCampaign('steady'), salvage: 9 };
+  expect(buy(crew, 'mara-grip')).toBe(crew);
+  const sailor = buy({ ...crew, stars: { nine: 1 } }, 'mara-grip');
+  expect(sailor.salvage).toBe(6);
+  expect(fighter(sailor, 'mara').grip).toBe(true);
+  expect(fighter(sailor, 'rook').grip).toBeUndefined();
 });

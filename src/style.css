@@ -278,6 +278,13 @@ svg { width: 24px; height: 24px; flex: none; }
 .isle svg .wall { fill: #1a5f73; stroke-width: 2.4; }
 .isle svg .foam { fill: none; stroke: #d9f0ee; stroke-width: 2.4; }
 .isle svg .shallow { fill: #2a8c9a; fill-opacity: 0.74; stroke: none; }
+.isle svg .main { fill: #17505f; stroke: none; }
+.isle svg.over .main { fill: #2a7d8b; }
+.isle svg .depth { fill: none; stroke: #2b6f7e; stroke-width: 1.6; }
+.isle svg.over .depth { stroke: #46a0ab; }
+.isle svg .glow { fill: #ffe29a; fill-opacity: 0.45; stroke: none; }
+.isle svg .bubble { fill: none; stroke: #cfe6ee; }
+.isle svg .rose { fill: #12333f; fill-opacity: 0.55; }
 .isle svg .fish { animation: swim 7s ease-in-out infinite; }
 .isle svg .bob { animation: bob 4s ease-in-out infinite; }
 @keyframes swim { 50% { transform: translate(-5px, 1.5px); } }

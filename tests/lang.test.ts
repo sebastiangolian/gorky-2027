@@ -8,7 +8,7 @@ import { FEATS } from '../src/game/feats';
 import { GIFTS } from '../src/game/gifts';
 import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
-import { ALL_MISSIONS as CHARTED, WAY_MISSIONS } from '../src/game/missions';
+import { ALL_MISSIONS } from '../src/game/missions';
 import { NOTES } from '../src/game/notes';
 import { RIDDLES } from '../src/game/riddles';
 import { MANY_PL, PL, TOLD_PL } from '../src/lang/pl';
@@ -16,7 +16,6 @@ import { film, type FilmId } from '../src/ui/film';
 import { meetingOf } from '../src/ui/meetings';
 
 /** Everything that stands in the tables of the game, in English. */
-const ALL_MISSIONS = [...CHARTED, ...WAY_MISSIONS];
 const TABLES: Record<string, string[]> = {
   people: Object.values(CREW).map(({ role }) => role),
   creatures: Object.values(FOES).flatMap(({ name, text }) => [name, text]),
@@ -26,8 +25,8 @@ const TABLES: Record<string, string[]> = {
   gifts: Object.values(GIFTS).flatMap(({ name, text }) => [name, text]),
   tricks: Object.values(FEATS).flatMap(({ name, text }) => [name, text]),
   notes: Object.values(NOTES).map(([, note]) => note),
-  films: (['opening', 'ebb', 'bell', 'voices', 'dawn', 'home'] satisfies FilmId[]).flatMap((id) => film(id).map(({ text }) => text)),
-  meetings: (['toll', 'choir', 'undertow', 'auger'] as const).map((kind) => meetingOf(kind)!.text),
+  films: (['opening', 'ebb', 'bell', 'voices', 'dawn', 'home', 'sail', 'harbour'] satisfies FilmId[]).flatMap((id) => film(id).map(({ text }) => text)),
+  meetings: (['toll', 'choir', 'undertow', 'auger', 'wake'] as const).map((kind) => meetingOf(kind)!.text),
   missions: ALL_MISSIONS.flatMap(({ name, goalText, before, after, tips = {} }) => [name, goalText, ...[...before, ...after].map(([, text]) => text), ...Object.values(tips).map((tip) => tip!)]),
   riddles: RIDDLES.flatMap(({ name, text, hint }) => [name, text, hint]),
   home: THINGS.flatMap(({ name, says }) => [name, says]),

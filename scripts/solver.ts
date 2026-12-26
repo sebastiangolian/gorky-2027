@@ -47,7 +47,7 @@ export const solve = (start: Battle, most = Infinity): { ways: Command[][]; trie
 /** The way the solutions are written down in the tests. */
 export const written = (b: Battle, way: readonly Command[]): string =>
   way.map((command) => {
-    if (command.do === 'end' || command.do === 'gift') return 'end';
+    if (command.do === 'end' || command.do === 'gift' || command.do === 'pump') return 'end';
     const { kind } = b.units.find(({ id }) => id === command.id)!;
     if (command.do === 'move') return `${kind} to ${command.to.x},${command.to.y}`;
     if (command.do === 'attack') return `${kind} ${command.attack} ${command.at.x},${command.at.y}`;

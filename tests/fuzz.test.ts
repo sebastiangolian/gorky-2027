@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { Random } from '../src/core/random';
-import { run } from '../src/game/battle';
-import { blockAt, cellsOf, flies, inside, lampsBy, reachable, swims, targets, terrain } from '../src/game/board';
+import { allowed, run } from '../src/game/battle';
+import { blockAt, cellsOf, flies, inside, lampsBy, pumpBy, reachable, swims, targets, terrain } from '../src/game/board';
+import { helped, HELPS } from '../src/game/helps';
 import { follow } from '../src/game/moment';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -22,6 +23,7 @@ const problem = (b: Battle): string | null => {
       const kind = terrain(b, cell);
       if (!inside(b, cell) || kind === 'wall' || kind === 'rubble') return `${unit.kind} inside a wall at ${key}`;
       if (kind === 'water' && !flies(unit) && !swims(unit) && unit.kind !== 'undertow') return `${unit.kind} walks on water at ${key}`;
+      if (kind === 'raft' && unit.side === 'foe' && !flies(unit) && !swims(unit)) return `${unit.kind} stands on a raft`;
       if (blockAt(b, cell)) return `${unit.kind} stands on a ${blockAt(b, cell)!.kind}`;
     }
   }
@@ -35,6 +37,8 @@ const anything = (b: Battle, random: Random): Command => {
   if (random.chance(0.45)) return { do: 'move', id: unit.id, to: random.pick(reachable(b, unit)) };
   const lamp = lampsBy(b, unit)[0];
   if (lamp && random.chance(0.4)) return { do: 'kindle', id: unit.id, lamp: lamp.id };
+  const pump = pumpBy(b, unit);
+  if (pump && allowed(b, { do: 'pump', id: unit.id, pump: pump.id }) && random.chance(0.4)) return { do: 'pump', id: unit.id, pump: pump.id };
   const attack = random.pick(unit.attacks);
   const at = targets(b, unit, attack);
   return at.length > 0 ? { do: 'attack', id: unit.id, attack, at: random.pick(at) } : { do: 'end' };
@@ -48,7 +52,7 @@ const seen = ({ units, props, terrain: ground, fire, marks }: Battle): string =>
 
 const veterans = () => CREW_KINDS.map((kind) => ({ ...recruit(kind), hp: 30, maxHp: 30, attacks: [...CREW[kind].attacks] }));
 
-it.each([...ALL_MISSIONS.map((mission) => [mission.name, () => mission] as const), ['The night watch', (seed: number) => createWatch(seed, CREW_KINDS)] as const])('%s stays possible whatever people do', (_, place) => {
+it.each([...ALL_MISSIONS.map((mission) => [mission.name, () => mission] as const), ...ALL_MISSIONS.filter(({ id }) => HELPS.some(({ to }) => to === id)).map((mission) => [`${mission.name}, with everything from elsewhere,`, () => helped(mission, HELPS.filter(({ to }) => to === mission.id))] as const), ['The night watch', (seed: number) => createWatch(seed, CREW_KINDS)] as const])('%s stays possible whatever people do', (_, place) => {
   for (let seed = 1; seed <= 6; seed++) {
     const random = new Random(seed);
     let b = createBattle(place(seed), veterans(), seed, seed % 2 === 0);

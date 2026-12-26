@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Battle } from '../src/game/state';
-import { go, open, settled, skip, veteran, watch } from './helpers';
+import { go, open, settled, skip, tapCell, veteran, watch } from './helpers';
 
 const STORY = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake'.split(' ');
 const ASIDE = 'store office gallery rope boy constance shift'.split(' ');
@@ -10,11 +10,11 @@ test('what waits from another mission is on the card, on the board and in what s
   await open(page, veteran({ stars: { landfall: 3, road: 2, infirmary: 3, boilers: 2 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   // Before: what can be had, and where.
-  await expect(page.getByRole('button', { name: 'Could wait here: bandages' })).toBeVisible();
-  await page.getByRole('button', { name: 'Could wait here: bandages' }).tap();
-  await expect(page.locator('.helps')).toContainText('Still to be had: The Lamp Store');
-  await page.getByRole('button', { name: 'Back', exact: true }).tap();
-  await page.getByRole('button', { name: 'On the way: The Lamp Store' }).tap();
+  await expect(page.getByRole('button', { name: 'Would be of use here: bandages' })).toBeVisible();
+  await page.getByRole('button', { name: 'Would be of use here: bandages' }).tap();
+  // What it does is said before it has been won, and the name of the other place leads there.
+  await expect(page.locator('.helps')).toContainText('Whoever walks there hurt gets 3 health back.');
+  await page.locator('.helps').getByRole('button', { name: /The Lamp Store/ }).tap();
   await expect(page.locator('.about')).toContainText('Of use later: bandages');
   // Afterwards it waits, and whoever plays sees where.
   await page.evaluate(() => {
@@ -37,16 +37,93 @@ test('what waits from another mission is on the card, on the board and in what s
 });
 
 test('what would make a dare harder stays away from it, and the card says so', async ({ page }) => {
-  await open(page, veteran({ stars: { ...veteran().stars, rope: 2 } }));
+  await open(page, veteran({ stars: { ...veteran().stars, office: 2 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
-  await page.getByRole('button', { name: /^10\. The Cisterns/ }).tap();
-  await expect(page.locator('.parcels')).toContainText('Waits here: a pump');
+  await page.getByRole('button', { name: /^11\. The Causeway/ }).tap();
+  await expect(page.locator('.parcels')).toContainText('Waits here: a raft');
   await page.getByRole('button', { name: /^Dare/ }).tap();
-  await page.getByRole('button', { name: /^Let the sea have 6 creatures/ }).tap();
-  await expect(page.locator('.parcels')).toContainText('Not with this dare: a pump');
+  await page.getByRole('button', { name: /^The creatures fell 2 of their own/ }).tap();
+  await expect(page.locator('.parcels')).toContainText('Not with this dare: a raft');
+  // It has nothing else to say about this place, so there is no back to turn to.
+  await expect(page.getByRole('button', { name: 'Not with this dare: a raft' })).toHaveCount(0);
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await settled(page);
-  expect(await page.evaluate(() => { const { helps, flood, dare } = window.app.play!.battle; return [helps, flood, dare?.id]; })).toEqual([undefined, 1, 'cisterns-drown']);
+  expect(await page.evaluate(() => { const { helps, terrain, dare } = window.app.play!.battle; return [helps, terrain.includes('raft'), dare?.id]; })).toEqual([undefined, false, 'causeway-own']);
+});
+
+test('after a defeat somebody points to what would help, the chart shines there, and winning it says what there is now', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, veteran({ stars: { landfall: 3, road: 2, infirmary: 3, boilers: 2, toll: 2 } }));
+  const lose = async (): Promise<void> => {
+    await settled(page);
+    await page.evaluate(() => {
+      const play = window.app.play! as unknown as { battle: Battle; send: (command: { do: 'end' }) => Promise<void> };
+      play.battle = { ...play.battle, props: play.battle.props.map((prop) => (prop.hp === undefined ? prop : { ...prop, hp: 1 })), units: play.battle.units.map((unit) => (unit.side === 'crew' ? unit : { ...unit, x: 3, y: 4, intents: [{ attack: 'pinch' as const, aim: { dir: 2 as const } }] })).filter((unit, i, all) => unit.side === 'crew' || all.findIndex(({ side }) => side === 'foe') === i) };
+      void play.send({ do: 'end' });
+    });
+    await expect(page.locator('.lost')).toContainText('The engine is broken.', { timeout: 60_000 });
+  };
+  await go(page, 'The Raking Floors');
+  await lose();
+  await expect(page.locator('.lost .way')).toContainText('There are sandbags in the harbour office.');
+  // The page is the same when it comes back.
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.lost .way')).toContainText('There are sandbags in the harbour office.');
+  expect(await page.evaluate(() => (window as unknown as { app: { campaign: { ways: string[] } } }).app.campaign.ways)).toEqual(['office-raking']);
+  // Whoever takes the turn back has not been told anything yet.
+  await page.getByRole('button', { name: /^Back to the start of turn/ }).first().tap();
+  await lose();
+  await expect(page.locator('.lost .way')).toContainText('There are sandbags in the harbour office.');
+  // Trying again stays the first thing to do, and nobody says it twice.
+  await page.getByRole('button', { name: 'Try again' }).tap();
+  await lose();
+  await expect(page.locator('.lost .way')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Leave', exact: true }).tap();
+  await page.getByRole('button', { name: 'On the way: The Harbour Office, something useful waits there' }).tap();
+  await expect(page.locator('.about')).toContainText('The Harbour Office');
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await skip(page);
+  await settled(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    const [last] = play.battle.props.filter(({ kind }) => kind === 'crate');
+    play.battle = { ...play.battle, props: [{ ...last!, x: mara.x, y: mara.y - 1 }], units: play.battle.units.filter(({ side }) => side === 'crew') };
+    play.view.show(play.battle);
+    void play.send({ do: 'move', id: mara.id, to: { x: mara.x, y: mara.y - 1 } });
+  });
+  await expect(page.locator('.gained')).toContainText('You have: sandbags (The Raking Floors), a raft (The Causeway)', { timeout: 60_000 });
+  await page.evaluate(() => window.app.chart());
+  await expect(page.locator('.spot .lit')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the pump is worked with two taps by whoever stands beside it, and the sea waits a turn', async ({ page }) => {
+  await open(page, veteran({ stars: { ...veteran().stars, rope: 2 } }));
+  await go(page, 'The Cisterns');
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+    play.battle = { ...play.battle, marks: [], waves: {}, units: [{ ...mara, x: 5, y: 2 }] };
+    play.view.show(play.battle);
+    play.select(mara.id);
+  });
+  await tapCell(page, 4, 2);
+  await expect(page.locator('.hint')).toContainText('Work the pump?');
+  // Two taps in one moment are one tap of an unsteady finger.
+  await page.waitForTimeout(500);
+  await tapCell(page, 4, 2);
+  await settled(page);
+  const lowest = () => page.evaluate(() => window.app.play!.battle.terrain.slice(70).every((kind) => kind === 'water'));
+  await page.getByRole('button', { name: 'End turn' }).tap();
+  await settled(page);
+  expect(await lowest()).toBe(false);
+  await tapCell(page, 4, 2);
+  await expect(page.locator('.hint')).toContainText('It has given all it had.');
+  await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
+  await settled(page);
+  expect(await lowest()).toBe(true);
 });
 
 test('after a defeat somebody says what they know now, and after a win nobody does', async ({ page }) => {

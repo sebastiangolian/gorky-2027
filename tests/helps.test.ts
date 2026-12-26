@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { floodIn, open, run } from '../src/game/battle';
-import { distances, isAid, terrain, wardOf } from '../src/game/board';
-import { finish, isOpen, lose, newCampaign, unlose, type Campaign } from '../src/game/campaign';
+import { allowed, floodIn, open, run } from '../src/game/battle';
+import { distances, isAid, pumpBy, reachable, terrain, wardOf } from '../src/game/board';
+import { finish, isCharted, isOpen, lose, newCampaign, unlose, wayTo, type Campaign } from '../src/game/campaign';
 import { dareById, DARES } from '../src/game/dares';
 import { readDeeds, witness, type Deed } from '../src/game/deeds';
 import type { Harm } from '../src/game/falls';
@@ -12,7 +12,7 @@ import { createBattle, recruit } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
 import { about } from '../src/lessons';
 import { readCampaign, loadBattle, saveBattle } from '../src/store';
-import { declare, find, play, scene } from './helpers';
+import { declare, find, has, play, scene } from './helpers';
 
 const won = (...ids: string[]): Campaign => ({ ...newCampaign('steady'), stars: Object.fromEntries(ids.map((id) => [id, 2])) });
 const begin = (mission: Mission, campaign: Campaign, grim = false): Battle => createBattle(helped(mission, helpsIn(campaign, mission)), mission.crew.map(recruit), 7, grim);
@@ -26,7 +26,7 @@ describe('one mission helps another', () => {
     // On its way there everybody can have been in the first one.
     if (missionById(from)!.opens) expect(isOpen(won(...STORY.slice(0, place(to)).map(({ id }) => id)), missionById(from)!)).toBe(true);
     const old = cells.map(({ x, y }) => mission.map[y]![x]!);
-    const fits: Partial<Record<typeof kind, string>> = { raft: '~', line: '~', crystals: '%', bolt: '.A', lamp: '.l' };
+    const fits: Partial<Record<typeof kind, string>> = { raft: '%', pump: '%', line: '~', crystals: '%', bolt: '.A', lamp: '.l' };
     for (const letter of old) expect(fits[kind] ?? '.').toContain(letter);
     expect(mission.crew).toContain(who);
     // Whoever stays in the camp for a dare cannot point at anything.
@@ -59,21 +59,68 @@ describe('one mission helps another', () => {
     }
   });
 
-  it('holds the water back for one turn, and what is said about the water waits as well', () => {
-    const mission = missionById('cisterns')!;
-    expect([floodIn(begin(mission, newCampaign('steady'))), floodIn(begin(mission, won('rope')))]).toEqual([0, 1]);
-    expect(Object.keys(tipsAfter(mission.tips!, ['rope-cisterns']))).toEqual(['2']);
-    expect(tipsAfter(mission.tips!, undefined)).toBe(mission.tips);
+  it('stays away from a dare that it would make harder, and only from that one', () => {
+    for (const [id, helps] of Object.entries(HINDERS)) {
+      const dare = dareById(id)!;
+      const [mission] = ALL_MISSIONS.filter((one) => DARES[one.id]?.includes(dare));
+      const all = won(...ALL_MISSIONS.map((one) => one.id));
+      expect(helps.every((one) => HELPS.some((help) => help.id === one && help.to === mission!.id)), id).toBe(true);
+      expect(away(all, mission!, dare).map((one) => one.id)).toEqual(helps);
+      expect(helpsIn(all, mission!, dare).some((one) => helps.includes(one.id))).toBe(false);
+      expect(away(all, mission!)).toEqual([]);
+      expect(helpsIn(all, mission!).filter((one) => helps.includes(one.id))).toHaveLength(helps.length);
+      expect(wayTo(won(...STORY.slice(0, place(mission!.id)).map((one) => one.id)), mission!, dare)).toBeUndefined();
+    }
   });
 
-  it('stays away from a dare that it would make harder, and only from that one', () => {
+  it('holds the water back for the turn in which somebody works the pump, once, and at the price of the action', () => {
+    const start = scene(['...', '.p.', '.M.', '...', '..R', '...'], { flood: 1, goal: { kind: 'exit' } });
+    const pump = start.props[0]!;
+    const work = { do: 'pump', id: find(start, 'mara').id, pump: pump.id } as const;
+    const wet = (b: Battle): number => b.terrain.filter((kind) => kind === 'water').length;
+    expect(allowed(start, { ...work, id: find(start, 'rook').id })).toBe(false);
+    const worked = play(start, work);
+    expect([find(worked, 'mara').acted, find(worked, 'mara').moved, floodIn(worked)]).toEqual([true, false, 1]);
+    // Not a second time, and nobody else either.
+    expect(pumpBy(worked, find(worked, 'mara'))).toBeUndefined();
+    let b: Battle = worked;
+    const rows = [1, 2, 3].map(() => { b = play(b, { do: 'end' }); return wet(b); });
+    expect(rows).toEqual([0, 3, 6]);
+    // Without it: a row in every turn.
+    expect(wet(play(start, { do: 'end' }))).toBe(3);
+    // Where no row would go under there is nothing to hold back.
+    expect(allowed({ ...start, flood: 3 }, work)).toBe(false);
+    expect(allowed({ ...start, flood: null }, work)).toBe(false);
+  });
+
+  it('takes a creature down with the raft, however heavy it is, and carries people', () => {
+    const start = scene(['.......', 'h...=..', '.......', '....M..']);
+    const ram = declare(start, 'hullback', 'ram', { dir: 1 });
+    const after = play(ram, { do: 'end' });
+    expect(has(after, 'hullback')).toBe(false);
+    expect(after.events).toContainEqual({ t: 'die', id: find(start, 'hullback').id, drowned: true });
+    expect(terrain(after, { x: 4, y: 1 })).toBe('water');
+    // Somebody on it stops the charge in front of it.
+    const bait = declare(scene(['.......', 'h...M..', '.......']), 'hullback', 'ram', { dir: 1 });
+    bait.terrain[1 * 7 + 4] = 'raft';
+    const hit = play(bait, { do: 'end' });
+    expect(hit.events.find(({ t }) => t === 'move')).toMatchObject({ path: [{ x: 1 }, { x: 2 }, { x: 3 }] });
+    expect([find(hit, 'mara').x, terrain(hit, { x: 4, y: 1 })]).toEqual([6, 'raft']);
+    // Nobody but people walks onto it.
+    expect(reachable(start, find(start, 'mara')).some(({ x, y }) => x === 4 && y === 1)).toBe(true);
+    expect(reachable(start, find(start, 'hullback'), 9).some(({ x, y }) => x === 4 && y === 1)).toBe(false);
+    // A push does the same, but what flies does not touch it.
+    const shove = (foe: string) => play(scene(['.......', `.M${foe}=...`, '.......']), { do: 'attack', id: 1, attack: 'hook', at: { x: 2, y: 1 } });
+    expect([has(shove('d'), 'drudge'), terrain(shove('d'), { x: 3, y: 1 })]).toEqual([false, 'water']);
+    expect(terrain(shove('k'), { x: 3, y: 1 })).toBe('raft');
+  });
+
+  it('says what the water does when it does it, also in a battle from before the pump had to be worked', () => {
     const mission = missionById('cisterns')!;
-    const [drown, many] = ['cisterns-drown', 'cisterns-many'].map((id) => dareById(id)!);
-    expect(helpsIn(won('rope'), mission, drown)).toEqual([]);
-    expect(away(won('rope'), mission, drown).map(({ kind }) => kind)).toEqual(['pump']);
-    expect(away(won(), mission, drown)).toEqual([]);
-    expect([undefined, many].map((dare) => [helpsIn(won('rope'), mission, dare).length, away(won('rope'), mission, dare).length])).toEqual([[1, 0], [1, 0]]);
-    for (const [dare, helps] of Object.entries(HINDERS)) for (const id of helps) expect(DARES[HELPS.find((help) => help.id === id)!.to]!.map((one) => one.id)).toContain(dare);
+    const now = begin(mission, won('rope'));
+    expect(tipsAfter(mission.tips!, begin(mission, won()))).toBe(mission.tips);
+    expect(tipsAfter(mission.tips!, now)).toBe(mission.tips);
+    expect(Object.keys(tipsAfter(mission.tips!, { ...now, props: now.props.filter(({ kind }) => kind !== 'pump') }))).toEqual(['2']);
   });
 
   it('says how many gaps the mooring line closes, and how many there are', () => {
@@ -107,10 +154,12 @@ describe('one mission helps another', () => {
 
   it('is not talked about any more when the sea has taken it', () => {
     let b = begin(missionById('cisterns')!, won('rope'));
-    expect(helpAt(b, { x: 0, y: 10 })?.kind).toBe('pump');
-    b = play(play(b, { do: 'end' }), { do: 'end' });
-    expect(terrain(b, { x: 0, y: 10 })).toBe('water');
-    expect(helpAt(b, { x: 0, y: 10 })).toBeUndefined();
+    const cell = { x: 4, y: 2 };
+    expect(helpAt(b, cell)?.kind).toBe('pump');
+    b = { ...b, units: b.units.filter(({ side }) => side === 'crew').map((unit) => ({ ...unit, y: 0 })), waves: {}, marks: [], goal: { kind: 'survive', turns: 99 } };
+    for (let i = 0; i < 9; i++) b = play(b, { do: 'end' });
+    expect(terrain(b, cell)).toBe('water');
+    expect(helpAt(b, cell)).toBeUndefined();
   });
 
   it('is kept with a battle, and a battle from before knows nothing of it', () => {
@@ -120,6 +169,48 @@ describe('one mission helps another', () => {
     expect(save(begin(missionById('toll')!, won('store'))).helps).toEqual(['store-toll']);
     expect(save({ ...begin(missionById('toll')!, won('store')), helps: ['nobody', 'store-toll'] }).helps).toEqual(['store-toll']);
     expect(save(begin(missionById('toll')!, won()))).not.toHaveProperty('helps');
+  });
+});
+
+describe('a defeat opens a way', () => {
+  it('to one that can be had right now, one at a time and never twice', () => {
+    const raking = missionById('raking')!;
+    const lost = won('landfall', 'road', 'infirmary', 'boilers', 'toll');
+    expect(wayTo(lost, raking)?.id).toBe('office-raking');
+    // Its place has to be open.
+    expect(wayTo(won('landfall', 'road', 'infirmary', 'boilers'), raking)).toBeUndefined();
+    expect(wayTo({ ...lost, ways: ['office-raking'] }, raking)).toBeUndefined();
+    expect(wayTo({ ...lost, stars: { ...lost.stars, office: 1 } }, raking)).toBeUndefined();
+    const lamp = missionById('lamp')!;
+    const late = won(...STORY.slice(0, 11).map(({ id }) => id));
+    expect(wayTo(late, lamp)?.from).toBe('gallery');
+    expect(wayTo({ ...late, ways: ['gallery-lamp'] }, lamp)?.from).toBe('rope');
+    expect(wayTo(lost, missionById('engine')!)).toBeUndefined();
+  });
+
+  it('for everything that can be missing, and the way is on a chart that is there', () => {
+    for (const { from, to, way } of HELPS) {
+      const mission = missionById(from)!;
+      expect(way !== undefined, from).toBe(mission.opens !== undefined);
+      const then = won(...STORY.slice(0, place(to)).map(({ id }) => id));
+      if (mission.opens) expect([isOpen(then, mission), isCharted(then, mission)], from).toEqual([true, true]);
+    }
+  });
+
+  it('is kept, and forgotten with the defeat that was taken back', () => {
+    const before = won('landfall');
+    const after: Campaign = { ...lose(before, missionById('raking')!, 'ward'), ways: ['office-raking'] };
+    expect(readCampaign(JSON.parse(JSON.stringify(after)))?.ways).toEqual(['office-raking']);
+    expect(readCampaign({ ...after, ways: ['nowhere', 7] })).not.toHaveProperty('ways');
+    expect(unlose(after, before).ways).toBeUndefined();
+    expect(unlose({ ...after, ways: ['store-toll', 'office-raking'] }, { ...before, ways: ['store-toll'] }).ways).toEqual(['store-toll']);
+  });
+
+  it('and whoever wins there is told once what they have now', () => {
+    const office = missionById('office')!;
+    const battle: Battle = { ...begin(office, won()), result: 'won' };
+    expect(finish(won('toll'), office, battle).reward.helps.map(({ to }) => to)).toEqual(['raking', 'causeway']);
+    expect(finish(won('toll', 'office'), office, battle).reward.helps).toEqual([]);
   });
 });
 

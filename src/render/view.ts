@@ -7,7 +7,7 @@ import { attackOf, cellsOf, goalLamps, isLit, lightOf, shining, swims, terrain, 
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
-import { Arrows } from './arrows';
+import { Arrows, Frames } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
 import { Flames } from './fire';
@@ -145,6 +145,7 @@ export class BattleView {
   private readonly field: LightField;
   private readonly weather: WeatherView;
   private readonly arrows = new Arrows();
+  private readonly frames = new Frames();
   private readonly shift: NightShift | null;
   private fires: Cell[] = [];
   private readonly flames = new Flames();
@@ -180,7 +181,7 @@ export class BattleView {
     stage.hour = hour ?? null;
     this.overlay = new Overlay(battle.w, battle.h, isBlue(floor));
     this.field = new LightField(battle);
-    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.flames.root);
+    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.frames.root, this.flames.root);
     stage.scene.add(this.root);
     this.show(battle);
   }
@@ -198,6 +199,7 @@ export class BattleView {
     this.effects.dispose();
     this.weather.dispose();
     this.arrows.set([]);
+    this.frames.dispose();
     this.stage.lightning = 0;
     this.stage.leans = 0;
     this.field.dispose();
@@ -312,6 +314,7 @@ export class BattleView {
 
   mark(marks: Marks): void {
     this.arrows.set(marks.pushed ?? []);
+    this.frames.set(this.battle, marks.here ?? []);
     const { goal, terrain, props } = this.battle;
     // Where one has to get to: a gate, the chests, or the lamps that are still dark.
     const wanted = goal.kind === 'gather' ? props.filter(({ kind }) => kind === 'crate') : goal.kind === 'lamps' ? goalLamps(this.battle).filter(({ lit }) => !lit) : [];
@@ -648,14 +651,15 @@ export class BattleView {
         }
         const had = this.battle.props.find(({ id }) => id === event.prop.id)?.hp;
         view.set(event.prop);
-        signals.sound(event.prop.hp === 0 ? 'shatter' : event.prop.kind !== 'lamp' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
+        signals.sound(event.prop.hp === 0 ? 'shatter' : event.prop.kind === 'pump' ? 'flood' : event.prop.kind !== 'lamp' ? 'bump' : event.prop.lit ? 'lamp' : 'snuffed');
         const at = new Vector3(event.prop.x, 0.8, event.prop.y);
         if (event.prop.lit) effects.spark({ at, color: 0xffc866, count: 14, size: 0.16, speed: 0.8, up: 1.2 });
         else if (event.prop.hp !== undefined && had !== undefined) {
           view.shake();
           effects.spray({ at, color: 0xd9b27a, count: event.prop.hp === 0 ? 26 : 10, size: 0.14, speed: 1.6, up: 1.6 });
           signals.float(at, `−${had - event.prop.hp}`, 'hurt');
-        } else if (event.prop.kind === 'lamp') effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
+        } else if (event.prop.kind === 'pump') effects.splash(new Vector3(event.prop.x + 0.2, 0.1, event.prop.y + 0.1), 0.8);
+        else if (event.prop.kind === 'lamp') effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
         this.battle = { ...this.battle, props: [...this.battle.props.filter(({ id }) => id !== event.prop.id), event.prop] };
         this.relight(this.battle);
         await this.wait(0.22);
@@ -737,7 +741,7 @@ export class BattleView {
         }
         this.battle = { ...this.battle, terrain: ground };
         this.board.rebuild(this.battle);
-        if (event.terrain === 'water') {
+        if (event.terrain === 'water' && !event.raft) {
           signals.sound('flood');
           effects.shake = 0.2;
           await this.wait(0.5);

@@ -1,4 +1,5 @@
 import { many, t } from '../core/lang';
+import { floods } from './board';
 import { CREW, WARDS, type CrewKind, type WardKind } from './kinds';
 import type { Battle, Command, Event } from './state';
 
@@ -133,7 +134,7 @@ export const byTheirOwn = (before: Battle, events: readonly Event[]): number => 
   let sum = 0;
   for (const event of events) {
     if (event.t === 'attack') striker = event.id;
-    else if (event.t === 'intents' || event.t === 'heel' || (event.t === 'hurt' && event.cause !== undefined && ['fire', 'ring', 'sea', 'roll'].includes(event.cause)) || (event.t === 'terrain' && event.terrain === 'water')) striker = null;
+    else if (event.t === 'intents' || event.t === 'heel' || (event.t === 'hurt' && event.cause !== undefined && ['fire', 'ring', 'sea', 'roll'].includes(event.cause)) || floods(event)) striker = null;
     else if (event.t === 'die' && striker !== null && event.id !== striker && !crew(event.id)) sum += 1;
   }
   return sum;

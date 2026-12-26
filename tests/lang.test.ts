@@ -34,7 +34,7 @@ const TABLES: Record<string, string[]> = {
   riddles: RIDDLES.flatMap(({ name, text, hint }) => [name, text, hint]),
   home: THINGS.flatMap(({ name, says }) => [name, says]),
   fireside: TALKS.flatMap(({ name, lines }) => [name, ...lines.map(([, text]) => text)]),
-  helps: HELPS.flatMap(({ name, text, says }) => [name, text, says]),
+  helps: HELPS.flatMap(({ name, text, says, way }) => [name, text, says, ...(way ? [way] : [])]),
   hindsight: Object.values(HINDSIGHT).map(([, text]) => text),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };

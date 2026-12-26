@@ -743,33 +743,74 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 /* What helps from one mission to another: a parcel and a line on the card, and the rest on its back. It is larger for the finger than for the eye. */
 .parcel { width: 22px; height: 22px; flex: none; color: #cda15e; }
 .about > div { position: relative; }
-.parcels { width: 100%; min-height: 44px; margin: -2px 0 -5px; padding: 0; display: flex; align-items: center; gap: 7px; background: none; border: 0; text-align: left; font: 400 14px/1.2 system-ui; color: var(--dim); }
-.parcels span { min-width: 0; text-decoration: underline dotted; text-underline-offset: 3px; }
+.parcels { width: 100%; min-height: 44px; margin: 5px 0; padding: 4px 10px; display: flex; align-items: center; gap: 8px; border-radius: 12px; border: 1px solid var(--line); background: #12303a; text-align: left; font: 600 14px/1.2 system-ui; color: var(--dim); }
+.parcels span { min-width: 0; }
 .parcels.here { color: var(--amber); }
 .parcels:not(.here) .parcel, .helps .open .parcel { opacity: 0.55; filter: saturate(0.4); }
 .helps ul { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.helps li { display: flex; gap: 10px; align-items: flex-start; }
+.dares.helps li > * { width: 100%; min-height: 44px; padding: 6px 10px; display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.helps li i { display: block; margin-top: 2px; font: 600 14px/1.2 system-ui; }
+/* The other place, and that a tap leads there. */
+.helps li button i { color: var(--amber); }
+.helps li button i::after { content: ' ›'; }
 .helps li b { display: block; font: 600 15px/1.2 system-ui; }
 .helps .here b { color: var(--amber); }
 .helps li small { display: block; }
 .spot u { position: absolute; left: -2px; top: -4px; }
 .spot u .parcel { width: 20px; height: 20px; }
-@media (max-width: 350px), (orientation: landscape) and (max-height: 620px) {
-  /* No room for one more line: the parcel alone, at the end of the row of faces. */
-  .parcels { position: absolute; right: -8px; bottom: -8px; width: 44px; height: 44px; margin: 0; justify-content: flex-end; }
-  .parcels .parcel { width: 20px; height: 20px; }
-  /* While somebody reads the back of the card, the chart may be smaller. */
-  .sheet:has(~ .about .helps) { min-height: 150px; }
-  .parcels ~ .line { gap: 3px; }
-  .parcels ~ .line .goes { gap: 0; }
-  .parcels ~ .line .goes img { width: 19px; height: 19px; }
-  .parcels ~ .line .stars svg { width: 14px; height: 14px; }
-  .parcels span, .helps p { display: none; }
-  .helps ul { grid-column: 1; grid-row: 1; gap: 6px; }
-  .helps li { gap: 7px; }
-  .helps li b { font-size: 14px; }
-  .helps li small { font-size: 12.5px; line-height: 1.25; }
+/* Somebody has said that something lies there. */
+.spot .lit { left: -9px; top: -11px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #17323b; box-shadow: 0 0 0 2px var(--amber), 0 0 14px 5px #ffc24a99; animation: beat 1.4s infinite; }
+@media (prefers-reduced-motion: reduce) { .spot .lit { animation: none; } }
+.gained { margin: 0; padding: 8px 12px; display: flex; align-items: center; gap: 10px; border-radius: 12px; background: #2c3a2f; border: 1px solid #ffc53d88; font-size: 16px; line-height: 1.3; animation: nudge 0.45s 0.7s both; }
+.gained b { color: var(--amber); }
+.gained .parcel { width: 30px; height: 30px; }
+@media (prefers-reduced-motion: reduce) { .gained { animation: none; } }
+/* After a defeat: who knows of something that would help, and the way there. */
+.stack .way { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; padding: 7px 12px; font: 400 15px/1.3 system-ui; }
+.way img { width: 46px; height: 46px; border-radius: 10px; background: #12303a; flex: none; }
+.way i { display: flex; align-items: center; gap: 6px; margin-top: 3px; font: 600 15px/1.2 system-ui; color: var(--amber); }
+.way .parcel { width: 19px; height: 19px; }
+/* Trying again stays in sight. */
+@media (orientation: portrait) and (max-height: 640px) { .lost .page:has(.way) .cast { display: none; } .stack .way { padding-inline: 9px; font-size: 14px; } }
+@media (orientation: landscape) and (max-height: 620px) {
+  .lost .page:has(.way) h2 { display: none; }
+  .result .stack.three:has(> .way) { grid-template-columns: 1.6fr 1fr; gap: 6px; }
+  .result .stack.three > .way { grid-column: 1 / -1; order: 1; padding-block: 4px; font-size: 14px; }
+  .result .stack.three > .way ~ .offer { grid-column: 1 / -1; order: 2; }
+  .stack:has(> .way) > button:not(.offer), .stack:has(> .way) .turns button { min-height: 44px; padding-block: 2px; }
+  .stack:has(> .way) .turns small { display: inline; margin-left: 8px; }
+  .way img { width: 40px; height: 40px; }
 }
+@media (max-width: 350px), (orientation: landscape) and (max-height: 620px) {
+  /* Rather one line less about the goal than a parcel nobody understands. */
+  .parcels { padding: 2px 8px; gap: 6px; margin: 4px 0; font-size: 13px; }
+  .parcels .parcel { width: 20px; height: 20px; }
+  /* With a wide font it is cut after two lines. All of it stands on the back. */
+  .parcels span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .about :has(> .parcels) .terms { display: none; }
+  .sheet:has(~ .about .parcels) { min-height: 188px; }
+  .gained { padding: 5px 10px; font-size: 14px; }
+  .gained .parcel { width: 24px; height: 24px; }
+  /* What everybody has read after every mission makes room for what is new. */
+  .gained ~ .rest { display: none; }
+}
+@media (max-width: 350px), (max-height: 700px) {
+  /* While somebody reads the back of the card, the chart may be smaller. */
+  .sheet:has(~ .about .helps) { min-height: 128px; }
+  .about:has(.helps) { padding-block: 8px; }
+  .helps p { display: none; }
+  /* Only the first of them is narrower, beside the cross. */
+  .dares.helps { display: block; }
+  .helps .round { float: right; margin: 0 0 4px 6px; }
+  .helps ul { display: block; }
+  .helps li { display: flow-root; }
+  .dares.helps li > * { padding: 3px 7px; gap: 7px; }
+  .helps li + li { margin-top: 4px; }
+  .helps li b { font-size: 14px; }
+  .helps li small { font-size: 12.5px; line-height: 1.2; }
+}
+/* Two of them, and a phone that lies: the card is all there is room for. */
+@media (orientation: landscape) and (max-height: 620px) { .about:has(.helps) ~ .pair { display: none; } }
 .isle svg .seep { opacity: 0.72; }
 .isle svg .rim { fill: none; stroke: #dfeae2; stroke-width: 5; }
 .isle svg .bed { fill: #1b4a4d; stroke: none; }

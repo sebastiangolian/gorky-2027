@@ -4,7 +4,7 @@ import { remark, type Remark } from './barks';
 import { listed, many, small, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run, SEA_DAMAGE } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, pumpBy, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, parting, reasons, redCells, roughNews, sumUp, toll } from './lessons';
 import { taskOf, type Dared } from './game/dares';
@@ -21,6 +21,7 @@ import type { Stage } from './render/stage';
 import type { Theme } from './render/themes';
 import { BattleView } from './render/view';
 import type { Weather } from './render/weather';
+import type { Seen } from './ui/balloon';
 import { Hud, standing, type Forecast, type HudState, type Risk } from './ui/hud';
 
 /** What helps with a riddle after two tries, and how often it did not work out. That is counted here. */
@@ -368,7 +369,8 @@ export class Play {
       const coming = this.foresee();
       Object.assign(marks, redCells(battle, this.ahead, this.looked === this.fresh ? null : this.looked));
       const row = floodRow(battle);
-      if (row !== null && floodIn(battle) <= 1) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
+      // Whoever works the pump has the whole turn for it: no waves where nothing happens.
+      if (row !== null && floodIn(battle) <= (battle.props.some(({ worked }) => worked === battle.turn) ? 0 : 1)) marks.flood = Array.from({ length: battle.w }, (_, x) => ({ x, y: row })).filter((cell) => terrain(battle, cell) !== 'wall').map((cell) => at(battle, cell));
       if (this.pending && this.pending.do !== 'end') this.aimAt(this.pending, marks);
       else if (unit && this.attack) {
         const cells = targets(battle, unit, this.attack);
@@ -392,7 +394,7 @@ export class Play {
       // The explanation speaks of an amber frame.
       const meant = this.explaining && this.meant !== null ? unitById(battle, this.meant) : undefined;
       if (meant) marks.aim = [at(battle, meant)];
-      if (this.telling) marks.aim = this.news.flatMap(({ cells }) => cells.map((cell) => at(battle, cell)));
+      if (this.telling) marks.here = this.news.flatMap(({ cells }) => cells.map((cell) => at(battle, cell)));
     }
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.view.mark(marks);
@@ -523,6 +525,14 @@ export class Play {
       marks.chosen = struck(attack, covered(battle, unit, attack, aim)).map((cell) => at(battle, cell));
       if (attack.heal) marks.chosen = [at(battle, command.at)];
     }
+    if (command.do === 'pump') {
+      // What it is good for is seen when the turn ends, so that is what the board shows.
+      const { coming, thrown } = this.outlook(after);
+      this.forecast = coming;
+      marks.pushed = this.dimmed(thrown);
+      delete marks.flood;
+      marks.chosen = battle.props.filter(({ id }) => id === command.pump).map((pump) => at(battle, pump));
+    }
     if (command.do === 'kindle') {
       const lamp = battle.props.find(({ id }) => id === command.lamp);
       if (lamp) marks.chosen = [at(battle, lamp)];
@@ -557,7 +567,7 @@ export class Play {
     else if (this.pending) {
       hint = this.describe(this.pending);
       if (risk && hint.title !== t('That is the end of the dare.')) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
-      confirm = { kindle: t('Light|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
+      confirm = { kindle: t('Light|do'), pump: t('Pump|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       const foe = unitById(battle, this.looked)!;
       const info = FOES[foe.kind as FoeKind];
@@ -629,6 +639,7 @@ export class Play {
     const lamp = !unit.acted && lampsBy(this.battle, unit).length > 0;
     const holder = unit.held && unitById(this.battle, unit.held[0]!);
     if (holder && !unit.acted) return t('{foe} holds on: no walking. Kill it or push it away.', { foe: FOES[holder.kind as FoeKind].name });
+    if (this.pumps(unit)) return unit.moved ? t('Choose an attack, or tap the pump to stop the sea for a turn.') : t('Tap a blue cell to move, choose an attack, or tap the pump to stop the sea for a turn.');
     if (!unit.moved && !unit.acted) {
       if (!this.walkers().some(({ id }) => id === unit.id)) return lamp ? t('No way out from here. Choose an attack, or tap the lamp.') : t('No way out from here. Choose an attack.');
       return lamp ? t('Tap a blue cell to move, choose an attack, or tap the lamp to light it.') : t('Tap a blue cell to move, or choose an attack.');
@@ -642,6 +653,13 @@ export class Play {
     const hit = walkers.filter(({ id }) => this.threatened(id));
     const names = (hit.length > 0 ? hit : walkers).map(({ kind }) => CREW[kind as CrewKind].name);
     return hit.length > 0 ? t('Done. {names} can still walk out of the way.', { names: listed(names) }) : t('Done. {names} can still walk, or end the turn.', { names: listed(names) });
+  }
+
+  /** The order to work the pump beside somebody, if there is one and it is of use. */
+  private pumps(unit: Unit): Extract<Command, { do: 'pump' }> | null {
+    const pump = pumpBy(this.battle, unit);
+    const command = pump && ({ do: 'pump', id: unit.id, pump: pump.id } as const);
+    return command && allowed(this.battle, command) ? command : null;
   }
 
   /** Why an attack does not get to somebody. */
@@ -700,6 +718,7 @@ export class Play {
       return { title: falling.length > 0 ? t('{names} will fall.', { names: listed(falling) }) : this.loses(command) ? t('That is the end of the dare.') : this.idle || !this.unit ? t('Nobody has done anything yet.') : t('{name} has not done anything yet.', { name: CREW[this.unit.kind as CrewKind].name }), text: t('End the turn anyway?') };
     }
     if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. It takes the action of this turn.') };
+    if (command.do === 'pump') return { title: t('Work the pump?'), text: t('This turn the sea takes no row. It takes the action, and it works once.') };
     // Any other walk is done at once.
     if (command.do === 'move') return { title: t('That is the end of the dare.'), text: t('Walk there anyway?') };
     if (command.do !== 'attack') return { title: '', text: '' };
@@ -1085,7 +1104,7 @@ export class Play {
     }
     if (this.pending && cell && unit) {
       // The second tap in the same direction confirms.
-      const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : (this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell))) || (this.pending.do === 'move' && same(this.pending.to, cell)) ? this.pending : null;
+      const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : (this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell))) || (this.pending.do === 'pump' && battle.props.some((prop) => prop.kind === 'pump' && same(prop, cell))) || (this.pending.do === 'move' && same(this.pending.to, cell)) ? this.pending : null;
       if (again && this.alike(again, this.pending)) {
         this.again();
         return;
@@ -1159,6 +1178,9 @@ export class Play {
     const lamp = cell ? blockAt(battle, cell) : undefined;
     if (lamp && unit && allowed(battle, { do: 'kindle', id: unit.id, lamp: lamp.id })) {
       this.pending = { do: 'kindle', id: unit.id, lamp: lamp.id };
+      this.options.sound('tap');
+    } else if (lamp?.kind === 'pump' && unit && this.pumps(unit)) {
+      this.pending = this.pumps(unit);
       this.options.sound('tap');
     } else if (cell && this.looked === null) this.read = about(battle, cell);
     this.looked = null;
@@ -1366,16 +1388,20 @@ export class Play {
     const { stage } = this;
     const [one, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const half = Math.hypot(next!.x - one!.x, next!.y - one!.y) * 0.4;
-    const others = [...this.view.units.values()].filter((view) => view !== speaker).map(({ at, figure, unit }) => {
+    const others: Seen[] = [...this.view.units.values()].filter((view) => view !== speaker).map(({ at, figure, unit }) => {
       const [head, feet] = [stage.over(at, figure.top, figure.near), stage.toScreen(at.clone())];
       // Whoever strikes or is struck next carries a number, at the feet.
       const matters = unit.intents.length > 0 || this.forecast.has(unit.id);
-      return { left: feet.x - half * unit.size, right: feet.x + half * unit.size, top: head.y - 4, bottom: feet.y + (matters ? half : 4), weight: matters ? 4 : 2 };
+      return { left: feet.x - half * unit.size, right: feet.x + half * unit.size, top: head.y - 4, bottom: feet.y + (matters ? half : 4), weight: matters ? 4 : 2, must: matters };
     });
     // Chests and lamps matter less, but there is often room beside them as well. What is being talked about has to be seen.
     for (const { x, y } of this.battle.props) {
       const [head, feet] = [stage.toScreen(new Vector3(x, 0.8, y)), stage.toScreen(new Vector3(x, 0, y))];
-      others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + 4, weight: this.news.some(({ cells }) => cells.some((cell) => same(cell, { x, y }))) ? 3 : 0.3 });
+      others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + 4, weight: 0.3 });
+    }
+    for (const { x, y } of this.news.flatMap(({ cells }) => cells)) {
+      const [head, feet] = [stage.toScreen(new Vector3(x, 0.8, y)), stage.toScreen(new Vector3(x, 0, y))];
+      others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + half * 0.8, weight: 4, must: true });
     }
     const free = this.hud.free(stage.size.w, stage.size.h);
     const [head, feet] = [1.45, -0.1].map((y) => stage.toScreen(speaker.at.clone().setY(y)));

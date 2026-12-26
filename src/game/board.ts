@@ -1,7 +1,7 @@
 import { between, DIRS, same, spread, step, walk, type Cell, type Dir } from '../core/grid';
 import { ATTACKS, type Attack, type AttackId } from './attacks';
 import { FOES, type FoeKind, type WardKind } from './kinds';
-import type { Aim, AidKind, Battle, Prop, Terrain, Unit } from './state';
+import type { Aim, AidKind, Battle, Event, Prop, Terrain, Unit } from './state';
 
 /** Questions about the board. Nothing here changes it. */
 
@@ -51,7 +51,8 @@ const solid = (kind: Terrain): boolean => kind === 'wall' || kind === 'rubble';
 export const walkable = (b: Battle, unit: Unit, cell: Cell): boolean => {
   const kind = terrain(b, cell);
   if (solid(kind) || blockAt(b, cell)) return false;
-  return flies(unit) || (kind === 'water' ? swims(unit) : !sharp(kind));
+  // No creature is fool enough to step onto a raft. It has to be thrown there, or to run too far.
+  return flies(unit) || (kind === 'water' ? swims(unit) : kind === 'raft' ? unit.side === 'crew' : !sharp(kind));
 };
 
 const fits = (b: Battle, unit: Unit, cell: Cell): boolean =>
@@ -166,6 +167,9 @@ const lights = (b: Battle): { light: number[]; crystals: number[] } => {
 
 export const isLit = (b: Battle, unit: Unit, light = lightOf(b)): boolean => cellsOf(unit).some((cell) => light[at(b, cell)] === 1);
 
+/** The sea takes a row. Everything that is wet after that is its work. */
+export const floods = (event: Event): boolean => event.t === 'terrain' && event.terrain === 'water' && !event.raft;
+
 export interface Hit extends Cell {
   /** The way things on this cell are pushed. */
   dir: Dir;
@@ -233,12 +237,13 @@ export const covered = (b: Battle, unit: Unit, attack: Attack, aim: Aim): Hit[] 
   }
   if (attack.shape === 'charge') {
     // A big one stops as soon as any part of it is stopped.
-    const free = (cell: Cell): boolean => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) || (attack.breaks === true && terrain(b, cell) === 'rubble');
+    const free = (cell: Cell): boolean => ['floor', 'brine', 'exit', 'raft'].includes(terrain(b, cell)) || (attack.breaks === true && terrain(b, cell) === 'rubble');
     for (let i = 0; i < attack.range; i++) {
       const cells = row.map((start) => step(start, dir, i));
       if (!cells.every(free)) break;
       cells.forEach((cell) => add(cell, dir));
-      if (cells.some((cell) => stops(b, cell))) break;
+      // On a raft it ends in any case.
+      if (cells.some((cell) => stops(b, cell) || terrain(b, cell) === 'raft')) break;
     }
   }
   if (attack.shape === 'line' || attack.shape === 'beam') {
@@ -311,7 +316,10 @@ export const targets = (b: Battle, unit: Unit, id: AttackId): Target[] => {
   return cells;
 };
 
-/** Lamps next to a person that could be lit. */
 /** The lamps of a mission in which all of them have to burn. */
 export const goalLamps = (b: Pick<Battle, 'props'>): Prop[] => b.props.filter(({ kind, own }) => kind === 'lamp' && !own);
-export const lampsBy = (b: Battle, unit: Unit): Prop[] => b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit && Math.abs(prop.x - unit.x) + Math.abs(prop.y - unit.y) === 1);
+const beside = (one: Cell, two: Cell): boolean => Math.abs(one.x - two.x) + Math.abs(one.y - two.y) === 1;
+/** Lamps next to a person that could be lit. */
+export const lampsBy = (b: Battle, unit: Unit): Prop[] => b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit && beside(prop, unit));
+/** A pump next to a person that nobody has worked yet. */
+export const pumpBy = (b: Battle, unit: Unit): Prop | undefined => b.props.find((prop) => prop.kind === 'pump' && prop.worked === undefined && beside(prop, unit));

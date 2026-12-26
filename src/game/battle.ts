@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, walk, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { AID, at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isAid, isLit, lampsBy, lightOf, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
+import { AID, at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
 import { judge } from './dares';
 import { fallsIn } from './falls';
 import { plan } from './foes';
@@ -218,10 +218,24 @@ class Turn {
         this.hurt(unit, 2, false, 'water');
         return;
       }
+      if (this.founder(unit)) return;
       this.relight();
       if (sharp(kind) && !flies(unit)) this.hurt(unit, SPIKE_DAMAGE, true, kind === 'crystal' ? 'crystal' : 'spikes');
       if (unit.side === 'crew' && unit.hp > 0) this.open(unit);
     }
+  }
+
+  /** A raft goes down with any creature that comes onto it, however heavy. It carries people, and what flies does not touch it. */
+  private founder(unit: Unit): boolean {
+    const { b } = this;
+    const cells = cellsOf(unit).filter((cell) => terrain(b, cell) === 'raft');
+    if (unit.side === 'crew' || flies(unit) || cells.length === 0) return false;
+    for (const cell of cells) b.terrain[at(b, cell)] = 'water';
+    this.say({ t: 'terrain', cells, terrain: 'water', raft: true });
+    if (swims(unit)) return false;
+    this.say({ t: 'splash', id: unit.id, at: { x: unit.x, y: unit.y } });
+    this.die(unit, true);
+    return true;
   }
 
   /** Cells joined by brine, starting from any of the given ones. */
@@ -258,6 +272,7 @@ class Turn {
       const rows = new Set(cells.map((cell) => (dir % 2 === 0 ? cell.y : cell.x)).filter((row) => !stopped.includes(row)));
       const from = { x: unit.x, y: unit.y };
       this.move(unit, Array.from({ length: rows.size }, (_, i) => step(from, dir, i + 1)));
+      if (this.founder(unit)) return;
     }
     if (attack.light) {
       const middle = hits[0];
@@ -336,6 +351,14 @@ class Turn {
     unit.facing = DIRS.find((dir) => same(step(unit, dir), lamp)) ?? unit.facing;
     this.say({ t: 'prop', prop: lamp });
     this.relight();
+  }
+
+  /** The sea takes no row at the end of this turn. After that it goes on as before. */
+  pump(unit: Unit, pump: Prop): void {
+    this.b.flood = this.b.turn + 1;
+    pump.worked = this.b.turn;
+    unit.facing = DIRS.find((dir) => same(step(unit, dir), pump)) ?? unit.facing;
+    this.say({ t: 'prop', prop: pump });
   }
 
   /** Nobody holds on to somebody they cannot reach any more, or from the bottom of the sea. Whoever is free can walk. */
@@ -851,6 +874,8 @@ export const allowed = (b: Battle, command: Command): boolean => {
   if (command.do === 'move') return !unit.moved && reachable(b, unit).some((cell) => cell.path.length > 0 && same(cell, command.to));
   if (unit.acted) return false;
   if (command.do === 'kindle') return lampsBy(b, unit).some(({ id }) => id === command.lamp);
+  // It is of use only when the sea would take a row now.
+  if (command.do === 'pump') return pumpBy(b, unit)?.id === command.pump && floodIn(b) === 0 && floodRow(b) !== null;
   if (!unit.attacks.includes(command.attack) || (attackOf(unit, command.attack).charges !== undefined && !unit.charges[command.attack])) return false;
   return targets(b, unit, command.attack).some((cell) => same(cell, command.at));
 };
@@ -879,6 +904,10 @@ const carryOut = (before: Battle, command: Command): { battle: Battle; events: E
   if (command.do === 'kindle') {
     unit.acted = true;
     turn.kindle(unit, battle.props.find(({ id }) => id === command.lamp)!);
+  }
+  if (command.do === 'pump') {
+    unit.acted = true;
+    turn.pump(unit, battle.props.find(({ id }) => id === command.pump)!);
   }
   turn.loosen();
   turn.check();

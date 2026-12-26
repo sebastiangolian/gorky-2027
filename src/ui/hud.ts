@@ -79,13 +79,13 @@ interface Label {
 /** In the watch the sea comes a row at a time, so people need to know when. */
 const tideText = (b: Battle): string => {
   const left = floodIn(b);
-  return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : ` · ${left === 0 ? t('tide after this turn') : t('tide in {n}', { n: left })}`;
+  return b.goal.kind !== 'watch' || left > 4 || floodRow(b) === null ? '' : ` · ${left === 0 ? t('tide after this turn') : many(left, 'tide in 1 turn', 'tide in {n} turns')}`;
 };
 
 /** How far the goal is. */
 const goalText = (b: Battle): string => {
   const { goal, props, units } = b;
-  if (goal.kind === 'gather') return ` · ${t('{n} left', { n: props.filter(({ kind }) => kind === 'crate').length })}`;
+  if (goal.kind === 'gather') return ` · ${t('chests: {n}', { n: props.filter(({ kind }) => kind === 'crate').length })}`;
   if (goal.kind === 'lamps') {
     const lamps = goalLamps(b);
     return ` · ${t('{some} of {all} lit', { some: lamps.filter(({ lit }) => lit).length, all: lamps.length })}`;
@@ -93,12 +93,12 @@ const goalText = (b: Battle): string => {
   if (goal.kind === 'hunt') {
     const left = units.filter(({ kind }) => kind === goal.foe).length;
     // A big one is alone, the others are counted down to the last.
-    return FOES[goal.foe].size === 2 ? '' : ` · ${t('{n} left', { n: left })}`;
+    return FOES[goal.foe].size === 2 ? '' : ` · ${FOES[goal.foe].name}: ${left}`;
   }
   if (goal.kind !== 'clear') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
   const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
-  return ` · ${more ? t('{n} left, more to come', { n: left }) : t('{n} left', { n: left })}`;
+  return ` · ${more ? t('creatures: {n}, more to come', { n: left }) : t('creatures: {n}', { n: left })}`;
 };
 
 /** How long the note of a trick is there, in milliseconds. */

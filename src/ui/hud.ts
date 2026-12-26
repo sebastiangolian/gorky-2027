@@ -96,7 +96,7 @@ const goalText = (b: Battle): string => {
     // A big one is alone, the others are counted down to the last.
     return FOES[goal.foe].size === 2 ? '' : ` · ${FOES[goal.foe].name}: ${left}`;
   }
-  if (goal.kind !== 'clear') return '';
+  if (goal.kind !== 'clear' && goal.kind !== 'riddle') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
   const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
   return ` · ${more ? t('creatures: {n}, more to come', { n: left }) : t('creatures: {n}', { n: left })}`;
@@ -178,7 +178,7 @@ export class Hud {
     this.old = key;
     this.root.classList.toggle('busy', busy);
     const { goal } = battle;
-    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
+    this.turn.textContent = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${t('Turn {turn}', { turn: battle.turn })}${tideText(battle)}${goalText(battle)}`;
     if (goal.kind !== 'gather' && goal.kind !== 'clear' && goal.kind !== 'watch' && battle.salvage > 0) this.turn.textContent += ` · ${t('{n} salvage', { n: battle.salvage })}`;
 
     if (state.par && battle.turn <= state.par) this.turn.textContent += ` · ${t('★ until {n}', { n: state.par })}`;
@@ -212,7 +212,7 @@ export class Hud {
     this.end.innerHTML = `${ICONS.end}<span>${t('End turn')}</span>`;
     this.end.classList.toggle('ready', state.done && !busy);
     this.undo.disabled = busy || !state.canUndo;
-    this.rewind.innerHTML = `${ICONS.rewind}<em>${state.rewinds}</em>`;
+    this.rewind.innerHTML = `${ICONS.rewind}${Number.isFinite(state.rewinds) ? `<em>${state.rewinds}</em>` : ''}`;
     this.rewind.setAttribute('aria-label', t('Take back a turn, {n} left', { n: state.rewinds }));
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }

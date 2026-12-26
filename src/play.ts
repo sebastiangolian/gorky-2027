@@ -26,6 +26,8 @@ export interface PlayOptions {
   goalText: string;
   par?: number | undefined;
   rewinds: number;
+  /** A riddle is one turn that can be tried as often as one likes: every step can be undone, and a turn that did not work out as well. */
+  riddle?: { hint: string } | undefined;
   /** The starts of the last turns, if the battle was begun before. */
   turns?: readonly Battle[] | undefined;
   sound: (name: string) => void;
@@ -112,6 +114,8 @@ export class Play {
   /** What the creatures' turn would do, step by step. */
   private ahead: readonly Event[] = [];
   private over = false;
+  /** How often a riddle did not work out. */
+  private failed = 0;
   /** This battle has been left. Whatever is still being shown must not touch the game any more. */
   private gone = false;
   /** The cell chosen with the arrow keys. Nobody sees it until the first arrow. */
@@ -627,6 +631,7 @@ export class Play {
   /** The clock is rare and next to nothing undoes it, so it asks. */
   private askRewind(): void {
     if (this.busy || this.over || this.rewinds === 0) return;
+    if (this.options.riddle) return this.rewind();
     this.options.sound('tap');
     this.settle();
     this.asking = true;
@@ -673,7 +678,7 @@ export class Play {
     this.tip = this.options.tips?.[this.turns.at(-1)!.turn] ?? null;
     this.tipping = false;
     this.restore(this.turns.at(-1)!);
-    this.hud.announce(t('Turn taken back'), 'calm');
+    if (!this.options.riddle) this.hud.announce(t('Turn taken back'), 'calm');
   }
 
   /** The turns a lost battle can go on from, the oldest first. A battle is lost some turns before it is over. */
@@ -886,7 +891,7 @@ export class Play {
     this.tipping = false;
     const before = this.battle;
     const { battle, events } = run(before, command);
-    if (command.do === 'move') this.undos.push(before);
+    if (command.do === 'move' || this.options.riddle) this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;
     if (command.do === 'end' && battle.result === 'playing') {
@@ -905,7 +910,8 @@ export class Play {
       if (gone?.side === 'foe' && !this.options.met.includes(gone.kind as FoeKind)) this.options.met.push(gone.kind as FoeKind);
     }
     const tricks = this.options.onPlayed(before, command, events, battle);
-    if (battle.result !== 'playing') {
+    const again = this.options.riddle !== undefined && battle.result === 'lost';
+    if (battle.result !== 'playing' && !again) {
       this.over = true;
       this.alone = events.some((event) => event.t === 'end' && event.quiet === true);
       this.options.onDecided(battle);
@@ -934,6 +940,20 @@ export class Play {
     if (this.view.speed > 1 && command.do === 'end') this.awaits = performance.now() + 350;
     this.view.speed = 1;
     this.view.show(battle);
+    if (again) {
+      this.hud.announce(battle.fallen.length > 0 ? t('Nobody may fall') : t('Not yet'), 'foes');
+      this.options.sound('lost');
+      await this.view.wait(1.3);
+      if (this.gone) return;
+      this.busy = false;
+      this.later = null;
+      this.failed += 1;
+      this.undos.pop();
+      // Whoever has tried twice hears a little more.
+      this.tip = this.failed > 1 ? this.options.riddle!.hint : this.options.tips?.[1] ?? null;
+      this.restore(before);
+      return;
+    }
     this.busy = false;
     if (battle.result !== 'playing') {
       this.later = null;
@@ -973,7 +993,7 @@ export class Play {
 
   /** Now and then somebody says something, but not every turn. Only a friend who falls is never passed over in silence. */
   private words(before: Battle, command: Command, events: readonly Event[], battle: Battle): Remark | null {
-    if (battle.result !== 'playing') return null;
+    if (battle.result !== 'playing' || this.options.riddle) return null;
     const falls = events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew');
     if (battle.turn < this.quiet && !falls) return null;
     const next = command.do === 'end' ? run(battle, { do: 'end' }).battle : null;

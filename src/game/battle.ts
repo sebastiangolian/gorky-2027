@@ -326,6 +326,7 @@ class Turn {
     const { goal } = b;
     let won = false;
     if (goal.kind === 'clear') won = foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn);
+    if (goal.kind === 'riddle') won = foes.length === 0;
     if (goal.kind === 'exit') won = crew.every((unit) => terrain(b, unit) === 'exit');
     if (goal.kind === 'lamps') won = goalLamps(b).every(({ lit }) => lit);
     if (goal.kind === 'gather') won = !b.props.some((prop) => prop.kind === 'crate');
@@ -333,7 +334,7 @@ class Turn {
     if (goal.kind === 'survive') won = turnOver && b.turn >= goal.turns;
     const quiet = !won && this.met && crew.length > 0 && foes.length === 0 && b.marks.length === 0 && Object.keys(b.waves).every((turn) => Number(turn) <= b.turn) && this.finish(crew);
     won ||= quiet;
-    if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => CREW[kind].guest)) b.result = 'lost';
+    if (crew.length === 0 || wardOf(b)?.hp === 0 || b.fallen.some((kind) => goal.kind === 'riddle' || CREW[kind].guest) || (goal.kind === 'riddle' && turnOver && !won)) b.result = 'lost';
     else if (won) {
       b.result = 'won';
       if (quiet || goal.kind === 'clear' || goal.kind === 'hunt' || goal.kind === 'lamps' || (goal.kind === 'survive' && foes.length === 0)) this.collect(crew);

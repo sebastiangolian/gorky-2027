@@ -387,6 +387,15 @@ svg { width: 24px; height: 24px; flex: none; }
 .tonight li b { display: inline; }
 .tonight .marks { margin: 0; color: var(--amber); font-weight: 600; font-size: 15px; }
 
+.riddles ol { list-style: none; margin: 0; padding: 0 0 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.riddles li, .riddles li button { width: 100%; height: 100%; }
+.riddles li button { min-height: 72px; padding: 8px 10px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; }
+.riddles li i { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #0d2128; font-style: normal; font-weight: 700; font-size: 15px; }
+.riddles li i svg { width: 18px; height: 18px; }
+.riddles li .has i { color: var(--amber); }
+.riddles li span { min-width: 0; }
+.riddles li b { display: block; font-size: 15px; line-height: 1.2; }
+.riddles li small { font-weight: 400; font-size: 13px; color: var(--dim); }
 .result .page { justify-content: safe flex-end; gap: 0; }
 /* What happened, on a slip of its own in front of the place. The crew stands behind it. */
 .slip { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; flex: none; }
@@ -428,8 +437,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .title .page { gap: 6px; }
   .title .page h1 { font-size: 46px; margin-top: 0; }
   .title .lead { font-size: 15px; }
-  .title .stack { gap: 6px; }
-  .title .stack button { min-height: 46px; padding-block: 4px; font-size: 16px; }
+  .title .stack { gap: 5px; }
+  .title .stack button { min-height: 44px; padding-block: 2px; font-size: 16px; white-space: nowrap; }
   .camp .page { max-width: 860px; display: grid; grid-template-columns: 230px 1fr; grid-template-rows: auto auto 1fr; gap: 10px 16px; }
   .camp header { grid-column: 1 / -1; }
   .camp .people { flex-wrap: wrap; }

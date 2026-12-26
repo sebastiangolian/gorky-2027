@@ -5,7 +5,8 @@ import { newCampaign } from '../src/game/campaign';
 import { DAYS } from '../src/game/days';
 import { riddleBattle, riddleCrew } from '../src/game/riddles';
 import type { Battle, Command } from '../src/game/state';
-import { hasToday, riddleOf } from '../src/game/today';
+import { hasToday, isSolved, joinToday, keepToday, riddleOf } from '../src/game/today';
+import { loadTries, saveTries } from '../src/store';
 import { boastRiddle } from '../src/share';
 
 const play = (b: Battle, way: string): Battle => way.split('; ').reduce((now, step) => {
@@ -60,5 +61,38 @@ describe('the riddle of the day', () => {
   it('can be told about without giving anything away', () => {
     expect(boastRiddle('2026-12-26', 1)).toBe('Saltlight, the riddle of 26 December: solved at the first try. Can you do it?');
     expect(boastRiddle('2026-12-26', 3)).toContain('after 3 tries');
+  });
+
+  it('counts days in a row, whatever the clock does', () => {
+    const one = keepToday(null, '2027-01-09', 3);
+    expect(one).toMatchObject({ day: '2027-01-09', best: 3, streak: 1 });
+    expect(keepToday(one, '2027-01-09', 1)).toBe(one);
+    expect(keepToday(one, '2027-01-10', 2)).toMatchObject({ best: 2, streak: 2 });
+    expect(keepToday(one, '2027-01-12', 2)).toMatchObject({ streak: 1 });
+    // On a flight to the west it is yesterday again, and that one has been solved.
+    expect(isSolved(one, '2027-01-08')).toBe(true);
+    expect(keepToday(one, '2027-01-08', 1)).toBe(one);
+    // A clock that was a year ahead does not close it for a year.
+    expect(isSolved(one, '2026-01-09')).toBe(false);
+    expect(keepToday(one, '2026-01-09', 1)).toMatchObject({ day: '2026-01-09', best: 1, streak: 1 });
+  });
+
+  it('joins the days of two devices', () => {
+    const at = (day: number, streak: number, best = 1) => ({ day: `2027-01-${day}`, best, streak, record: best });
+    expect(joinToday(null, at(10, 2))).toEqual(at(10, 2));
+    expect(joinToday(at(10, 1, 4), at(10, 10, 2))).toEqual(at(10, 10, 4));
+    // Yesterday was the tenth in a row there, today was solved here.
+    expect(joinToday(at(11, 1), at(10, 10))).toEqual(at(11, 11));
+    expect(joinToday(at(10, 10), at(11, 1))).toEqual(at(11, 11));
+    expect(joinToday(at(14, 3), at(12, 10))).toEqual(at(14, 12));
+    expect(joinToday(at(14, 1), at(12, 10))).toEqual(at(14, 1));
+  });
+
+  it('remembers the tries of one day only', () => {
+    let text = '';
+    saveTries('2027-01-10', 3, { setItem: (_, value) => (text = value) });
+    expect(loadTries('2027-01-10', { getItem: () => text })).toBe(3);
+    expect(loadTries('2027-01-11', { getItem: () => text })).toBe(0);
+    for (const bad of ['', '{', 'null', '{"day":"2027-01-10","failed":"x"}']) expect(loadTries('2027-01-10', { getItem: () => bad })).toBe(0);
   });
 });

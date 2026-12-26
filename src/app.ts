@@ -10,7 +10,7 @@ import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
 import { isKnown, RIDDLES, riddleBattle, riddleCrew, type Riddle } from './game/riddles';
-import { hasToday, riddleOf } from './game/today';
+import { hasToday, isSolved, joinToday, keepToday, riddleOf, trusted } from './game/today';
 import { createBattle } from './game/setup';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
@@ -22,7 +22,7 @@ import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { boast, boastRiddle, share } from './share';
-import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, saveToday, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { load, loadBattle, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -209,7 +209,7 @@ export class App {
 
   title(): void {
     this.ashore();
-    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: hasToday(this.campaign) && this.today?.day !== dayOf(new Date()) }, {
+    this.screens.title(this.campaign, { mission: loadBattle('mission'), watch: this.tonight() ?? loadBattle('watch'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
       go: () => {
         if (!this.resume('mission')) this.chart();
@@ -278,7 +278,8 @@ export class App {
         // Tricks done here are not lost.
         saveFeats((this.feats = [...new Set([...this.feats, ...found.feats])]));
         saveRiddles((this.riddles = readRiddles([...this.riddles, ...found.riddles])));
-        if (found.today && (!this.today || found.today.day > this.today.day)) saveToday((this.today = found.today));
+        this.today = joinToday(this.today, found.today);
+        if (this.today) saveToday(this.today);
         this.keep(found.campaign);
         this.title();
         return true;
@@ -295,30 +296,43 @@ export class App {
   private riddling(): void {
     this.ashore();
     const day = dayOf(new Date());
-    const today = hasToday(this.campaign) ? { day, crew: riddleCrew(riddleOf(day).riddle), tries: this.today?.day === day ? this.today.best : null, streak: streakOn(this.today, day) } : null;
-    this.screens.riddles(this.campaign!, this.riddles, today, { play: (riddle) => this.riddle(riddle), today: () => this.riddleToday(), back: () => this.title() });
+    const today = this.daysOpen ? { day, crew: riddleCrew(riddleOf(day).riddle), solved: isSolved(this.today, day), streak: streakOn(trusted(this.today, day), day) } : null;
+    this.screens.riddles(this.campaign!, this.riddles, today, { play: (riddle) => this.riddle(riddle), today: () => {
+      // The page may have been open since yesterday.
+      if (dayOf(new Date()) === day) this.riddleToday(day);
+      else this.riddling();
+    }, back: () => this.title() });
   }
 
-  private tried(id: string, hint = ''): Tried {
-    if (!this.tries.has(id)) this.tries.set(id, { hint, failed: 0 });
-    return this.tries.get(id)!;
+  private tried(id: string, hint: string, failed = 0, keep?: (failed: number) => void): Tried {
+    const tried = this.tries.get(id) ?? { hint, failed, fail() { this.failed += 1; keep?.(this.failed); } };
+    this.tries.set(id, tried);
+    return tried;
+  }
+
+  /** Whoever has solved one before knows everything in it, also in a new game. */
+  private get daysOpen(): boolean {
+    return hasToday(this.campaign) || (this.campaign !== null && this.today !== null);
   }
 
   /** The same riddle for everybody, another one every day. */
   riddleToday(day = dayOf(new Date())): void {
+    let tries = 1;
     this.screens.close();
     const { riddle, first: [who, attack] } = riddleOf(day);
+    const tried = this.tried(day, t('{name} can begin: {attack}.', { name: CREW[who].name, attack: ATTACKS[attack].name }), loadTries(day), (failed) => saveTries(day, failed));
     this.fight(riddleBattle(riddle), { theme: riddle.theme, goalText: t('All of them, in one turn'), tips: { 1: t('The same riddle for everybody today. Nobody may fall.') } }, {
-      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: this.tried(day, t('{name} can begin: {attack}.', { name: CREW[who].name, attack: ATTACKS[attack].name })), again: () => this.riddleToday(day),
+      kind: 'riddle', mission: null, kept: { rewinds: Infinity, turns: [] }, riddle: tried, again: () => this.riddleToday(day),
       onDecided: () => {
-        // Only the first time counts.
-        if (this.today?.day !== day) saveToday((this.today = keepDaily(this.today, day, this.tried(day).failed + 1)));
+        tries = tried.failed + 1;
+        saveToday((this.today = keepToday(this.today, day, tries)));
       },
       onEnd: () => {
         this.audio.play('won');
         this.audio.place('dawn');
-        const { best, streak } = this.today!;
-        this.screens.solvedToday(riddle, best, streakOn(this.today, day) > 0 ? streak : 0, { share: () => share(boastRiddle(day, best)), back: () => this.riddling() });
+        // On the day itself the first time counts.
+        const { best } = this.today!.day === day ? this.today! : { best: tries };
+        this.screens.solvedToday(riddle, best, streakOn(this.today, day), { share: () => share(boastRiddle(day, best)), back: () => this.riddling() });
       },
     });
     this.play!.begin();

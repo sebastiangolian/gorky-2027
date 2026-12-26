@@ -186,6 +186,24 @@ const TODAY_KEY = 'saltlight-today';
 export const loadToday = (storage: Pick<Storage, 'getItem'> = kept()): DailyRecord | null => loadDaily(storage, TODAY_KEY);
 export const saveToday = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = kept()): void => saveDaily(record, storage, TODAY_KEY);
 
+const TRIES_KEY = 'saltlight-tries';
+/** How often the riddle of that day did not work out. It counts from the first turn, so it has to be known after a reload. */
+export const loadTries = (day: string, storage: Pick<Storage, 'getItem'> = kept()): number => {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(TRIES_KEY) ?? 'null');
+    return isRecord(value) && value.day === day && count(value.failed) ? value.failed : 0;
+  } catch {
+    return 0;
+  }
+};
+export const saveTries = (day: string, failed: number, storage: Pick<Storage, 'setItem'> = kept()): void => {
+  try {
+    storage.setItem(TRIES_KEY, JSON.stringify({ day, failed }));
+  } catch {
+    // They count until the page is closed.
+  }
+};
+
 const RIDDLES_KEY = 'saltlight-riddles';
 export const readRiddles = (value: unknown): string[] => (Array.isArray(value) ? RIDDLES.map(({ id }) => id).filter((id) => value.includes(id)) : []);
 

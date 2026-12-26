@@ -1,5 +1,6 @@
 import type { Theme } from '../render/themes';
 import type { Campaign } from './campaign';
+import { keepDaily, type DailyRecord } from './daily';
 import { DAYS } from './days';
 import { CREW_KINDS, type CrewKind } from './kinds';
 import type { AttackId } from './attacks';
@@ -32,4 +33,21 @@ export const riddleOf = (day: string): Today => {
   // The first step that is not a walk.
   const [who, attack] = way.split('; ').find((step) => !step.includes(' to '))!.split(' ') as [CrewKind, AttackId];
   return { riddle: { id: day, theme: THEMES[((days % THEMES.length) + THEMES.length) % THEMES.length]!, map: map.split('/') }, first: [CREW_KINDS.find((kind) => kind === who)!, attack], way };
+};
+
+/** Two days ahead is a journey around the world. More than that was a clock that went wrong, and must not close the riddle for months. */
+export const trusted = (last: DailyRecord | null, day: string): DailyRecord | null => (last && daysTo(last.day) - daysTo(day) > 2 ? null : last);
+export const isSolved = (last: DailyRecord | null, day: string): boolean => (trusted(last, day)?.day ?? '') >= day;
+
+/** Only the first time counts. */
+export const keepToday = (last: DailyRecord | null, day: string, tries: number): DailyRecord => (isSolved(last, day) ? last! : keepDaily(trusted(last, day), day, tries));
+
+/** Two devices of one player: days that follow each other make one row, whichever of the two they were solved on. */
+export const joinToday = (one: DailyRecord | null, two: DailyRecord | null): DailyRecord | null => {
+  if (!one || !two) return one ?? two;
+  const [first, last] = one.day > two.day ? [two, one] : [one, two];
+  if (first.day === last.day) return { ...one, streak: Math.max(one.streak, two.streak) };
+  // The row on the later device began this long before its last day.
+  const reach = daysTo(last.day) - daysTo(first.day);
+  return reach <= last.streak ? { ...last, streak: Math.max(last.streak, first.streak + reach) } : last;
 };

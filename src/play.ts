@@ -23,6 +23,7 @@ import { Hud, type Forecast, type HudState } from './ui/hud';
 export interface Tried {
   readonly hint: string;
   failed: number;
+  fail: () => void;
 }
 
 export interface PlayOptions {
@@ -927,6 +928,8 @@ export class Play {
     }
     const tricks = this.options.onPlayed(before, command, events, battle);
     const again = this.options.riddle !== undefined && battle.result === 'lost';
+    // At once: whoever leaves while it is shown has tried as well.
+    if (again) this.options.riddle!.fail();
     if (battle.result !== 'playing' && !again) {
       this.over = true;
       this.alone = events.some((event) => event.t === 'end' && event.quiet === true);
@@ -961,9 +964,11 @@ export class Play {
       this.options.sound('lost');
       await this.view.wait(1.3);
       if (this.gone) return;
+      // Taps that were meant to hurry this along are not meant for the board.
+      this.view.speed = 1;
+      this.awaits = performance.now() + 350;
       this.busy = false;
       this.later = null;
-      this.options.riddle!.failed += 1;
       this.undos.pop();
       this.tip = this.told(1);
       this.restore(before);

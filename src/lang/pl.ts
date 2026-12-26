@@ -169,6 +169,7 @@ export const PL = {
 
   // Telling a friend
   'Saltlight: I held a night watch {held} before the sea had the place. Can you hold longer?': 'Saltlight: moja nocna warta trwała {held}, zanim wszystko zabrało morze. Wytrzymasz dłużej?',
+  'Saltlight, the watch of {date}: I held {held}, {nights}. Can you hold longer?': 'Saltlight, warta z dnia {date} trwała {held}. To już {nights}. Wytrzymasz dłużej?',
   'Saltlight, the watch of {date}: I held {held}. Can you hold longer?': 'Saltlight, warta z dnia {date} trwała {held}. Wytrzymasz dłużej?',
 
   // Pages

@@ -220,8 +220,11 @@ export class App {
 
   /** The game speaks the other language from its next start, which is now. */
   private translate(): void {
-    saveLanguage(OTHER.id);
-    location.reload();
+    const saved = saveLanguage(OTHER.id);
+    // Where nothing can be kept, the address remembers it. It counts for more than what is kept.
+    if (!saved) location.search = `?lang=${OTHER.id}`;
+    else if (location.search) location.search = '';
+    else location.reload();
   }
 
   private options(): void {

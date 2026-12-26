@@ -16,6 +16,18 @@ export interface Saved {
   settings: Settings;
 }
 
+type Kept = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const memory = new Map<string, string>();
+/** A browser that blocks cookies does not even let one look. Then the game lasts for as long as the page. */
+const kept = (): Kept => {
+  try {
+    localStorage.getItem(KEY);
+    return localStorage;
+  } catch {
+    return { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => void memory.set(key, value), removeItem: (key) => void memory.delete(key) };
+  }
+};
+
 const KEY = 'saltlight';
 export const DEFAULTS: Settings = { sound: true, music: true, quality: 'high' };
 
@@ -41,7 +53,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   return { difficulty: value.difficulty as Campaign['difficulty'], salvage: value.salvage, stars, crew, grim: Array.isArray(value.grim) ? value.grim.filter((id): id is string => typeof id === 'string' && stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: count(value.watch) ? value.watch : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned: Array.isArray(value.learned) ? value.learned.filter((id): id is string => typeof id === 'string') : [] };
 };
 
-export const load = (storage: Pick<Storage, 'getItem'> = localStorage): Saved => {
+export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {
   let value: unknown;
   try {
     value = JSON.parse(storage.getItem(KEY) ?? 'null');
@@ -60,7 +72,7 @@ export const load = (storage: Pick<Storage, 'getItem'> = localStorage): Saved =>
   };
 };
 
-export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = kept()): void => {
   try {
     storage.setItem(KEY, JSON.stringify(saved));
   } catch {
@@ -68,12 +80,13 @@ export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = localStor
   }
 };
 
-/** Kept apart from the settings: index.html reads it before the game is there. */
-export const saveLanguage = (language: Language, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+/** Kept apart from the settings: index.html reads it before the game is there. Returns false when it will not be there. */
+export const saveLanguage = (language: Language): boolean => {
   try {
-    storage.setItem('saltlight-language', language);
+    localStorage.setItem('saltlight-language', language);
+    return true;
   } catch {
-    // Then the phone decides again.
+    return false;
   }
 };
 
@@ -97,7 +110,7 @@ const DAILY_KEY = 'saltlight-daily';
 export const BATTLE_VERSION = 1;
 
 /** Older versions kept a night watch in the place of a mission. */
-export const moveOldWatch = (storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = localStorage): void => {
+export const moveOldWatch = (storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = kept()): void => {
   try {
     const text = storage.getItem(BATTLE_KEYS.mission);
     const value: unknown = JSON.parse(text ?? 'null');
@@ -109,7 +122,7 @@ export const moveOldWatch = (storage: Pick<Storage, 'getItem' | 'setItem' | 'rem
   }
 };
 
-export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> = localStorage): Interrupted | null => {
+export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> = kept()): Interrupted | null => {
   try {
     const value: unknown = JSON.parse(storage.getItem(BATTLE_KEYS[kind]) ?? 'null');
     if (!isRecord(value) || value.version !== BATTLE_VERSION || !isRecord(value.battle) || !count(value.rewinds)) return null;
@@ -122,7 +135,7 @@ export const loadBattle = (kind: BattleKind, storage: Pick<Storage, 'getItem'> =
   }
 };
 
-export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = localStorage): void => {
+export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = kept()): void => {
   try {
     if (battle) storage.setItem(BATTLE_KEYS[kind], JSON.stringify({ version: BATTLE_VERSION, ...battle }));
     else storage.removeItem(BATTLE_KEYS[kind]);
@@ -138,7 +151,7 @@ export const readDaily = (value: unknown): DailyRecord | null => {
 };
 
 /** Days in a row belong to the player, not to one campaign, so they have a place of their own. */
-export const loadDaily = (storage: Pick<Storage, 'getItem'> = localStorage): DailyRecord | null => {
+export const loadDaily = (storage: Pick<Storage, 'getItem'> = kept()): DailyRecord | null => {
   try {
     return readDaily(JSON.parse(storage.getItem(DAILY_KEY) ?? 'null'));
   } catch {
@@ -146,7 +159,7 @@ export const loadDaily = (storage: Pick<Storage, 'getItem'> = localStorage): Dai
   }
 };
 
-export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = kept()): void => {
   try {
     storage.setItem(DAILY_KEY, JSON.stringify(record));
   } catch {
@@ -158,7 +171,7 @@ const FEATS_KEY = 'saltlight-feats';
 export const readFeats = (value: unknown): FeatId[] => (Array.isArray(value) ? [...new Set(value.filter((id): id is FeatId => typeof id === 'string' && Object.hasOwn(FEATS, id)))] : []);
 
 /** Like the nights in a row, tricks belong to the player and stay when a new game begins. */
-export const loadFeats = (storage: Pick<Storage, 'getItem'> = localStorage): FeatId[] => {
+export const loadFeats = (storage: Pick<Storage, 'getItem'> = kept()): FeatId[] => {
   try {
     return readFeats(JSON.parse(storage.getItem(FEATS_KEY) ?? 'null'));
   } catch {
@@ -169,7 +182,7 @@ export const loadFeats = (storage: Pick<Storage, 'getItem'> = localStorage): Fea
 const SAID_KEY = 'saltlight-said';
 
 /** What people have said in battles, so that nobody tells the same joke every evening. */
-export const loadSaid = (storage: Pick<Storage, 'getItem'> = localStorage): Set<string> => {
+export const loadSaid = (storage: Pick<Storage, 'getItem'> = kept()): Set<string> => {
   try {
     const value: unknown = JSON.parse(storage.getItem(SAID_KEY) ?? 'null');
     return new Set(Array.isArray(value) ? value.filter((line): line is string => typeof line === 'string').slice(0, 200) : []);
@@ -178,7 +191,7 @@ export const loadSaid = (storage: Pick<Storage, 'getItem'> = localStorage): Set<
   }
 };
 
-export const saveSaid = (said: ReadonlySet<string>, storage: Pick<Storage, 'setItem'> = localStorage): void => {
+export const saveSaid = (said: ReadonlySet<string>, storage: Pick<Storage, 'setItem'> = kept()): void => {
   try {
     storage.setItem(SAID_KEY, JSON.stringify([...said]));
   } catch {
@@ -186,7 +199,7 @@ export const saveSaid = (said: ReadonlySet<string>, storage: Pick<Storage, 'setI
   }
 };
 
-export const saveFeats = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = localStorage): void => {
+export const saveFeats = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = kept()): void => {
   try {
     storage.setItem(FEATS_KEY, JSON.stringify(feats));
   } catch {

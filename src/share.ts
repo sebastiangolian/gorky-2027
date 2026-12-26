@@ -7,7 +7,8 @@ export const boast = (day: string | null, turns: number, streak = 0): string => 
   const held = many(turns, 'for {n} turn', 'for {n} turns');
   if (day === null) return t('Saltlight: I held a night watch {held} before the sea had the place. Can you hold longer?', { held });
   const date = new Date(`${day}T12:00:00`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
-  return t('Saltlight, the watch of {date}: I held {held}. Can you hold longer?', { date, held: streak > 1 ? `${held}, ${many(streak, '{n} night in a row', '{n} nights in a row')}` : held });
+  if (streak > 1) return t('Saltlight, the watch of {date}: I held {held}, {nights}. Can you hold longer?', { date, held, nights: many(streak, '{n} night in a row', '{n} nights in a row') });
+  return t('Saltlight, the watch of {date}: I held {held}. Can you hold longer?', { date, held });
 };
 
 /** Opens the share sheet of the phone, or copies the text where there is none. Says what happened. */

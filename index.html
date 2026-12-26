@@ -11,6 +11,7 @@
       (function () {
         var wanted = [].concat(navigator.languages || navigator.language || []);
         try { wanted.unshift(localStorage.getItem('saltlight-language') || ''); } catch (blocked) { /* The phone decides. */ }
+        wanted.unshift((/[?&]lang=(\w+)/.exec(location.search) || [])[1] || '');
         for (var i = 0; i < wanted.length; i++) {
           var known = /^(pl|en)(-|$)/i.exec(wanted[i]);
           if (known) { document.documentElement.lang = known[1].toLowerCase(); return; }

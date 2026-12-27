@@ -28,8 +28,12 @@
     <meta property="og:image:alt" content="Five people on a pier at night. Something with six eyes rises from the sea in front of a dark lighthouse" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <script>
+      // The phone shows these words when the game is being installed.
+      if (document.documentElement.lang === 'pl') document.querySelector('link[rel=manifest]').href = './manifest.pl.webmanifest';
+    </script>
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

@@ -6,7 +6,7 @@ The lighthouse on Varn Skerry has gone out. The crew of the salvage tug *Petrel*
 out why, and meets what the salt has made of the sea. In the dark the creatures wear a hard crust.
 Bring light, and it breaks.
 
-**Play: https://sebastiangolian.github.io/gorky-2027/** (on a phone, add it to the home screen)
+**Play: https://sebastiangolian.github.io/gorky-2027/** (on a phone, tap Install)
 
 In English and in Polish: the game follows the language of the phone, and the title page and the settings change it.
 Gra jest też po polsku.
@@ -46,7 +46,7 @@ the first boss there is an endless night watch, with something to choose after e
 are small boards where nothing may be left standing after a single turn. Every day there is one more, the same for everybody,
 easy on Mondays and hard on Sundays. A notebook keeps what is
 known about the creatures, every talk and film to see again, and twelve tricks to try. From the fifth mission on the chart offers dares, such as
-without lighting a lamp or with the last blow by Juno: a harder way to win, for a little more salvage. Nobody has to take one. Missions remember each other: what is won in one place, above all in those nobody has to go to, waits on the board of another, such as sandbags, a raft or a pot of tea. The charts show how the story stands: the brine draws back from the island, and the sea comes home over its bed. Salvage that is left in the second chapter makes the boat house a home. After some missions two people sit by the fire in the camp and talk about what they have just been through together; nobody has to listen. The game saves itself after every move, can be put on the home screen and then works offline. Settings has a
+without lighting a lamp or with the last blow by Juno: a harder way to win, for a little more salvage. Nobody has to take one. Missions remember each other: what is won in one place, above all in those nobody has to go to, waits on the board of another, such as sandbags, a raft or a pot of tea. The charts show how the story stands: the brine draws back from the island, and the sea comes home over its bed. Salvage that is left in the second chapter makes the boat house a home. After some missions two people sit by the fire in the camp and talk about what they have just been through together; nobody has to listen. The game saves itself after every move, can be installed (a button on the title page asks the browser, on an iPhone it shows the way) and works offline. An installed game that stays open for days takes a new version the next time the title page comes up. Settings has a
 code that carries it to another device, without any server.
 
 On a computer: mouse, or the keyboard: `1`–`4` people, arrows and `Space` to point at a cell, `Q` `W` `E` attacks,

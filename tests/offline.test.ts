@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { worker } from '../scripts/offline';
+
+it('installs the same game in both languages', () => {
+  const read = (name: string): Record<string, unknown> => JSON.parse(readFileSync(`public/${name}`, 'utf8'));
+  const bare = ({ lang, description, screenshots, ...rest }: Record<string, unknown>) => ({ ...rest, screenshots: (screenshots as { label: string }[]).map(({ label, ...shot }) => shot) });
+  expect(bare(read('manifest.pl.webmanifest'))).toEqual(bare(read('manifest.webmanifest')));
+});
 
 describe('the service worker', () => {
   it('stores fresh files, not what the browser remembers of the version before', async () => {

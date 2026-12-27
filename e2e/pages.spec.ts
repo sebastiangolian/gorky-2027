@@ -63,7 +63,7 @@ for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
       const room = await page.evaluate(() => {
         const open_ = document.querySelector('.page');
         const buttons = [...document.querySelectorAll<HTMLElement>('.page button')].map((button) => button.getBoundingClientRect());
-        return { wide: document.documentElement.scrollWidth, over: open_ ? open_.scrollHeight - open_.clientHeight : 0, sideways: open_ ? open_.scrollWidth - open_.clientWidth : 0, small: buttons.filter((box) => box.height < 44 || box.width < 44).length };
+        return { wide: document.documentElement.scrollWidth, over: open_ ? open_.scrollHeight - open_.clientHeight : 0, sideways: open_ ? open_.scrollWidth - open_.clientWidth : 0, small: buttons.filter((box) => box.height > 0 && (box.height < 44 || box.width < 44)).length };
       });
       expect(room.wide, name).toBeLessThanOrEqual(width);
       expect(room.sideways, name).toBeLessThanOrEqual(0);

@@ -1,0 +1,61 @@
+{
+  "id": "saltlight",
+  "name": "Saltlight",
+  "short_name": "Saltlight",
+  "description": "Taktyczny survival horror na telefon. Latarnia zgasła, a z soli coś wychodzi.",
+  "lang": "pl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "theme_color": "#07131a",
+  "background_color": "#07131a",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "shot-cover.jpg",
+      "sizes": "624x1216",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Strona tytułowa"
+    },
+    {
+      "src": "shot-battle.jpg",
+      "sizes": "624x1216",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Walka w ogrodzie"
+    },
+    {
+      "src": "shot-chart.jpg",
+      "sizes": "624x1216",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Mapa wyspy"
+    }
+  ]
+}

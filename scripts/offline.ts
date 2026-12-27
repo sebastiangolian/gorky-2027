@@ -44,6 +44,8 @@ const list = (folder: string): string[] =>
 /** Makes the built game work without a network after the first visit. */
 export const offline = (): Plugin => {
   let folder = 'dist';
+  // Only the phone and other pages ask for these, never the game.
+  const aside = /(sw\.js|\.map|share\.jpg|shot-\w+\.jpg)$/;
   return {
     name: 'offline',
     apply: 'build',
@@ -51,7 +53,7 @@ export const offline = (): Plugin => {
       folder = config.build.outDir;
     },
     closeBundle: () => {
-      const files = list(folder).filter((file) => !file.endsWith('sw.js') && !file.endsWith('.map') && !file.endsWith('share.jpg')).sort();
+      const files = list(folder).filter((file) => !aside.test(file)).sort();
       const hash = createHash('sha256');
       for (const file of files) hash.update(file).update(readFileSync(file));
       const urls = files.map((file) => `./${relative(folder, file).replaceAll('\\', '/')}`).map((url) => (url === './index.html' ? './' : url));

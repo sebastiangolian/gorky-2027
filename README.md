@@ -6,7 +6,7 @@ The lighthouse on Varn Skerry has gone out. The crew of the salvage tug *Petrel*
 out why, and meets what the salt has made of the sea. In the dark the creatures wear a hard crust.
 Bring light, and it breaks.
 
-**Play: https://sebastiangolian.github.io/gorky-2027/** (on a phone, tap Install)
+**Play: https://sebastiangolian.github.io/saltlight/** (on a phone, tap Install)
 
 In English and in Polish: the game follows the language of the phone, and the title page and the settings change it.
 Gra jest też po polsku.

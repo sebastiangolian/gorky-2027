@@ -6,7 +6,7 @@ import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds
 import type { AidKind, Battle, Goal, Heel, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
-const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit', '+': 'water', K: 'water' };
+const GROUND: Record<string, Terrain> = { '#': 'wall', '%': 'rubble', '~': 'water', ',': 'brine', '^': 'spikes', c: 'crystal', E: 'exit', '=': 'raft', '+': 'water', K: 'water' };
 export const FOE_LETTERS: Record<string, FoeKind> = {
   s: 'shuck', w: 'wheeze', d: 'drudge', k: 'wickeater', a: 'angler', g: 'gaff', b: 'burr', h: 'hullback', f: 'bloom', T: 'toll', C: 'choir', U: 'undertow', m: 'murk', r: 'brood', t: 'tender', A: 'auger', e: 'eel', q: 'ballast', K: 'wake',
 };
@@ -64,6 +64,7 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
       if (letter === 'L' || letter === 'l') battle.props.push({ id: battle.nextId++, kind: 'lamp', x, y, lit: letter === 'L' });
       if (letter === 'o') battle.props.push({ id: battle.nextId++, kind: 'barrel', x, y, lit: false });
       if (letter === '$') battle.props.push({ id: battle.nextId++, kind: 'crate', x, y, lit: false });
+      if (letter === 'p') battle.props.push({ id: battle.nextId++, kind: 'pump', x, y, lit: false });
       const aid = AID_LETTERS[letter];
       if (aid) battle.props.push({ id: battle.nextId++, kind: aid, x, y, lit: false });
       if (letter === 'W' && mission.ward) {

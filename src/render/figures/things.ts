@@ -44,6 +44,21 @@ const OAK_DARK = '#5f3f22';
 const IRON = '#52606a';
 const IRON_DARK = '#364149';
 
+/** A hand pump with a long lever: up as long as it waits for somebody, and down when it has been worked. A drop says what it is for. */
+const pump = (spent: boolean): string => {
+  const lever = spent ? 'M6 -140L-74 -86' : 'M6 -140L-72 -196';
+  const grip = spent ? 'M-58 -97L-88 -76' : 'M-56 -185L-86 -206';
+  return s('M-62 -14H62V2Q0 9 -62 2z', OAK, 3.2) + f('M26 -14H62V2Q44 6 26 6z', OAK_DARK) + l('M-60 -5Q0 1 60 -5', 2)
+    // The hose lies in rings and goes off over the edge.
+    + l('M-20 -16C-60 -14 -66 -34 -40 -36C-18 -37 -20 -20 -46 -18C-70 -16 -78 -8 -84 2', 11.5) + l('M-20 -16C-60 -14 -66 -34 -40 -36C-18 -37 -20 -20 -46 -18C-70 -16 -78 -8 -84 2', 5.4, '#c98f4a')
+    + s('M14 -96C46 -100 60 -88 60 -62H38C38 -74 32 -78 14 -77z', '#2f7f8f', 3.2) + f('M44 -92C56 -86 60 -78 60 -62H50C50 -78 50 -84 44 -92z', '#1f5866') + s('M33 -68H65V-57H33z', BRASS, 2.8)
+    + s('M-24 -16L-20 -118H20L24 -16z', '#3f9fb0', 3.4) + f('M6 -16V-118H20L24 -16z', '#2a6f7e') + f('M-17 -24L-14 -110H-7L-9 -24z', '#9adbe2')
+    + s('M-32 -26H32V-13H-32zM-28 -126H28V-113H-28z', BRASS, 2.8) + f('M10 -26H32V-13H10zM10 -126H28V-113H10z', DULL)
+    + s('M-12 -126L-8 -150H20L16 -126z', IRON, 3) + s('M0 -92C14 -74 17 -64 15 -56C12 -42 -12 -42 -15 -56C-17 -64 -14 -74 0 -92z', '#f1f7f5', 2.8) + f('M0 -84C9 -72 11 -64 10 -58C8 -49 -8 -49 -10 -58C-11 -64 -9 -72 0 -84z', spent ? '#8fa3a8' : '#3d9fe0')
+    + l(lever, 13) + l(lever, 6.4, '#c3ccd0') + l(grip, 19) + l(grip, 11.5, '#d5673a') + `<circle cx="6" cy="-140" r="7" fill="${BRASS}" stroke="${INK}" stroke-width="3"/>`
+    + (spent ? s('M44 -50C52 -36 54 -30 52 -25C50 -17 38 -17 36 -25C34 -30 36 -36 44 -50z', '#7fc4ea', 2.6) + '<ellipse cx="48" cy="0" rx="28" ry="6" fill="#7fc4ea" stroke="#17121a" stroke-width="2.6"/>' : '');
+};
+
 /** Cracks and splinters over something that has lost half of its health. */
 const hurt = (d: string): string => l(d, 4.4) + l(d, 1.6, '#f3e6c8');
 
@@ -84,5 +99,6 @@ export const THINGS: Record<Prop['kind'], () => Parts> = {
   medicine: () => ({ whole: { box: [-62, -96, 146, 104], draw: medicine } }),
   basket: () => ({ whole: { box: [-66, -104, 132, 112], draw: basket } }),
   teapot: () => ({ whole: { box: [-76, -142, 156, 150], draw: teapot } }),
+  pump: () => ({ ready: { box: [-98, -216, 180, 226], draw: pump(false) }, spent: { box: [-98, -216, 180, 226], draw: pump(true) } }),
   crate: () => ({ whole: { box: [-76, -108, 152, 114], draw: crate } }),
 };

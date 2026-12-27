@@ -3,7 +3,7 @@ import { same, step, spread, DIRS, type Cell } from './core/grid';
 import { ATTACKS, type Attack } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
 import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
-import { at, blockAt, cellOf, covered, attackOf, flies, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
+import { at, blockAt, cellOf, covered, attackOf, flies, floods, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
 import { floodIn, floodRow, growth, heelIn, isMeek, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
 import { helpAt } from './game/helps';
@@ -40,7 +40,7 @@ const canShove = (b: Battle): boolean => canDo(b, ({ push = 0, pull }) => push >
 /** Whom the tilting deck itself throws into the sea: not a blow before it, and not the sea that rises after it. */
 const tipped = (events: readonly Event[]): number[] => {
   const tilt = events.findIndex(({ t }) => t === 'heel');
-  const rises = events.findIndex((event) => event.t === 'terrain' && event.terrain === 'water');
+  const rises = events.findIndex(floods);
   return tilt < 0 ? [] : events.slice(tilt, rises < tilt ? undefined : rises).flatMap((event) => (event.t === 'splash' ? [event.id] : []));
 };
 
@@ -117,7 +117,7 @@ const cause = (parts: readonly { what: string; amount: number }[]): string => {
  * water is hauled out again on the last dry cell, so neither of these two steps counts; the sea may still take them from there.
  */
 export const carried = (events: readonly Event[]): { swept: Set<number>; moves: Extract<Event, { t: 'push' | 'bump' }>[] } => {
-  const found = events.findIndex((event) => event.t === 'terrain' && event.terrain === 'water');
+  const found = events.findIndex(floods);
   const rises = found < 0 ? events.length : found;
   const wet = (part: readonly Event[]): Set<number> => new Set(part.flatMap((event) => (event.t === 'splash' ? [event.id] : [])));
   const there = new Set(events.flatMap((event, i) => (event.t === 'splash' && i < rises ? [i - 1, i + 1].filter((n) => (events[n] as { id?: number } | undefined)?.id === event.id) : [])));
@@ -251,6 +251,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
   if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
+  if (prop?.worked !== undefined) return { title: t('Pump.'), text: t('It has given all it had. The sea goes on.') };
   const brought = helpAt(b, cell);
   if (brought) return { title: `${brought.name}.`, text: brought.text };
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };

@@ -1,4 +1,6 @@
-import { DoubleSide, Group, Mesh, MeshBasicMaterial, Shape, ShapeGeometry } from 'three';
+import { DoubleSide, Group, Mesh, MeshBasicMaterial, Path, Shape, ShapeGeometry } from 'three';
+import { cellOf } from '../game/board';
+import type { Battle } from '../game/state';
 import type { Pushed } from './board';
 
 interface Look {
@@ -62,5 +64,37 @@ export class Arrows {
         this.root.add(arrow);
       }
     }
+  }
+}
+
+/** A frame around a cell: two of them, one in ink and a narrower one in amber on it. */
+const frame = (out: number, wide: number): ShapeGeometry => {
+  const square = <P extends Path>(path: P, half: number): P => path.moveTo(-half, -half).lineTo(half, -half).lineTo(half, half).lineTo(-half, half).closePath() as P;
+  const shape = square(new Shape(), out);
+  shape.holes.push(square(new Path(), out - wide));
+  return new ShapeGeometry(shape).rotateX(-Math.PI / 2);
+};
+
+/** What is being talked about on the board. A heap of sandbags would hide a mark on the ground, so these lie on top of everything but people and things that are drawn. */
+export class Frames {
+  readonly root = new Group();
+  private readonly shapes = [frame(0.53, 0.17), frame(0.49, 0.09)] as const;
+  private readonly skins = [paint(0x17121a, 0.85), paint(0xffc24a)] as const;
+
+  set(battle: Pick<Battle, 'w'>, cells: Iterable<number>): void {
+    this.root.clear();
+    for (const i of cells) {
+      const { x, y } = cellOf(battle as Battle, i);
+      this.shapes.forEach((shape, n) => {
+        const one = new Mesh(shape, this.skins[n]);
+        one.position.set(x, 0.05, y);
+        one.renderOrder = 1.2 + n * 0.1;
+        this.root.add(one);
+      });
+    }
+  }
+
+  dispose(): void {
+    for (const one of [...this.shapes, ...this.skins]) one.dispose();
   }
 }

@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { heelIn, run } from '../src/game/battle';
+import { Random } from '../src/core/random';
+import { allowed, heelIn, run } from '../src/game/battle';
+import { pumpBy } from '../src/game/board';
 import type { AttackId } from '../src/game/attacks';
 import type { Kind } from '../src/game/kinds';
-import type { Battle, Command } from '../src/game/state';
+import type { Battle, Command, Event } from '../src/game/state';
+import { missionById } from '../src/game/missions';
+import { createBattle, recruit } from '../src/game/setup';
 import { Play } from '../src/play';
 import type { Marks, Pushed } from '../src/render/board';
-import { HELPS } from '../src/game/helps';
+import { helped, HELPS } from '../src/game/helps';
 import { LESSONS } from '../src/lessons';
+import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
 
 /** What these tests look at. */
@@ -50,7 +55,7 @@ it('what waits from another mission is framed and named before any creature is i
   play.refresh();
   expect(play.looked).toBeNull();
   expect(play.shown.hint?.text).toContain('The Crystal Gallery: two crystals.');
-  expect([...(play.marks.aim ?? [])]).toEqual([7]);
+  expect([...(play.marks.here ?? [])]).toEqual([7]);
   play.news = [];
   play.explain(false);
   expect(play.looked).not.toBeNull();
@@ -62,6 +67,51 @@ it('what waits from another mission is framed and named before any creature is i
   play.explain();
   expect(play.lesson).toContain('Red cells are hit');
 });
+
+it.each(['causeway', 'cisterns', 'raking'])('with what was brought to %s the board foretells exactly what the turn does, over many battles', (id) => {
+  const mission = missionById(id)!;
+  const [sunk, pumped] = [new Set<number>(), new Set<number>()];
+  for (let seed = 0; seed < 8; seed++) {
+    const random = new Random(seed);
+    let b = createBattle(helped(mission, HELPS.filter(({ to }) => to === id)), mission.crew.map(recruit), seed + 1, seed % 2 === 0);
+    while (b.result === 'playing' && b.turn < 14) {
+      const crew = b.units.filter(({ side }) => side === 'crew');
+      // Whoever stands beside the pump works it now and then. What the board shows while they think about it is the turn after that.
+      for (const one of crew) {
+        const pump = pumpBy(b, one);
+        const command = pump && ({ do: 'pump', id: one.id, pump: pump.id } as const);
+        if (!command || !allowed(b, command) || random.chance(0.4)) continue;
+        const thinking = table(b, one.kind);
+        thinking.point({ x: pump.x, y: pump.y }, null);
+        expect(thinking.pending).toEqual(command);
+        expect([...(thinking.marks.flood ?? [])]).toEqual([]);
+        const told = [...(thinking as unknown as { forecast: Map<number, unknown> }).forecast.keys()].sort();
+        b = run(b, command).battle;
+        pumped.add(seed);
+        expect([...(table(b, one.kind) as unknown as { forecast: Map<number, unknown> }).forecast.keys()].sort()).toEqual(told);
+      }
+      const play = table(b, crew[0]!.kind) as Inside & { forecast: Map<number, { loss: number; dies: boolean; heal: number }>; ahead: Event[] };
+      const { battle: after, events } = run(b, { do: 'end' });
+      expect(play.ahead).toEqual(events);
+      for (const unit of b.units) {
+        const coming = play.forecast.get(unit.id);
+        const dies = events.some((event) => event.t === 'die' && event.id === unit.id);
+        // One that blows itself up, or whose charge ends on the raft, is seen as well.
+        if (!unit.intents.some(({ attack }) => attack === 'burst')) expect(coming?.dies ?? false, `${unit.kind} in turn ${b.turn}`).toBe(dies);
+        if (!dies && coming) expect(coming.heal - coming.loss).toBe(after.units.find((one) => one.id === unit.id)!.hp - unit.hp);
+      }
+      // Waves lie on just those cells that go under, except for the one turn of warning before the sea begins.
+      const wet = after.terrain.flatMap((kind, i) => (kind === 'water' && b.terrain[i] !== 'water' ? [i] : []));
+      const down = wet.filter((i) => b.terrain[i] === 'raft');
+      if (down.length > 0) sunk.add(seed);
+      if (mission.flood !== undefined) expect([...(play.marks.flood ?? [])].filter((i) => b.terrain[i] !== 'water')).toEqual(wet);
+      else expect(wet).toEqual(down);
+      b = playTurn(after, { care: 0.4, random });
+    }
+  }
+  if (id === 'causeway') expect(sunk.size).toBeGreaterThan(0);
+  if (id === 'cisterns') expect(pumped.size).toBeGreaterThan(0);
+}, 60_000);
 
 describe('a barrel that is put down', () => {
   /** The Wake hangs on the left side, and the deck tilts towards it after every second turn. */

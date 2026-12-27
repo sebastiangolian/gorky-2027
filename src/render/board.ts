@@ -163,8 +163,8 @@ export const propView = (prop: Prop): PropView => {
       shaken = Math.max(0, shaken - dt);
       puppet.root.position.x = prop.x + Math.sin(shaken * 50) * shaken * 0.16;
     },
-    set: ({ lit, hp }, swallowed = false) => {
-      puppet.put(kind === 'lamp' ? (lit ? 'lit' : 'out') : hp === 0 ? 'broken' : hp !== undefined && hp * 2 <= (prop.maxHp ?? 0) ? 'cracked' : 'whole', 0, 3);
+    set: ({ lit, hp, worked }, swallowed = false) => {
+      puppet.put(kind === 'lamp' ? (lit ? 'lit' : 'out') : kind === 'pump' ? (worked === undefined ? 'ready' : 'spent') : hp === 0 ? 'broken' : hp !== undefined && hp * 2 <= (prop.maxHp ?? 0) ? 'cracked' : 'whole', 0, 3);
       if (glow && kind === 'stove') glow.visible = hp !== 0;
       puppet.show();
       if (kind !== 'lamp' || !glow) return;
@@ -247,7 +247,7 @@ export class BoardView {
     const tall = new Shapes(place * 17 + 1);
     const random = Random.for(x, y, theme.length * 77);
     // It swims, and no rail goes around it.
-    if (own === 'raft') brought(own, ground, tall, x, y);
+    if (kind === 'raft') brought('raft', ground, tall, x, y);
     else {
       // What one sees between the stones: shade, not the sea.
       ground.box(theme === 'pier' ? 0x2b1d14 : 0x191d24, 1, 0.08, 1, { at: [x, -0.17, y], shade: 0 });
@@ -324,6 +324,8 @@ export interface Marks {
   hunted?: Iterable<number>;
   /** The cell chosen with the keyboard. */
   cursor?: Iterable<number>;
+  /** What is being talked about. Its frame is seen through whatever stands there. */
+  here?: Iterable<number>;
   /** Drawn as arrows, not on cells. */
   pushed?: readonly Pushed[];
 }

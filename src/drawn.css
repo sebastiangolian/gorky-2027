@@ -122,8 +122,8 @@ button:not(:disabled):active { transform: translateY(2px); }
   position: absolute; z-index: 1; box-sizing: border-box; width: max-content; max-width: 190px; padding: 7px 12px 8px; transform: translate(-50%, calc(-100% - 10px)); pointer-events: none;
   background: #f6efdc; color: #1c1710; border: 2.5px solid var(--pen); border-radius: 17px 14px 18px 13px / 15px 18px 13px 17px; font: 600 15px/1.25 var(--serif); text-align: center; text-wrap: balance; animation: bark 2.6s both; transform-origin: var(--tail) 110%;
 }
-.bark::before, .bark::after { content: ''; position: absolute; left: calc(var(--tail) - 9px); top: 100%; border: solid transparent; border-width: 12px 3px 0 11px; border-top-color: var(--pen); }
-.bark::after { margin: -1px 0 0 3.2px; border-width: 7px 1.5px 0 7px; border-top-color: #f6efdc; }
+.bark::before, .bark::after { content: ''; position: absolute; left: calc(var(--tail) - 9px); top: 100%; border: solid transparent; border-width: calc(12px + var(--far, 0px)) 3px 0 11px; border-top-color: var(--pen); transform: skewX(var(--lean, 0rad)); transform-origin: 0 0; }
+.bark::after { margin: -1px 0 0 3.2px; border-width: calc(7px + var(--far, 0px) * 0.9) 1.5px 0 7px; border-top-color: #f6efdc; }
 /* Under the feet, if somebody else stands above the head. */
 .bark.below { transform: translate(-50%, 10px); transform-origin: var(--tail) -10%; }
 .bark.below::before, .bark.below::after { top: auto; bottom: 100%; scale: 1 -1; }

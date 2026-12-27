@@ -7,7 +7,9 @@ import type { Tally } from './feats';
 import type { GiftId } from './gifts';
 import type { CrewKind, FoeKind, Kind, WardKind } from './kinds';
 
-export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'crystal' | 'exit';
+export type Terrain = 'floor' | 'wall' | 'rubble' | 'water' | 'brine' | 'spikes' | 'crystal' | 'exit'
+  /** It swims beside the planks. People can stand on it. Whatever else comes onto it takes it down. */
+  | 'raft';
 
 /** Where an attack goes, seen from the attacker, so a pushed creature takes its attack along. */
 export type Aim = { dir: Dir } | { dx: number; dy: number } | { who: number };
@@ -50,7 +52,7 @@ export type AidKind = 'medicine' | 'basket' | 'teapot';
 
 export interface Prop {
   id: number;
-  kind: 'lamp' | 'barrel' | 'crate' | AidKind | WardKind;
+  kind: 'lamp' | 'barrel' | 'crate' | 'pump' | AidKind | WardKind;
   x: number;
   y: number;
   lit: boolean;
@@ -59,6 +61,8 @@ export interface Prop {
   /** Only things to guard have health. At 0 they stay where they are, broken. */
   hp?: number;
   maxHp?: number;
+  /** Only a pump: the turn in which somebody has worked it. It can be done once. */
+  worked?: number;
 }
 
 export type Goal =
@@ -157,7 +161,7 @@ export type Event =
   | { t: 'prop'; prop: Prop }
   | { t: 'gone'; id: number }
   | { t: 'pickup'; id: number; prop: number }
-  | { t: 'terrain'; cells: Cell[]; terrain: Terrain }
+  | { t: 'terrain'; cells: Cell[]; terrain: Terrain; /** It is not the sea that rises: a raft has gone down. */ raft?: true }
   | { t: 'fire'; fire: number[] }
   | { t: 'light'; light: number[] }
   /** Crystals that have just begun to shine. */
@@ -172,5 +176,6 @@ export type Command =
   | { do: 'move'; id: number; to: Cell }
   | { do: 'attack'; id: number; attack: AttackId; at: Cell }
   | { do: 'kindle'; id: number; lamp: number }
+  | { do: 'pump'; id: number; pump: number }
   | { do: 'gift'; gift: GiftId }
   | { do: 'end' };

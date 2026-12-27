@@ -1,4 +1,4 @@
-import { buy, chestsIn, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
+import { buy, chestsIn, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isCharted, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { DARE_COUNT, DARES, sent, taskOf, type Dare } from '../game/dares';
@@ -429,6 +429,8 @@ export class Screens {
     const flags = (id: string): string => (won(id) > 0 ? `<em>${ICONS.flag.repeat(won(id))}</em>` : '');
     /** Something waits there that has not been used yet. */
     const waits = (mission: Mission): boolean => campaign.stars[mission.id] === undefined && helpsIn(campaign, mission).length > 0;
+    /** Something can be won there that would have helped after a defeat. It shines until it has been won. */
+    const wanted = (id: string): boolean => campaign.stars[id] === undefined && HELPS.some((one) => one.from === id && campaign.ways?.includes(one.id));
     const waving = (id: string): string => (won(id) > 0 ? `, ${t('dares won: {n}', { n: won(id) })}` : '');
     // Three charts: the island, what the sea left behind, and the way home.
     const sheets = [
@@ -454,7 +456,7 @@ export class Screens {
         }).join('')}
         ${extras.filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
-          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : ''}"><span></span>${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
+          return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${wanted(mission.id) ? `, ${t('something useful waits there')}` : ''}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : ''}"><span></span>${wanted(mission.id) ? `<u class="lit">${ICONS.parcel}</u>` : ''}${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${sheets.length > 1 ? `<button type="button" class="leaf" data-go="leaf">${sheets[after]!.leaf}</button>` : ''}
       </div></div>
@@ -486,13 +488,26 @@ export class Screens {
       // The same for what comes from elsewhere, and what is of use elsewhere.
       helps: (id: string) => {
         const mission = missionById(id)!;
-        const row = (kind: string, { name, text }: Help, where: string): string => `<li class="${kind}">${ICONS.parcel}<span><b>${name}</b><small>${where}${kind === 'here' ? `. ${text}` : ''}</small></span></li>`;
-        const there = helpsIn(campaign, mission);
+        const dare = daresOf(campaign, mission).find((one) => one.id === this.dared);
+        const there = helpsIn(campaign, mission, dare);
+        // What the dare keeps away is not on the board, whatever it could do there.
+        const gone = away(campaign, mission, dare);
+        /** What it is, what it does, and a way to the other place. What lies on no chart yet is not told, and neither is what it does there. */
+        const row = (kind: string, { name, text }: Help, other: Mission): string => {
+          const known = isCharted(campaign, other);
+          const words = `${ICONS.parcel}<span><b>${name}</b><small>${known ? text : t('Of use later on')}</small>${known ? `<i>${other.name}</i>` : ''}</span>`;
+          return `<li class="${kind}">${known && isOpen(campaign, other) ? `<button type="button" data-go="visit" data-value="${other.id}">${words}</button>` : `<div>${words}</div>`}</li>`;
+        };
         about.innerHTML = `<div class="dares helps"><p><b>${t('One helps the other')}</b></p><button type="button" class="round" data-go="pick" data-value="${id}" aria-label="${t('Back')}">${ICONS.close}</button>
-          <ul>${HELPS.filter(({ to }) => to === id).map((one) => (there.includes(one) ? row('here', one, t('From: {name}', { name: missionById(one.from)!.name })) : row('open', one, t('Still to be had: {name}', { name: missionById(one.from)!.name })))).join('')}
-          ${HELPS.filter(({ from }) => from === id).map((one) => row(campaign.stars[id] === undefined ? 'open' : 'later', one, charted(missionById(one.to)!) ? t('Of use: {name}', { name: missionById(one.to)!.name }) : t('Of use later on'))).join('')}</ul></div>`;
+          <ul>${HELPS.filter((one) => one.to === id && !gone.includes(one)).map((one) => row(there.includes(one) ? 'here' : 'open', one, missionById(one.from)!)).join('')}
+          ${HELPS.filter(({ from }) => from === id).map((one) => row(campaign.stars[id] === undefined ? 'open' : 'later', one, missionById(one.to)!)).join('')}</ul></div>`;
         about.querySelector<HTMLElement>('[data-go=pick]')!.focus({ preventScroll: true });
         this.retreat = () => describe(mission);
+      },
+      // It may lie on another chart.
+      visit: (id: string) => {
+        this.picked = id;
+        this.chart(campaign, actions);
       },
       // A second tap takes it back.
       dare: (id: string) => {
@@ -515,8 +530,6 @@ export class Screens {
       const own = health(kind);
       return own ? `<i class="${own.hp * 2 <= own.most ? 'low' : ''}"><b style="width:${Math.round((own.hp / own.most) * 100)}%"></b></i>` : '';
     };
-    /** Missions of a chapter that has not begun are not named. */
-    const charted = (mission: Mission): boolean => sheets.some(({ missions: all }) => all.includes(mission));
     /** One line on the card, and the rest on its back: what waits there counts for more than what can still be had, and that for more than what is of use later. */
     const parcels = (mission: Mission, dare?: Dare): string => {
       // The one that would be in the way of the dare is not on the board.
@@ -527,7 +540,9 @@ export class Screens {
       // What has been used up there is no news.
       if (there.length + open.length + gone.length === 0 && later.every(({ to }) => campaign.stars[to] !== undefined)) return '';
       const names = (helps: readonly Help[]): string => listed(helps.map(({ name }) => small(name)));
-      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Could wait here: {names}', { names: names(open) }) : t('Of use later: {names}', { names: names(later) });
+      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Would be of use here: {names}', { names: names(open) }) : t('Of use later: {names}', { names: names(later) });
+      // There is nothing on the back when it is only about what stays away.
+      if (there.length + open.length + later.length === 0) return `<div class="parcels">${ICONS.parcel}<span>${line}</span></div>`;
       return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="helps" data-value="${mission.id}" aria-label="${line}">${ICONS.parcel}<span>${line}</span></button>`;
     };
     const describe = (mission: Mission): void => {
@@ -793,16 +808,18 @@ export class Screens {
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'))}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
+      ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ') })}</span></p>`}
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, again: actions.again, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
-  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; level?: Offer }, where?: Where): void {
+  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; level?: Offer; /** Where something waits that would help here, and who says so. */ way?: Help & { go: () => void } }, where?: Where): void {
+    const { way } = actions;
     this.set(where && { ...where, dark: true });
     this.show('result lost', `
       ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}<div class="slip">
       <h2>${t('The dark closes in')}</h2><p class="lead">${reason}</p>${fellTo(fates)}
-      <div class="stack${actions.level?.to ? ' three' : ''}">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${t('Try again')}</button><button type="button" data-go="back">${t('Leave')}</button>${offer(actions.level?.to, EASIER)}</div></div>`, { ...actions, rewind: goBack(actions.rewind), level: () => actions.level!.pick(actions.level!.to!) }, null);
+      <div class="stack${actions.level?.to || way ? ' three' : ''}">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${t('Try again')}</button><button type="button" data-go="back">${t('Leave')}</button>${way ? `<button type="button" class="offer way" data-go="way"><img src="${portrait(way.who)}" alt=""><span><b>${CREW[way.who].name}</b> ${way.way}<i>${ICONS.parcel}${t('Show on the chart')}</i></span></button>` : ''}${offer(actions.level?.to, EASIER)}</div></div>`, { ...actions, rewind: goBack(actions.rewind), way: way?.go, level: () => actions.level!.pick(actions.level!.to!) }, null);
   }
 
   /** A quiet hour of the night watch. One has to choose. */

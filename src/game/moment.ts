@@ -1,4 +1,4 @@
-import { cellsOf, unitById } from './board';
+import { cellsOf, floods, unitById } from './board';
 import type { Cell } from '../core/grid';
 import { counts, isMet, type Dared } from './dares';
 import { FOES, type FoeKind } from './kinds';
@@ -46,7 +46,7 @@ export const follow = (before: Battle, events: readonly Event[]): Battle => {
 const begins = (events: readonly Event[], i: number): boolean => {
   const event = events[i]!;
   if (event.t === 'hurt' && event.cause === 'fire') return !events.slice(0, i).some((one) => one.t === 'hurt' && one.cause === 'fire');
-  return event.t === 'attack' || event.t === 'heel' || (event.t === 'terrain' && event.terrain === 'water');
+  return event.t === 'attack' || event.t === 'heel' || floods(event);
 };
 
 /**

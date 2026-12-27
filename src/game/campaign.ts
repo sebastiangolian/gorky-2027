@@ -2,9 +2,10 @@ import { spoken } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
 import { DARES, taskOf, type Dare } from './dares';
 import type { Fireside } from './fireside';
+import { HELPS, HINDERS, type Help } from './helps';
 import type { Ending } from './hindsight';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
-import { EBB_MISSIONS, STORY, WAY_MISSIONS, type Mission } from './missions';
+import { EBB_ASIDE, EBB_MISSIONS, missionById, STORY, WAY_MISSIONS, type Mission } from './missions';
 import { recruit, type Fighter } from './setup';
 import type { Battle } from './state';
 
@@ -93,6 +94,8 @@ export interface Campaign {
   lost?: string;
   /** What the last defeat was like, and where, until that mission is won. */
   ended?: { of: string; how: Ending };
+  /** Helps from other missions that somebody has pointed to after a defeat, by id. */
+  ways?: string[];
   /** New missions won in a row at the first try and with every star. */
   clean?: number;
   /** What the crew talks about in the camp. */
@@ -141,12 +144,15 @@ export const isOpen = (campaign: Campaign, mission: Mission): boolean => {
   const i = STORY.indexOf(mission);
   return i <= 0 || campaign.stars[STORY[i - 1]!.id] !== undefined;
 };
+/** The chart it is on can be seen. Missions of a chapter that has not begun are not named. */
+export const isCharted = (campaign: Campaign, mission: Mission): boolean =>
+  WAY_MISSIONS.includes(mission) ? campaign.stars.nine !== undefined : !(EBB_MISSIONS.includes(mission) || EBB_ASIDE.includes(mission)) || lampBurns(campaign);
 /** Whoever has stood on this board before, also without winning, has heard the talk in front of it. */
 export const isBegun = ({ stars, lost, learned }: Campaign, { id }: Pick<Mission, 'id'>): boolean => stars[id] !== undefined || lost === id || learned.includes(`begun-${id}`);
 export const nextMission = (campaign: Campaign): Mission | undefined => STORY.find((mission) => campaign.stars[mission.id] === undefined);
 /** The next mission of the story that somebody takes part in, after the one that is about to begin. What is on no chart yet is not given away. */
 export const nextFor = (campaign: Campaign, kind: CrewKind, ahead?: Mission): Mission | undefined =>
-  STORY.find((mission) => mission !== ahead && campaign.stars[mission.id] === undefined && mission.crew.includes(kind) && (!EBB_MISSIONS.includes(mission) || lampBurns(campaign)) && (!WAY_MISSIONS.includes(mission) || campaign.stars.nine !== undefined));
+  STORY.find((mission) => mission !== ahead && campaign.stars[mission.id] === undefined && mission.crew.includes(kind) && isCharted(campaign, mission));
 /** Between the first chapter and the night in which it comes home there is only sand around the island. */
 export const seaIsOut = ({ stars }: Campaign): boolean => stars.lamp !== undefined && stars.tide === undefined;
 /** The first chapter is over. From here on it is light on the island. */
@@ -175,6 +181,8 @@ export interface Reward {
   joined: CrewKind | null;
   /** Somebody was hurt, and got some health back. */
   rested: boolean;
+  /** What waits somewhere else from now on. */
+  helps: readonly Help[];
   /** What the crew had dared to do, if anything. */
   dare: { task: string; won: boolean; /** What else the crew can be dared to do there. */ open: readonly string[]; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
@@ -221,7 +229,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     one.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
     if (one.hp > hp) rested = true;
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, helps: first ? HELPS.filter(({ from }) => from === mission.id) : [], dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
 
 /** Can this be bought at all, whatever it costs? */
@@ -267,13 +275,21 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
 
 export const lose = (campaign: Campaign, mission: Mission, how?: Ending): Campaign => ({ ...campaign, lost: mission.id, clean: 0, ...(how ? { ended: { of: mission.id, how } } : {}) });
 
-/** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row, and what there was to talk about. */
-export const unlose = (campaign: Campaign, { lost, clean, fire, ended }: Pick<Campaign, 'lost' | 'clean' | 'fire' | 'ended'>): Campaign => {
+/**
+ * What would help whoever has been beaten here, if it can be had right now and nobody has pointed to it before. One at a time, and never
+ * the same twice: it is an offer and not a reproach.
+ */
+export const wayTo = (campaign: Campaign, { id }: Pick<Mission, 'id'>, dare?: Pick<Dare, 'id'>): Help | undefined =>
+  HELPS.find((one) => one.to === id && !(dare && HINDERS[dare.id]?.includes(one.id)) && one.way !== undefined && campaign.stars[one.from] === undefined && isOpen(campaign, missionById(one.from)!) && !campaign.ways?.includes(one.id));
+
+/** Forgets the last defeat: the campaign from before it knows what had been lost and won in a row, what there was to talk about, and what had been pointed to. */
+export const unlose = (campaign: Campaign, { lost, clean, fire, ended, ways }: Pick<Campaign, 'lost' | 'clean' | 'fire' | 'ended' | 'ways'>): Campaign => {
   const after = { ...campaign, clean: clean ?? 0 };
   delete after.lost;
   delete after.fire;
   delete after.ended;
-  return { ...after, ...(lost === undefined ? {} : { lost }), ...(ended ? { ended } : {}), ...(fire ? { fire } : {}) };
+  delete after.ways;
+  return { ...after, ...(ways ? { ways } : {}), ...(lost === undefined ? {} : { lost }), ...(ended ? { ended } : {}), ...(fire ? { fire } : {}) };
 };
 
 /** The level to offer to somebody who has just lost the same mission for the second time in a row. */

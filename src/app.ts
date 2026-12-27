@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, wayTo, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { dareById, sent, taken, tipsWith } from './game/dares';
@@ -495,7 +495,7 @@ export class App {
     // What was learned here the last time counts for more than what has been brought: that is on the panel as well.
     const [help] = helpsOn(battle);
     const opening = hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
-    this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle.helps) }, {
+    this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle) }, {
       kind: 'mission', mission: mission.id, kept, first, again, opening,
       onDecided: (after) => {
         if (after.result !== 'won') return;
@@ -513,6 +513,9 @@ export class App {
           const before = this.campaign!;
           // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
           this.keep(mourn(lose(before, mission, endingOf(after)), mission, after));
+          // Somebody may know what would help here. It is said once, and stays lit on the chart.
+          const way = wayTo(before, mission, after.dare);
+          if (way) this.keep({ ...this.campaign!, ways: [...(this.campaign!.ways ?? []), way.id] });
           if (this.play?.chances) saveBattle('mission', { mission: mission.id, theme: mission.theme, battle: after, ...this.play.kept, before });
           this.lost(mission, after, before);
         }
@@ -524,14 +527,19 @@ export class App {
   private lost(mission: Mission, after: Battle, before: Campaign): void {
     const ward = wardOf(after);
     const again = (): void => this.start(mission, after.dare?.id);
+    // Asked of the campaign from before, so the page says the same when it comes back.
+    const way = wayTo(before, mission, after.dare);
+    const there = wereThere(after);
+    // Whoever goes elsewhere has made up their mind.
+    const leave = (): void => {
+      saveBattle('mission', null);
+      this.chart();
+    };
     this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : seaWon(after) ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew.filter((kind) => after.fallen.includes(kind) || after.units.some((unit) => unit.kind === kind)), fates(after), {
       rewind: this.revival(() => this.keep(unlose(this.campaign!, before))), again,
-      back: () => {
-        // Whoever goes elsewhere has made up their mind.
-        saveBattle('mission', null);
-        this.chart();
-      },
+      back: leave,
       level: { to: easier(before, mission), pick: (to) => { this.keep(changeLevel(this.campaign!, to)); again(); } },
+      ...(way ? { way: { ...way, who: there.includes(way.who) ? way.who : there[0]!, go: () => { this.screens.point(way.from); leave(); } } } : {}),
     }, whereOf(mission));
   }
 

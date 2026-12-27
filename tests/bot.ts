@@ -1,7 +1,7 @@
 import { spread, walk, type Cell } from '../src/core/grid';
 import { Random } from '../src/core/random';
 import { allowed, floodIn, floodRow, run } from '../src/game/battle';
-import { attackOf, cellOf, distances, lampsBy, reachable, targets, terrain, unitById, wardOf } from '../src/game/board';
+import { attackOf, cellOf, distances, lampsBy, pumpBy, reachable, targets, terrain, unitById, wardOf } from '../src/game/board';
 import { counts, isMet } from '../src/game/dares';
 import { FOES, type FoeKind } from '../src/game/kinds';
 import type { Battle, Command, Unit } from '../src/game/state';
@@ -110,6 +110,8 @@ const options = (b: Battle, unit: Unit): Command[][] => {
     const one = unitById(there, unit.id);
     if (!one || one.acted || there.result !== 'playing') continue;
     for (const lamp of lampsBy(there, one)) all.push([...stand, { do: 'kindle', id: unit.id, lamp: lamp.id }]);
+    const pump = pumpBy(there, one);
+    if (pump && allowed(there, { do: 'pump', id: unit.id, pump: pump.id })) all.push([...stand, { do: 'pump', id: unit.id, pump: pump.id }]);
     for (const attack of one.attacks) {
       const info = attackOf(one, attack);
       const seen = new Set<string>();

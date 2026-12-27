@@ -533,7 +533,7 @@ export class Hud {
     lines.selectNodeContents(element);
     element.style.width = `${Math.ceil(Math.max(...[...lines.getClientRects()].map(({ width }) => width))) + 31}px`;
     element.style.animation = '';
-    const { x, y, tail, under, hides } = spot({ w: element.offsetWidth, h: element.offsetHeight }, head, feet, room, others);
+    const { x, y, tail, lean, under, hides, far } = spot({ w: element.offsetWidth, h: element.offsetHeight }, head, feet, room, others);
     if (hides > 0.6 && !needed) {
       element.remove();
       return false;
@@ -543,6 +543,10 @@ export class Hud {
     element.style.top = `${y}px`;
     // The tail stays with whoever speaks, also at the edge of the screen.
     element.style.setProperty('--tail', `${Math.round(tail)}px`);
+    // The farther away, the longer it is, up to a point.
+    const long = Math.min(46, Math.round(far));
+    element.style.setProperty('--far', `${long}px`);
+    element.style.setProperty('--lean', `${Math.atan(lean / (12 + long)).toFixed(3)}rad`);
     const away = (): void => {
       element.remove();
       window.removeEventListener('pointerdown', away, true);

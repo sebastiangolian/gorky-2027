@@ -1,6 +1,6 @@
 import { LOCALE, many, t } from './core/lang';
 
-const PLAY = 'https://sebastiangolian.github.io/gorky-2027/';
+const PLAY = 'https://sebastiangolian.github.io/saltlight/';
 
 /** One sentence about the watch of a day, or about one in a random place. */
 export const boast = (day: string | null, turns: number, streak = 0): string => {

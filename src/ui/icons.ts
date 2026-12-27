@@ -22,6 +22,8 @@ export const ICONS = {
   keg: svg('<path d="M7 4h10c2 5 2 11 0 16H7c-2-5-2-11 0-16zM5.800 9h12.400M5.800 15h12.400"/><path d="M12 4V2l3-.5"/>'),
   undo: svg('<path d="M8 5 3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3"/>'),
   rewind: svg('<path d="M4 4v6h6"/><path d="M4.500 10a8.500 8.500 0 1 1-1 5"/><path d="M12 8v5l3 2"/>'),
+  send: svg('<path d="M12 15V3M8 6.500 12 2.500l4 4"/><path d="M8 10H5v11h14V10h-3"/>'),
+  add: svg('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'),
   pause: svg('<path d="M8 5v14M16 5v14"/>'),
   end: svg('<path d="M5 3h14M5 21h14M7 3c0 5 10 13 10 18M17 3c0 5-10 13-10 18"/>'),
   lamp: svg('<path d="M9 3h6M8 7h8l1 10H7zM12 3v4M6 21h12"/><path d="M12 10v4"/>'),

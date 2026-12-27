@@ -31,6 +31,8 @@ import { load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSa
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, endsChapter, pictured, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
+import { byHand, install } from './install';
+import { outdated } from './update';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
 
@@ -219,6 +221,8 @@ export class App {
   }
 
   title(): void {
+    // Nothing is going on here, and everything is saved: the moment for a new version.
+    if (outdated()) return location.reload();
     this.ashore();
     this.screens.title(this.campaign, { mission: loadBattle('mission') ?? loadDefeat(), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
@@ -237,6 +241,7 @@ export class App {
       watch: () => this.watches(),
       settings: () => this.options(),
       language: () => this.translate(),
+      install: () => this.install(() => this.title()),
     });
   }
 
@@ -252,9 +257,15 @@ export class App {
   private options(): void {
     const { campaign } = this;
     this.screens.settings(this.settings, {
-      change: (settings) => this.change(settings), back: () => this.title(), language: () => this.translate(), luggage: this.luggage(),
+      change: (settings) => this.change(settings), back: () => this.title(), language: () => this.translate(), luggage: this.luggage(), install: () => this.install(() => this.options()),
       ...(campaign ? { level: { now: campaign.difficulty, open: () => this.level(() => this.options()) } } : {}),
     });
+  }
+
+  /** The browser asks, or the game explains how it is done by hand. */
+  private install(back: () => void): void {
+    if (byHand()) this.screens.install(this.luggage(), back);
+    else install();
   }
 
   private level(back: () => void, done = back): void {

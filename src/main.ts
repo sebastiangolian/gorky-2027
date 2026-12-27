@@ -2,7 +2,10 @@ import './style.css';
 import './drawn.css';
 import { App } from './app';
 import { t } from './core/lang';
+import { awaitOffer } from './install';
+import { keepFresh } from './update';
 
+awaitOffer();
 const root = document.querySelector<HTMLElement>('#app')!;
 try {
   // Tests and curious people look at the game through this.
@@ -17,4 +20,4 @@ try {
 document.querySelector('#boot')?.remove();
 
 // After the first visit the game works without a network.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => void keepFresh().catch(() => undefined));

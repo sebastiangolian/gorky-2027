@@ -44,6 +44,3 @@ export const unpack = (text: string): Luggage | null => {
 export const settle = (): void => {
   navigator.storage?.persist?.().catch(() => false);
 };
-
-/** Safari forgets pages that were not opened for a week, unless they are on the home screen. */
-export const forgetful = (): boolean => /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;

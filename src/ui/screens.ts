@@ -26,7 +26,7 @@ import { GIFTS, type GiftId } from '../game/gifts';
 import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
 import { away, HELPS, helpsIn, type Help } from '../game/helps';
 import { heard, listen, speakers, waiting, type Talk } from '../game/fireside';
-import { forgetful } from '../travel';
+import { byHand, canInstall } from '../install';
 import { GRIM } from '../game/battle';
 import type { Battle } from '../game/state';
 import type { Fate } from '../lessons';
@@ -285,7 +285,7 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null; riddles: number; waits: boolean }, actions: { riddles: () => void; go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void }): void {
+  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null; riddles: number; waits: boolean }, actions: { riddles: () => void; go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void; install: () => void }): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, ${t('turn {turn}', { turn: kept.mission.battle.turn })}` : next ? next.name : t('{some} of {all} stars', { some: Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0), all: ALL_MISSIONS.length * 3 });
     const lit = lampBurns(campaign);
@@ -294,7 +294,7 @@ export class Screens {
     this.show(lit ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
       <p class="lead">${lead}</p>
-      ${campaign && forgetful() ? `<p class="warn">${t('Put the game on the home screen, or Safari may forget it.')}</p>` : ''}
+      ${campaign && byHand() ? `<p class="warn">${t('Put the game on the home screen, or Safari may forget it.')}</p>` : ''}
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>${t('Continue')}<small>${where}</small></button>` : ''}
         <button type="button" class="${campaign ? '' : 'big'}" data-go="fresh">${t('New game')}</button>
@@ -302,7 +302,7 @@ export class Screens {
         ${campaign && (kept.waits || kept.riddles > 0 || isKnown(campaign, RIDDLES[0]!)) ? `<button type="button" data-go="riddles">${t('Riddles')}<small>${kept.waits ? t('One for today') : kept.riddles > 0 ? t('{some} of {all} solved', { some: kept.riddles, all: RIDDLES.length }) : t('One turn each')}</small></button>` : ''}
         <button type="button" data-go="settings">${t('Settings')}</button>
       </div>
-      <button type="button" class="tongue" data-go="language" lang="${OTHER.id}">${OTHER.name}</button>`, actions);
+      <div class="corner"><button type="button" data-go="install" ${canInstall() ? '' : 'hidden'}>${t('Install')}</button><button type="button" data-go="language" lang="${OTHER.id}">${OTHER.name}</button></div>`, actions);
   }
 
   /** Small boards to be solved in one turn. They open as the story goes on. */
@@ -844,11 +844,23 @@ export class Screens {
     }, actions.go);
   }
 
-  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; language: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
+  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; language: () => void; install: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
     this.show('choice menu', `
       <h2>${t('Settings')}</h2>
-      <div class="stack">${this.switches(settings)}<button type="button" data-go="language">${t('Language')}<small>${t('English')}</small></button>${actions.level ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="move">${t('Move the game')}<small>${t('To another device')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, {
+      <div class="stack">${this.switches(settings)}<button type="button" data-go="language">${t('Language')}<small>${t('English')}</small></button>${actions.level ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="install" ${canInstall() ? '' : 'hidden'}>${t('Install the game')}<small>${t('On the home screen')}</small></button><button type="button" data-go="move">${t('Move the game')}<small>${t('To another device')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, {
       ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), level: actions.level?.open, move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),
+    });
+  }
+
+  /** An iPhone lets no page ask, so the way is described. */
+  install(luggage: Moving, back: () => void): void {
+    this.show('choice install', `
+      <h2>${t('On the home screen')}</h2>
+      <p class="lead">${t('Then the game has the whole screen to itself, works without a network, and Safari does not forget it.')}</p>
+      <ol><li>${ICONS.send}<span>${t('Tap “Share” in the browser. It may be behind the three dots.')}</span></li><li>${ICONS.add}<span>${t('Choose “Add to Home Screen”.')}</span></li><li>${ICONS.lamp}<span>${t('From now on, start Saltlight there.')}</span></li></ol>
+      ${luggage.code ? `<p class="warn">${t('On the home screen the game begins anew. Take the code of this one along.')}</p>` : ''}
+      <div class="stack">${luggage.code ? `<button type="button" data-go="move">${t('Move the game')}</button>` : ''}<button type="button" data-go="back" data-first>${t('Back')}</button></div>`, {
+      back, move: () => this.move(luggage, () => this.install(luggage, back)),
     });
   }
 
@@ -857,7 +869,7 @@ export class Screens {
     const page = this.show('choice move', `
       <h2>${t('Move the game')}</h2>
       <p class="lead">${t('The game is kept in this browser and nowhere else. Its code can be sent to another device, or kept somewhere safe.')}</p>
-      ${forgetful() ? `<p class="warn">${t('Safari forgets games that were not opened for a week. Put this one on the home screen, or keep its code.')}</p>` : ''}
+      ${byHand() ? `<p class="warn">${t('Safari forgets games that were not opened for a week. Put this one on the home screen, or keep its code.')}</p>` : ''}
       <div class="stack">${code ? `<button type="button" class="big" data-go="copy" data-first>${t('Copy the code')}<small role="status"></small></button>` : ''}
       <label class="card">${t('A code from another device')}<textarea rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label>
       <p class="warn" role="alert" hidden></p>

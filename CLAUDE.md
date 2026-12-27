@@ -14,5 +14,6 @@ Turn-based tactics in the browser, phones first. Read `README.md` for how it is 
 - The style is a drawn film: ink lines, few flat tones, clear faces. People face the player between orders. Places are in `scenery.ts`, charts and films are SVG.
 - Buttons are at least 44 px high. Check 320×568, 390×844 and 740×360.
 - Fonts are wider on CI and on some phones than on a Mac. Texts may take one line more than you see: the board gives way to the panel, pages scroll, and the way out of a page stays in sight.
+- `public/manifest.webmanifest` and `manifest.pl.webmanifest` differ only in words (`tests/offline.test.ts`). The icons come from `scripts/icons.mjs`.
 - No downloaded art, fonts or sounds. No billing, no servers.
 - Before a pull request: `npm test`, `npm run build`, `npm run e2e`, and look at the result.

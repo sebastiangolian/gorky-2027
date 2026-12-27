@@ -35,7 +35,7 @@ test('on the smallest lying phone nothing lies on the headings', async ({ page }
     const [first, second] = [words(a!), words(b!)];
     return first.right <= second.left || second.right <= first.left || first.bottom <= second.top + 1 || second.bottom <= first.top + 1;
   }, [one, two]);
-  expect(await apart('.page h1', '.tongue')).toBe(true);
+  expect(await apart('.page h1', '.corner')).toBe(true);
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   expect(await apart('.page h2', '.page .lead')).toBe(true);
 });

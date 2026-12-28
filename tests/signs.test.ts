@@ -371,12 +371,14 @@ describe('½ for an attack that is only in hand', () => {
 
 describe('a cell that a creature may hide, on a small screen', () => {
   const CELL = 27;
-  /** Is the cell to be seen well enough, with a creature drawn over so much of it from the top? */
-  const fair = (covered: number): boolean => BattleView.prototype.fair.call({
+  /** Is there room for a finger on a cell of which this much is drawn over by a creature? */
+  const room = (drawn: (x: number, y: number) => boolean): boolean => BattleView.prototype.fair.call({
     screen: ({ x, y }: { x: number; y: number }) => ({ x: x * CELL, y: y * CELL }),
     stage: { pick: (x: number, y: number) => ({ x: Math.round(x / CELL), y: Math.round(y / CELL) }) },
-    drawnAt: (_: number, y: number) => (y / CELL - 2 < covered - 0.5 ? { side: 'foe' } : null),
+    drawnAt: (x: number, y: number) => (drawn(x / CELL - 1.5, y / CELL - 1.5) ? { side: 'foe' } : null),
   } as unknown as BattleView, { x: 2, y: 2 });
+  /** With a creature over so much of it from the top. */
+  const fair = (covered: number): boolean => room((_, y) => y < covered);
 
   it('is free for a finger when nothing is drawn over it, or only a little', () => {
     expect(fair(0)).toBe(true);
@@ -386,5 +388,10 @@ describe('a cell that a creature may hide, on a small screen', () => {
   it('is hidden when a creature covers most of it', () => {
     expect(fair(0.6)).toBe(false);
     expect(fair(1)).toBe(false);
+  });
+
+  it('is hidden when what is left is much, but too thin anywhere for a finger', () => {
+    // Three quarters of the ground are free, in strips of six pixels.
+    expect(room((x) => Math.floor((x * CELL) / 2) % 4 === 3)).toBe(false);
   });
 });

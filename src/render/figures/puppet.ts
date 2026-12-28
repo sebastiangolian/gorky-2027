@@ -483,7 +483,8 @@ export class Puppet extends Hand {
   /** Is a picture drawn there, that far from the feet? Every picture is a square that was turned and moved, so one goes back to its place on the sheet. */
   on(x: number, y: number): boolean | null {
     const solid = this.sheet.solid();
-    if (!solid) return null;
+    // Before its first pose nothing is drawn, and the count of what is drawn has no end.
+    if (!solid || this.geometry.drawRange.count === Infinity) return null;
     const { place, spot } = this;
     for (let i = this.geometry.drawRange.count / 6 - 1; i >= 0; i--) {
       const [ax, ay] = [place.getX(i * 4), place.getY(i * 4)];

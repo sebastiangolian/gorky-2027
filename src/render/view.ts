@@ -135,8 +135,8 @@ const SLACK = 4;
 const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
 /** The least part of a cell that a finger can be sent to, in pixels each way. */
 const FINGER = 24;
-/** On a small screen a cell is hardly more than that. So much of what would be free without creatures is enough as well. */
-const ENOUGH = 2 / 3;
+/** On a small screen a cell is hardly more than that. A square with so much of the side that there would be without creatures will do. */
+const ENOUGH = 0.6;
 
 /** How high the water stands. The ground is at 0. */
 const SEA = -0.4;
@@ -1272,31 +1272,34 @@ export class BattleView {
     return front?.unit ?? null;
   }
 
-  /** Is enough of the ground of this cell to be seen for a finger, with no creature in front of it? Only a creature can make it not so. */
+  /**
+   * Is there room for a finger on the ground of this cell, with no creature in front of it? Room is a free square: a thin rim around
+   * somebody is much ground that no finger gets to. Only a creature can make it not so.
+   */
   fair(cell: Cell): boolean {
-    const [step, side] = [3, FINGER / 3];
+    const step = 2;
     const corners = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([dx, dy]) => this.screen({ x: cell.x + dx!, y: cell.y + dy! }));
     const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
     const wide = Math.floor((Math.max(...xs) - left) / step) + 1;
-    /** For every point of the row before: how long the side of the free square is that ends there. */
-    let above = Array<number>(wide).fill(0);
-    let [ground, open] = [0, 0];
+    /** For every point of the row before: how long the side of the square is that ends there, of the ground and of what is free of it. */
+    let [bare, above] = [Array<number>(wide).fill(0), Array<number>(wide).fill(0)];
+    let [most, room] = [0, 0];
+    const side = (on: boolean, i: number, row: readonly number[], before: readonly number[]): number => (on ? 1 + Math.min(before[i]!, i > 0 ? before[i - 1]! : 0, i > 0 ? row[i - 1]! : 0) : 0);
     for (let y = top; y <= Math.max(...ys); y += step) {
-      const row: number[] = [];
+      const [ground, free]: [number[], number[]] = [[], []];
       for (let i = 0; i < wide; i++) {
         const x = left + i * step;
         const at = this.stage.pick(x, y);
         const here = at !== null && at.x === cell.x && at.y === cell.y;
-        const free = here && this.drawnAt(x, y)?.side !== 'foe';
-        ground += Number(here);
-        open += Number(free);
-        row.push(free ? 1 + Math.min(above[i]!, i > 0 ? above[i - 1]! : 0, i > 0 ? row[i - 1]! : 0) : 0);
-        if (row[i]! > side) return true;
+        ground.push(side(here, i, ground, bare));
+        free.push(side(here && this.drawnAt(x, y)?.side !== 'foe', i, free, above));
+        if (free[i]! * step >= FINGER) return true;
+        [most, room] = [Math.max(most, ground[i]!), Math.max(room, free[i]!)];
       }
-      above = row;
+      [bare, above] = [ground, free];
     }
-    return open >= ground * ENOUGH;
+    return room >= most * ENOUGH;
   }
 
   /** How wide a cell is on the screen, in pixels. */

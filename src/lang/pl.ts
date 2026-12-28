@@ -307,7 +307,8 @@ export const PL = {
   'the whole story': 'cała opowieść',
   'Keep my game': 'Zostaw moją grę',
   'Start again': 'Zacznij od nowa',
-  'From the next mission on. Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.': 'Działa od następnej misji. Wszystko, co zdobyte i kupione, zostaje. Gwiazdki z mrocznej nocy świecą zimno, a pierwsza wygrana w taką noc daje 2 złomu, także w misji wygranej wcześniej.',
+  'From the next mission on.': 'Działa od następnej misji.',
+  'Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.': 'Wszystko, co zdobyte i kupione, zostaje. Gwiazdki z mrocznej nocy świecą zimno, a pierwsza wygrana w taką noc daje 2 złomu, także w misji wygranej wcześniej.',
   'The light is burning': 'Światło płonie',
   'The story is over. The Petrel is home, and the island is still there.': 'Opowieść się skończyła. „Petrel” jest w domu, a wyspa została.',
   'Good night': 'Dobranoc',
@@ -517,7 +518,7 @@ export const PL = {
   Stars: 'Gwiazdki',
   'One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.': 'Jedna za cel, jedna, gdy nikt nie padnie, jedna za wszystkie skrzynie albo za szybkość. Mapa mówi, za co. Gdy nie ma już z kim walczyć, załoga sama otwiera skrzynie, do których może dojść. Gwiazdki z mrocznej nocy świecą zimno.',
   Level: 'Poziom',
-  'Too easy or too hard? How dark is the night, on the pause page or in Settings. It counts from the next mission on, and nothing is lost.': 'Za łatwo albo za trudno? W pauzie i w ustawieniach jest „Jak ciemna jest noc?”. Działa od następnej misji i nic nie przepada.',
+  'Too easy or too hard? How dark is the night, on the pause page or in Settings. It counts from the next mission on, or once you start this one again. Nothing is lost.': 'Za łatwo albo za trudno? W pauzie i w ustawieniach jest „Jak ciemna jest noc?”. Działa od następnej misji albo gdy zaczniesz tę od nowa. Nic nie przepada.',
   'It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.': 'Nigdy nie kończy się dobrze, ale może skończyć się późno. Po każdej piątej turze nic nie wychodzi i wybierasz jedną z trzech rzeczy.',
   'Got it': 'Jasne',
 } as const;

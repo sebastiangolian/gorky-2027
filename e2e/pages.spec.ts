@@ -669,7 +669,8 @@ test('the level can be changed from the pause page of a mission, and of nothing 
   await page.getByRole('button', { name: 'Got it' }).tap();
   await page.getByRole('button', { name: /^How dark is the night/ }).tap();
   await expect(page.locator('.levels')).toContainText('This battle goes on as it is.');
-  await expect(page.locator('.levels')).toContainText('From the next mission on.');
+  // It would say the opposite of the line above.
+  await expect(page.locator('.levels')).not.toContainText('From the next mission on.');
   await page.getByRole('button', { name: /^Calm/ }).tap();
   await expect(page.getByRole('button', { name: /^How dark is the night/ })).toContainText('Calm');
   await page.getByRole('button', { name: 'Continue' }).tap();

@@ -406,7 +406,7 @@ export class Screens {
     this.show('choice levels', `
       <h2>${t('How dark is the night?')}</h2>
       ${inBattle ? `<p class="warn">${t('This battle goes on as it is. Start the mission again, and the new night is there at once.')}</p>` : ''}
-      <p>${t('From the next mission on. Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.')}</p>
+      <p>${inBattle ? '' : `${t('From the next mission on.')} `}${t('Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.')}</p>
       <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" aria-pressed="${id === campaign.difficulty}" ${id === campaign.difficulty ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
       <button type="button" data-go="back">${t('Back')}</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
   }
@@ -960,7 +960,7 @@ export class Screens {
       [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
       [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],
       [met.has('dare'), `<div><dt>${sign('dare')}${t('Dares')}</dt><dd>${t('From the fifth mission on, or when you play one again, the chart offers a harder way to win, for more salvage. The flag at the top of the board says how it stands: tap it to read more. A dare that fails costs nothing.')}</dd></div>`],
-      [true, `<div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? How dark is the night, on the pause page or in Settings. It counts from the next mission on, and nothing is lost.')}</dd></div>`],
+      [true, `<div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? How dark is the night, on the pause page or in Settings. It counts from the next mission on, or once you start this one again. Nothing is lost.')}</dd></div>`],
       [met.has('watch'), `<div><dt>${sign('watch')}${t('Night watch')}</dt><dd>${t('It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.')}</dd></div>`],
     ];
     const list = (now: boolean): string => rules.filter(([met]) => met === now).map(([, rule]) => rule).join('');

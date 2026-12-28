@@ -1,4 +1,4 @@
-import { buy, chestsIn, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isCharted, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
+import { buy, changeLine, chestsIn, crewChange, leadsTo, wanting, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isCharted, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { DARE_COUNT, DARES, sent, taskOf, type Dare } from '../game/dares';
@@ -173,6 +173,8 @@ interface Visit {
   got: readonly string[];
   /** All upgrades in the order they had when the page was opened. A list that jumps after a tap makes the next tap buy something else. */
   order: readonly string[];
+  /** Somebody who comes along in the next mission for the first time, and was asked after on the chart. */
+  guest?: CrewKind;
 }
 /** What could be had when somebody came in stands first. */
 const arrive = (campaign: Campaign): Visit => {
@@ -366,9 +368,9 @@ export class Screens {
   }
 
   /** The watch of the day, and the one with a random place. */
-  watches(state: { tonight: Daily; kept: Interrupted | null; today: number | null; streak: number; record: number; other: Interrupted | null; best: number; sea: { kept: Interrupted | null; best: number } | null }, actions: { tonight: () => void; other: () => void; sea: () => void; back: () => void }): void {
-    const { tonight, kept, today, streak, record, other, best, sea } = state;
-    const place = (go: string, name: string, was: Interrupted | null, most: number, fresh: string): string => `<button type="button" data-go="${go}">${name}<small>${was ? t('Go on, turn {turn}', { turn: was.battle.turn }) : most > 0 ? many(most, 'Best: {n} turn', 'Best: {n} turns') : fresh}</small></button>`;
+  watches(state: { tonight: Daily; kept: Interrupted | null; today: number | null; streak: number; record: number; other: Interrupted | null; best: number; /** How long the watch of an earlier day was held, which is over now. */ over: number; sea: { kept: Interrupted | null; best: number } | null }, actions: { tonight: () => void; other: () => void; sea: () => void; back: () => void }): void {
+    const { tonight, kept, today, streak, record, other, best, over, sea } = state;
+    const place = (go: string, name: string, was: Interrupted | null, most: number, fresh: string): string => `<button type="button" data-go="${go}">${name}<small>${[was ? t('Go on, turn {turn}', { turn: was.battle.turn }) : '', most > 0 ? many(most, 'Best: {n} turn', 'Best: {n} turns') : was ? '' : fresh].filter(Boolean).join(' · ')}</small></button>`;
     const date = new Date(`${tonight.day}T12:00:00`).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
     const marks = [today !== null ? many(today, 'Tonight: {n} turn', 'Tonight: {n} turns') : '', record > 0 ? many(record, 'Longest: {n} turn', 'Longest: {n} turns') : '', streak > 1 ? many(streak, '{n} night in a row', '{n} nights in a row') : ''].filter(Boolean);
     // Whoever has never held one is told what it is about.
@@ -376,7 +378,7 @@ export class Screens {
     // Tonight's place, as it will be there.
     this.set({ theme: tonight.place.theme });
     this.show('choice watches', `
-      <div class="intro"><h2>${t('Night watch')}</h2>${known ? '' : `<p class="lead">${t('Creatures keep coming, all night. How many turns can you hold?')}</p>`}</div>
+      <div class="intro"><h2>${t('Night watch')}</h2>${known ? '' : `<p class="lead">${t('Creatures keep coming, all night. How many turns can you hold?')}</p>`}${over > 0 ? `<p class="lead">${many(over, 'The last watch of the day is over: {n} turn held.', 'The last watch of the day is over: {n} turns held.')}</p>` : ''}</div>
       <section class="card tonight"><b>${PLACES[tonight.place.theme]}</b><small>${date[0]!.toUpperCase()}${date.slice(1)}. ${t('Every player has the same place and the same tools tonight.')}</small>
         <ul>${tonight.gifts.map(({ who, name, text }) => `<li><img src="${portrait(who)}" alt=""><span><b>${CREW[who].name}</b> ${name}<small>${text}</small></span></li>`).join('')}</ul>
         ${marks.length > 0 ? `<p class="marks">${marks.join(' · ')}</p>` : ''}
@@ -384,6 +386,14 @@ export class Screens {
       <div class="stack">${place('other', t('Another place'), other, best, t('With your own crew'))}
       ${sea ? place('sea', t('On the Petrel'), sea.kept, sea.best, t('The deck tilts')) : ''}
       <button type="button" data-go="back">${t('Back')}</button></div>`, actions);
+  }
+
+  /** Before a night watch is left: it waits, or it is over and says what it came to. */
+  leaveWatch(turns: number, tonight: boolean, actions: { wait: () => void; end: () => void; back: () => void }): void {
+    this.show('choice menu', `
+      <h2>${t('Leave the watch?')}</h2>
+      <p class="lead">${many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${tonight ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
+      <div class="stack"><button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button><button type="button" data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
 
   difficulty(old: Campaign | null, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
@@ -438,7 +448,7 @@ export class Screens {
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: () => void; notes: () => void; back: () => void }, turned?: number): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: (who?: CrewKind) => void; notes: () => void; back: () => void }, turned?: number): void {
     this.cover(campaign);
     const talk = waiting(campaign);
     const next = nextMission(campaign);
@@ -486,6 +496,9 @@ export class Screens {
       <section class="card about" aria-live="polite"></section>
       <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">${t('Camp')}${talk ? `<span class="two" role="img" aria-label="${chatting(talk)}">${faces(talk)}</span>` : ''}<small></small></button><button type="button" class="wide" data-go="notes">${t('Notes')}</button></div>`, {
       ...actions,
+      // Without a face, whatever else the button hands over.
+      camp: () => actions.camp(),
+      meet: (who: string) => actions.camp(who as CrewKind),
       leaf: () => {
         this.picked = null;
         this.chart(campaign, actions, after);
@@ -563,10 +576,12 @@ export class Screens {
       // What has been used up there is no news.
       if (there.length + open.length + gone.length === 0 && later.every(({ to }) => campaign.stars[to] !== undefined)) return '';
       const names = (helps: readonly Help[]): string => listed(helps.map(({ name }) => small(name)));
-      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Would be of use here: {names}', { names: names(open) }) : t('Of use later: {names}', { names: names(later) });
+      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Would be of use here: {names}', { names: wanting(campaign, open) }) : t('Of use later: {names}', { names: names(later) });
+      // Where the line can mean only one thing and one place, a tap goes there.
+      const to = gone.length + there.length + later.length === 0 ? leadsTo(campaign, open) : null;
       // There is nothing on the back when it is only about what stays away.
       if (there.length + open.length + later.length === 0) return `<div class="parcels">${ICONS.parcel}<span>${line}</span></div>`;
-      return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="helps" data-value="${mission.id}" aria-label="${line}">${ICONS.parcel}<span>${line}</span></button>`;
+      return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="${to ? 'visit' : 'helps'}" data-value="${to ?? mission.id}" aria-label="${line}">${ICONS.parcel}<span>${line}</span></button>`;
     };
     const describe = (mission: Mission): void => {
       this.retreat = actions.back;
@@ -577,8 +592,10 @@ export class Screens {
       const hurt = crew.filter((kind) => health(kind) && health(kind)!.hp * 2 <= health(kind)!.most);
       page.querySelector('[data-go=camp] small')!.textContent = hurt.length > 1 ? t('{n} are hurt', { n: hurt.length }) : hurt[0] ? t('{name} is hurt', { name: CREW[hurt[0]].name }) : talk ? t('Somebody by the fire') : canSpend(campaign) ? t('Salvage to spend') : '';
       const stars = campaign.stars[mission.id] ?? 0;
+      const change = crewChange(campaign);
+      const moved = change && change.next === mission ? change : null;
       page.querySelectorAll('.spot').forEach((spot) => spot.classList.toggle('chosen', (spot as HTMLElement).dataset.value === mission.id));
-      about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: chestsIn(mission) + 4 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('every chest') : t('the chest')}</span></small>${parcels(mission, dare)}<span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
+      about.innerHTML = `<div class="${dare ? 'daring' : ''}"><b>${mission.name}</b><small>${mission.opens && campaign.stars[mission.id] === undefined ? `<i class="aside">${t('Extra: up to {n} salvage', { n: chestsIn(mission) + 4 })}</i>` : ''}${campaign.difficulty === 'grim' && !campaign.grim?.includes(mission.id) ? `<i class="aside cold">${t('Grim: +2 salvage')}</i>` : ''}${dare ? `<i class="aside task">${ICONS.flag}${taskOf(dare)}</i>` : ''}${mission.goalText}<span class="terms"> · ${t('nobody falls')} · ${mission.par ? t('within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('every chest') : t('the chest')}</span></small>${moved ? `<button type="button" class="change" data-go="meet" data-value="${moved.comes[0] ?? moved.stays[0]}">${changeLine(moved)} ›</button>` : ''}${parcels(mission, dare)}<span class="line"><span class="stars${campaign.grim?.includes(mission.id) ? ' cold' : ''}" role="img" aria-label="${t('{stars} of 3 stars', { stars })}${cold(mission.id)}">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}">${ICONS.star}</i>`).join('')}</span>
         <span class="goes" role="img" aria-label="${t('Goes: {names}', { names: crew.map((kind) => CREW[kind].name).join(', ') })}${hurt.length > 0 ? `. ${t('Hurt: {who}', { who: hurt.map((kind) => `${CREW[kind].name}, ${t('{hp} of {most} health', health(kind)!)}`).join('; ') })}` : ''}">${crew.map((kind) => `<span><img src="${portrait(kind)}" alt="">${bar(kind)}</span>`).join('')}</span></span></div>
         <div class="start"><button type="button" class="yes" data-go="play" data-value="${mission.id}">${campaign.stars[mission.id] === undefined ? t('Go') : t('Again')}</button>${offered.length > 0 ? `<button type="button" class="dared" data-go="dares" data-value="${mission.id}" aria-pressed="${dare !== undefined}"${won(mission.id) > 0 ? ` aria-label="${t('Dare')}, ${t('{some} of {all} dares won here', { some: won(mission.id), all: offered.length })}"` : ''}><span>${offered.map((one) => (hasDared(campaign, one) ? `<b>${ICONS.flag}</b>` : ICONS.flag)).join('')}</span>${t('Dare')}</button>` : ''}</div>`;
     };
@@ -686,9 +703,11 @@ export class Screens {
   }
 
   camp(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void; home: () => void }, who: CrewKind = 'mara', glad = false, visit = arrive(campaign)): void {
+    const guest = visit.guest ?? (campaign.crew[who] ? undefined : who);
+    if (guest !== visit.guest) visit = { ...visit, guest };
     const { got, order } = visit;
-    const people = CREW_KINDS.filter((kind) => campaign.crew[kind]);
-    const one = campaign.crew[who]!;
+    const people = CREW_KINDS.filter((kind) => campaign.crew[kind] || kind === guest);
+    const one: { upgrades: readonly string[] } = campaign.crew[who] ?? { upgrades: [] };
     const most = maxHp(campaign, who);
     const hp = healthOf(campaign, who);
     // What they have already takes one line at the end.
@@ -700,6 +719,8 @@ export class Screens {
     // Whoever stays at home may still be worth something: so it is said when they go again.
     const goes = ahead !== undefined && going(ahead, DARES[ahead.id]?.find(({ id }) => id === this.dared)).includes(who);
     const later = ahead && !goes ? nextFor(campaign, who, ahead) : undefined;
+    const first = nextMission(campaign);
+    const wait = later && first ? STORY.indexOf(later) - STORY.indexOf(first) : 0;
     this.set(inside(campaign));
     const talk = waiting(campaign);
     // The same person again, after something was got or given back: the page stays where it was.
@@ -710,9 +731,9 @@ export class Screens {
       <nav class="people">${people.map((kind) => {
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
-      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : t('stays at home next')}</span>` : ''}${later ? `<span>${t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
+      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : t('stays at home next')}</span>` : ''}${later ? `<span>${wait > 1 ? many(wait, 'goes again after {n} mission: {name}', 'goes again after {n} missions: {name}', { name: later.name }) : wait === 1 ? t('goes again right after: {name}', { name: later.name }) : t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
         ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div>
-      <div class="list">${talk ? `<button type="button" class="card hearth" data-go="listen">${faces(talk)}<span><b>${t('By the fire')}</b><small>${chatting(talk)}</small></span></button>` : ''}${list.map((upgrade) => {
+      <div class="list">${campaign.crew[who] ? '' : `<p class="card">${t('There will be things to get after this mission.')}</p>`}${talk ? `<button type="button" class="card hearth" data-go="listen">${faces(talk)}<span><b>${t('By the fire')}</b><small>${chatting(talk)}</small></span></button>` : ''}${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
         return `<div class="card">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : upgrade.grip ? ICONS.grip : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. ${t('Needs {name}', { name: UPGRADES.find(({ id }) => id === upgrade.needs)!.name })}` : ''}</small></div>
@@ -880,12 +901,12 @@ export class Screens {
     }, null);
   }
 
-  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void; known: Campaign | null; level?: LevelRow }, riddle = false): void {
+  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void; known: Campaign | null; level?: LevelRow }, what: 'mission' | 'riddle' | 'watch' = 'mission'): void {
     this.show('choice menu', `
       <h2>${t('Paused')}</h2>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Continue')}</button>${this.switches(settings)}
-      ${levelRow(actions.level)}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="again">${riddle ? t('Start this riddle again') : t('Start this mission again')}</button><button type="button" data-go="leave">${t('Leave')}</button></div>`, {
-      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions, riddle)), help: () => this.help(() => this.pause(settings, actions, riddle), actions.known), level: () => actions.level!.open(),
+      ${levelRow(actions.level)}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="again">${what === 'riddle' ? t('Start this riddle again') : what === 'watch' ? t('Start a new watch') : t('Start this mission again')}</button><button type="button" data-go="leave">${t('Leave')}</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions, what)), help: () => this.help(() => this.pause(settings, actions, what), actions.known), level: () => actions.level!.open(),
     }, actions.go);
   }
 
@@ -961,7 +982,7 @@ export class Screens {
       [met.has('guard'), `<div><dt>${sign('guard')}${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd></div>`],
       [true, `<div><dt>${sign('face')}${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd></div>`],
       [true, `<div><dt>${sign('back')}${t('Taking back')}</dt><dd>${t('The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.')}</dd></div>`],
-      [met.has('light'), `<div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. The sign is there when the attack in hand would do them only half. Lamps, flares, fire and your own lanterns break the crust. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>`],
+      [met.has('light'), `<div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. The sign is there when the attack in hand would do them only half. Lamps, flares, fire and your own lanterns break the crust. Stand next to a dark lamp, not diagonally, and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>`],
       [true, `<div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people, 3 if it throws them over something, and leaves them where the arrow points.')}</dd></div>`],
       [met.has('brine'), `<div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>`],
       [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],

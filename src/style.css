@@ -840,6 +840,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 .about > div { position: relative; }
 .parcels { width: 100%; min-height: 44px; margin: 5px 0; padding: 4px 10px; display: flex; align-items: center; gap: 8px; border-radius: 12px; border: 1px solid var(--line); background: #12303a; text-align: left; font: 600 14px/1.2 system-ui; color: var(--dim); }
 .parcels span { min-width: 0; }
+/* Who stays and who comes, above everything else about the next mission. */
+.change { width: 100%; min-height: 44px; margin: 5px 0 0; padding: 4px 10px; border-radius: 12px; border: 1px solid var(--line); background: #12303a; text-align: left; font: 600 14px/1.2 system-ui; color: var(--amber); }
 .parcels.here { color: var(--amber); }
 .parcels:not(.here) .parcel, .helps .open .parcel { opacity: 0.55; filter: saturate(0.4); }
 .helps ul { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -880,8 +882,9 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   /* Rather one line less about the goal than a parcel nobody understands. */
   .parcels { padding: 2px 8px; gap: 6px; margin: 4px 0; font-size: 13px; }
   .parcels .parcel { width: 20px; height: 20px; }
+  .change { margin-top: 4px; padding: 2px 8px; font-size: 13px; }
   /* With a wide font it is cut after two lines. All of it stands on the back. */
-  .parcels span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .parcels span { -webkit-line-clamp: 5; }
   .about :has(> .parcels) .terms { display: none; }
   .sheet:has(~ .about .parcels) { min-height: 188px; }
   .gained { padding: 5px 10px; font-size: 14px; }
@@ -889,7 +892,27 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   /* What everybody has read after every mission makes room for what is new. */
   .gained ~ .rest { display: none; }
 }
+/* A lying phone: the card takes more of the width, so that the name of another place needs no more lines than there is height for. */
+@media (orientation: landscape) and (max-height: 620px) and (min-width: 700px) {
+  #app:not(.large) .chart .page { grid-template-columns: 1fr 360px; }
+}
+@media (max-height: 700px) { .about > div > .parcels { margin-block: 1px; } }
+@media (max-width: 350px) { .about > div > .parcels { padding-inline: 5px; gap: 4px; font-size: 12px; line-height: 1.1; } .about > div > .parcels .parcel { width: 16px; height: 16px; } }
+/* The longer line takes a little from around it. */
+.about:has(.parcels) { padding-block: 8px; }
+.about > div > .parcels { margin-block: 3px; }
+@media (max-width: 350px) { .about > div > .parcels { margin-block: 1px; } }
+/* With news about the crew on the card, the goal says less. A line about a parcel may take three: the name of the other place is at its end. */
+.about :has(> .change) .terms { display: none; }
+.parcels span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 @media (max-width: 350px), (max-height: 700px) {
+  .sheet:has(~ .about .change) { min-height: 150px; }
+  /* Where both lines are there, the goal waits for the board. A dare that was taken stays. */
+  .about :has(> .change):has(> .parcels) > small { font-size: 0; }
+  .about :has(> .change):has(> .parcels) > small .task { font-size: 13px; }
+  .about :has(> .change):has(> .parcels) > small .aside:not(.task) { display: none; }
+  .about:has(.change) { padding-block: 6px; }
+  .about :has(> .change) > .parcels { margin-block: 2px; }
   /* While somebody reads the back of the card, the chart may be smaller. */
   .sheet:has(~ .about .helps) { min-height: 128px; }
   .about:has(.helps) { padding-block: 8px; }

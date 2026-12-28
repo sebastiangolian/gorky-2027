@@ -114,11 +114,11 @@ test('the chart and the camp say who goes, and a talk goes on wherever it is tap
   await open(page, ashore(1));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.getByRole('img', { name: 'Goes: Mara, Rook, Hessel, Edda' })).toBeVisible();
-  await page.getByRole('button', { name: 'Camp' }).tap();
+  await page.getByRole('button', { name: /^Camp/ }).tap();
   await expect(page.locator('.health')).toContainText('goes next');
   await page.getByRole('button', { name: 'Juno' }).tap();
   await expect(page.locator('.health')).toContainText('stays at home next');
-  await expect(page.locator('.health')).toContainText('goes again: The Channel Lights');
+  await expect(page.locator('.health')).toContainText('goes again right after: The Channel Lights');
   await page.getByRole('button', { name: 'Back to the chart' }).tap();
   await page.getByRole('button', { name: /^Go$/ }).tap();
   const line = await page.locator('.say .text').textContent();

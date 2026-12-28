@@ -55,9 +55,9 @@ test('a dare is taken on the chart, won, and paid for', async ({ page }) => {
   // The yard was cleared long ago, but this blow is worth seeing twice.
   await seen(page);
   await expect(page.locator('.earned .good').last()).toHaveText('Juno deals the last blow');
-  await expect(page.locator('.result .purse')).toContainText('+2 salvage');
+  await expect(page.locator('.result .purse')).toContainText('+1 salvage');
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-  expect(await saved(page)).toMatchObject({ salvage: 11, dares: ['infirmary-last'] });
+  expect(await saved(page)).toMatchObject({ salvage: 10, dares: ['infirmary-last'] });
 
   // The chart keeps a flag, and the notebook the count.
   await page.getByRole('button', { name: 'Go on' }).tap();

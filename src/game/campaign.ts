@@ -1,4 +1,4 @@
-import { spoken } from '../core/lang';
+import { listed, small, spoken, t } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
 import { DARES, taskOf, type Dare } from './dares';
 import type { Fireside } from './fireside';
@@ -100,6 +100,8 @@ export interface Campaign {
   clean?: number;
   /** What the crew talks about in the camp. */
   fire?: Fireside;
+  /** What could be had when the camp was last visited. */
+  seen?: string[];
 }
 
 const CALM_HP = 3;
@@ -323,7 +325,46 @@ export const treat = (campaign: Campaign, kind: CrewKind): Campaign => {
   return after;
 };
 
-/** Is there anything worth doing in the camp? */
-export const canSpend = (campaign: Campaign): boolean =>
-  UPGRADES.some((upgrade) => isOffered(campaign, upgrade) && upgrade.cost <= campaign.salvage) ||
-  (campaign.salvage >= TREAT_COST && CREW_KINDS.some((kind) => campaign.crew[kind] && healthOf(campaign, kind) < maxHp(campaign, kind)));
+/** What can be had in the camp right now. */
+const offers = (campaign: Campaign): string[] => [
+  ...UPGRADES.filter((upgrade) => isOffered(campaign, upgrade) && upgrade.cost <= campaign.salvage).map(({ id }) => id),
+  ...(campaign.salvage >= TREAT_COST ? CREW_KINDS.filter((kind) => campaign.crew[kind] && healthOf(campaign, kind) < maxHp(campaign, kind)).map((kind) => `treat-${kind}`) : []),
+];
+
+/** Is there anything to get that was not there at the last visit? */
+export const canSpend = (campaign: Campaign): boolean => offers(campaign).some((id) => !campaign.seen?.includes(id));
+
+/** Whoever is in the camp has seen what there is. */
+export const see = (campaign: Campaign): Campaign => ({ ...campaign, seen: offers(campaign) });
+
+/** Who stays behind and who comes along in the next mission of the story, compared with the one before. */
+export const crewChange = (campaign: Campaign): { next: Mission; stays: CrewKind[]; comes: CrewKind[] } | null => {
+  const next = nextMission(campaign);
+  const before = next && STORY[STORY.indexOf(next) - 1];
+  if (!next || !before || !isCharted(campaign, next)) return null;
+  const stays = before.crew.filter((kind) => !next.crew.includes(kind));
+  const comes = next.crew.filter((kind) => !before.crew.includes(kind));
+  return stays.length + comes.length > 0 ? { next, stays, comes } : null;
+};
+
+/** The same in words. */
+export const changeLine = ({ stays, comes }: { stays: readonly CrewKind[]; comes: readonly CrewKind[] }): string => {
+  const names = (crew: readonly CrewKind[]): string => listed(crew.map((kind) => CREW[kind].name));
+  return [
+    stays.length === 0 ? '' : stays.length === 1 ? t('{names} stays in the camp.', { names: names(stays) }) : t('{names} stay in the camp.', { names: names(stays) }),
+    comes.length === 0 ? '' : comes.length === 1 ? t('{names} comes with you.', { names: names(comes) }) : t('{names} come with you.', { names: names(comes) }),
+  ].filter(Boolean).join(' ');
+};
+
+/** Helps that can still be had. A single one is said with the place where it waits, unless that is on no chart yet: with more of them the places are on the back of the card, where there is room. */
+export const wanting = (campaign: Campaign, helps: readonly Help[]): string =>
+  listed(helps.map(({ name, from }) => {
+    const source = missionById(from)!;
+    return helps.length === 1 && isCharted(campaign, source) ? `${small(name)} (${source.name})` : small(name);
+  }));
+
+/** Where a tap on that line leads, if there is only one place it can mean, and it can be gone to. */
+export const leadsTo = (campaign: Campaign, helps: readonly Help[]): string | null => {
+  const source = helps.length === 1 ? missionById(helps[0]!.from)! : null;
+  return source && isCharted(campaign, source) && isOpen(campaign, source) ? source.id : null;
+};

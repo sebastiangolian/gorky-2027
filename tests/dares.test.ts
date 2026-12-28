@@ -204,7 +204,7 @@ describe('the reward', () => {
 
   it('is paid once, and a dare that failed costs nothing', () => {
     const first = finish(before, toll, end('toll-last', 'won'));
-    expect(first.reward.parts).toContainEqual(['dare', 2]);
+    expect(first.reward.parts).toContainEqual(['dare', 1]);
     expect(first.reward.dare).toEqual({ task: 'Juno deals the last blow', won: true, open: ['Juno stays in the camp'] });
     expect(first.campaign.dares).toEqual(['toll-last']);
     const again = finish(first.campaign, toll, end('toll-last', 'won'));
@@ -215,7 +215,7 @@ describe('the reward', () => {
     const failed = finish(before, toll, end('toll-last', 'failed'));
     expect(failed.campaign.stars.toll).toBeGreaterThan(0);
     expect(failed.campaign.dares).toBeUndefined();
-    expect(failed.reward.salvage).toBe(first.reward.salvage - 2);
+    expect(failed.reward.salvage).toBe(first.reward.salvage - 1);
   });
 
   it('is not paid for by whoever stayed in the camp', () => {

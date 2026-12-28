@@ -243,6 +243,7 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   await expect(page.getByRole('button', { name: /^Take back a turn/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Pause' }).tap();
   await page.getByRole('button', { name: 'Leave' }).tap();
+  await page.getByRole('button', { name: 'Leave, it can wait' }).tap();
   await expect(page.getByRole('button', { name: /^Another place/ })).toContainText('Best: 5 turns');
   expect(errors).toEqual([]);
 });

@@ -34,12 +34,20 @@ const DRAWN: Record<Id, (wide: boolean) => string> = {
 const PLACE: Partial<Record<Id, readonly [Parameters<typeof person>[0], number, number]>> = { photo: ['mara', 22, 103], lanterns: ['juno', 67, 101], gramophone: ['rook', 78, 103], cat: ['edda', 56, 102.5] };
 const SIZE = 1.6;
 
-/** Whoever is talking in front of the picture is not in it. */
+/** Where the two who talk stand: beside the fire, in the part of the room that a narrow phone shows. In the armchair only Hessel sits. */
+export const TALKERS: readonly (readonly [number, number])[] = [[30, 105], [52, 105]];
+
+/** While two of them talk, they are the people in the room. */
 export const furniture = (things: readonly string[], wide: boolean, talking: readonly CrewKind[] = []): string => {
   const has = (id: Id): boolean => things.includes(id);
   const draw = (ids: readonly Id[]): string => ids.filter(has).map((id) => DRAWN[id](wide)).join('');
-  const people = (Object.keys(PLACE) as Id[]).filter((id) => has(id) && !talking.includes(PLACE[id]![0] as CrewKind)).map((id) => person(...PLACE[id]!, SIZE)).join('');
-  return draw(['lanterns', 'photo', 'gramophone', 'rug']) + (has('chair') ? CHAIR + (talking.includes('hessel') ? '' : person('hessel', 36, 104.5, SIZE)) + DRAWN.chair(wide).slice(CHAIR.length) : '') + people + draw(['cat']);
+  const sits = has('chair') && (talking.length === 0 || talking.includes('hessel'));
+  const chair = has('chair') ? CHAIR + (sits ? person('hessel', 36, 104.5, SIZE) : '') + DRAWN.chair(wide).slice(CHAIR.length) : '';
+  const people = talking.length > 0
+    // Whoever has the armchair needs no other place.
+    ? talking.filter((who) => !(sits && who === 'hessel')).map((who, i) => person(who, ...TALKERS[sits ? 1 : i]!, SIZE)).join('')
+    : (Object.keys(PLACE) as Id[]).filter(has).map((id) => person(...PLACE[id]!, SIZE)).join('');
+  return draw(['lanterns', 'photo', 'gramophone', 'rug']) + chair + people + draw(['cat']);
 };
 
 const TIN = shape('M43 98h22v8.500H43z', '#c4553f') + shape('M42 94.500h24v4H42z', '#e0b04a') + line('M47 102.500h14') + '<circle cx="54" cy="93.500" r="1.300" fill="#e0b04a"/>';

@@ -10,7 +10,7 @@ import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
 import { helped, helpsIn, helpsThere, tipsAfter } from './game/helps';
 import { endingOf, hindsight, seaWon } from './game/hindsight';
-import { adviceOn, type Advice } from './game/advice';
+import { adviceOn, meaning, type Advice } from './game/advice';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -22,7 +22,7 @@ import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { due, Pace } from './pace';
 import { fates, LESSONS } from './lessons';
-import { Play, type Tried } from './play';
+import { Play, type PlayOptions, type Tried } from './play';
 import { PALETTES, type Theme } from './render/themes';
 import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
@@ -52,6 +52,7 @@ interface Fight {
   first?: boolean;
   opening?: { who: CrewKind; text: string } | null;
   advice?: Advice | null;
+  shows?: PlayOptions['shows'];
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -505,6 +506,8 @@ export class App {
     const opening = advice ? null : hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
     this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle) }, {
       kind: 'mission', mission: mission.id, kept, first, again, opening, advice,
+      // Watches are compared with those of others, and riddles have a help of their own. With a dare the advice does not count: it may want the opposite.
+      shows: { heeds: battle.dare ? undefined : meaning(mission.id), soon: STORY.indexOf(mission) !== 0 && STORY.indexOf(mission) !== 1 },
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;
@@ -650,7 +653,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns, undos } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, advice = null, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns, undos } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, advice = null, shows, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
@@ -661,7 +664,7 @@ export class App {
     let rest: [number, readonly Battle[], readonly Battle[]] = [rewinds, turns ?? [], undos ?? []];
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, undos, sound: this.noise, tips: place.tips,
-      riddle, first, opening, advice,
+      riddle, first, opening, advice, shows,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];

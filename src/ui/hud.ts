@@ -40,6 +40,8 @@ export interface HudState {
   attack: AttackId | null;
   /** `closes` is for what can be put away with a cross. */
   hint: { title: string; text: string; picture?: string; closes?: true } | null;
+  /** The button that shows one good move, if it is there: it waits, it has just been explained, or somebody is thinking. */
+  idea: 'waits' | 'new' | 'thinks' | null;
   /** How many of the lamps that are the goal burn, as far as it has been shown. */
   lit: number;
   confirm: string | null;
@@ -73,6 +75,7 @@ export interface HudActions {
   choose: (attack: AttackId) => void;
   confirm: () => void;
   cancel: () => void;
+  ask: () => void;
   undo: () => void;
   rewind: () => void;
   end: () => void;
@@ -283,6 +286,7 @@ export class Hud {
       if (what === 'choose') actions.choose(value as AttackId);
       if (what === 'confirm') actions.confirm();
       if (what === 'cancel') actions.cancel();
+      if (what === 'ask') actions.ask();
     });
   }
 
@@ -292,7 +296,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways, state.dare, state.risk]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
@@ -334,10 +338,10 @@ export class Hud {
     // On a phone that lies there is room for whoever it is about.
     const face = hint?.picture ?? (selected && drawn(selected.kind as CrewKind, 'still', false, state.feelings[selected.id]));
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
-    this.hint.classList.toggle('blank', !hint || (!hint.title && !hint.text));
-    this.hint.innerHTML = hint
+    this.hint.classList.toggle('blank', !state.idea && (!hint || (!hint.title && !hint.text)));
+    this.hint.innerHTML = (hint
       ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${hint.closes ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Close')}">${ICONS.close}</button>` : ''}${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : state.vain ? `aria-label="${t('{name}, hits nobody', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : ''}`
-      : '';
+      : '') + (state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${t('Hint: show me one good move')}" title="${t('Hint: show me one good move')} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '');
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
         const info = attackOf(selected, id);

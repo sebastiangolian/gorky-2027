@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
-import { ADVICE, adviceOn, pointedAt } from '../src/game/advice';
+import { ADVICE, adviceOn, heeding, pointedAt } from '../src/game/advice';
 import { run } from '../src/game/battle';
 import { terrain } from '../src/game/board';
 import { crewFor } from '../src/game/campaign';
@@ -11,7 +11,7 @@ import type { Battle } from '../src/game/state';
 import { lampNews, snuffed } from '../src/lessons';
 import { loadBattle, saveBattle } from '../src/store';
 import { playBattle } from './bot';
-import { HASTY, heeding } from './heeds';
+import { HASTY } from './heeds';
 import { declare, find, scene } from './helpers';
 import { typical } from './typical';
 
@@ -50,7 +50,7 @@ describe('the advice to whoever tries again', () => {
 
   it('helps somebody in a hurry through the Boiler House', () => {
     const played = (told: boolean) => Array.from({ length: 12 }, (_, seed) =>
-      playBattle(createBattle(boilers, crewFor(typical(boilers, 'steady'), boilers), seed + 1), { ...HASTY, random: new Random(seed), ...(told ? { heeds: heeding('boilers') } : {}) }, HASTY.most));
+      playBattle(createBattle(boilers, crewFor(typical(boilers, 'steady'), boilers), seed + 1), { ...HASTY, random: new Random(seed), ...(told ? { heeds: heeding('boilers')! } : {}) }, HASTY.most));
     const [heeds, hurries] = [played(true), played(false)];
     const sum = (all: typeof heeds, what: 'turns' | 'lost'): number => all.reduce((total, one) => total + one[what], 0);
     expect(heeds.filter(({ won }) => won).length).toBe(12);

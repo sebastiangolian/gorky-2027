@@ -1,143 +1,18 @@
-import { spread, walk, type Cell } from '../src/core/grid';
-import { Random } from '../src/core/random';
-import { allowed, floodIn, floodRow, run } from '../src/game/battle';
-import { attackOf, cellOf, distances, lampsBy, pumpBy, reachable, targets, terrain, unitById, wardOf } from '../src/game/board';
-import { counts, isMet } from '../src/game/dares';
-import { FOES, type FoeKind } from '../src/game/kinds';
-import type { Battle, Command, Unit } from '../src/game/state';
+import { run } from '../src/game/battle';
+import type { Battle, Command } from '../src/game/state';
+import { atOnce, goodMove, think, type Mind } from '../src/game/thinker';
 
-/**
- * Plays the way a person with the previews does: for everybody in turn it looks at what a move and
- * an attack would lead to, and takes what looks best. `care` is how much of that it notices:
- * 1 sees everything, 0.4 misses more than half of its options and most of the danger.
- */
-export interface Player {
-  care: number;
-  random: Random;
-  /** Also strikes first and walks out of danger afterwards, which people soon learn. */
-  leaves?: boolean;
-  /** Has not been told about the dare. What it wins all the same is not much of a dare. */
-  blind?: boolean;
-  /** Runs for the goal and hardly looks at creatures that are not part of it, as people do the first time: beating them is worth this share of what it is. */
-  rush?: number;
-  /** Something else that counts, such as an advice that it follows. */
-  heeds?: (b: Battle) => number;
+/** Plays the way a person with the previews does: for everybody in turn it takes what looks best to the thinker of the game. */
+export interface Player extends Mind {
   /** Everything it does is written down here. */
   log?: Command[];
 }
 
-/** What a dare is worth to somebody who means it: more than the mission, so nobody wins without it. */
-const daring = (b: Battle): number => {
-  const { dare, units, goal } = b;
-  if (!dare) return 0;
-  if (dare.state === 'failed') return -1500;
-  if (dare.kind === 'hurt') return -dare.count * 12;
-  const foes = units.filter((unit) => unit.side === 'foe');
-  if (dare.kind === 'drown') {
-    if (dare.count >= dare.n) return dare.n * 60;
-    // Whoever stands at the edge is as good as in.
-    const sea = b.terrain.flatMap((kind, i): Cell[] => (kind === 'water' ? [cellOf(b, i)] : []));
-    const loose = foes.filter(({ kind }) => !FOES[kind as FoeKind].heavy && !FOES[kind as FoeKind].flies && !FOES[kind as FoeKind].swims);
-    return dare.count * 60 + loose.reduce((sum, one) => sum + 12 - Math.min(6, ...sea.map((cell) => walk(cell, one))) * 1.5, 0);
-  }
-  if (counts(dare)) {
-    if (isMet(dare)) return dare.n * 60;
-    if (dare.kind !== 'many') return dare.count * 60;
-    // One blow for many needs them weak and close together, best of all around something that blows up.
-    const bangs = [...b.props.filter(({ kind }) => kind === 'barrel'), ...foes.filter(({ kind }) => FOES[kind as FoeKind].bursts)];
-    const crowd = (centre: Cell, share: number): number => foes.filter((one) => spread(one, centre) <= 2).reduce((sum, { hp }) => sum + Math.max(0, 5 - hp) * share, 0);
-    return Math.max(0, ...foes.map((one) => crowd(one, 2)), ...bangs.map((one) => crowd(one, 4))) + bangs.length * 3;
-  }
-  if (dare.kind !== 'last') return 0;
-  // Whoever it is about stays near the last one.
-  const wanted = foes.filter(({ kind }) => goal.kind !== 'hunt' || kind === goal.foe);
-  const who = units.find((unit) => unit.kind === dare.who);
-  return !who ? -1500 : wanted.length > 2 ? 0 : -Math.min(...wanted.map((one) => walk(who, one)), 9) * 3;
-};
-
-const value = (b: Battle, player: Player, caution: number): number => {
-  if (b.result === 'won') return b.dare?.state === 'failed' && !player.blind ? -1000 : 10_000;
-  if (b.result === 'lost') return -10_000;
-  const people = b.units.filter((unit) => unit.side === 'crew');
-  const { rush = 1 } = player;
-  const hurry = (kind: Unit['kind']): number => (b.goal.kind === 'clear' || (b.goal.kind === 'hunt' && b.goal.foe === kind) ? 1 : rush);
-  let score = b.salvage * 5 - b.fallen.length * 60 + (player.blind ? 0 : daring(b));
-  // Those that are still needed for the dare are not beaten first.
-  const spares = !player.blind && b.dare !== undefined && counts(b.dare) && !isMet(b.dare);
-  for (const unit of b.units) {
-    if (unit.side === 'crew') score += unit.hp * 3;
-    else {
-      const info = FOES[unit.kind as FoeKind];
-      const wanted = b.goal.kind === 'hunt' && b.goal.foe === unit.kind ? 2.5 : b.goal.kind === 'exit' ? 0.35 : b.goal.kind === 'hunt' ? 0.6 : 1;
-      // What is still inside counts too, or nobody would ever finish off a brood.
-      const inside = info.splits ? info.splits.count * (FOES[info.splits.kind].hp * 4 + 7) : 0;
-      score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted * (spares ? 0.4 : 1) * hurry(unit.kind);
-      if (b.goal.kind !== 'exit') score -= Math.min(...people.map((one) => walk(one, unit))) * 0.35 * wanted;
-    }
-  }
-  score += b.props.filter((prop) => prop.kind === 'lamp' && prop.lit).length * (b.goal.kind === 'lamps' ? 30 : 4);
-  score += (wardOf(b)?.hp ?? 0) * 5;
-  if (b.goal.kind === 'lamps') {
-    const dark = b.props.filter((prop) => prop.kind === 'lamp' && !prop.lit);
-    for (const lamp of dark) score -= Math.min(...people.map((one) => walk(one, lamp)));
-  }
-  if (b.goal.kind === 'gather') {
-    const crates = b.props.filter((prop) => prop.kind === 'crate');
-    score -= crates.length * 30;
-    for (const crate of crates) score -= Math.min(...people.map((one) => walk(one, crate))) * 1.5;
-  }
-  if (b.goal.kind === 'exit') {
-    const exits = b.terrain.flatMap((kind, i): Cell[] => (kind === 'exit' ? [cellOf(b, i)] : []));
-    for (const one of people) {
-      const far = distances(b, one, exits)[one.y * b.w + one.x]!;
-      score -= Math.min(far, 30) * 4;
-    }
-  }
-  // Walk out of red cells and off the row the sea takes next.
-  const after = run(b, { do: 'end' }).battle;
-  if (!player.blind) score += (daring(after) - daring(b)) * caution;
-  for (const one of people) {
-    const later = unitById(after, one.id);
-    score -= (one.hp - (later?.hp ?? -8)) * 6 * caution;
-    if (floodIn(b) <= 1 && floodRow(b) === one.y && terrain(b, one) !== 'exit') score -= 4;
-  }
-  score -= ((wardOf(b)?.hp ?? 0) - (wardOf(after)?.hp ?? 0)) * 6 * caution;
-  score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp * hurry(unit.kind), 0) * 0.5 * caution;
-  score += player.heeds?.(b) ?? 0;
-  return score + player.random.range(0, 0.01);
-};
-
-const options = (b: Battle, unit: Unit): Command[][] => {
-  const stands: Command[][] = [[]];
-  if (!unit.moved) for (const cell of reachable(b, unit)) if (cell.path.length > 0) stands.push([{ do: 'move', id: unit.id, to: { x: cell.x, y: cell.y } }]);
-  const all: Command[][] = [];
-  for (const stand of stands) {
-    all.push(stand);
-    const there = stand[0] ? run(b, stand[0]).battle : b;
-    const one = unitById(there, unit.id);
-    if (!one || one.acted || there.result !== 'playing') continue;
-    for (const lamp of lampsBy(there, one)) all.push([...stand, { do: 'kindle', id: unit.id, lamp: lamp.id }]);
-    const pump = pumpBy(there, one);
-    if (pump && allowed(there, { do: 'pump', id: unit.id, pump: pump.id })) all.push([...stand, { do: 'pump', id: unit.id, pump: pump.id }]);
-    for (const attack of one.attacks) {
-      const info = attackOf(one, attack);
-      const seen = new Set<string>();
-      for (const target of targets(there, one, attack)) {
-        const key = JSON.stringify(target.aim);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        // Throwing a flare far from everybody is not worth thinking about.
-        if (info.shape === 'lob' && !there.units.some((other) => other.side === 'foe' && walk(other, target) <= 1)) continue;
-        if (info.lamp && !there.units.some((other) => other.side === 'foe' && walk(other, target) <= 3)) continue;
-        const command: Command = { do: 'attack', id: unit.id, attack, at: { x: target.x, y: target.y } };
-        if (allowed(there, command)) all.push([...stand, command]);
-      }
-    }
-  }
-  return all;
-};
+/** Whether a dare can be won at all is found out by somebody who also knows where the creatures will walk to next. */
+const seer = (b: Battle): Battle => run(b, { do: 'end' }).battle;
 
 export const playTurn = (start: Battle, player: Player): Battle => {
+  const mind: Mind = start.dare ? { ...player, ends: seer } : player;
   // Whatever is offered in a quiet hour is better than nothing.
   let b = start;
   if (start.gifts?.length) {
@@ -147,37 +22,22 @@ export const playTurn = (start: Battle, player: Player): Battle => {
   }
   const waiting = b.units.filter((unit) => unit.side === 'crew').map(({ id }) => id);
   while (waiting.length > 0 && b.result === 'playing') {
-    let best: { score: number; id: number; after: Battle; does: readonly Command[] } | null = null;
     // Whoever has the best idea goes first. A careless player goes in the order of the list.
-    for (const id of player.care >= 0.9 ? waiting : waiting.slice(0, 1)) {
-      const unit = unitById(b, id);
-      if (!unit) continue;
-      const all = options(b, unit);
-      const blows: { score: number; after: Battle; does: readonly Command[] }[] = [];
-      for (const commands of all) {
-        if (commands.length > 0 && player.random.next() > player.care) continue;
-        const after = commands.reduce((battle, command) => run(battle, command).battle, b);
-        const score = value(after, player, player.care);
-        if (!best || score > best.score) best = { score, id, after, does: commands };
-        if (player.leaves && commands.length === 1 && commands[0]!.do !== 'move' && after.result === 'playing') blows.push({ score, after, does: commands });
-      }
-      // Walking away is thought about only after the most promising blows.
-      for (const blow of blows.sort((one, other) => other.score - one.score).slice(0, 5)) {
-        const there = unitById(blow.after, id);
-        if (!there || there.moved) continue;
-        for (const cell of reachable(blow.after, there)) {
-          if (cell.path.length === 0 || player.random.next() > player.care) continue;
-          const move = { do: 'move', id, to: { x: cell.x, y: cell.y } } as const;
-          const after = run(blow.after, move).battle;
-          const score = value(after, player, player.care);
-          if (score > best!.score) best = { score, id, after, does: [...blow.does, move] };
-        }
-      }
-    }
+    const best = atOnce(think(b, player.care >= 0.9 ? waiting : waiting.slice(0, 1), mind));
     if (!best) break;
     b = best.after;
     player.log?.push(...best.does);
     waiting.splice(waiting.indexOf(best.id), 1);
+  }
+  return b;
+};
+
+/** Does nothing but what the button shows, and asks it again after every order. */
+export const obey = (heeds?: Mind['heeds'], log?: Command[]) => (start: Battle): Battle => {
+  let b = start;
+  for (let idea = atOnce(goodMove(b, heeds)); idea && b.result === 'playing'; idea = atOnce(goodMove(b, heeds))) {
+    for (const command of idea.does) b = run(b, command).battle;
+    log?.push(...idea.does);
   }
   return b;
 };
@@ -190,14 +50,15 @@ export interface Outcome {
   end: Battle;
 }
 
-export const playBattle = (start: Battle, player: Player, most = 25): Outcome => {
+export const playBattle = (start: Battle, player: Player | ((b: Battle) => Battle), most = 25): Outcome => {
+  const log = typeof player === 'function' ? undefined : player.log;
   let b = start;
   const health = (battle: Battle): number => battle.units.filter((unit) => unit.side === 'crew').reduce((sum, unit) => sum + unit.hp, 0);
   // A dare that has failed is all there was to find out.
   while (b.result === 'playing' && b.turn <= most && b.dare?.state !== 'failed') {
-    b = playTurn(b, player);
+    b = typeof player === 'function' ? player(b) : playTurn(b, player);
     if (b.result !== 'playing') break;
-    player.log?.push({ do: 'end' });
+    log?.push({ do: 'end' });
     b = run(b, { do: 'end' }).battle;
   }
   return { won: b.result === 'won', turns: b.turn, fallen: b.fallen.length, lost: health(start) - health(b), end: b };

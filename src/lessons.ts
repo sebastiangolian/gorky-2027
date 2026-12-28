@@ -19,7 +19,8 @@ export interface Lesson {
   urgent?: true;
   /** The creature it is about. It gets a ring, so that nobody has to guess. */
   who?: (b: Battle) => Unit | undefined;
-  when: (b: Battle, scene: { threatened: boolean; canRewind: boolean }) => boolean;
+  /** `helps`: there is a button that shows one good move, and whoever sits here may want it by now. */
+  when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean }) => boolean;
 }
 
 const dangerous = (b: Battle): Cell[] =>
@@ -49,6 +50,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'grim', text: 'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.', when: (b) => b.grim && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'red', urgent: true, text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
   { id: 'gaff', urgent: true, text: 'A Gaff goes after one person, wherever they walk. On the cells with a red cross it still hits them. The others are far enough away or behind something.', when: (b) => b.units.some((foe) => foe.intents.some(({ aim }) => 'who' in aim)) },
+  { id: 'idea', text: 'Not sure what to do? Tap the light bulb, and somebody shows you one good move. Once a turn.', when: (_, { helps }) => helps === true },
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },

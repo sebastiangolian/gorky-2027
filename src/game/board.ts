@@ -121,7 +121,8 @@ export const lightOf = (b: Battle): number[] => lights(b).light;
 /** The crystals that shine: lamps, flares and fire wake them, and they pass the light on to each other. A lantern is too weak for that. */
 export const shining = (b: Battle): number[] => lights(b).crystals;
 
-const lights = (b: Battle): { light: number[]; crystals: number[] } => {
+/** Both at once, for whoever needs both. */
+export const lights = (b: Battle): { light: number[]; crystals: number[] } => {
   const light = Array<number>(b.terrain.length).fill(0);
   const crystals: number[] = [];
   const shine = (from: Cell, reach: number): void => {

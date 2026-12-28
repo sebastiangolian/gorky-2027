@@ -1,7 +1,7 @@
 import { DIRS, opposite, same, spread, step, towards, walk, type Cell, type Dir } from '../core/grid';
 import { Random } from '../core/random';
 import { ATTACKS, type AttackId } from './attacks';
-import { AID, at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
+import { AID, at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isAid, isLit, lampsBy, lightOf, lights, pumpBy, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
 import { judge } from './dares';
 import { fallsIn } from './falls';
 import { plan } from './foes';
@@ -30,14 +30,13 @@ const copy = (b: Battle): Battle => ({
 class Turn {
   readonly events: Event[] = [];
   private light: number[];
-  private crystals: number[];
+  private crystals: readonly number[];
   /** Was there anybody to beat when this began? */
   private readonly met: boolean;
 
   constructor(readonly b: Battle) {
     this.met = b.marks.length > 0 || b.units.some(({ side }) => side === 'foe');
-    this.light = lightOf(b);
-    this.crystals = shining(b);
+    ({ light: this.light, crystals: this.crystals } = lights(b));
   }
 
   /** Events keep what they say even when the battle goes on changing. */
@@ -470,7 +469,8 @@ class Turn {
   }
 
   /** The creatures' half of the turn: declared attacks land, the board changes, new attacks are declared. */
-  end(): void {
+  /** `half`: only what has been announced, and not what the creatures plan after it. */
+  end(half = false): void {
     const { b } = this;
     // Whoever falls in this half of the turn does not bring the sea any sooner than it was announced.
     const due = floodIn(b) === 0;
@@ -502,6 +502,7 @@ class Turn {
     if (b.result !== 'playing') return;
 
     b.turn += 1;
+    if (half) return;
     this.loosen();
     for (const foe of b.units.filter((unit) => unit.side === 'foe')) {
       const { path, intents } = foe.stuck === b.turn ? { path: [], intents: [] } : plan(b, foe, b.units.some(({ held }) => held?.includes(foe.id)) ? 0 : foe.move);
@@ -921,6 +922,18 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
   if (before.dare) done.battle.dare = judge(before.dare, before, command, done.events, done.battle);
   if (done.battle.fallen.length > before.fallen.length) done.battle.falls = [...(before.falls ?? []), ...fallsIn(before, done.events)];
   return done;
+};
+
+/**
+ * How the turn would end if it ended now: everything the board shows before that, and nothing of what the creatures will do next, which
+ * nobody can know yet. That is also the quicker half.
+ */
+export const dusk = (before: Battle): Battle => {
+  const battle = copy(before);
+  const turn = new Turn(battle);
+  turn.end(true);
+  if (before.dare) battle.dare = judge(before.dare, before, { do: 'end' }, turn.events, battle);
+  return battle;
 };
 
 /** Lets the creatures declare their first attacks. */

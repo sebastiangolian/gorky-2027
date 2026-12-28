@@ -33,7 +33,7 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
     busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
-    stage: { sideways: false }, picked: false, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
+    stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
     hud: { draw: (state: Inside['shown']) => { play.shown = state; }, free: () => ({ top: 0, bottom: 0 }), nudge: (reason: string) => log.push(`refused: ${reason}`), label: (...all: unknown[]) => { play.signs = all[5] as Inside['signs']; } },

@@ -7,7 +7,7 @@ import { own } from '../size';
 import { counts, isMet, taskOf, type Dared } from '../game/dares';
 import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
-import { CREW, FOES, type CrewKind, type FoeKind } from '../game/kinds';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from '../game/kinds';
 import type { Feeling } from '../game/missions';
 import type { Battle, Mark, Prop, Unit } from '../game/state';
 import { portrait } from '../render/portraits';
@@ -15,9 +15,9 @@ import type { Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
 import { drawn } from './drawn';
 import { spot, type Box, type Seen } from './balloon';
-import { arrange, type Stand, type Tag } from './labels';
+import { arrange, type Pin, type Stand, type Tag } from './labels';
 import { attackIcon, ICONS } from './icons';
-import { mark, signs } from './marks';
+import { falling, LEAD, mark, pointer, signs } from './marks';
 
 /** What will happen to a unit, shown above its head before the player decides. */
 export interface Forecast {
@@ -63,6 +63,8 @@ export interface HudState {
   rewinds: number;
   /** Is there a turn to go back to? */
   canRewind: boolean;
+  /** Who of the crew will fall when the turn ends, after what is being aimed, or at once through it. The thing to guard as well, if it breaks. */
+  falls: ReadonlySet<number>;
   /** Faces of the crew, by id. */
   feelings: Readonly<Record<number, Feeling>>;
   /** Nothing is left to do that would matter. */
@@ -103,6 +105,13 @@ interface Label {
   y: number;
   /** Where they stood in the last picture. */
   last: { x: number; y: number };
+  pin?: Stuck;
+}
+
+/** A large sign with a tip, and where it is on the way to its place. */
+interface Stuck extends Pin {
+  root: HTMLElement;
+  now?: { x: number; y: number };
 }
 
 /** Signs on the screen. Now is where they are on the way to their place. */
@@ -115,6 +124,8 @@ interface Shown extends Tag {
   element: HTMLElement;
   now: { x: number; y: number } | null;
   written: string;
+  /** The pointer to whoever they are about, once there was one. */
+  leads?: HTMLElement;
 }
 
 /** In the watch the sea comes a row at a time, so people need to know when. */
@@ -203,6 +214,10 @@ const goalText = (b: Battle, lit: number): string => {
 
 /** How long the note of a trick is there, in milliseconds. */
 const TOAST = 3400;
+/** The number of a pin is that of whoever it is about, and this. */
+const PINS = 1e6;
+/** So many signs in one corner are too many: a creature that hurts nobody and is out of reach shows nothing there until it is tapped. */
+const CROWD = 5;
 /** Everybody has to stand for this long before the board counts as resting. */
 const REST = 150;
 /** For how many milliseconds the number of lamps stands out after it has changed. */
@@ -228,11 +243,15 @@ export class Hud {
   private cell = 0;
   /** Somebody was still walking when places were chosen, so the others kept theirs. */
   private hasty = false;
+  /** How many large signs there were in the last picture. */
+  private pins = 0;
   /** When somebody on the board last took a step. */
   private stirred = -Infinity;
   private readonly banner: HTMLElement;
   /** Why nothing happened. Whoever sees the red button does not need it. */
   private readonly refused: HTMLElement;
+  /** Who is about to fall. Whoever sees the board does not need it. */
+  private readonly alarm: HTMLElement;
   private readonly panel: HTMLElement;
   private readonly top: HTMLElement;
   private old = '';
@@ -242,6 +261,7 @@ export class Hud {
   /** The line about what has just happened to the lamps. */
   private line: HTMLElement | null = null;
   private lineTimer = 0;
+  private praise: { element: HTMLElement; since: number } | null = null;
 
   constructor(parent: HTMLElement, actions: HudActions) {
     this.root = make('div', 'hud', parent);
@@ -280,6 +300,8 @@ export class Hud {
     this.banner.setAttribute('role', 'alert');
     this.refused = make('p', 'heard', this.root);
     this.refused.setAttribute('role', 'alert');
+    this.alarm = make('p', 'heard', this.root);
+    this.alarm.setAttribute('role', 'alert');
 
     // One listener for buttons that are drawn again and again.
     this.panel.addEventListener('click', (event) => {
@@ -300,11 +322,16 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways, state.dare, state.risk]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
     this.root.classList.toggle('busy', busy);
+    const falls = battle.units.filter(({ id }) => state.falls.has(id)).map(({ kind }) => CREW[kind as CrewKind].name);
+    const breaks = battle.props.find(({ id }) => state.falls.has(id));
+    const alarm = [falls.length > 0 ? t('{names} will fall when the turn ends.', { names: listed(falls) }) : '', breaks ? t('{name} will break.', { name: WARDS[breaks.kind as WardKind].name }) : ''].filter(Boolean).join(' ');
+    // Only a change is read out, so nobody hears it again after every step. A new turn is news.
+    if ((!busy || locked) && this.alarm.textContent !== alarm) this.alarm.textContent = alarm;
     const { goal } = battle;
     const { dare } = state;
     const turn = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : t('Turn {turn}', { turn: battle.turn });
@@ -365,9 +392,10 @@ export class Hud {
     this.crew.innerHTML = people.map((unit) => {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;
-      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}">
+      const falls = state.falls.has(unit.id);
+      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${t('will fall when the turn ends')}` : ''}">
         <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
-        <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span></button>`;
+        <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span>${falls ? `<span class="skull">${ICONS.skull}</span>` : ''}</button>`;
     }).join('');
     this.end.disabled = locked;
     this.end.innerHTML = `${ICONS.end}<span>${t('End turn')}</span>`;
@@ -406,19 +434,30 @@ export class Hud {
   }
 
   /** Health and intentions of everybody, each in the own cell. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, lit, spent, within, taught, focus, marks, turn, doomed, wet }: { chosen: number | null; lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, lit, spent, within, taught, focus, marks, turn, doomed, wet, falls, meant, reached }: { chosen: number | null; lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null; reached: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
     const all = [...views];
-    const stands: (Stand & { label: Label; on: { x: number; y: number } })[] = [];
+    const stands: (Stand & { label: Label; on: { x: number; y: number }; pin?: Stuck })[] = [];
     const [here, next] = [0, 1].map((x) => stage.toScreen(new Vector3(x, 0, 4)));
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
     // How high a cell looks: the board is seen from above and in front.
     const deep = Math.max(...[new Vector3(0, 0, 5), new Vector3(1, 0, 4)].map((at) => Math.abs(stage.toScreen(at).y - here!.y)));
     // Labels shrink with the cells, but nothing gets smaller than 14 px, and they grow a little.
     const size = Math.min(1.05, Math.max(0.74, cell / 46));
+    // What must not be missed stays larger than that.
+    const large = Math.max(0.86, size);
     let boss = '';
+    // Whatever strikes, falls or stands in a corner full of signs.
+    const speaks = all.filter(({ unit }) => unit.intents.length > 0 || forecast.has(unit.id) || unit.side === 'foe').map(({ unit }) => unit);
+    const crowded = (unit: Unit): boolean => speaks.filter((other) => other !== unit && Math.abs(other.x - unit.x) <= 1 && Math.abs(other.y - unit.y) <= 1).length >= CROWD - 1;
+    const pinned = (id: number, html: string, r: number): Stuck => {
+      seen.add(id + PINS);
+      const label = this.written(id + PINS, 'pinned', html);
+      label.pin ??= { root: label.root, r: 0, tail: 0, x: 0, y: 0, angle: 0 };
+      return Object.assign(label.pin, { r: r * large, tail: r * large * 0.55 });
+    };
     for (const view of all) {
       const { unit, at, stand, figure } = view;
       seen.add(unit.id);
@@ -433,14 +472,18 @@ export class Hud {
       // What is there for everybody has to matter in this turn. The rest is quiet until it does: for whoever is chosen or looked at, and for whom the attack in hand reaches.
       const near = marked === unit.id || chosen === unit.id || within.has(unit.id) || (coming !== undefined && !coming.threat);
       // Of the crew the faces below have the number.
-      const health = big || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
+      const strikes = hits.length > 0 && !spent.has(unit.id);
+      // One that dies by itself has nothing left, and in a corner full of signs one that does nothing says nothing.
+      const quiet = !crew && !near && !big && ((coming?.dies === true) || (!strikes && !reached.has(unit.id) && crowded(unit)));
+      const health = quiet || big || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
       const kind = !coming?.threat ? (crew ? 'friend' : 'loss') : crew ? 'threat' : 'own';
       let news = '';
       if (coming?.leaves) news = mark('own', ICONS.sea);
-      else if (coming?.dies) news = mark(kind === 'loss' ? 'kill' : kind === 'threat' ? 'fall' : kind, !crew && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull);
+      // For one of the crew there is the pin.
+      else if (coming?.dies) news = crew ? '' : mark(kind === 'loss' ? 'kill' : kind, !crew && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull);
       // What a creature loses through its own side does not change what it does this turn. Of a big one nothing else is said on the board.
       else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}`;
-      const plans = !crew && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', damage)).join('') : '';
+      const plans = !crew && hits.length > 0 && (strikes || !quiet) && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', damage)).join('') : '';
       const half = !coming?.dies && !crew && (near || taught) && !view.lit && !lit.has(unit.id) ? mark('dark', '½') : '';
       // A wrench in the works: nobody has to step aside. An eel: no walking. The sea: they go overboard.
       const state = near ? `${unit.stuck === turn ? mark('stuck', ICONS.close) : ''}${unit.held === undefined ? '' : mark('held', ICONS.rope)}${wet.has(unit.id) ? mark('wet', ICONS.sea) : ''}` : '';
@@ -451,6 +494,7 @@ export class Hud {
       const label = this.written(unit.id, unit.side, html);
       // What the crew loses lies on top of everything else.
       label.root.classList.toggle('grave', crew && news !== '');
+      const pin = crew && falls.has(unit.id) ? pinned(unit.id, falling(drawn(unit.kind as CrewKind, 'still', true, 'surprised')), 24) : meant === unit.id ? pinned(unit.id, pointer(), 17) : undefined;
       if (label.root.classList.contains('marked') !== (marked === unit.id)) {
         label.root.classList.toggle('marked', marked === unit.id);
         for (const tag of label.tags) delete tag.sized;
@@ -461,7 +505,7 @@ export class Hud {
       const { gaze } = figure;
       const wide = figure.wide * cell * 1.15;
       stands.push({
-        x, y, label, on: { x: at.x, y: at.z }, across: (cell * unit.size) / 2, deep: (deep * unit.size) / 2 - 1, first: crew && news !== '', tags: label.tags,
+        x, y, label, on: { x: at.x, y: at.z }, across: (cell * unit.size) / 2, deep: (deep * unit.size) / 2 - 1, first: crew && news !== '', tags: label.tags, ...(pin ? { pin } : {}),
         body: { left: foot.x - wide, right: foot.x + wide, top: stage.over(stand, figure.top, figure.near).y, bottom: foot.y },
         face: gaze.w > 0 ? { left: foot.x + (gaze.x - gaze.w / 2) * cell, right: foot.x + (gaze.x + gaze.w / 2) * cell, top: foot.y - (gaze.y + gaze.h / 2) * cell, bottom: foot.y - (gaze.y - gaze.h / 2) * cell } : null,
       });
@@ -473,13 +517,14 @@ export class Hud {
       const coming = forecast.get(prop.id);
       const left = coming && !coming.threat ? Math.max(0, prop.hp! - coming.loss) : prop.hp!;
       const kind = coming?.threat ? 'threat' : 'friend';
-      const news = !coming ? '' : coming.dies ? mark(kind === 'threat' ? 'fall' : kind, ICONS.skull) : mark(kind, `−${coming.loss}`);
+      const news = !coming || coming.dies ? '' : mark(kind, `−${coming.loss}`);
       // A barrel may blow up before it can roll.
       const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, mark('hp ward', left)));
       label.root.classList.toggle('grave', news !== '');
+      const pin = falls.has(prop.id) ? pinned(prop.id, falling(null), 24) : undefined;
       const { x, y } = stage.toScreen(new Vector3(prop.x, 0, prop.y));
       const { y: top } = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
-      stands.push({ x, y, label, on: prop, across: cell / 2, deep: deep / 2 - 1, first: news !== '', tags: label.tags, face: null, body: { left: x - cell * 0.36, right: x + cell * 0.36, top, bottom: y + deep * 0.15 } });
+      stands.push({ x, y, label, on: prop, across: cell / 2, deep: deep / 2 - 1, first: news !== '', tags: label.tags, ...(pin ? { pin } : {}), face: null, body: { left: x - cell * 0.36, right: x + cell * 0.36, top, bottom: y + deep * 0.15 } });
     }
     // The shadow of what is under a ring. It lies on the ground, so whoever stands there stands in front of it.
     for (const { x, y, foe } of marks) {
@@ -491,7 +536,11 @@ export class Hud {
     }
     // Places are chosen again only when somebody has moved or something else is said, not when somebody breathes or the camera leans in.
     const other = Math.abs(cell / this.cell - 1) > 0.12;
-    const needs = stands.map(({ on, label }) => other || !(Math.abs(label.x - on.x) + Math.abs(label.y - on.y) < 0.2));
+    const needs = stands.map(({ on, label, pin }) => other || (pin !== undefined && pin.spot === undefined) || !(Math.abs(label.x - on.x) + Math.abs(label.y - on.y) < 0.2));
+    // A pin that comes or goes changes what is free around it.
+    const pins = stands.filter(({ pin }) => pin).length;
+    if (pins !== this.pins) this.hasty = true;
+    this.pins = pins;
     // While somebody walks past, the signs of those who stand still do not jump about. Everybody's place is thought over when all of them rest.
     // One frame without a step is no rest: on a fast screen, or when two frames come at once, somebody in mid-walk hardly moves.
     const now = performance.now();
@@ -505,13 +554,15 @@ export class Hud {
       for (const { label: { tags } } of stands) for (const tag of tags) {
         if (tag.sized === size) continue;
         tag.sized = size;
-        const parts = [...tag.element.children].map((one) => ({ w: (one as HTMLElement).offsetWidth * size, h: (one as HTMLElement).offsetHeight * size }));
+        const parts = [...tag.element.children].filter((one) => one !== tag.leads).map((one) => ({ w: (one as HTMLElement).offsetWidth * size, h: (one as HTMLElement).offsetHeight * size }));
         const [w, h] = [parts.map((one) => one.w), parts.map((one) => one.h)];
         const [sum, most] = [(all: number[]) => all.reduce((one, two) => one + two, 0), (all: number[]) => Math.max(...all)];
         // Two of them can stand one above the other. What happens one after the other is read from the left to the right.
         tag.ways = parts.length === 2 ? [{ w: sum(w), h: most(h) }, { w: most(w), h: sum(h) }] : [{ w: sum(w), h: most(h) }];
       }
-      arrange(stands, stage.size.w, this.hasty ? (i) => !needs[i] : undefined);
+      const [top, bottom] = [this.top.getBoundingClientRect().bottom, this.panel.getBoundingClientRect().top].map(own) as [number, number];
+      // Beside the orders on a phone that lies, and above them on one that stands.
+      arrange(stands, stage.size.w, this.hasty ? (i) => !needs[i] : undefined, { top: top - 14, bottom: bottom > top + 60 ? bottom : stage.size.h });
     }
     for (const { x, y, label } of stands) {
       label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)})`;
@@ -522,7 +573,16 @@ export class Hud {
         tag.now = Math.abs(tag.x - from) + Math.abs(tag.y - on) < 0.3 ? { x: tag.x, y: tag.y } : { x: from + (tag.x - from) * 0.3, y: on + (tag.y - on) * 0.3 };
         const written = `translate(${(tag.now.x / size).toFixed(1)}px, ${(tag.now.y / size).toFixed(1)}px)`;
         if (written !== tag.written) tag.element.style.transform = tag.written = written;
+        this.lead(tag, size);
       }
+    }
+    for (const { x, y, pin } of stands) {
+      if (!pin) continue;
+      const { x: from, y: on } = pin.now ?? pin;
+      pin.now = Math.abs(pin.x - from) + Math.abs(pin.y - on) < 0.3 ? { x: pin.x, y: pin.y } : { x: from + (pin.x - from) * 0.3, y: on + (pin.y - on) * 0.3 };
+      const written = `translate(${(x + pin.now.x).toFixed(1)}px, ${(y + pin.now.y).toFixed(1)}px) scale(${large.toFixed(2)})`;
+      if (pin.root.style.transform !== written) pin.root.style.transform = written;
+      pin.root.style.setProperty('--to', `${pin.angle.toFixed(2)}rad`);
     }
     if (this.boss.innerHTML !== boss) this.boss.innerHTML = boss;
     for (const [id, label] of this.shown) {
@@ -530,6 +590,25 @@ export class Hud {
       label.root.remove();
       this.shown.delete(id);
     }
+  }
+
+  /** The pointer from signs to whoever they are about. It begins under them, so only its tip is seen. */
+  private lead(tag: Shown, size: number): void {
+    if (!tag.lead) {
+      if (tag.leads) tag.leads.hidden = true;
+      return;
+    }
+    if (!tag.leads) {
+      tag.leads = document.createElement('i');
+      tag.leads.className = 'lead';
+      tag.leads.innerHTML = LEAD;
+      tag.element.append(tag.leads);
+    }
+    const { w, h } = tag.ways[tag.way]!;
+    const { x, y } = tag.lead;
+    tag.leads.hidden = false;
+    tag.leads.style.width = `${(Math.hypot(x, y) / size).toFixed(1)}px`;
+    tag.leads.style.transform = `translate(${(w / 2 / size).toFixed(1)}px, ${(h / 2 / size - 6).toFixed(1)}px) rotate(${Math.atan2(y, x).toFixed(2)}rad)`;
   }
 
   float(at: Vector3, stage: Stage, text: string, kind: string): void {
@@ -641,15 +720,22 @@ export class Hud {
     setTimeout(() => dark.remove(), window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
   }
 
-  /** Something to be proud of. It comes and goes by itself. */
+  /** Something to be proud of. It comes while nothing can be ordered, in the place of the orders, and goes by itself, or when it is called with nothing. */
   toast(feats: readonly FeatId[]): void {
-    // One after the other: together they would hide the upper rows of the board.
-    feats.forEach((id, i) => setTimeout(() => {
-      const element = make('div', 'toast', this.root);
-      element.setAttribute('role', 'status');
-      element.innerHTML = `<p>${ICONS.star}<b>${FEATS[id].name}</b><small>${FEATS[id].text}</small></p>`;
-      setTimeout(() => element.remove(), TOAST);
-    }, i * TOAST));
+    this.praise?.element.remove();
+    this.praise = null;
+    if (feats.length === 0) return;
+    const element = make('div', 'toast', this.panel);
+    element.setAttribute('role', 'status');
+    // Of several there is room for the names. The rest is in the notebook.
+    element.innerHTML = feats.map((id) => `<p>${ICONS.star}<b>${FEATS[id].name}</b>${feats.length > 1 ? '' : `<small>${FEATS[id].text}</small>`}</p>`).join('');
+    this.praise = { element, since: performance.now() };
+    setTimeout(() => element.remove(), TOAST);
+  }
+
+  /** For how many seconds it has been there. Nothing if there is none, or none any more. */
+  get praised(): number | null {
+    return this.praise?.element.isConnected ? (performance.now() - this.praise.since) / 1000 : null;
   }
 
   /** The part of the screen that the panels leave for the board. */

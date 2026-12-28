@@ -568,7 +568,7 @@ export class App {
       else this.screens.talk(first ? mission.after : [], on, undefined, where);
     };
     if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });
-    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
+    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, this.play && !this.play.alone ? this.play.fetched : 0, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
       if (ending) this.ashore();
       story(() => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title()));
       // The end of a chapter has a page of its own, and only this one way leads to it. The dare waits on the chart.

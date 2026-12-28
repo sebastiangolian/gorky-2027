@@ -17,7 +17,7 @@ export interface Lesson {
   text: Phrase;
   /** It cannot wait: somebody or something is about to be lost. */
   urgent?: true;
-  /** The creature it is about. It gets a ring, so that nobody has to guess. */
+  /** The creature it is about. An arrow points at it, so that nobody has to guess. */
   who?: (b: Battle) => Unit | undefined;
   /** `helps`: there is a button that shows one good move, and whoever sits here may want it by now. */
   when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean }) => boolean;
@@ -54,13 +54,13 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
-  { id: 'sea', text: 'The creature with the amber frame stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
+  { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', urgent: true, text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
   { id: 'ward', urgent: true, text: 'What you guard stands on a red cell. It cannot step aside: push, drag or strike whoever aims at it.', when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
   { id: 'lamp', text: 'Tap a dark lamp next to you to light it. It takes the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
-  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature with the amber frame.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
+  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
   { id: 'ship', urgent: true, text: 'The little ship at the top says in how many turns the deck tilts, and to which side. Then everybody slides. Tap it to read more.', when: (b) => b.goal.kind === 'watch' && b.heel !== undefined && heelIn(b).turns > 0 },
@@ -170,12 +170,12 @@ export const parting = (b: Battle, events: readonly Event[], after: Battle): str
   return after.result === 'won' ? t('Nobody is left that attacks. The others go into the water by themselves when the turn ends, and the mission is won.') : t('Nobody is left that attacks. The others go into the water by themselves when the turn ends.');
 };
 
-/** The sum of what is about to happen to somebody, in words. Nothing if the number on the board says it all. */
+/** The sum of what is about to happen to somebody, in words. Nothing if the number on the board says it all, but that somebody will fall is always said. */
 export const sumUp = ({ loss, heal, dies }: { loss: number; heal: number; dies: boolean }, what: string): string => {
   // Polish reads it as a sentence: "łupnięcie 3 i splunięcie 1".
   const all = language === 'pl' ? listed(what.split(', ').map(small)) : what;
   return [
-    !what.includes(',') ? '' : dies ? t('Will fall: {what}.', { what: all }) : t('Would lose {n}: {what}.', { n: loss, what: all }),
+    dies && what ? t('Will fall: {what}.', { what: all }) : !what.includes(',') ? '' : t('Would lose {n}: {what}.', { n: loss, what: all }),
     heal > 0 && loss > 0 ? t('Then gets {n} back.', { n: heal }) : '',
   ].filter(Boolean).join(' ');
 };
@@ -251,6 +251,9 @@ export const forgotten = (b: Battle): Unit | null => {
   return [b, ...places].some(good) ? one : null;
 };
 
+/** Ground that is not like the rest: brine, fire, spikes, or a ring. */
+export const isMarked = (b: Battle, cell: Cell): boolean => ['brine', 'spikes'].includes(terrain(b, cell)) || b.fire[at(b, cell)]! > 0 || b.marks.some((mark) => same(mark, cell));
+
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
   const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
@@ -270,7 +273,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
     water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly or swim. People are hauled out and lose 2 health.') },
     spikes: { title: t('Salt spikes.'), text: t('2 damage to whatever is pushed onto them, unless it flies.') },
     crystal: { title: t('Crystal.'), text: t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
-    brine: { title: t('Brine.'), text: t('Carries the arc welder to everyone in the pool.') },
+    brine: { title: t('Brine.'), text: t('Harmless to walk on. It carries the arc welder to everyone in the pool.') },
     // On a ship it is boxes under a net.
     rubble: { title: b.heel ? t('Cargo.') : t('Rubble.'), text: t('Blocks the way, not the light. Whoever is pushed into it loses 1 health.') },
     wall: { title: t('Wall.'), text: t('Blocks the way, shots and light. Whoever is pushed into it loses 1 health.') },

@@ -36,7 +36,7 @@ test('the light bulb shows one good move, a step at a time, and nothing is done 
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   await bulb(page).tap();
   // First the walk, with the reason, said by whoever would go.
-  await expect(page.locator('.hint')).toContainText(/Mara: I go here\. Then Boat hook: Shuck falls/, slow);
+  await expect(page.locator('.hint')).toContainText(/Mara: I stand here, then Boat hook: Shuck falls/, slow);
   await expect(page.locator('.hint img')).toBeVisible();
   await expect(bulb(page)).toHaveCount(0);
   const walk = await pending(page);

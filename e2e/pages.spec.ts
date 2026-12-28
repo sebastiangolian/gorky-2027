@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import type { Battle } from '../src/game/state';
 import { riddleOf } from '../src/game/today';
-import { go, open, seen, settled, tapCell, veteran } from './helpers';
+import { go, lastBlow, open, seen, settled, tapCell, veteran } from './helpers';
 
 /** Every page, in the order a player opens them. */
 const PAGES: [string, (page: Page) => Promise<void>][] = [
@@ -384,44 +385,76 @@ test('the chart says who is hurt, and Grim leads to the first mission that is st
   await expect(page.getByRole('img', { name: /^Goes: / })).toHaveAccessibleName(/Hurt: Rook, 2 of 8 health/);
 });
 
-test('the note of a trick comes in the middle of a turn, so it leaves the board free', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await open(page, veteran());
-  for (const [mission, trick] of [['The Causeway', 'own'], ['The Drowned Chapel', 'boss']] as const) {
-    await go(page, mission);
-    await page.evaluate((id) => window.app.play!.hud.toast([id]), trick);
-    await expect(page.locator('.toast')).toBeVisible();
-    const [bottom, top, bar] = await page.evaluate(() => {
-      const play = window.app.play!;
-      const row = play.screen({ x: 3, y: 0 }).y;
-      const cell = play.screen({ x: 3, y: 1 }).y - row;
-      const boss = document.querySelector('.boss');
-      return [document.querySelector('.toast p')!.getBoundingClientRect().bottom, row - cell / 2, boss && boss.childElementCount > 0 ? boss.getBoundingClientRect().top : Infinity];
+test('a trick done in the middle of a turn is praised when the turn is over, where the orders are, and hides nothing that is needed', async ({ page }) => {
+  for (const [w, h] of [[320, 568], [412, 865], [740, 360]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page, veteran({ met: ['toll', 'shuck'] }));
+    await go(page, 'The Drowned Chapel');
+    await page.evaluate(() => {
+      const play = window.app.play! as unknown as { battle: Battle; view: { show: (battle: Battle) => void }; options: { onPlayed: () => string[] }; send: (command: unknown) => Promise<void>; refresh: () => void };
+      const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+      play.battle.units = [...play.battle.units.filter(({ side }) => side === 'crew'), ...play.battle.units.filter(({ kind }) => kind === 'toll')];
+      play.view.show(play.battle);
+      let had = ['lamps', 'own'];
+      play.options.onPlayed = () => { const now = had; had = []; return now; };
+      return play.send({ do: 'move', id: mara.id, to: { x: mara.x, y: mara.y - 1 } });
     });
-    // Without the way it comes from above.
-    expect(bottom!, mission).toBeLessThanOrEqual(Math.min(top!, bar! + 1));
-    await page.evaluate(() => { localStorage.removeItem('saltlight-battle'); window.app.title(); });
+    await settled(page);
+    expect(await page.locator('.toast').count()).toBe(0);
+    // It is there for a moment only, so the page itself waits for it and looks.
+    const { over, names } = await page.evaluate(async () => {
+      const play = window.app.play!;
+      document.head.append(Object.assign(document.createElement('style'), { textContent: '.toast { animation: none !important; }' }));
+      // The line about the lamps is there at the same time.
+      const { tell } = play.hud;
+      play.hud.tell = (text, stays) => tell.call(play.hud, text || 'Wick-eater puts out 2 lamps.', stays);
+      void play.send({ do: 'end' });
+      while (!document.querySelector('.toast')) await new Promise(requestAnimationFrame);
+      const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+      const notes = [...document.querySelectorAll('.toast p')].map((one) => one.getBoundingClientRect());
+      const hidden = ['.goal', '.boss', '.lampline', '.row', '.rewind', '.pause'].filter((selector) => {
+        const other = box(selector);
+        return other && other.width > 0 && notes.some((one) => one.left < other.right - 1 && other.left < one.right - 1 && one.top < other.bottom - 1 && other.top < one.bottom - 1);
+      });
+      const outside = notes.some(({ left, right, top, bottom }) => left < 0 || right > innerWidth || top < box('.panel')!.top - 1 || bottom > innerHeight);
+      return { over: hidden.concat(outside ? ['outside'] : []), names: [...document.querySelectorAll('.toast b')].map((one) => one.textContent) };
+    });
+    expect(names).toEqual(['Lamplighter', 'Bad neighbours']);
+    expect(over, `${w}x${h}`).toEqual([]);
+    await settled(page);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await page.evaluate(() => { localStorage.removeItem('saltlight-battle'); });
   }
 });
 
-test('on a lying phone whoever is hurt can be treated without scrolling, and the notes of tricks leave the health of a great creature free', async ({ page }) => {
+test('on a lying phone whoever is hurt can be treated without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await open(page, veteran({ stars: { landfall: 1, road: 1, infirmary: 1, boilers: 1 }, met: ['toll', 'shuck'] }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.locator('[data-go=camp]').tap();
   const treat = (await page.getByRole('button', { name: /^Treat/ }).boundingBox())!;
   expect(treat.y + treat.height).toBeLessThanOrEqual(360);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Back to the chart' }).tap();
-  await page.getByRole('button', { name: /^Go$/ }).tap();
-  await page.getByRole('button', { name: 'Skip' }).tap();
-  await settled(page);
-  await page.evaluate(() => window.app.play!.hud.toast(['boss']));
-  await expect(page.locator('.toast')).toBeVisible();
-  const free = await page.evaluate(() => {
-    return document.querySelector('.boss')!.getBoundingClientRect().top - document.querySelector('.toast p')!.getBoundingClientRect().bottom;
-  });
-  expect(free).toBeGreaterThanOrEqual(-1);
+});
+
+test('the way into a mission and its dares lie well apart', async ({ page }) => {
+  await open(page, veteran());
+  for (const [w, h] of [[320, 568], [412, 865], [740, 360], [1280, 800]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    const [go, dare] = await Promise.all(['.about .yes', '.about .dared'].map(async (one) => (await page.locator(one).boundingBox())!));
+    expect(dare!.y - go!.y - go!.height, `${w}x${h}`).toBeGreaterThanOrEqual(20);
+    expect(dare!.height).toBeGreaterThanOrEqual(43.5);
+    expect(dare!.y + dare!.height).toBeLessThanOrEqual(h);
+  }
+});
+
+test('a chest that nobody went to is a star with a reason', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, 'Landfall');
+  await lastBlow(page);
+  await expect(page.locator('.earned')).toContainText('The chest opened', { timeout: 60_000 });
+  await expect(page.locator('.earned')).toContainText('The crew fetched it after the fight.');
 });
 
 test('what is left of the salvage makes the boat house a home', async ({ page }) => {

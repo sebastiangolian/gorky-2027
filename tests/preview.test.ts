@@ -4,7 +4,7 @@ import { allowed, heelIn, run } from '../src/game/battle';
 import { pumpBy } from '../src/game/board';
 import type { AttackId } from '../src/game/attacks';
 import type { Kind } from '../src/game/kinds';
-import type { Battle, Command, Event } from '../src/game/state';
+import type { Battle, Command, Event, Unit } from '../src/game/state';
 import { missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { Play } from '../src/play';
@@ -18,9 +18,9 @@ import { declare, find, scene } from './helpers';
 /** What these tests look at. */
 interface Inside {
   battle: Battle; pending: Command | null; posed: { at: number }; cursor: { x: number; y: number } | null; selected: number | null; asking: boolean;
-  marks: Marks; signs: { doomed: ReadonlySet<number>; wet: ReadonlySet<number> }; log: string[];
-  choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: null) => void; key: (key: string) => void;
-  options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { hint: { title: string; text: string } | null };
+  marks: Marks; signs: { doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null }; log: string[];
+  choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: Unit | null) => void; key: (key: string) => void;
+  options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { falls: ReadonlySet<number>; hint: { title: string; text: string } | null }; cancel: () => void;
   send: (command: Command) => Promise<void>; undo: () => void; during?: (() => void) | undefined; hud: { free: () => { top: number; bottom: number } }; fitted: { bottom: number };
   explain: (begins?: boolean) => void; settle: () => void; resize: () => void; does: readonly Command[]; attack: AttackId | null; select: (id: number) => void;
   refresh: () => void; update: (dt: number) => void; describe: (command: Command) => { text: string };
@@ -32,7 +32,7 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, readUp: new Set(), swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, praise: [], more: false, unread: false, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
     stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
@@ -402,28 +402,44 @@ describe('a creature that was tapped and cannot be hit', () => {
     expect(card(['M...s..'], 'mara', (b) => { find(b, 'mara').charges.harpoon = 0; })).toContain('Out of reach. Boat hook only hits the next cell.');
   });
 
-  it('always says why, and leaves out first what is on the board as well or has been read', () => {
+  const why = 'Out of reach. Harpoon flies in a straight line only.';
+
+  it('says why first and alone, what it is with another tap, and is put away with the third', () => {
+    const b = scene(['.......', '.M.....', '.......', '.....s.']);
+    const play = table(b, 'mara');
+    const tap = (): string => { play.point(find(play.battle, 'shuck'), null); return `${play.shown.hint!.title} ${play.shown.hint!.text}`; };
+    // Nobody has read about this kind, so it is told at once.
+    expect(tap()).toBe(`Shuck. ${why} Quick and small. Pinches whatever is next to it.`);
+    play.settle();
+    // From now on the reason stands alone.
+    expect(tap().replace(/<[^>]*>/g, '')).toBe(`Shuck. ${why} Tap it again to read more.`);
+    expect(tap()).toMatch(/^Shuck, 3 of 3 health\. Quick and small\. Pinches whatever is next to it\. /);
+    expect(play.shown.hint!.text).not.toContain('Out of reach');
+    tap();
+    expect(play.looked).toBeNull();
+  });
+
+  it('leaves out what is on the board as well when there is no room for it, and then the board gives way', () => {
     const b = scene(['.......', '.M.....', '.......', '.....s.']);
     b.glows.push({ x: 5, y: 3, turns: 9 });
     const play = table(b, 'mara');
+    play.options.met.push('shuck');
     // The panel is as high as its text is long.
     play.hud.free = () => ({ top: 0, bottom: 500 - (play.shown?.hint?.text.length ?? 0) });
     play.resize = () => { play.log.push('gives way'); };
-    const { x, y } = find(b, 'shuck');
     const read = (bottom: number): string => {
       play.settle();
+      play.fitted.bottom = -Infinity;
+      play.point(find(b, 'shuck'), null);
       play.fitted.bottom = bottom;
-      play.point({ x, y }, null);
+      play.point(find(b, 'shuck'), null);
       return play.shown.hint!.text;
     };
-    const why = 'Out of reach. Harpoon flies in a straight line only.';
-    expect(read(300)).toMatch(new RegExp(`^${why} .*Pinches whatever is next to it. Pale frames`));
-    // Now it has been read. Nothing else is left out while there is room.
-    expect(read(300)).toContain('Pinches');
+    expect(read(300)).toBe('Quick and small. Pinches whatever is next to it. Pale frames: where it can walk.');
     expect(play.log).toEqual([]);
-    expect(read(420)).toBe(why);
-    // There is no room for that either: the board gives way.
-    expect(read(470)).toBe(why);
+    expect(read(440)).toBe('Quick and small. Pinches whatever is next to it.');
+    expect(play.log).toEqual([]);
+    expect(read(470)).toBe('Quick and small. Pinches whatever is next to it.');
     expect(play.log).toEqual(['gives way']);
   });
 
@@ -438,7 +454,7 @@ describe('a creature that was tapped and cannot be hit', () => {
     const play = table(b, 'mara');
     play.choose('hook');
     play.point(find(b, 'shuck'), null);
-    expect(play.shown.hint).toMatchObject({ title: 'Shuck, 3 of 3 health.' });
+    expect(play.shown.hint).toMatchObject({ title: 'Shuck.' });
     expect(play.shown.hint!.text).toMatch(/^Out of reach\. Boat hook only hits the next cell\. /);
     expect(play.attack).toBe('hook');
     // The next tap aims with it.
@@ -451,15 +467,108 @@ describe('a creature that was tapped and cannot be hit', () => {
     declare(b, 'shuck', 'pinch', { dir: 0 });
     find(b, 'shuck').hp = 2;
     const play = table(b, 'mara');
-    play.point(find(b, 'shuck'), null);
+    const twice = (): void => [1, 2].forEach(() => play.point(find(b, 'shuck'), null));
+    twice();
     expect(play.shown.hint!.title).toBe('Shuck, 2 of 3 health.');
     expect(play.shown.hint!.text).toContain('Its blow hits nobody now.');
     expect(play.shown.hint!.text).toContain('Half damage in the dark.');
     b.fire[2 * 7 + 6] = 2;
     play.settle();
-    play.point(find(b, 'shuck'), null);
+    twice();
     expect(play.shown.hint!.text).toContain('Loses 1 by itself when the turn ends.');
     expect(play.shown.hint!.text).not.toContain('Half damage');
+  });
+});
+
+describe('what lies on the ground', () => {
+  const ground = (): Battle => {
+    const b = scene(['.......', 'M.....s', '.......', '..,.^..', '.......', '.......']);
+    b.fire[4 * 7 + 5] = 2;
+    b.marks.push({ x: 1, y: 5, foe: 'shuck' });
+    return b;
+  };
+  it.each([['Brine.', 2, 3], ['Salt spikes.', 4, 3], ['Fire.', 5, 4], ['Purple ring.', 1, 5]] as const)('%s says what it is when it is tapped, whatever else is open', (title, x, y) => {
+    const b = ground();
+    // So that none of it can be walked to.
+    find(b, 'mara').moved = true;
+    const open: ((play: Inside) => void)[] = [
+      () => {},
+      // The card of a creature.
+      (play) => play.point(find(b, 'shuck'), null),
+      // An attack that does not get there.
+      (play) => play.choose('hook'),
+    ];
+    for (const first of open) {
+      const play = table(b, 'mara');
+      first(play);
+      play.point({ x, y }, null);
+      expect(play.shown.hint!.title).toBe(title);
+      expect(play.looked).toBeNull();
+    }
+    // A finger beside somebody still means what it is on.
+    const play = table(b, 'mara');
+    play.point({ x, y }, find(b, 'shuck'));
+    expect(play.shown.hint!.title).toBe(title);
+  });
+
+  it('is told as well to whoever stands in it and is tapped once more', () => {
+    const b = ground();
+    Object.assign(find(b, 'mara'), { x: 2, y: 3, moved: true });
+    const play = table(b, 'mara');
+    play.point({ x: 2, y: 3 }, null);
+    expect(play.shown.hint!.title).toBe('Brine.');
+    play.point({ x: 2, y: 3 }, null);
+    expect(play.shown.hint!.title).toBe('Mara.');
+  });
+});
+
+describe('one of the crew who is about to fall', () => {
+  const danger = (hp: number): Battle => {
+    const b = scene(['.......', '..M....', '..s....', '....R..']);
+    declare(b, 'shuck', 'pinch', { dir: 0 });
+    find(b, 'mara').hp = hp;
+    find(b, 'shuck').hp = 2;
+    b.glows.push({ x: 2, y: 2, turns: 9 });
+    return b;
+  };
+  const falls = (play: Inside): number[] => [...play.shown.falls];
+
+  it('is told apart from one who is only hurt, on the board and on the faces', () => {
+    const b = danger(2);
+    const play = table(b, 'rook');
+    expect(falls(play)).toEqual([find(b, 'mara').id]);
+    play.update(0);
+    expect([...play.signs.falls]).toEqual([find(b, 'mara').id]);
+    expect(falls(table(danger(3), 'rook'))).toEqual([]);
+    // In words too, also where one number needs no sum.
+    play.select(find(b, 'mara').id);
+    expect(play.shown.hint!.text).toMatch(/^Will fall: Pinch 2\. /);
+  });
+
+  it('stays marked while an attack is in hand that does not help, and not with one that does', () => {
+    const b = danger(2);
+    const play = table(b, 'mara');
+    play.point(find(b, 'shuck'), null);
+    expect(play.pending).toMatchObject({ do: 'attack', attack: 'hook' });
+    expect(falls(play)).toEqual([]);
+    play.cancel();
+    expect(falls(play)).toEqual([find(b, 'mara').id]);
+    // One more health and one blow is not enough, and there is nowhere to push it.
+    find(b, 'shuck').hp = 3;
+    const rook = table(b, 'rook');
+    Object.assign(find(b, 'rook'), { x: 3, y: 2 });
+    Object.assign(rook, { pending: { do: 'attack', id: find(b, 'rook').id, attack: 'rivet', at: { x: 2, y: 2 } }, attack: 'rivet' });
+    rook.refresh();
+    expect(falls(rook)).toEqual([find(b, 'mara').id]);
+  });
+
+  it('is marked as well when an order of the player is what would do it', () => {
+    const b = scene(['.......', '..M....', '..R....', '......s']);
+    find(b, 'mara').hp = 1;
+    const play = table(b, 'rook');
+    Object.assign(play, { attack: 'rivet', pending: { do: 'attack', id: find(b, 'rook').id, attack: 'rivet', at: { x: 2, y: 1 } } });
+    play.refresh();
+    expect(falls(play)).toEqual([find(b, 'mara').id]);
   });
 });
 

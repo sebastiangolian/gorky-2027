@@ -60,16 +60,16 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   const left = (after: Battle, name: string): number => hpOf(after, name);
   const mine = nameOf(b, id);
   const healed = there.units.find((unit) => unit.id === id)!.hp - me.hp;
-  holds(/open the chest/, () => there.crates === b.crates + 1);
+  holds(/open that chest/, () => there.crates === b.crates + 1);
   holds(/get (\d+) health back/, ([, n]) => healed === Number(n));
   holds(/where we all have to be/, () => b.terrain[to.y * b.w + to.x] === 'exit');
   holds(/Nothing can hurt me/, () => !then.events.some((event) => event.t === 'hurt' && event.id === id));
-  holds(/That way I lose (\d+)/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
+  holds(/Here I lose (\d+)/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
   // What it costs is what is gone when the turn ends after all that is shown.
   holds(/That costs me (\d+)/, ([, n]) => left(last, mine) - left(end(last).battle, mine) === Number(n));
   holds(/nothing comes up here/, () => !then.events.some((event) => event.t === 'emerge' && same(event.unit, to)) && b.marks.some((mark) => same(mark, to)));
-  holds(/Then (.+) loses (\d+) health less/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
-  holds(/costs the creatures (\d+)/, ([, n]) => b.units.filter(({ side }) => side === 'foe').reduce((sum, foe) => sum + (unitById(dusk(b), foe.id)?.hp ?? 0) - (unitById(dusk(there), foe.id)?.hp ?? 0), 0) === Number(n));
+  holds(/^(.+) loses (\d+) health less if/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
+  holds(/the creatures lose (\d+)/, ([, n]) => b.units.filter(({ side }) => side === 'foe').reduce((sum, foe) => sum + (unitById(dusk(b), foe.id)?.hp ?? 0) - (unitById(dusk(there), foe.id)?.hp ?? 0), 0) === Number(n));
   const nearer = (cells: readonly { x: number; y: number }[]): boolean => Math.min(...cells.map((cell) => walk(cell, to))) < Math.min(...cells.map((cell) => walk(cell, me)));
   holds(/closer to the creatures/, () => nearer(b.units.filter(({ side }) => side === 'foe')));
   holds(/closer to a dark lamp/, () => nearer(goalLamps(b).filter(({ lit }) => !lit)));
@@ -80,7 +80,7 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/brings us closer to one of the chests/, () => reached(b.props.filter(({ kind }) => kind === 'crate')));
   holds(/light the lamp/, () => second?.do === 'kindle');
   holds(/work the pump/, () => second?.do === 'pump');
-  if (second?.do === 'attack' && !text.includes(`Then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
+  if (second?.do === 'attack' && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
   if (events.length === 0) wrong.push('nothing happens');
   return wrong;
 };
@@ -146,7 +146,7 @@ describe('one good move', () => {
     const b = scene(['s......', 'M......', '.......', '.......', '......s'], {});
     const mara = find(b, 'mara');
     const does: Command[] = [{ do: 'move', id: mara.id, to: { x: 2, y: 2 } }];
-    expect(saying(b, does)).toBe('I go here. That brings us closer to one of the creatures.');
+    expect(saying(b, does)).toBe('That brings us closer to one of the creatures.');
     expect(lies(b, does)).toEqual([]);
   });
 
@@ -154,7 +154,7 @@ describe('one good move', () => {
     const b = scene(['l....', '.....', '..M..'], { goal: { kind: 'lamps' } });
     const idea = shown(b)!;
     expect(idea.does.map((command) => command.do)).toEqual(['move', 'kindle']);
-    expect(saying(b, idea.does)).toBe('I go here. Then I light the lamp. That wins the mission.');
+    expect(saying(b, idea.does)).toBe('I walk over and light the lamp. That wins the mission.');
   });
 
   it('is nothing when nothing is left that helps', () => {
@@ -298,11 +298,11 @@ const table = (battle: Battle, who: Kind): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], said: new Set(), riddle: undefined, shows: { soon: false }, onChange: () => {}, onPlayed: () => [] }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, readUp: new Set(), swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 }, warned: -Infinity, quiet: 99, later: null,
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, praise: [], more: false, unread: false, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 }, warned: -Infinity, quiet: 99, later: null,
     stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: () => {}, update: () => {}, show: () => {}, wait: async () => {}, play: async () => {}, units: new Map() },
-    hud: { draw: (state: Inside['shown']) => { play.shown = state; }, free: () => ({ top: 0, bottom: 0 }), nudge: () => {}, label: () => {}, hush: () => {}, announce: () => {}, tell: () => {} },
+    hud: { draw: (state: Inside['shown']) => { play.shown = state; }, free: () => ({ top: 0, bottom: 0 }), nudge: () => {}, label: () => {}, hush: () => {}, announce: () => {}, tell: () => {}, toast: () => {}, praised: null },
   });
   return play;
 };

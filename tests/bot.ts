@@ -1,6 +1,6 @@
 import { run } from '../src/game/battle';
 import type { Battle, Command } from '../src/game/state';
-import { atOnce, goodMove, think, type Mind } from '../src/game/thinker';
+import { atOnce, goodMove, think, type Mind, type Heeds } from '../src/game/thinker';
 
 /** Plays the way a person with the previews does: for everybody in turn it takes what looks best to the thinker of the game. */
 export interface Player extends Mind {
@@ -33,7 +33,7 @@ export const playTurn = (start: Battle, player: Player): Battle => {
 };
 
 /** Does nothing but what the button shows, and asks it again after every order. */
-export const obey = (heeds?: Mind['heeds'], log?: Command[]) => (start: Battle): Battle => {
+export const obey = (heeds?: Heeds, log?: Command[]) => (start: Battle): Battle => {
   let b = start;
   for (let idea = atOnce(goodMove(b, heeds)); idea && b.result === 'playing'; idea = atOnce(goodMove(b, heeds))) {
     for (const command of idea.does) b = run(b, command).battle;

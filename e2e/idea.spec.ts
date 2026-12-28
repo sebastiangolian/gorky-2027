@@ -216,3 +216,38 @@ test('it is not there on Grim, in a watch and in a riddle', async ({ page }) => 
   await go(page, 'The Boiler House');
   await expect(bulb(page)).toBeVisible(slow);
 });
+
+test('once it has been used it stays, faint, and a tap says when the next one comes', async ({ page }) => {
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  await alone(page);
+  await bulb(page).tap();
+  await agree(page);
+  await settled(page);
+  // The second yes says that it is the second.
+  await expect(page.locator('.hint b')).toContainText('2/2', slow);
+  await page.locator('.hint .no').tap();
+  const used = page.getByRole('button', { name: 'Hint: used this turn' });
+  await expect(used).toHaveAttribute('aria-disabled', 'true');
+  // Unavailable to Playwright as well, so it has to be told to tap all the same.
+  await used.tap({ force: true });
+  await expect(page.locator('.hint')).toContainText('The hint for this turn is used.', slow);
+  expect(await pending(page)).toBeNull();
+});
+
+test('where the button was, the no comes up and not the yes, so that a slow double tap agrees to nothing', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [412, 865], [740, 360], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, third());
+    await go(page, 'The Infirmary');
+    await alone(page);
+    const was = (await bulb(page).boundingBox())!;
+    await bulb(page).tap();
+    await expect(yes(page)).toBeVisible(slow);
+    const [agreeing, refusing] = [(await yes(page).boundingBox())!, (await page.locator('.hint .no').boundingBox())!];
+    const overlaps = agreeing.x < was.x + was.width && was.x < agreeing.x + agreeing.width && agreeing.y < was.y + was.height && was.y < agreeing.y + agreeing.height;
+    expect(overlaps, `${width}x${height}`).toBe(false);
+    expect(refusing.x, `${width}x${height}`).toBeGreaterThan(agreeing.x);
+    await page.evaluate(() => localStorage.clear());
+  }
+});

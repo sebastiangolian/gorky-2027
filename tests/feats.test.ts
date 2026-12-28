@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { newCampaign } from '../src/game/campaign';
+import { newCampaign, daresOf, isBegun } from '../src/game/campaign';
 import { FEAT_IDS, feats, remember, shownFeats, tallyOf, type FeatId, type Tally } from '../src/game/feats';
 import type { Battle, Command } from '../src/game/state';
+import { ATTACKS } from '../src/game/attacks';
+import { FOES } from '../src/game/kinds';
+import { missionById } from '../src/game/missions';
 import { metRules } from '../src/game/met';
 import { readFeats } from '../src/store';
 import { declare, find, scene } from './helpers';
@@ -88,12 +91,29 @@ describe('the rules on the page of how to play', () => {
 
   it('that have not come up wait behind a button', () => {
     expect([...metRules(null)]).toEqual([]);
-    expect([...metRules(after(['landfall']))].sort()).toEqual(['chest', 'light', 'ring', 'star']);
+    expect([...metRules(after(['landfall']))].sort()).toEqual(['chest', 'dare', 'light', 'ring', 'star']);
   });
 
   it('come to the front as the game goes, also in a save that wrote nothing down about them', () => {
     const late = after(['landfall', 'road', 'infirmary', 'boilers', 'toll', 'raking', 'engine', 'cottage', 'choir', 'cisterns', 'causeway']);
     expect([...metRules({ ...late, met: ['gaff'] })].sort()).toEqual(['brine', 'chest', 'cross', 'dare', 'guard', 'light', 'ring', 'star', 'watch']);
+  });
+});
+
+describe('the rules that hang on more than the maps', () => {
+  const after = (ids: string[]) => ({ ...newCampaign('steady'), stars: Object.fromEntries(ids.map((id) => [id, 3])) });
+
+  it('brine has come up for whoever has met a creature that spits it', () => {
+    const campaign = { ...after(['landfall', 'road', 'infirmary']), met: ['shuck' as const, 'wheeze' as const, 'drudge' as const] };
+    expect(FOES.wheeze.attacks.some((id) => ATTACKS[id].brine)).toBe(true);
+    expect(isBegun(campaign, missionById('boilers')!)).toBe(false);
+    expect(metRules(campaign).has('brine')).toBe(true);
+  });
+
+  it('dares have come up as soon as the chart offers one', () => {
+    const campaign = after(['landfall', 'road']);
+    expect(daresOf(campaign, missionById('road')!).length).toBeGreaterThan(0);
+    expect(metRules(campaign).has('dare')).toBe(true);
   });
 });
 

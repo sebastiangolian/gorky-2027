@@ -25,6 +25,8 @@
 .yes:disabled { background: #29424a; }
 .list .giveback { background: transparent; border-color: var(--amber); box-shadow: none; }
 .wide.glow, .leaf, .tonight { border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
+/* Had already in this turn: it is still there, to say so. */
+.idea.used { opacity: 0.45; }
 .idea.new, .idea.thinks { box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
 .attacks .chosen { background: var(--shade) #5b4418; box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2.5px var(--amber); }
 

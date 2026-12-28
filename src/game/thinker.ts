@@ -28,6 +28,9 @@ export interface Mind {
   ends?: (b: Battle) => Battle;
 }
 
+/** What else counts to whoever shows a move: how good `then` is, seen from the board `from` that was asked about. */
+export type Heeds = (then: Battle, from: Battle) => number;
+
 /** What somebody does, and what comes of it. */
 export interface Choice {
   id: number;
@@ -201,12 +204,12 @@ const FRIENDLY = 15;
 const WORTH = 0.05;
 
 /** One good order of somebody who can still do something, or nothing if whatever is left would not help. */
-export function* goodMove(before: Battle, heeds: (b: Battle) => number = () => 0): Generator<undefined, Idea | null> {
+export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<undefined, Idea | null> {
   const { dare, ...rest } = before;
   // Whoever has lost the dare still wants to win the mission.
   const b: Battle = dare?.state === 'failed' ? rest : before;
   const harm = (then: Battle): number => b.units.reduce((sum, { side, id, hp }) => sum + (side === 'crew' ? Math.max(0, hp - (unitById(then, id)?.hp ?? 0)) : 0), Math.max(0, (wardOf(b)?.hp ?? 0) - (wardOf(then)?.hp ?? 0)));
-  const mind: Mind = { care: 1, random: new Random(b.turn), leaves: true, sure: true, heeds: (then) => heeds(then) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0) };
+  const mind: Mind = { care: 1, random: new Random(b.turn), leaves: true, sure: true, heeds: (then) => heeds(then, b) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0) };
   const best = yield* think(b, b.units.filter(({ side, moved, acted }) => side === 'crew' && !(moved && acted)).map(({ id }) => id), mind);
   return best && best.does.length > 0 && best.score > value(b, mind, mind.care) + WORTH ? { id: best.id, does: best.does } : null;
 }

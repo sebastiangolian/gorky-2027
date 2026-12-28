@@ -67,6 +67,8 @@ export const PL = {
 
   // One good move
   'Hint: show me one good move': 'Rada: pokaż jeden dobry ruch',
+  'Hint: used this turn': 'Rada: już była w tej turze',
+  'The hint for this turn is used. The next one comes next turn.': 'Rada już była w tej turze. Następna w kolejnej.',
   'Hint|button': 'Rada',
   'Let us think…': 'Chwila, myślimy…',
   'Not sure what to do? Tap the light bulb, and somebody shows you one good move. Once a turn.': 'Nie wiesz, co dalej? Dotknij żarówki, a ktoś z załogi pokaże jeden dobry ruch. Raz na turę.',
@@ -93,6 +95,8 @@ export const PL = {
   'I go here. Then I work the pump.': 'Pójdę tutaj, a potem uruchomię pompę.',
   'I go here. Then {attack}: {what}.': 'Pójdę tutaj. Potem {attack}: {what}.',
   'Then I walk on.': 'Potem pójdę dalej.',
+  '{name} will break, and the mission is lost.': '{name} się rozpadnie i misja przepadnie.',
+  'I see no way to stop it: {name} will break, and the mission is lost.': 'Nie widzę, jak temu zapobiec: {name} się rozpadnie i misja przepadnie.',
   'That wins the mission.': 'I misja wygrana.',
   'End the turn, and the mission is won.': 'Zakończ turę, a misja będzie wygrana.',
   'I see no way out. This turn will be the end of: {names}.': 'Nie widzę ratunku. W tej turze padnie: {names}.',

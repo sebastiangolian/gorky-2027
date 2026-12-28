@@ -28,10 +28,8 @@ export const ADVICE: Readonly<Record<string, Advice>> = {
   raking: advice('mara', 'First whatever stands at the engine. The rest can wait.', { cells: [{ x: 3, y: 5 }] }),
   ebb: advice('edda', 'First the Shucks, they will catch up with us anyway.', { foe: 'shuck' }),
   channel: advice('hessel', 'First the Murks, then the other creatures, and the lamps last.', { foe: 'murk' }),
-  tide: advice('juno', 'First the Brood, it sits right by the passage.', { foe: 'brood' }),
   cargo: advice('rook', 'First the Ballast, before it rolls again.', { foe: 'ballast' }),
   lightship: advice('rook', 'First the Wick-eaters, then the other creatures, and the lamps last.', { foe: 'wickeater' }),
-  patience: advice('hessel', 'First the Drudge, it stands right before the way out.', { foe: 'drudge' }),
 };
 
 /** What there is to say on this board. A dare may want the opposite, and on Grim nobody helps. */

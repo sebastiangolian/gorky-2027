@@ -54,7 +54,7 @@ test('no page has accessibility problems', async ({ page }) => {
 /** Pages that have to be seen whole, without scrolling. */
 const WHOLE = ['title', 'chart', 'talk', 'battle'];
 
-for (const [width, height] of [[320, 568], [390, 664], [740, 360]] as const) {
+for (const [width, height] of [[320, 568], [390, 664], [740, 360], [800, 1280], [1280, 800]] as const) {
   test(`pages fit on ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page, veteran());

@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, Color, DirectionalLight, FogExp2, HemisphereLight, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import type { Cell } from '../core/grid';
+import { finer } from '../size';
 import { shared } from './materials';
 import type { Hour } from './themes';
 
@@ -117,11 +118,19 @@ export class Stage {
     shared.uMistColor.value.set(hour.mist);
   }
 
+  private ratio = 1;
+
+  /** As many pixels as the window has, up to a limit, however much the game is enlarged in it. */
+  private paper(): void {
+    const { w, h } = this.size;
+    if (w > 1) this.renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio, this.ratio) * finer());
+  }
+
   set quality(quality: Quality) {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, RATIO[quality]));
+    this.ratio = RATIO[quality];
+    this.paper();
     this.renderer.shadowMap.enabled = quality !== 'low';
     this.moon.castShadow = quality !== 'low';
-    if (this.size.w > 1) this.renderer.setSize(this.size.w, this.size.h, false);
   }
 
   /**
@@ -131,7 +140,7 @@ export class Stage {
   fit(w: number, h: number, board: Frame, free: Free, { travel = false, known = false, turns = true } = {}): void {
     this.size = { w, h };
     this.board = board;
-    this.renderer.setSize(w, h, false);
+    this.paper();
     const cx = (board.w - 1) / 2;
     const cz = (board.h - 1) / 2;
     this.moon.position.set(cx - 5, 12, cz - 5);

@@ -27,6 +27,7 @@ import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
 import { away, HELPS, helpsIn, type Help } from '../game/helps';
 import { heard, listen, speakers, waiting, type Talk } from '../game/fireside';
 import { byHand, canInstall } from '../install';
+import { finer } from '../size';
 import { GRIM } from '../game/battle';
 import type { Battle } from '../game/state';
 import type { Fate } from '../lessons';
@@ -76,6 +77,8 @@ export interface Where extends Look {
   theme: Place;
   /** Things went wrong there. */
   dark?: boolean;
+  /** Only a part of the screen is left for it when the screen lies. */
+  beside?: boolean;
 }
 
 /** Places that only their picture knows: on the board they are a view of the sea bed like others. */
@@ -151,6 +154,9 @@ const faces = (talk: Talk): string => speakers(talk).map((kind) => `<img src="${
 const chatting = (talk: Talk): string => t('{names} are talking', { names: listed(speakers(talk).map((kind) => CREW[kind].name)) });
 /** The boat house, where the crew lives. */
 const inside = (campaign: Campaign, talk?: Talk): Where => ({ theme: 'camp', things: campaign.home, dry: seaIsOut(campaign), ...(talk ? { talking: speakers(talk) } : {}) });
+
+/** Is the lying picture of a place the right one? Beside the shelf of the boat house a larger screen leaves a part that is about square, and the other one shows more of the room there. */
+const lies = ({ beside }: Where, w: number, h: number): boolean => w > h && !(beside && finer() > 1);
 
 /** What has to be known until somebody leaves the camp. */
 interface Visit {
@@ -245,7 +251,7 @@ export class Screens {
   /** Puts a drawn place behind the pages that follow. */
   private set(where?: Where): void {
     const before = this.root.querySelector<HTMLElement>('.scene');
-    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.done ? 'done' : '', ...(where.crew ?? []), ...(where.things ?? []), ...(where.talking ? ['talking', ...where.talking] : [])].join(' ') : '';
+    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.done ? 'done' : '', ...(where.crew ?? []), ...(where.things ?? []), ...(where.talking ? ['talking', ...where.talking] : []), ...(where.beside && finer() > 1 ? ['beside'] : [])].join(' ') : '';
     this.where = where;
     if (before?.dataset.place === key) return;
     // The same room with one more thing in it does not open anew.
@@ -255,7 +261,7 @@ export class Screens {
     const scene = document.createElement('div');
     scene.className = `scene${where.dawn ? ' dawn' : ''}${where.dark ? ' dark' : ''}${same ? ' same' : ''}`;
     scene.dataset.place = key;
-    this.wide = window.innerWidth > window.innerHeight;
+    this.wide = lies(where, window.innerWidth, window.innerHeight);
     scene.innerHTML = place(where.theme, this.wide, where);
     this.root.prepend(scene);
   }
@@ -654,8 +660,8 @@ export class Screens {
   /** The phone was turned: a film shows another part of its picture and goes on. */
   resize(w: number, h: number): void {
     const scene = this.root.querySelector('.scene');
-    if (scene && this.where && w > h !== this.wide) {
-      this.wide = w > h;
+    if (scene && this.where && lies(this.where, w, h) !== this.wide) {
+      this.wide = !this.wide;
       scene.innerHTML = place(this.where.theme, this.wide, this.where);
     } else if (this.root.classList.contains('meet')) {
       if (w > h !== this.wide) this.root.querySelector('svg')!.outerHTML = this.redraw!((this.wide = w > h));
@@ -780,7 +786,7 @@ export class Screens {
 
   /** Where the crew lives. Salvage that is left over makes it a home. */
   home(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, last?: Thing): void {
-    this.set(inside(campaign));
+    this.set({ ...inside(campaign), beside: true });
     const whole = campaign.home.length === THINGS.length;
     this.show('home', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('The boat house')}</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>

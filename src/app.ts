@@ -485,12 +485,12 @@ export class App {
     this.play?.begin(met);
   }
 
-  /** `again` is for whoever has tried before and not got through. */
+  /** `again` is for whoever begins once more. It counts only for those who have not got through. */
   start(mission: Mission, dareId?: string, { begin = true, again = false } = {}): void {
     const campaign = this.campaign!;
     const dare = dareById(dareId);
     const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
-    this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(again ? { again } : {}) });
+    this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(again && campaign.stars[mission.id] === undefined ? { again } : {}) });
     if (begin) this.begin();
   }
 

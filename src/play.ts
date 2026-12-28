@@ -14,7 +14,7 @@ import { pointedAt, type Advice } from './game/advice';
 import { helpsOn, helpsThere, type Help } from './game/helps';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { missionById, type Feeling } from './game/missions';
-import { goodMove, type Idea, type Mind } from './game/thinker';
+import { goodMove, type Idea, type Heeds } from './game/thinker';
 import { saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
@@ -61,7 +61,7 @@ export interface PlayOptions {
   /** What somebody says to whoever tries once more. It stays until it has been read. */
   advice?: Advice | null;
   /** Where somebody may show one good move: what else counts there besides the rules, and whether the button is explained at once. */
-  shows?: { heeds?: Mind['heeds'] | undefined; soon: boolean } | undefined;
+  shows?: { heeds?: Heeds | undefined; soon: boolean } | undefined;
   /** Lessons that have been shown. New ones are added. */
   learned: string[];
   /** Creatures the player knows. New ones are introduced and added. */
@@ -227,6 +227,8 @@ export class Play {
   private thought: { steps: ReturnType<typeof goodMove>; since: number; told: boolean } | null = null;
   /** The orders that are being shown. The first of them waits for a yes. */
   private does: readonly Command[] = [];
+  /** The first of two shown steps has been done, and this is the other one. Explanations wait until it is answered. */
+  private second = false;
   /** This battle was lost or begun once more, so nobody has to find out by themselves that there is a button for that. */
   private stuck: boolean;
   /** An attack that was swapped for one that reaches. */
@@ -665,7 +667,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -796,9 +798,11 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const { kind } = this.unit!;
     const picture = portrait(kind);
     const said = saying(this.battle, this.does);
-    if (command.do === 'move' || command.do === 'end') return { title: `${CREW[kind as CrewKind].name}:`, text: said, picture };
+    // Where there are two steps, so that the second yes does not look like the first one once more.
+    const step = this.second ? '2/2 · ' : this.does.length > 1 ? '1/2 · ' : '';
+    if (command.do === 'move' || command.do === 'end') return { title: `${step}${CREW[kind as CrewKind].name}:`, text: said, picture };
     const { title, text } = this.describe(command);
-    return { title, text: `${text}${said ? ` ${said}` : ''}`, picture };
+    return { title: `${step}${title}`, text: `${text}${said ? ` ${said}` : ''}`, picture };
   }
 
   private describe(command: Command): { title: string; text: string } {
@@ -874,9 +878,18 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** One good move can be asked for: once a turn, not on Grim, and not where everybody has to do without. */
   private get asks(): boolean {
-    const { battle } = this;
-    const { shown } = battle;
-    return this.options.shows !== undefined && !battle.grim && !this.busy && !this.over && !this.pending && !this.asking && !this.done && (!shown || shown.idea !== undefined || shown.turn !== battle.turn);
+    return this.offers && !this.used;
+  }
+
+  /** There is a button for it, and this is a moment for it. */
+  private get offers(): boolean {
+    return this.options.shows !== undefined && !this.battle.grim && !this.busy && !this.over && !this.pending && !this.asking && !this.done;
+  }
+
+  /** The one of this turn has been and gone. The button stays, faint, and says so. */
+  private get used(): boolean {
+    const { shown, turn } = this.battle;
+    return this.offers && shown !== undefined && shown.idea === undefined && shown.turn === turn;
   }
 
   /** What waits for a yes is what somebody has shown, and not an order of the player. */
@@ -886,7 +899,15 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** Somebody of the crew shows one good move. It is thought about in small pieces, so that the picture never stops. */
   ask(): void {
-    if (this.thought || this.waits(() => this.ask()) || !this.asks) return;
+    if (this.thought || this.waits(() => this.ask())) return;
+    if (this.used) {
+      this.options.sound('tap');
+      this.settle();
+      this.read = { title: '', text: t('The hint for this turn is used. The next one comes next turn.') };
+      this.refresh();
+      return;
+    }
+    if (!this.asks) return;
     this.options.sound('tap');
     this.cursor = null;
     this.settle();
@@ -895,12 +916,22 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.lesson === t(IDEA.text)) this.lesson = null;
     const kept = this.battle.shown?.idea;
     // One that an update of the rules has made impossible is thought about again.
-    if (kept && allowed(this.battle, kept.does[0]!)) {
+    if (kept && this.possible(kept.does)) {
       this.show(kept);
       return;
     }
     this.thought = { steps: goodMove(this.battle, this.options.shows?.heeds), since: performance.now(), told: false };
     this.ponder();
+  }
+
+  /** Every step of it can still be done, one after the other. */
+  private possible(does: readonly Command[]): boolean {
+    let { battle } = this;
+    return does.every((command) => {
+      if (!allowed(battle, command)) return false;
+      battle = run(battle, command).battle;
+      return true;
+    });
   }
 
   /** Thinks on for a moment. Whoever does something else in the meantime has made up their mind. */
@@ -937,9 +968,10 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   }
 
   /** The first step is there as if the player had chosen it. */
-  private show({ id, does }: Idea): void {
+  private show({ id, does }: Idea, second = false): void {
     const [first] = does;
     this.settle();
+    this.second = second;
     this.selected = id;
     this.picked = true;
     this.does = does;
@@ -956,8 +988,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       return;
     }
     // A no to what was shown is a no to all of it.
-    if (this.showing) this.settle();
-    else if (this.asking || this.read) {
+    if (this.showing) {
+      const { second } = this;
+      this.settle();
+      // What has waited for the other step comes now.
+      if (second) this.explain(false);
+    } else if (this.asking || this.read) {
       this.asking = false;
       this.read = null;
     } else if (this.pending) this.pending = null;
@@ -1038,6 +1074,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.shut();
     this.thought = null;
     this.does = [];
+    this.second = false;
     this.attack = null;
     this.pending = null;
     this.looked = null;
@@ -1047,7 +1084,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   }
 
   async confirm(): Promise<void> {
-    // The button for yes comes up where the light bulb was. Two taps there are one.
+    // What has only just come up has not been read: a tap or Enter that was meant for something else is no yes.
     if (this.showing && this.hasty) return;
     if (this.asking) {
       this.asking = false;
@@ -1065,7 +1102,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (!before) return;
     this.options.sound('undo');
     // A step back gives no new one: it is still once a turn.
-    if (this.battle.shown?.turn === before.turn) before.shown ??= { turn: before.turn };
+    if (this.battle.shown?.turn === before.turn && before.shown?.turn !== before.turn) before.shown = { turn: before.turn };
     this.restore(before);
   }
 
@@ -1497,7 +1534,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     }
     const [next] = steps;
     // What was shown goes on. Whatever there is to explain waits until it is done, or until somebody says no.
-    if (next && !later && 'id' in next && allowed(battle, next)) this.show({ id: next.id, does: steps });
+    if (next && !later && 'id' in next && allowed(battle, next)) this.show({ id: next.id, does: steps }, true);
     else {
       this.explain(false);
       this.refresh();
@@ -1588,9 +1625,11 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       else if (this.asking || this.pending?.do === 'end') this.cancel();
       else this.again();
     }
-    if (key === 'Enter' && !this.hasty) void (this.pending || this.asking ? this.confirm() : this.end());
-    if (key === 'u' || key === 'Backspace') this.undo();
-    if (key === 'h') this.ask();
+    // While somebody is thinking, Enter is early for the yes it means, and must not end the turn.
+    if (key === 'Enter' && !this.hasty && !this.thought) void (this.pending || this.asking ? this.confirm() : this.end());
+    // Caps Lock and Shift change nothing.
+    if (key.toLowerCase() === 'u' || key === 'Backspace') this.undo();
+    if (key.toLowerCase() === 'h') this.ask();
     if (key === 'Escape') {
       if (this.thought || this.pending || this.attack || this.asking || this.read || this.looked !== null) this.cancel();
       else this.options.onPause();

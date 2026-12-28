@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { same, walk } from '../src/core/grid';
 import { Random } from '../src/core/random';
 import { foretell } from '../src/foretell';
@@ -11,14 +11,16 @@ import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from '../src/game/kind
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle, Command, Event } from '../src/game/state';
-import { atOnce, goodMove, type Idea } from '../src/game/thinker';
+import { atOnce, goodMove, type Heeds, type Idea } from '../src/game/thinker';
 import { saying } from '../src/idea';
 import { LESSONS } from '../src/lessons';
+import { Play } from '../src/play';
+import type { Kind } from '../src/game/kinds';
 import { obey, playBattle, playTurn } from './bot';
-import { find, scene } from './helpers';
+import { declare, find, scene } from './helpers';
 import { dared, typical } from './typical';
 
-const shown = (b: Battle, heeds?: (b: Battle) => number): Idea | null => atOnce(goodMove(b, heeds));
+const shown = (b: Battle, heeds?: Heeds): Idea | null => atOnce(goodMove(b, heeds));
 const nameOf = (b: Battle, id: number): string => {
   const unit = unitById(b, id);
   return unit ? (unit.side === 'crew' ? CREW[unit.kind as CrewKind] : FOES[unit.kind as FoeKind]).name : WARDS[wardOf(b)!.kind].name;
@@ -41,7 +43,8 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
     holds(/mission is won/, () => after.result === 'won');
     holds(/Nobody gets hurt/, () => people.every(({ id, hp }) => (unitById(after, id)?.hp ?? 0) >= hp));
     holds(/the end of: (.*)\./, ([, names]) => people.filter(({ id }) => !unitById(after, id)).every(({ id }) => names!.includes(nameOf(b, id))));
-    if (!/End the turn|the end of/.test(text)) wrong.push(`nothing said: ${text}`);
+    holds(/mission is lost/, () => after.result === 'lost');
+    if (!/End the turn|the end of|mission is lost/.test(text)) wrong.push(`nothing said: ${text}`);
     return wrong;
   }
   const { battle: there, events } = run(b, first!);
@@ -62,7 +65,8 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/where we all have to be/, () => b.terrain[to.y * b.w + to.x] === 'exit');
   holds(/Nothing can hurt me/, () => !then.events.some((event) => event.t === 'hurt' && event.id === id));
   holds(/That way I lose (\d+)/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
-  holds(/That costs me (\d+)/, ([, n]) => me.hp - left(then.battle, mine) === Number(n));
+  // What it costs is what is gone when the turn ends after all that is shown.
+  holds(/That costs me (\d+)/, ([, n]) => left(last, mine) - left(end(last).battle, mine) === Number(n));
   holds(/nothing comes up here/, () => !then.events.some((event) => event.t === 'emerge' && same(event.unit, to)) && b.marks.some((mark) => same(mark, to)));
   holds(/Then (.+) loses (\d+) health less/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
   holds(/costs the creatures (\d+)/, ([, n]) => b.units.filter(({ side }) => side === 'foe').reduce((sum, foe) => sum + (unitById(dusk(b), foe.id)?.hp ?? 0) - (unitById(dusk(there), foe.id)?.hp ?? 0), 0) === Number(n));
@@ -212,5 +216,179 @@ describe('one good move', () => {
     const b = scene(['M...s']);
     expect(when(b, { threatened: false, canRewind: false, helps: true })).toBe(true);
     expect(when(b, { threatened: false, canRewind: false })).toBe(false);
+  });
+});
+
+describe('the light bulb where the lamps come last', () => {
+  const burning = (b: Battle): number => goalLamps(b).filter(({ lit }) => lit).length;
+
+  it('does not put out a lamp that already burns', () => {
+    // Rook has walked. The only thing his gun reaches is a barrel, and all that barrel does is put out the lamp beside it. The Wick-eater is far away.
+    const b = scene(['Lo..R..', '.......', '.......', '.......', '.......', '.......', 'k.....l'], { goal: { kind: 'lamps' } });
+    find(b, 'rook').moved = true;
+    expect(burning(b)).toBe(1);
+    const idea = shown(b, meaning('boilers'));
+    const after = (idea?.does ?? []).reduce((now, command) => run(now, command).battle, b);
+    expect(burning(after), JSON.stringify(idea)).toBe(1);
+  });
+
+  it('still counts against a lamp that is lit too early, and not against one that burned before', () => {
+    const b = scene(['L.l', '...', 'M.k'], { goal: { kind: 'lamps' } });
+    const lit: Battle = { ...b, props: b.props.map((prop) => (prop.kind === 'lamp' ? { ...prop, lit: true } : prop)) };
+    const heeds = meaning('boilers')!;
+    expect(heeds(lit, lit) - heeds(lit, b)).toBe(40);
+  });
+});
+
+describe('what a shown walk costs is said, whatever it is for', () => {
+  it('a chest on a red cell', () => {
+    const b = declare(scene(['M$s']), 'shuck', 'pinch', { dir: 3 });
+    const mara = find(b, 'mara');
+    const walk: Command = { do: 'move', id: mara.id, to: { x: 1, y: 0 } };
+    // The premise: nothing would happen to her where she is, and 2 health are gone where she goes.
+    expect(unitById(dusk(b), mara.id)!.hp).toBe(mara.hp);
+    expect(unitById(dusk(run(b, walk).battle), mara.id)!.hp).toBe(mara.hp - 2);
+    expect(saying(b, [walk])).toContain('That costs me 2 health.');
+  });
+
+  it('a lamp that is lit from a red cell', () => {
+    const b = declare(scene(['M.l', '.s.']), 'shuck', 'pinch', { dir: 0 });
+    const mara = find(b, 'mara');
+    const does: Command[] = [{ do: 'move', id: mara.id, to: { x: 1, y: 0 } }, { do: 'kindle', id: mara.id, lamp: goalLamps(b)[0]!.id }];
+    expect(unitById(dusk(does.reduce((now, command) => run(now, command).battle, b)), mara.id)!.hp).toBe(mara.hp - 2);
+    expect(saying(b, does)).toContain('That costs me 2 health.');
+  });
+});
+
+describe('when there is nothing left but to end the turn', () => {
+  const doomedBell = (map: string[]): Battle => {
+    const b = declare(scene(map, { ward: 'bell' }), 'shuck', 'pinch', { dir: 0 });
+    wardOf(b)!.hp = 2;
+    return b;
+  };
+
+  it('says that what is guarded will break, and that this loses the mission', () => {
+    const b = doomedBell(['.W.', '.s.', 'M..']);
+    expect(dusk(b).result).toBe('lost');
+    expect(saying(b, [{ do: 'end' }])).toBe('I see no way to stop it: The bell will break, and the mission is lost.');
+  });
+
+  it('says it also when somebody falls as well', () => {
+    const b = doomedBell(['.W.', '.s.', '..M']);
+    declare(b, 'shuck', 'pinch', { dir: 0 });
+    const mara = find(b, 'mara');
+    mara.x = 0;
+    mara.y = 1;
+    mara.hp = 1;
+    find(b, 'shuck').intents.push({ attack: 'pinch', aim: { dir: 3 } });
+    expect(saying(b, [{ do: 'end' }])).toBe('I see no way out. This turn will be the end of: Mara. The bell will break, and the mission is lost.');
+  });
+});
+
+interface Inside {
+  battle: Battle; undos: Battle[]; thought: unknown; does: readonly Command[]; pending: Command | null; posed: { at: number }; log: string[];
+  shown: { idea: string | null; hint: { title: string; text: string } | null };
+  readonly asks: boolean; undo: () => void; ask: () => void; key: (key: string) => void; restore: (battle: Battle) => void; refresh: () => void;
+  confirm: () => Promise<void>; cancel: () => void; explain: () => void; send: (command: Command) => Promise<void>;
+}
+
+/** The half of the game that thinks, without a screen: much as in preview.test.ts, with a light bulb, and orders are carried out. */
+const table = (battle: Battle, who: Kind): Inside => {
+  const play = Object.create(Play.prototype) as Inside;
+  const log: string[] = [];
+  Object.assign(play, {
+    log, battle, options: { sound: () => {}, met: [], learned: [], said: new Set(), riddle: undefined, shows: { soon: false }, onChange: () => {}, onPlayed: () => [] }, selected: find(battle, who).id,
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, readUp: new Set(), swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 }, warned: -Infinity, quiet: 99, later: null,
+    stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
+    fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
+    view: { mark: () => {}, update: () => {}, show: () => {}, wait: async () => {}, play: async () => {}, units: new Map() },
+    hud: { draw: (state: Inside['shown']) => { play.shown = state; }, free: () => ({ top: 0, bottom: 0 }), nudge: () => {}, label: () => {}, hush: () => {}, announce: () => {}, tell: () => {} },
+  });
+  return play;
+};
+
+/** Mara walks a step and then strikes, as kept with the board. */
+const twoSteps = (): Battle => {
+  const b = scene(['M....', '.....', '..s..']);
+  const { id } = find(b, 'mara');
+  b.shown = { turn: 1, idea: { id, does: [{ do: 'move', id, to: { x: 2, y: 0 } }, { do: 'attack', id, attack: 'hook', at: { x: 2, y: 2 } }] } };
+  return b;
+};
+
+describe('the button of the light bulb', () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  it('is there once a turn, also when it was used in an earlier turn and a step is taken back', () => {
+    // Turn 4. In turn 3 somebody has asked: send() carries { turn: 3 } over to the new board.
+    const start: Battle = { ...scene(['M....', '.....', '....s']), turn: 4, shown: { turn: 3 } };
+    const mara = find(start, 'mara');
+    const walked = run(start, { do: 'move', id: mara.id, to: { x: 0, y: 1 } }).battle;
+    // After the first step they ask again, and are shown something.
+    walked.shown = { turn: 4, idea: { id: mara.id, does: [{ do: 'end' }] } };
+    const play = table(walked, 'mara');
+    play.undos = [start];
+    play.restore = (battle) => { play.battle = battle; };
+    play.undo();
+    expect(play.battle).toBe(start);
+    expect(play.asks).toBe(false);
+  });
+
+  it('stays when it has been used, and says when the next one comes', () => {
+    const b = scene(['M....', '.....', '....s']);
+    b.shown = { turn: 1 };
+    const play = table(b, 'mara');
+    play.refresh();
+    expect(play.shown.idea).toBe('used');
+    play.ask();
+    expect(play.thought).toBeNull();
+    expect(play.shown.hint).toEqual({ title: '', text: 'The hint for this turn is used. The next one comes next turn.' });
+    expect(play.shown.idea).toBe('used');
+  });
+
+  it('does not end the turn when Enter is pressed while somebody is still thinking', () => {
+    const b = scene(['M....', '.....', '....s']);
+    // Not the first order of the turn, so "End turn" asks nothing.
+    find(b, 'mara').moved = true;
+    const play = table(b, 'mara');
+    play.send = async (command) => void play.log.push(command.do);
+    play.thought = { steps: goodMove(b), since: 0, told: true };
+    play.key('Enter');
+    expect(play.log).not.toContain('end');
+  });
+
+  it('thinks again if only the second step of what was kept cannot be done any more', () => {
+    vi.stubGlobal('window', { setTimeout: () => 0 });
+    const b = scene(['M....', '.....', '....s']);
+    const { id } = find(b, 'mara');
+    // As after an update that has changed what the hook reaches: the walk is still allowed, the blow after it is not.
+    b.shown = { turn: 1, idea: { id, does: [{ do: 'move', id, to: { x: 1, y: 0 } }, { do: 'attack', id, attack: 'hook', at: { x: 4, y: 2 } }] } };
+    const play = table(b, 'mara');
+    expect(() => play.ask()).not.toThrow();
+  });
+
+  it('says of the second step that it is the second, and lets what has waited come after a no to it', async () => {
+    const play = table(twoSteps(), 'mara');
+    play.ask();
+    expect(play.shown.hint!.title).toBe('1/2 · Mara:');
+    play.posed.at -= 1000;
+    await play.confirm();
+    expect(play.pending).toMatchObject({ do: 'attack' });
+    expect(play.shown.hint!.title).toMatch(/^2\/2 · /);
+    let explained = 0;
+    play.explain = () => void explained++;
+    play.cancel();
+    expect(play.pending).toBeNull();
+    expect(explained).toBe(1);
+  });
+
+  it('is pressed by H, and a step is taken back by U, also with Caps Lock on', () => {
+    const play = table(scene(['M....', '.....', '....s']), 'mara');
+    let asked = 0;
+    let undone = 0;
+    play.ask = () => void asked++;
+    play.undo = () => void undone++;
+    play.key('H');
+    play.key('U');
+    expect([asked, undone]).toEqual([1, 1]);
   });
 });

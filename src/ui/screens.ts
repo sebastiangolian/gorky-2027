@@ -980,7 +980,11 @@ export class Screens {
       back,
       more: () => {
         page.querySelector('[data-go=more]')!.remove();
-        page.querySelector<HTMLElement>('.rest-of')!.hidden = false;
+        const rest = page.querySelector<HTMLElement>('.rest-of')!;
+        rest.hidden = false;
+        // The button that had the keyboard is gone: on to what it has opened.
+        rest.tabIndex = -1;
+        rest.focus({ preventScroll: true });
       },
     });
   }

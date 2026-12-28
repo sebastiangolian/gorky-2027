@@ -3,7 +3,8 @@ import { Random } from '../src/core/random';
 import { ADVICE, adviceOn, heeding, pointedAt } from '../src/game/advice';
 import { run } from '../src/game/battle';
 import { terrain } from '../src/game/board';
-import { crewFor } from '../src/game/campaign';
+import { App } from '../src/app';
+import { crewFor, newCampaign, type Campaign } from '../src/game/campaign';
 import { DARES, taken } from '../src/game/dares';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -26,6 +27,19 @@ describe('the advice to whoever tries again', () => {
     expect(adviceOn(boilers, { ...b, again: true, grim: true })).toBeNull();
     expect(adviceOn(boilers, { ...b, again: true, dare: taken(DARES.boilers![0]!) })).toBeNull();
     expect(adviceOn({ id: 'landfall' }, { ...b, again: true })).toBeNull();
+  });
+
+  it('is not given again to whoever has won the mission and begins it once more', () => {
+    const begun = (stars: Record<string, number>): boolean => {
+      const app = Object.create(App.prototype) as { campaign: Campaign; enter: (mission: unknown, battle: Battle) => void; start: App['start'] };
+      let again = false;
+      app.campaign = { ...newCampaign('steady'), stars };
+      app.enter = (_, battle) => void (again = battle.again === true);
+      app.start(missionById('road')!, undefined, { begin: false, again: true });
+      return again;
+    };
+    expect(begun({ landfall: 3 })).toBe(true);
+    expect(begun({ landfall: 3, road: 2 })).toBe(false);
   });
 
   it('is short, comes from somebody who is there, and speaks of something that is on the board', () => {

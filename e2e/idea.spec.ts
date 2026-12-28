@@ -216,3 +216,42 @@ test('it is not there on Grim, in a watch and in a riddle', async ({ page }) => 
   await go(page, 'The Boiler House');
   await expect(bulb(page)).toBeVisible(slow);
 });
+
+test('once it has been used it stays, faint, and a tap says when the next one comes', async ({ page }) => {
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  await alone(page);
+  await bulb(page).tap();
+  await expect(page.locator('.hint b')).toContainText('1/2', slow);
+  await agree(page);
+  await settled(page);
+  // The second yes says that it is the second.
+  await expect(page.locator('.hint b')).toContainText('2/2', slow);
+  await page.locator('.hint .no').tap();
+  const used = page.getByRole('button', { name: 'Hint: used this turn' });
+  await expect(used).toHaveAttribute('aria-disabled', 'true');
+  // Unavailable to Playwright as well, so it has to be told to tap all the same.
+  await used.tap({ force: true });
+  await expect(page.locator('.hint')).toContainText('The hint for this turn is used.', slow);
+  expect(await pending(page)).toBeNull();
+});
+
+test('the light bulb is at the other end from the yes, so that a slow double tap agrees to nothing', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [412, 865], [740, 360], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, third());
+    await go(page, 'The Infirmary');
+    await alone(page);
+    const was = (await bulb(page).boundingBox())!;
+    expect(Math.min(was.width, was.height), `${width}x${height}`).toBeGreaterThanOrEqual(44);
+    await bulb(page).tap();
+    await expect(yes(page)).toBeVisible(slow);
+    const agreeing = (await yes(page).boundingBox())!;
+    // In the order of every other preview: the no, then the yes. Beside a lying board the yes may take a line of its own.
+    expect(await page.locator('.hint button').evaluateAll((all) => all.map(({ className }) => className.trim()))).toEqual(['no', 'yes']);
+    const there = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('.yes, .no')?.className ?? '', [was.x + was.width / 2, was.y + was.height / 2]);
+    expect(there, `${width}x${height}`).toBe('');
+    expect(was.x + was.width, `${width}x${height}`).toBeLessThan(agreeing.x);
+    await page.evaluate(() => localStorage.clear());
+  }
+});

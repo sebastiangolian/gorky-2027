@@ -324,6 +324,8 @@ export interface Marks {
   hunted?: Iterable<number>;
   /** The cell chosen with the keyboard. */
   cursor?: Iterable<number>;
+  /** Where a creature stands that the attack in hand can hit. Its feet hide most of the frame, so it has a stronger one. */
+  prey?: Iterable<number>;
   /** What is being talked about. Its frame is seen through whatever stands there. */
   here?: Iterable<number>;
   /** Drawn as arrows, not on cells. */

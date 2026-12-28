@@ -8,10 +8,12 @@ import { ICONS } from './icons';
  * nobody. `hp`, a heart with what is left. `threat`, white, what somebody is about to lose. Everything else comes when it matters: for
  * whoever is chosen, looked at or being aimed at.
  *
+ * `new` is a question mark: nobody has read about this kind of creature yet.
+ *
  * That one of the crew is about to fall is no sign among the others: it is a large pin with their face, see `falling`. `fall` is the
  * same, small, among words.
  */
-export type MarkKind = 'plan' | 'plan spent' | 'hp' | 'hp ours' | 'hp ward' | 'threat' | 'fall' | 'friend' | 'loss' | 'kill' | 'own' | 'heal' | 'dark' | 'stuck' | 'held' | 'wet';
+export type MarkKind = 'plan' | 'plan spent' | 'hp' | 'hp ours' | 'hp ward' | 'threat' | 'fall' | 'friend' | 'loss' | 'kill' | 'own' | 'heal' | 'dark' | 'stuck' | 'held' | 'wet' | 'new';
 
 export const mark = (kind: MarkKind, text: string | number): string => `<b class="${kind}">${text}</b>`;
 /** Signs that stay together. The first word says what they are about. */

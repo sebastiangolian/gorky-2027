@@ -160,4 +160,17 @@ describe('signs', () => {
     arrange([lost], 390);
     expect(lost.tags[0]!.lead).toBeTruthy();
   });
+
+  it('that can be left out are small where they would only add to a heap, and whole where there is room', () => {
+    const may = (): Tag => ({ ...one(22, 20), small: { w: 10, h: 9 } });
+    // Somebody small, with others that strike on all sides.
+    const heap = [[1, 0], [0, 1], [2, 1], [1, 2], [0, 0], [2, 0], [0, 2], [2, 2]].map(([x, y]) => stand(x!, y!, 46, 30, [two(), one()], true));
+    const lost = { ...stand(1, 1, 16, 8, [may()]) };
+    const stands = [lost, ...heap];
+    arrange(stands, 390);
+    expect(lost.tags[0]!.out).toBe(true);
+    const alone = stand(1, 1, 30, 14, [may()]);
+    arrange([alone, stand(3, 1, 30, 14, [two()])], 390);
+    expect(alone.tags[0]!.out).toBe(false);
+  });
 });

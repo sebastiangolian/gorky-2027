@@ -30,6 +30,8 @@ export interface Forecast {
   late?: boolean;
   /** A creature that goes by itself. */
   leaves?: boolean;
+  /** A creature that lives through the blow, but not through the end of the turn. */
+  soon?: boolean;
 }
 
 /** What would lose the dare: the order that is being aimed, or the end of the turn as everybody stands now. */
@@ -46,6 +48,10 @@ export interface HudState {
   /** How many of the lamps that are the goal burn, as far as it has been shown. */
   lit: number;
   confirm: string | null;
+  /** There is more to read about the creature that the panel is about, and whether anybody has read about its kind before. */
+  more: 'known' | 'new' | null;
+  /** A cell to walk to is hidden behind that creature. */
+  behind: boolean;
   busy: boolean;
   /** What is about to be done hurts friends, or what they guard. */
   harm: boolean;
@@ -87,6 +93,8 @@ export interface HudActions {
   pause: () => void;
   tilt: () => void;
   dare: () => void;
+  more: () => void;
+  behind: () => void;
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, parent: HTMLElement, label?: string): HTMLElementTagNameMap[K] => {
@@ -218,7 +226,7 @@ const goalText = (b: Battle, lit: number): string => {
 const TOAST = 3400;
 /** The number of a pin is that of whoever it is about, and this. */
 const PINS = 1e6;
-/** So many signs in one corner are too many: a creature that hurts nobody and is out of reach shows nothing there until it is tapped. */
+/** So many signs in one corner are too many: there the health of a creature that hurts nobody and is out of reach is only a small dark heart, unless there is room for the number. */
 const CROWD = 5;
 /** Everybody has to stand for this long before the board counts as resting. */
 const REST = 150;
@@ -315,6 +323,8 @@ export class Hud {
       if (what === 'confirm') actions.confirm();
       if (what === 'cancel') actions.cancel();
       if (what === 'ask') actions.ask();
+      if (what === 'more') actions.more();
+      if (what === 'behind') actions.behind();
     });
   }
 
@@ -324,7 +334,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], [...state.fells], state.done, state.sideways, state.dare, state.risk]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, state.more, state.behind, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], [...state.fells], state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
@@ -378,9 +388,12 @@ export class Hud {
     const bulb = state.idea === 'used' ? t('Hint: used this turn') : t('Hint: show me one good move');
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';
     // The light bulb is at the left end, far from where a yes comes up: a second tap in its place agrees to nothing.
-    this.hint.innerHTML = idea + (hint
+    // They stand on the edge of the panel, where they take no room from the words, and far from the yes.
+    const tabs = hint && (state.more || state.behind) ? `<div class="tabs">${state.more ? `<button type="button" class="more ${state.more}" data-do="more" aria-keyshortcuts="i"><span><i>i</i>${state.more === 'new' ? t('New: what is it?') : t('More|button')}</span></button>` : ''}${state.behind ? `<button type="button" class="behind" data-do="behind"><span>${ICONS.steps}${t('Walk behind it')}</span></button>` : ''}</div>` : '';
+    this.hint.innerHTML = tabs + idea + (hint
       ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${hint.closes ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Close')}">${ICONS.close}</button>` : ''}${confirm ? no + yes : ''}`
       : '');
+    this.fitText();
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
         const info = attackOf(selected, id);
@@ -407,6 +420,24 @@ export class Hud {
     this.rewind.innerHTML = `${ICONS.rewind}${Number.isFinite(state.rewinds) ? `<em>${state.rewinds}</em>` : ''}`;
     this.rewind.setAttribute('aria-label', Number.isFinite(state.rewinds) ? t('Take back a turn, {n} left', { n: state.rewinds }) : t('Start again'));
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
+  }
+
+  /** There is more to say than fits. */
+  crammed = false;
+
+  /** What is too long for the room there is gets smaller letters, then the place of the picture, and then it scrolls, also with the keyboard. */
+  private fitText(): void {
+    // Without a screen there is nothing to measure.
+    if (!this.hint.isConnected) return;
+    const words = this.hint.querySelector('p');
+    this.hint.classList.remove('wordy', 'bare');
+    const { maxHeight, paddingTop, paddingBottom } = getComputedStyle(this.hint);
+    this.crammed = words !== null && words.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom) > (parseFloat(maxHeight) || Infinity) + 1;
+    if (!words || !this.crammed) return;
+    const over = (): boolean => words.scrollHeight > words.clientHeight + 1;
+    this.hint.classList.add('wordy');
+    if (over()) this.hint.classList.add('bare');
+    if (over()) words.tabIndex = 0;
   }
 
   /** Nothing is written over anybody from an attack until everything rests. */
@@ -437,7 +468,7 @@ export class Hud {
   }
 
   /** Health and intentions of everybody, each in the own cell. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, lit, spent, within, taught, focus, marks, turn, doomed, wet, falls, meant, reached }: { chosen: number | null; lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null; reached: ReadonlySet<number> }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, half, strange, spent, within, focus, marks, turn, doomed, wet, falls, meant, reached }: { chosen: number | null; half: ReadonlySet<number>; strange: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null; reached: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
@@ -477,23 +508,27 @@ export class Hud {
       // Of the crew the faces below have the number.
       const strikes = hits.length > 0 && !spent.has(unit.id);
       // One that dies by itself has nothing left, and in a corner full of signs one that does nothing says nothing.
-      const quiet = !crew && !near && !big && ((coming?.dies === true) || (!strikes && !reached.has(unit.id) && crowded(unit)));
-      const health = quiet || big || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
+      const heap = !crew && !near && !big && !coming?.dies && !strikes && !reached.has(unit.id) && crowded(unit);
+      const quiet = heap || (!crew && !near && !big && coming?.dies === true);
+      const health = (quiet && !heap) || big || coming?.soon || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
       const kind = !coming?.threat ? (crew ? 'friend' : 'loss') : crew ? 'threat' : 'own';
       let news = '';
       if (coming?.leaves) news = mark('own', ICONS.sea);
       // For one of the crew there is the pin.
       else if (coming?.dies) news = crew ? '' : mark(kind === 'loss' ? 'kill' : kind, !crew && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull);
+      // It loses something now, and the rest of it by itself.
+      else if (coming?.soon) news = `${coming.loss > 0 ? `${mark('loss', `−${coming.loss}`)}<i>›</i>` : ''}${mark('own', ICONS.skull)}`;
       // What a creature loses through its own side does not change what it does this turn. Of a big one nothing else is said on the board.
       else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}`;
       const plans = !crew && hits.length > 0 && (strikes || !quiet) && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', damage)).join('') : '';
-      const half = !coming?.dies && !crew && (near || taught) && !view.lit && !lit.has(unit.id) ? mark('dark', '½') : '';
+      const dark = !coming?.dies && half.has(unit.id) ? mark('dark', '½') : '';
+      const unknown = strange.has(unit.id) ? mark('new', '?') : '';
       // A wrench in the works: nobody has to step aside. An eel: no walking. The sea: they go overboard.
       const state = near ? `${unit.stuck === turn ? mark('stuck', ICONS.close) : ''}${unit.held === undefined ? '' : mark('held', ICONS.rope)}${wet.has(unit.id) ? mark('wet', ICONS.sea) : ''}` : '';
       // What happens one after the other stays together. Everything else may stand on both sides of a face.
       const late = coming?.late && plans;
       // How hard it hits and what it has left are one thing to look at, and so are what somebody loses and what is left of that.
-      const html = late ? `${signs('all', plans, '<i>›</i>', news)}${signs('more', health, state, half)}` : `${signs('all', plans || news, health)}${signs('more', plans ? news : '', state, half)}`;
+      const html = late ? `${signs('all', plans, '<i>›</i>', news)}${signs('more', health, state, dark, unknown)}` : `${signs(heap && !plans && !news ? 'all may' : 'all', plans || news, health)}${signs('more', plans ? news : '', state, dark, unknown)}`;
       const label = this.written(unit.id, unit.side, html);
       // What the crew loses lies on top of everything else.
       label.root.classList.toggle('grave', crew && news !== '');
@@ -557,6 +592,8 @@ export class Hud {
       for (const { label: { tags } } of stands) for (const tag of tags) {
         if (tag.sized === size) continue;
         tag.sized = size;
+        tag.element.classList.remove('out');
+        if (tag.element.classList.contains('may')) tag.small = { w: 13 * size, h: 12 * size };
         const parts = [...tag.element.children].filter((one) => one !== tag.leads).map((one) => ({ w: (one as HTMLElement).offsetWidth * size, h: (one as HTMLElement).offsetHeight * size }));
         const [w, h] = [parts.map((one) => one.w), parts.map((one) => one.h)];
         const [sum, most] = [(all: number[]) => all.reduce((one, two) => one + two, 0), (all: number[]) => Math.max(...all)];
@@ -570,6 +607,7 @@ export class Hud {
     for (const { x, y, label } of stands) {
       label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)})`;
       for (const tag of label.tags) {
+        if (tag.small) tag.element.classList.toggle('out', tag.out === true);
         if (tag.way !== tag.stood) tag.element.classList.toggle('stood', (tag.stood = tag.way) === 1);
         // Somebody who walks by does not make it jump.
         const { x: from, y: on } = tag.now ?? tag;
@@ -630,7 +668,15 @@ export class Hud {
   }
 
   /** Something waits for the button itself. */
-  nudge(reason: 'harm' | 'vain'): void {
+  nudge(reason: 'harm' | 'vain' | 'reach'): void {
+    if (reason === 'reach') {
+      const words = this.hint.querySelector<HTMLElement>('p');
+      if (!words) return;
+      words.classList.remove('nudge');
+      void words.offsetWidth;
+      words.classList.add('nudge');
+      return;
+    }
     const button = this.hint.querySelector<HTMLElement>('.yes');
     if (!button) return;
     button.classList.remove('nudge');
@@ -642,8 +688,8 @@ export class Hud {
     this.refused.textContent = this.refused.textContent === why ? `${why}\u00a0` : why;
   }
 
-  /** One line under the head line about what the creatures have done to the lamps. It goes by itself when its time is over, so no hint can hide it. */
-  tell(text: string, stays?: number): void {
+  /** One line under the head line about what the creatures have done to the lamps, or what was in a chest. It goes by itself when its time is over, so no hint can hide it. */
+  tell(text: string, stays?: number, icon: 'lamp' | 'salvage' = 'lamp'): void {
     window.clearTimeout(this.lineTimer);
     if (!text) {
       this.line?.remove();
@@ -654,10 +700,11 @@ export class Hud {
       this.line = make('p', 'lampline', this.root);
       this.line.setAttribute('role', 'status');
       this.line.style.top = `${Math.round(own(this.top.getBoundingClientRect().bottom)) - 2}px`;
-      this.line.innerHTML = `${ICONS.lamp}<span></span>`;
       // "They move" stands in the same place and has been read by now.
       if (this.banner.classList.contains('foes')) this.banner.className = 'banner';
     }
+    if (this.line.dataset.about !== icon) this.line.innerHTML = `${ICONS[icon]}<span></span>`;
+    this.line.dataset.about = icon;
     const words = this.line.lastElementChild!;
     if (words.textContent !== text) words.textContent = text;
     if (stays !== undefined) this.lineTimer = window.setTimeout(() => this.tell(''), stays);
@@ -747,8 +794,10 @@ export class Hud {
     const panel = this.panel.getBoundingClientRect();
     const [left, above, below] = [panel.left, panel.top, top.bottom].map(own) as [number, number, number];
     const beside = left > w * 0.4;
+    // As if the words took all the room they may ever take: then the board stays where it is, whatever is said.
+    const more = Math.max(0, (parseFloat(getComputedStyle(this.hint).maxHeight) || 0) - this.hint.offsetHeight);
     // Hats and spines in the last row need some room.
-    return { left: beside ? 8 : 4, top: below + (beside ? 24 : 12), right: beside ? left - 8 : w - 4, bottom: beside ? h - 8 : above - 4 };
+    return { left: beside ? 8 : 4, top: below + (beside ? 24 : 12), right: beside ? left - 8 : w - 4, bottom: beside ? h - 8 : above - more - 8 };
   }
 
   dispose(): void {

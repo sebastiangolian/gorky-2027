@@ -10,6 +10,9 @@ export interface Tag {
   y: number;
   /** Which of the places it has. */
   spot?: number;
+  /** It may be left out where it would only add to a heap: then something this small says that there is more. */
+  small?: { w: number; h: number };
+  out?: boolean;
   /** Where a small pointer leads to, from the middle of the signs: only where they hardly touch whoever they are about, or could be those of a neighbour. */
   lead?: { x: number; y: number } | null;
 }
@@ -55,7 +58,11 @@ const whose = (stands: readonly Stand[], x: number, y: number): number => {
   return best;
 };
 
-const boxOf = ({ x, y }: { x: number; y: number }, { x: left, y: top, ways, way }: Tag): Box => ({ left: x + left, right: x + left + ways[way]!.w, top: y + top, bottom: y + top + ways[way]!.h });
+const sizes = ({ ways, small, out }: Tag): Tag['ways'] => (out && small ? [small] : ways);
+const boxOf = ({ x, y }: { x: number; y: number }, tag: Tag): Box => {
+  const { w, h } = sizes(tag)[tag.way] ?? sizes(tag)[0]!;
+  return { left: x + tag.x, right: x + tag.x + w, top: y + tag.y, bottom: y + tag.y + h };
+};
 /** The middle of somebody, a little below the face: this is what one looks at. */
 const middle = ({ left, right, top, bottom }: Box): { x: number; y: number } => ({ x: (left + right) / 2, y: top + (bottom - top) * 0.55 });
 /** Could signs at this place be about somebody else? They could if another one is about as near, or if they hang in the air between two. */
@@ -64,6 +71,9 @@ export const unclear = (stands: readonly Stand[], one: Stand, x: number, y: numb
   const own = far(one);
   return stands.some((other) => other !== one && far(other) < own * 1.35 + 2) && (away(one.body, x, y) > 0 || stands.some((other) => other !== one && far(other) < own * 1.15 + 1));
 };
+
+/** What a sign may cost that can be left out: more than this, and it lies on somebody else, or nobody could say whose it is. */
+const ENOUGH = 1.3;
 
 /** From above first, then from the sides, and from below. */
 const ANGLES = [90, 65, 115, 40, 140, 270, 295, 245, 15, 165, 320, 220].map((degrees) => (degrees * Math.PI) / 180);
@@ -108,7 +118,7 @@ export const arrange = (stands: readonly Stand[], wide: number, stays: (i: numbe
     if (!kept) stick(one, one.pin);
     hold(one, one.pin);
   }
-  const place = (i: number, tag: Tag): void => {
+  const place = (i: number, tag: Tag): number => {
     const { x, y, across, deep, body, face, tags } = stands[i]!;
     // Everything about one creature hangs together.
     const [near] = tags[0] === tag ? [] : [boxOf(stands[i]!, tags[0]!)];
@@ -118,7 +128,7 @@ export const arrange = (stands: readonly Stand[], wide: number, stays: (i: numbe
     const mine = by.indexOf(stands[i]!);
     const signs = taken.filter((other) => other.right > x - across * 5 && other.left < x + across * 5 && other.bottom > y - across * 7 && other.top < y + across * 5);
     let [least, best] = [Infinity, 0];
-    for (const [way, { w, h }] of tag.ways.entries()) for (let row = 0; row < ROWS; row++) for (const [column, [part, over]] of COLUMNS.entries()) {
+    for (const [way, { w, h }] of sizes(tag).entries()) for (let row = 0; row < ROWS; row++) for (const [column, [part, over]] of COLUMNS.entries()) {
       const spot = (way * ROWS + row) * COLUMNS.length + column;
       const up = row / HEAD;
       let cost = up * 0.35 + way * 0.1 + Math.abs(over) * 0.8 + (tag.spot === spot ? -0.25 : 0);
@@ -143,12 +153,42 @@ export const arrange = (stands: readonly Stand[], wide: number, stays: (i: numbe
       if (cost < least) [least, best] = [cost, spot], Object.assign(tag, { way, x: box.left - x, y: box.top - y });
     }
     tag.spot = best;
-    take(stands[i]!, tag);
+    return least;
+  };
+  /** Where it covers least, but on the body of its owner in any case: it is too small for a pointer. */
+  const dot = (one: Stand, tag: Tag): void => {
+    const { x, y, body, face } = one;
+    const { w, h } = tag.small!;
+    let least = Infinity;
+    for (const down of [0.85, 0.6, 0.35]) for (const across of [0.5, 0.25, 0.75]) {
+      const [left, top] = [body.left + (body.right - body.left) * across - w / 2, body.top + (body.bottom - body.top) * down - h / 2];
+      const box = { left, right: left + w, top, bottom: top + h };
+      const cost = taken.reduce((sum, other) => sum + shared(box, other), face ? shared(box, face) : 0) + (1 - down) * 0.1;
+      if (cost < least) least = cost, Object.assign(tag, { out: true, way: 0, x: left - x, y: top - y });
+    }
+    delete tag.spot;
   };
   const take = (one: Stand, tag: Tag): void => void taken.push(boxOf(one, tag));
   for (const [i, one] of stands.entries()) if (stays(i)) for (const tag of one.tags) take(one, tag);
-  for (const first of [true, false]) for (const [i, one] of stands.entries()) if (one.first === first && !stays(i)) for (const tag of one.tags) place(i, tag);
+  for (const first of [true, false]) for (const [i, one] of stands.entries()) if (one.first === first && !stays(i)) for (const tag of one.tags) {
+    if (tag.small) continue;
+    place(i, tag);
+    take(one, tag);
+  }
+  // Last those that can be left out, when it is known how much room there is.
+  for (const [i, one] of stands.entries()) if (!stays(i)) for (const tag of one.tags) {
+    if (!tag.small) continue;
+    tag.out = false;
+    const dear = place(i, tag) > ENOUGH;
+    const { left, right, top, bottom } = boxOf(one, tag);
+    if (dear || unclear(stands, one, (left + right) / 2, (top + bottom) / 2)) dot(one, tag);
+    take(one, tag);
+  }
   for (const one of stands) for (const tag of one.tags) {
+    if (tag.out) {
+      tag.lead = null;
+      continue;
+    }
     const box = boxOf(one, tag);
     const { left, right, top, bottom } = box;
     const [x, y] = [(left + right) / 2, (top + bottom) / 2];

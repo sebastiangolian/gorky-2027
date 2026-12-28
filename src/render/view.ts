@@ -1,5 +1,5 @@
 import { t } from '../core/lang';
-import { Group, Vector3 } from 'three';
+import { Group, Vector3, type Object3D } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
 import { heelIn } from '../game/battle';
@@ -129,6 +129,12 @@ const squash = (since: number): number => {
   const after = Math.max(0, since - 0.04);
   return Math.min(1, since / 0.04) * Math.exp(-after * 5.5) * Math.cos(after * 13);
 };
+
+/** By so many pixels a finger may be wrong and still mean what is drawn beside it. */
+const SLACK = 4;
+const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
+/** The least part of a cell that a finger can be sent to, in pixels each way. */
+const FINGER = 24;
 
 /** How high the water stands. The ground is at 0. */
 const SEA = -0.4;
@@ -314,7 +320,7 @@ export class BattleView {
 
   mark(marks: Marks): void {
     this.arrows.set(marks.pushed ?? []);
-    this.frames.set(this.battle, marks.here ?? []);
+    this.frames.set(this.battle, [...(marks.here ?? []), ...(marks.prey ?? [])]);
     const { goal, terrain, props } = this.battle;
     // Where one has to get to: a gate, the chests, or the lamps that are still dark.
     const wanted = goal.kind === 'gather' ? props.filter(({ kind }) => kind === 'crate') : goal.kind === 'lamps' ? goalLamps(this.battle).filter(({ lit }) => !lit) : [];
@@ -1107,9 +1113,11 @@ export class BattleView {
     this.spread(dt);
     this.reveal(dt);
     this.shift?.update(this.still ? 1 : time, front);
-    for (const { root, update } of this.props.values()) {
+    for (const [id, { root, update }] of this.props) {
       root.rotation.y = front;
       update(dt);
+      const chest = this.battle.props.find((prop) => prop.id === id && prop.kind === 'crate');
+      if (chest) this.peep(chest, root, dt);
     }
     this.flames.update(this.still ? 1 : time, front);
     this.effects.burn(this.fires, dt * Math.min(1, this.speed));
@@ -1128,6 +1136,16 @@ export class BattleView {
     const { front } = this.stage;
     const [cos, sin] = [Math.cos(front), Math.sin(front)];
     return stand.set(at.x + aside * cos - back * sin, at.y, at.z - aside * sin - back * cos);
+  }
+
+  /** A creature that stands on a chest would hide it, so the chest looks out behind its shoulder. */
+  private peep(chest: Cell, root: Object3D, dt: number): void {
+    const { front } = this.stage;
+    const on = [...this.units.values()].find(({ unit, at }) => unit.side === 'foe' && Math.max(Math.abs(at.x - chest.x), Math.abs(at.z - chest.y)) < 0.5 * unit.size);
+    const [across, back] = on ? [on.aside > 0.05 ? -0.36 : 0.36, 0.42] : [0, 0];
+    const share = this.still ? 1 : Math.min(1, dt * 8);
+    root.position.x += (chest.x + across * Math.cos(front) - back * Math.sin(front) - root.position.x) * share;
+    root.position.z += (chest.y - across * Math.sin(front) - back * Math.cos(front) - root.position.z) * share;
   }
 
   /** Two creatures one behind the other must not look like one long one: the one behind looks out at the side, to the left and to the right in turns. */
@@ -1212,8 +1230,32 @@ export class BattleView {
     return best?.unit ?? null;
   }
 
-  /** Whoever is drawn at this point of the screen, and not only near it. Of two the one in front. */
-  drawnAt(x: number, y: number): Unit | null {
+  /**
+   * Whoever is drawn at this point of the screen, to a pixel or as many as a finger is wrong by. Of two the one in front. As long as the
+   * drawings are on their way it is whoever is about there.
+   */
+  drawnAt(x: number, y: number, slack = SLACK): Unit | null {
+    for (const wrong of slack > 0 ? [0, slack] : [0]) {
+      let front: UnitView | null = null;
+      for (const view of this.units.values()) if ((!front || front.outline.near < view.outline.near) && this.touches(view, x, y, wrong)) front = view;
+      if (front) return front.unit;
+    }
+    return null;
+  }
+
+  private touches({ unit, stand, figure }: UnitView, x: number, y: number, wrong: number): boolean {
+    const foot = this.stage.over(stand, 0, figure.near);
+    // As long as one cell is on the screen, there.
+    const long = foot.y - this.stage.over(stand, 1 / Math.cos(PITCH), figure.near).y;
+    const [dx, dy] = [(x - foot.x) / long / figure.root.scale.x, (foot.y - y) / long / figure.root.scale.y];
+    if (Math.abs(dx) > figure.wide * 2 + 0.5 || dy < -0.6 || dy > figure.top + 0.5) return false;
+    const off = wrong / long;
+    const ring = wrong === 0 ? [[0, 0] as const] : AROUND;
+    return ring.some(([ox, oy]) => figure.on(dx + ox * off, dy + oy * off) ?? this.outlined(x, y) === unit);
+  }
+
+  /** Whoever stands about there: a body with a round head and some room at its feet. Of two the one in front. */
+  outlined(x: number, y: number): Unit | null {
     let front: UnitView | null = null;
     for (const view of this.units.values()) {
       const { stand: at, figure, outline } = view;
@@ -1226,6 +1268,29 @@ export class BattleView {
       front = view;
     }
     return front?.unit ?? null;
+  }
+
+  /** Is enough of the ground of this cell to be seen for a finger, with no creature in front of it? */
+  fair(cell: Cell): boolean {
+    const [step, side] = [3, FINGER / 3];
+    const corners = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([dx, dy]) => this.screen({ x: cell.x + dx!, y: cell.y + dy! }));
+    const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    const wide = Math.floor((Math.max(...xs) - left) / step) + 1;
+    /** For every point of the row before: how long the side of the free square is that ends there. */
+    let above = Array<number>(wide).fill(0);
+    for (let y = top; y <= Math.max(...ys); y += step) {
+      const row: number[] = [];
+      for (let i = 0; i < wide; i++) {
+        const x = left + i * step;
+        const at = this.stage.pick(x, y);
+        const free = at !== null && at.x === cell.x && at.y === cell.y && this.drawnAt(x, y)?.side !== 'foe';
+        row.push(free ? 1 + Math.min(above[i]!, i > 0 ? above[i - 1]! : 0, i > 0 ? row[i - 1]! : 0) : 0);
+        if (row[i]! > side) return true;
+      }
+      above = row;
+    }
+    return false;
   }
 
   /** How wide a cell is on the screen, in pixels. */

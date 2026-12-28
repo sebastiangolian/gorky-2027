@@ -4,7 +4,7 @@ import { attackOf, unitById } from '../src/game/board';
 import { run } from '../src/game/battle';
 import type { Kind } from '../src/game/kinds';
 import type { Battle, Unit } from '../src/game/state';
-import { bestStrike, why, whyNot, wouldKill } from '../src/reach';
+import { bestStrike, sparedText, why, whyNot, wouldKill } from '../src/reach';
 import { find, scene } from './helpers';
 
 /** Somebody with these attacks, with a lamp in the corner for the board and full light on the creature. */
@@ -22,12 +22,17 @@ describe('the attack that a tap on a creature means', () => {
   it('is the one that kills', () => {
     // The gun takes 2 of 3, the welder all of it.
     expect(best(board(['Rs']), 'rook')).toBe('arc');
+    // Both do, so the use of the welder is kept.
+    expect(best(board(['Rs'], change('shuck', { hp: 2 })), 'rook')).toBe('rivet');
     // The flare burns for 1, the knife cuts for 2.
     expect(best(board(['Js'], change('shuck', { hp: 2 })), 'juno')).toBe('knife');
   });
 
-  it('is the one that costs it most, if none kills', () => {
-    expect(best(board(['Rs'], change('shuck', { hp: 5, maxHp: 5 })), 'rook')).toBe('arc');
+  it('is the free one that costs it most, if none kills, and one with few uses only where no free one does anything', () => {
+    // The welder would take 3 and the gun takes 2, but it was the last charge.
+    expect(best(board(['Rs'], (b) => { change('shuck', { hp: 5, maxHp: 5 })(b); find(b, 'rook').charges.arc = 1; }), 'rook')).toBe('rivet');
+    expect(best(board(['Js'], change('shuck', { hp: 5, maxHp: 5 })), 'juno')).toBe('knife');
+    expect(best(board(['J..s'], change('shuck', { hp: 5, maxHp: 5 })), 'juno')).toBe('flare');
     expect(best(board(['R..s'], change('shuck', { hp: 5, maxHp: 5 })), 'rook')).toBe('rivet');
   });
 
@@ -47,6 +52,21 @@ describe('the attack that a tap on a creature means', () => {
     const wet = (b: Battle): void => void (b.terrain = b.terrain.map((kind, i) => (i > 0 && i < 3 ? 'brine' : kind)));
     expect(best(board(['RsM'], wet), 'rook')).toBe('rivet');
     expect(best(board(['RsM'], (b) => { wet(b); find(b, 'rook').attacks = ['arc']; }), 'rook')).toBe('arc');
+  });
+
+  it('says why a stronger one that costs nothing was passed over: a Burr blows up among friends', () => {
+    // The knife would kill it, and that would hurt Juno and Mara.
+    const b = scene(['.M.', '.bJ', '...']);
+    const [juno, burr] = [find(b, 'juno'), find(b, 'burr')];
+    b.glows.push({ x: 1, y: 1, turns: 9 });
+    Object.assign(burr, { hp: 3, maxHp: 3 });
+    juno.mods = { knife: { damage: 3 }, flare: { damage: 2 } };
+    expect(bestStrike(b, juno, burr)?.attack).toBe('flare');
+    expect(sparedText(b, juno, burr)).toBe('Dive knife would also hurt your own side.');
+    // Nobody is hurt by a knife that does not kill it, so it is the knife and there is nothing to say.
+    burr.hp = 5;
+    expect(bestStrike(b, juno, burr)?.attack).toBe('knife');
+    expect(sparedText(b, juno, burr)).toBe('');
   });
 });
 

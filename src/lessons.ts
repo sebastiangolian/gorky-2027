@@ -2,9 +2,9 @@ import { language, listed, many, plural, small, t, type Phrase } from './core/la
 import { same, step, spread, DIRS, type Cell } from './core/grid';
 import { ATTACKS, type Attack } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
-import { FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, floods, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
-import { floodIn, floodRow, growth, heelIn, isMeek, rougher, run } from './game/battle';
+import { floodIn, floodRow, growth, heelIn, isMeek, nightfall, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
 import { helpAt } from './game/helps';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
@@ -19,8 +19,8 @@ export interface Lesson {
   urgent?: true;
   /** The creature it is about. An arrow points at it, so that nobody has to guess. */
   who?: (b: Battle) => Unit | undefined;
-  /** `helps`: there is a button that shows one good move, and whoever sits here may want it by now. */
-  when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean }) => boolean;
+  /** `helps`: there is a button that shows one good move, and whoever sits here may want it by now. `crossed`: there is a red cross on the board now. */
+  when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean; crossed?: boolean }) => boolean;
 }
 
 const dangerous = (b: Battle): Cell[] =>
@@ -49,7 +49,8 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'walk', text: 'Everybody can walk once and strike once in a turn. Tap a blue cell to walk. Then tap a creature to see what a blow would do, and again to do it.', when: () => true },
   { id: 'grim', text: 'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.', when: (b) => b.grim && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'red', urgent: true, text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
-  { id: 'gaff', urgent: true, text: 'A Gaff goes after one person, wherever they walk. On the cells with a red cross it still hits them. The others are far enough away or behind something.', when: (b) => b.units.some((foe) => foe.intents.some(({ aim }) => 'who' in aim)) },
+  // Not before somebody is chosen who has one on the board: about a sign that nobody sees there is nothing to say.
+  { id: 'cross', text: 'The red cross on a blue cell: a Gaff goes after this person and still hits them there. On a blue cell without one they are safe from it.', when: (_, { crossed: on }) => on === true },
   { id: 'idea', text: 'Not sure what to do? Tap the light bulb, and somebody shows you one good move. Once a turn.', when: (_, { helps }) => helps === true },
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
@@ -72,15 +73,37 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'brine', text: 'Green brine carries the arc welder to everyone in the pool, friends too.', when: (b) => canDo(b, ({ shock }) => shock === true) && b.units.some((unit) => unit.side === 'foe' && b.terrain[at(b, unit)] === 'brine') },
 ];
 
-/** Of these cells, the ones where a creature that goes after this person would still hit them. */
+/** The creatures that go after this person, wherever they walk. */
+export const huntersOf = (b: Battle, prey: Unit): Unit[] => b.units.filter((foe) => foe.intents.some(({ aim }) => 'who' in aim && aim.who === prey.id));
+
+/**
+ * Of these cells, the ones where a creature that goes after this person would still hit them. They walk there and the turn ends: what
+ * stands in the way now may be gone by the time it strikes, and the creature may not get that far.
+ */
 export const hunted = (b: Battle, prey: Unit, cells: readonly Cell[]): Cell[] => {
-  const hunters = b.units.flatMap((foe) => foe.intents.flatMap(({ attack, aim }) => ('who' in aim && aim.who === prey.id ? [{ foe, attack: attackOf(foe, attack), aim }] : [])));
-  if (hunters.length === 0) return [];
-  return cells.filter((cell) => {
-    const there: Battle = { ...b, units: b.units.map((unit) => (unit === prey ? { ...unit, x: cell.x, y: cell.y } : unit)) };
-    return hunters.some(({ foe, attack, aim }) => struck(attack, covered(there, foe, attack, aim)).some((hit) => hit.x === cell.x && hit.y === cell.y));
+  const hunters = new Set(huntersOf(b, prey).map(({ id }) => id));
+  if (hunters.size === 0) return [];
+  return cells.filter(({ x, y }) => {
+    const { battle: there } = run(b, { do: 'move', id: prey.id, to: { x, y } });
+    if (there.result !== 'playing') return false;
+    let who: number | null = null;
+    return nightfall(there).events.some((event) => {
+      if (event.t === 'attack') who = event.id;
+      else if (event.t === 'intents' || event.t === 'heel') who = null;
+      return event.t === 'hurt' && event.id === prey.id && who !== null && hunters.has(who);
+    });
   });
 };
+
+/** What the red cross on a cell means, for whoever taps one where nobody can be sent. Somebody who is hunted could still walk there. */
+export const crossed = (b: Battle, cell: Cell): { title: string; text: string } | null => {
+  for (const prey of b.units) {
+    if (prey.side !== 'crew' || prey.moved || huntersOf(b, prey).length === 0 || !reachable(b, prey).some((to) => to.path.length > 0 && same(to, cell)) || hunted(b, prey, [cell]).length === 0) continue;
+    return { title: t('Red cross.'), text: crossText(b, prey) };
+  }
+  return null;
+};
+export const crossText = (b: Battle, prey: Unit): string => t('{name} cannot hide here: the {foe} still hits.', { name: CREW[prey.kind as CrewKind].name, foe: FOES[huntersOf(b, prey)[0]!.kind as FoeKind].name });
 
 /** Every cell that an explosion among these events reaches. */
 export const blasts = (b: Battle, events: readonly Event[]): number[] => [...new Set(events.flatMap((event) => (event.t === 'boom' ? cellsAround(b, event.at) : [])))];
@@ -279,6 +302,22 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
     wall: { title: t('Wall.'), text: t('Blocks the way, shots and light. Whoever is pushed into it loses 1 health.') },
   };
   return ground[terrain(b, cell)] ?? null;
+};
+
+/** What somebody found in the chests they opened, and who it was. Nothing if nobody opened any. */
+export const chestNews = (b: Battle, events: readonly Event[]): string => {
+  const found = new Map<number, string[]>();
+  for (const [i, event] of events.entries()) {
+    if (event.t !== 'pickup' || event.fetched) continue;
+    const unit = b.units.find(({ id }) => id === event.id);
+    if (!unit) continue;
+    const next = events[i + 1];
+    found.set(unit.id, [
+      ...(found.get(unit.id) ?? []), ...(b.goal.kind === 'watch' ? [] : [t('+{n} salvage', { n: 1 })]), ...(event.filled ?? []).map((id) => `${attackOf(unit, id).name} +1`),
+      ...(b.goal.kind === 'watch' && next?.t === 'heal' && next.id === unit.id ? [t('+{n} health', { n: next.amount })] : []),
+    ]);
+  }
+  return [...found].map(([id, what]) => t('{name} opens a chest: {what}.', { name: CREW[b.units.find((unit) => unit.id === id)!.kind as CrewKind].name, what: what.join(', ') || t('nothing is missing') })).join(' ');
 };
 
 /** A lamp that has gone out in the creatures' turn: after which event, and through what. */

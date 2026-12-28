@@ -46,6 +46,8 @@ const roomy = ({ box: [x, y, w, h] }: Part): Part['box'] => [x - ROOM, y - ROOM,
 type Spot = readonly [u0: number, v0: number, u1: number, v1: number];
 interface Sheet {
   texture: CanvasTexture;
+  /** Where there is ink or paint, in every fourth pixel both ways. Read when a finger asks for the first time. */
+  solid: () => { w: number; h: number; full: Uint8Array } | null;
   paint: Record<string, Spot>;
   line: Record<string, Spot>;
 }
@@ -91,8 +93,8 @@ const sheets = new Map<string, Sheet>();
 
 /** Drawn once for each kind and kept: everybody of that kind uses it. */
 const sheetOf = (name: string, parts: Parts, fine?: number): Sheet => {
-  const known = sheets.get(name);
-  if (known) return known;
+  const old = sheets.get(name);
+  if (old) return old;
   const { svg, width, height, paint, line } = layOut(parts, fine);
   const canvas = document.createElement('canvas');
   Object.assign(canvas, { width, height });
@@ -101,11 +103,20 @@ const sheetOf = (name: string, parts: Parts, fine?: number): Sheet => {
   texture.minFilter = LinearMipmapLinearFilter;
   const picture = new Image(width, height);
   picture.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  let ready = false;
   void picture.decode().then(() => {
     canvas.getContext('2d')!.drawImage(picture, 0, 0, width, height);
     texture.needsUpdate = true;
+    ready = true;
   }, () => undefined);
-  const sheet = { texture, paint, line };
+  let known: ReturnType<Sheet['solid']> = null;
+  const solid: Sheet['solid'] = () => {
+    if (known || !ready) return known;
+    const [w, h] = [Math.floor(width / 4), Math.floor(height / 4)];
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+    return known = { w, h, full: Uint8Array.from({ length: w * h }, (_, i) => (data[((Math.floor(i / w) * 4 + 2) * width + (i % w) * 4 + 2) * 4 + 3]! > 100 ? 1 : 0)) };
+  };
+  const sheet = { texture, solid, paint, line };
   sheets.set(name, sheet);
   return sheet;
 };
@@ -469,6 +480,25 @@ export class Puppet extends Hand {
     this.base(0, 0);
   }
 
+  /** Is a picture drawn there, that far from the feet? Every picture is a square that was turned and moved, so one goes back to its place on the sheet. */
+  on(x: number, y: number): boolean | null {
+    const solid = this.sheet.solid();
+    if (!solid) return null;
+    const { place, spot } = this;
+    for (let i = this.geometry.drawRange.count / 6 - 1; i >= 0; i--) {
+      const [ax, ay] = [place.getX(i * 4), place.getY(i * 4)];
+      const [bx, by, cx, cy] = [place.getX(i * 4 + 1) - ax, place.getY(i * 4 + 1) - ay, place.getX(i * 4 + 2) - ax, place.getY(i * 4 + 2) - ay];
+      const whole = bx * cy - by * cx;
+      if (whole === 0) continue;
+      const [across, down] = [((x - ax) * cy - (y - ay) * cx) / whole, ((y - ay) * bx - (x - ax) * by) / whole];
+      if (across < 0 || across >= 1 || down < 0 || down >= 1) continue;
+      const u = spot.getX(i * 4) + (spot.getX(i * 4 + 1) - spot.getX(i * 4)) * across;
+      const v = spot.getY(i * 4) + (spot.getY(i * 4 + 2) - spot.getY(i * 4)) * down;
+      if (solid.full[Math.min(solid.h - 1, Math.floor((1 - v) * solid.h)) * solid.w + Math.min(solid.w - 1, Math.floor(u * solid.w))]) return true;
+    }
+    return false;
+  }
+
   dispose(): void {
     this.geometry.dispose();
     this.skin.dispose();
@@ -477,6 +507,6 @@ export class Puppet extends Hand {
   /** Height and top in units of the drawing. */
   done(height: number, top: number, pose: (mood: Mood) => void): Figure {
     const up = (this.size / UNITS) * STRETCH;
-    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, wide: this.width, gaze: this.gaze, peek: (clear) => this.peek(clear), edge: (on) => this.edge(on), hand: () => (this.back ? this.goal : 0), free: () => { this.geometry.dispose(); this.ghost?.geometry.dispose(); this.ghost?.material.dispose(); this.rim?.geometry.dispose(); this.rim?.material.dispose(); } };
+    return { root: this.root, skin: this.skin, height: height * up, top: top * up, pose, near: this.near, wide: this.width, gaze: this.gaze, on: (x, y) => this.on(x, y), peek: (clear) => this.peek(clear), edge: (on) => this.edge(on), hand: () => (this.back ? this.goal : 0), free: () => { this.geometry.dispose(); this.ghost?.geometry.dispose(); this.ghost?.material.dispose(); this.rim?.geometry.dispose(); this.rim?.material.dispose(); } };
   }
 }

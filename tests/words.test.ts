@@ -45,6 +45,30 @@ describe('in Polish', () => {
     expect(sumUp({ loss: 4, heal: 3, dies: false }, 'Łupnięcie 3, Splunięcie 1').replaceAll('\u00a0', ' ')).toBe('Straci 4 zdrowia: łupnięcie 3 i splunięcie 1. Potem odzyska 3 zdrowia.');
   });
 
+  it('two that run into each other are named together, with the reason', () => {
+    const hook = scene(['.....', '.Msd.', '.....']);
+    hook.glows.push({ x: 2, y: 1, turns: 9 }, { x: 3, y: 1, turns: 9 });
+    find(hook, 'shuck').hp = 5;
+    expect(blow(hook, 'mara', 'hook', 2, 1)).toBe('Szczypak −3, Mozół −1, bo się zderzą');
+  });
+
+  it('many that fall are counted, and whoever will burn is said to', () => {
+    const battle = scene(['.....', '.swb.', '..H..', '.....']);
+    for (const one of battle.units.filter(({ side }) => side === 'foe')) one.hp = 1;
+    battle.glows.push(...[1, 2, 3].map((x) => ({ x, y: 1, turns: 9 })));
+    find(battle, 'hessel').hp = 9;
+    expect(blow(battle, 'hessel', 'foghorn', 2, 1, 1)).toContain('giną 3 stwory');
+    const fire = scene(['.....', '.Ms..', '.....']);
+    fire.fire[1 * 5 + 3] = 2;
+    find(fire, 'shuck').hp = 3;
+    fire.glows.push({ x: 2, y: 1, turns: 9 });
+    expect(blow(fire, 'mara', 'hook', 2, 1)).toBe('Szczypak −2 i spłonie');
+  });
+
+  it('a friend dragged through the water falls in and climbs out', () => {
+    expect(blow(scene(['.....', 'M.~.R', '.....']), 'mara', 'harpoon', 4, 1, 0)).toBe('<i class="harm">Rook wpada do wody i wraca na brzeg: −2</i>');
+  });
+
   it('the lines that were stiff say it plainly', () => {
     const said = (text: Parameters<typeof t>[0], name = 'Mara'): string => t(text, { name }).replaceAll('\u00a0', ' ');
     expect(said('Everybody rests: 2 health back, and nobody starts with less than half.')).toBe('Odpoczynek: każdy odzyskuje 2 zdrowia i zaczyna co najmniej z połową.');

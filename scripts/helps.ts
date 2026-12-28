@@ -16,7 +16,7 @@ const [games = '10', only = '', level = 'steady', cares = '1,0.65,0.35', dares =
 const measure = (mission: Mission, helps: readonly Help[], care: number, dare?: Dare, blind = false): string => {
   const crew = sent(crewFor(typical(mission, level as Difficulty), mission), dare);
   const all = Array.from({ length: Number(games) }, (_, seed) =>
-    playBattle({ ...createBattle(helped(mission, helps), crew, seed + 1, level === 'grim'), ...(dare ? { dare: taken(dare) } : {}) }, { care, blind, random: new Random(seed) }));
+    playBattle({ ...createBattle(helped(mission, helps), crew, seed + 1, level as Difficulty), ...(dare ? { dare: taken(dare) } : {}) }, { care, blind, random: new Random(seed) }));
   const mean = (pick: (one: (typeof all)[number]) => number): string => (all.reduce((sum, one) => sum + pick(one), 0) / all.length).toFixed(1);
   if (dare) return `${blind ? 'not told' : 'means it'} ${care}: ${all.filter(({ end }) => end.dare!.state === 'won').length}`;
   return `${care}: won ${all.filter(({ won }) => won).length} turns ${mean(({ turns }) => turns)} fell ${mean(({ fallen }) => fallen)} hp-${mean(({ lost }) => lost)}`;

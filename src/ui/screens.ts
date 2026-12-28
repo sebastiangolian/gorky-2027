@@ -147,7 +147,7 @@ const fellTo = (fates: readonly Fate[]): string =>
   fates.length > 0 ? `<h3 class="who-fell">${t('Who fell, and to what')}</h3><ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b>${turn === undefined ? '' : `, ${t('turn {turn}', { turn })}`}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
 
 export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
-  calm: { name: t('Calm'), text: t('More health, everyone rests between missions, three turns can be taken back.') },
+  calm: { name: t('Calm'), text: t('More health, for what you guard too. Everyone rests between missions, three turns can be taken back.') },
   steady: { name: t('Steady'), text: t('The way the game was made. One turn can be taken back.') },
   grim: { name: t('Grim'), text: t('Tougher creatures, and more of them. Whoever has acted can only walk 1 more cell. No turn can be taken back.') },
 };
@@ -188,7 +188,7 @@ interface Offer {
 /** A button says what it does, so that nobody takes an offer for news. */
 const SWITCH: Record<Difficulty, string> = { calm: t('Switch to Calm'), steady: t('Switch to Steady'), grim: t('Switch to Grim') };
 const EASIER: Partial<Record<Difficulty, string>> = {
-  calm: t('Too hard? More health, and three turns to take back.'),
+  calm: t('Too hard? More health, for what you guard too, and three turns to take back.'),
   steady: t('Too hard? Fewer creatures, and one turn to take back.'),
 };
 const HARDER: Partial<Record<Difficulty, string>> = {

@@ -1,6 +1,7 @@
 import type { AttackId } from './attacks';
 import { attackOf } from './board';
 import { createFoe, open } from './battle';
+import type { Difficulty } from './campaign';
 import { loosened } from './helps';
 import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds';
 import type { AidKind, Battle, Goal, Heel, Terrain, Unit } from './state';
@@ -48,7 +49,14 @@ export const recruit = (kind: CrewKind): Fighter => {
 const together = (one: Record<number, FoeKind[]> = {}, two: Record<number, FoeKind[]> = {}): Record<number, FoeKind[]> =>
   Object.fromEntries([...new Set([...Object.keys(one), ...Object.keys(two)])].map((turn) => [turn, [...(one[Number(turn)] ?? []), ...(two[Number(turn)] ?? [])]]));
 
-export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number, grim = false): Battle => {
+/**
+ * How much more than usual what is guarded can take. On Calm it is sturdier, as people are. On the hardest setting every blow is
+ * heavier, and there are more of them.
+ */
+const WARD_HP: Record<Difficulty, number> = { calm: 3, steady: 0, grim: 3 };
+
+export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number, level: Difficulty = 'steady'): Battle => {
+  const grim = level === 'grim';
   const h = mission.map.length;
   const w = mission.map[0]!.length;
   const battle: Battle = {
@@ -68,8 +76,7 @@ export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number,
       const aid = AID_LETTERS[letter];
       if (aid) battle.props.push({ id: battle.nextId++, kind: aid, x, y, lit: false });
       if (letter === 'W' && mission.ward) {
-        // On the hardest setting every blow is heavier, and there are more of them.
-        const hp = WARDS[mission.ward].hp + (grim ? 3 : 0);
+        const hp = WARDS[mission.ward].hp + WARD_HP[level];
         battle.props.push({ id: battle.nextId++, kind: mission.ward, x, y, lit: false, hp, maxHp: hp });
       }
       const kind = CREW_LETTERS[letter];

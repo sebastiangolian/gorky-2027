@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buy, changeLevel, changeLevelAmidBattle, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
-import { CREW } from '../src/game/kinds';
+import { CREW, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { beside } from '../src/ui/screens';
-import { distances, terrain } from '../src/game/board';
+import { distances, terrain, wardOf } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, loadDefeat, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
 
 describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
@@ -235,7 +235,7 @@ describe('salvage', () => {
   const pay = (id: string, grim: boolean, campaign = newCampaign('steady')) => {
     const mission = missionById(id)!;
     const all = { ...campaign, crew: { ...campaign.crew, juno: { hp: 6, upgrades: [] }, hessel: { hp: 6, upgrades: [] } } };
-    return finish(all, mission, { ...createBattle(mission, crewFor(all, mission), 1, grim), result: 'won', salvage: 1, crates: 9 });
+    return finish(all, mission, { ...createBattle(mission, crewFor(all, mission), 1, grim ? 'grim' : 'steady'), result: 'won', salvage: 1, crates: 9 });
   };
 
   it('is more for a great creature, and for the first win on Grim', () => {
@@ -305,10 +305,10 @@ describe('another level in the middle of a game', () => {
   it('remembers what was won on Grim, also after it was saved', () => {
     const mission = MISSIONS[0]!;
     const start = newCampaign('steady');
-    const won = (grim: boolean) => finish(start, mission, { ...createBattle(mission, crewFor(start, mission), 1, grim), result: 'won' }).campaign;
+    const won = (grim: boolean) => finish(start, mission, { ...createBattle(mission, crewFor(start, mission), 1, grim ? 'grim' : 'steady'), result: 'won' }).campaign;
     expect(won(false).grim).toEqual([]);
     expect(won(true).grim).toEqual(['landfall']);
-    expect(finish(won(true), mission, { ...createBattle(mission, crewFor(start, mission), 1, true), result: 'won' }).campaign.grim).toEqual(['landfall']);
+    expect(finish(won(true), mission, { ...createBattle(mission, crewFor(start, mission), 1, 'grim'), result: 'won' }).campaign.grim).toEqual(['landfall']);
     expect(readCampaign(JSON.parse(JSON.stringify(won(true))))!.grim).toEqual(['landfall']);
     // From the time when the level could not be changed.
     expect(readCampaign({ ...won(false), difficulty: 'grim', grim: undefined })!.grim).toEqual(['landfall']);
@@ -323,7 +323,7 @@ describe('another level from the pause page', () => {
 
   it('leaves the battle under way its lists, and pays for Grim only by how that battle was set up', () => {
     const before = newCampaign('steady');
-    const battle = createBattle(first, crewFor(before, first), 1, false);
+    const battle = createBattle(first, crewFor(before, first), 1);
     const after = changeLevelAmidBattle(before, 'grim');
     expect(after.difficulty).toBe('grim');
     expect([after.met === before.met, after.learned === before.learned]).toEqual([true, true]);
@@ -367,6 +367,15 @@ describe('an interrupted battle', () => {
     saveBattle('mission', { mission: mission.id, theme: mission.theme, battle, rewinds: 1, turns: [battle] }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
     return { text, battle };
   };
+
+  it('that was saved before what is guarded grew sturdier goes on with what it had', () => {
+    let text = '';
+    const mission = missionById('raking')!;
+    const battle = createBattle(mission, mission.crew.map(recruit), 1);
+    saveBattle('mission', { mission: mission.id, theme: mission.theme, battle, rewinds: 3 }, { setItem: (_, value) => (text = value), removeItem: () => undefined });
+    expect(wardOf(loadBattle('mission', box(text))!.battle)).toMatchObject({ hp: WARDS.engine.hp, maxHp: WARDS.engine.hp });
+    expect(wardOf(createBattle(mission, mission.crew.map(recruit), 1, 'calm'))!.maxHp).toBeGreaterThan(WARDS.engine.hp);
+  });
 
   it('comes back exactly as it was', () => {
     const { text, battle } = kept();
@@ -429,4 +438,11 @@ it('knows which missions have been begun, won or not, also after a defeat in an 
   const old = readCampaign(JSON.parse(JSON.stringify(lose(fresh, first))))!;
   expect(isBegun(changeLevel(old, 'calm'), first)).toBe(true);
   expect(isBegun(lose(old, second), first)).toBe(true);
+});
+
+it.each(['raking', 'rope', 'shift'])('makes what is guarded in %s sturdier on Calm, and leaves the other levels as they were', (id) => {
+  const mission = missionById(id)!;
+  const usual = WARDS[mission.ward!].hp;
+  const [calm, steady, grim] = (['calm', 'steady', 'grim'] as const).map((level) => wardOf(createBattle(mission, mission.crew.map(recruit), 1, level))!);
+  expect([calm, steady, grim].map((ward) => [ward!.hp, ward!.maxHp])).toEqual([[usual + 3, usual + 3], [usual, usual], [usual + 3, usual + 3]]);
 });

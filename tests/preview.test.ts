@@ -74,7 +74,7 @@ it.each(['causeway', 'cisterns', 'raking'])('with what was brought to %s the boa
   const [sunk, pumped] = [new Set<number>(), new Set<number>()];
   for (let seed = 0; seed < 8; seed++) {
     const random = new Random(seed);
-    let b = createBattle(helped(mission, HELPS.filter(({ to }) => to === id)), mission.crew.map(recruit), seed + 1, seed % 2 === 0);
+    let b = createBattle(helped(mission, HELPS.filter(({ to }) => to === id)), mission.crew.map(recruit), seed + 1, seed % 2 === 0 ? 'grim' : 'steady');
     while (b.result === 'playing' && b.turn < 14) {
       const crew = b.units.filter(({ side }) => side === 'crew');
       // Whoever stands beside the pump works it now and then. What the board shows while they think about it is the turn after that.

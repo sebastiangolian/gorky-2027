@@ -13,7 +13,7 @@ for (const mission of ALL_MISSIONS) {
   const line = [mission.id.padEnd(10)];
   for (const care of [1, 0.6, 0.3]) {
     const all = Array.from({ length: Number(games) }, (_, seed) =>
-      playBattle(createBattle(mission, crewFor(typical(mission, difficulty as Difficulty), mission), seed + 1, difficulty === 'grim'), { care, random: new Random(seed) }));
+      playBattle(createBattle(mission, crewFor(typical(mission, difficulty as Difficulty), mission), seed + 1, difficulty as Difficulty), { care, random: new Random(seed) }));
     const mean = (pick: (one: (typeof all)[number]) => number): string => (all.reduce((sum, one) => sum + pick(one), 0) / all.length).toFixed(1);
     line.push(`care ${care}: won ${all.filter(({ won }) => won).length}/${all.length} turns ${mean((one) => one.turns)} fell ${mean((one) => one.fallen)} hp-${mean((one) => one.lost)}`);
   }

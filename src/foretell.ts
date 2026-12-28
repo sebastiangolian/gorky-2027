@@ -2,7 +2,7 @@ import { same, spread, walk, type Cell } from './core/grid';
 import { listed, many, plural, t } from './core/lang';
 import { heelIn, nightfall, puller, run } from './game/battle';
 import type { AttackId } from './game/attacks';
-import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitById, wardOf } from './game/board';
+import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
 import { inVain, toll } from './lessons';
@@ -50,14 +50,29 @@ export const shownBy = (b: Battle, after: Battle): Set<number> => {
 
 /** Creatures that this attack costs less because they stand in the dark. In the light of it, or with something heavy, it costs them all of it. */
 export const halvedBy = (events: readonly Event[]): Set<number> => new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])));
-/** The same before it is aimed at anybody: would this attack do only half to whoever stands in the dark? */
-export const halves = (unit: Unit, id: AttackId): boolean => {
+/**
+ * The same while the attack is only in hand: which creatures at these cells would get half, however it is aimed at them. It is taken from
+ * the blow itself, because one that sets fire to where it lands may light its own target.
+ */
+export const halvedInHand = (b: Battle, unit: Unit, id: AttackId, cells: readonly Cell[]): Set<number> => {
   const { damage, blunt, light } = attackOf(unit, id);
-  return damage > 1 && !blunt && !light;
+  const found = new Map<number, boolean>();
+  // What can never be halved needs no trying.
+  if (damage <= 1 || blunt || light) return new Set();
+  const lit = lightOf(b);
+  for (const { x, y } of cells) {
+    const foe = unitAt(b, { x, y });
+    if (foe?.side !== 'foe' || found.get(foe.id) === false || isLit(b, foe, lit)) continue;
+    found.set(foe.id, halvedBy(run(b, { do: 'attack', id: unit.id, attack: id, at: { x, y } }).events).has(foe.id));
+  }
+  return new Set([...found].flatMap(([foe, half]) => (half ? [foe] : [])));
 };
 
-/** What is the end of a creature when the turn ends as everybody stands then, without anybody doing anything more: fire, the sea, or a blow of its own side. */
-export type Doom = 'fire' | 'sea' | 'other';
+/**
+ * What is the end of a creature when the turn ends as everybody stands then, without anybody doing anything more: fire, the sea, or a blow
+ * of its own side. Or it goes away by itself.
+ */
+export type Doom = 'fire' | 'sea' | 'other' | 'gone';
 export const dooms = (b: Battle): Map<number, Doom> => {
   const found = new Map<number, Doom>();
   if (b.result !== 'playing') return found;
@@ -66,6 +81,7 @@ export const dooms = (b: Battle): Map<number, Doom> => {
   const bursts = new Set(b.units.filter((unit) => unit.intents.some(({ attack }) => attackOf(unit, attack).last)).map(({ id }) => id));
   for (const event of nightfall(b).events) {
     if (event.t === 'hurt') last.set(event.id, event.cause === 'fire' ? 'fire' : 'other');
+    if (event.t === 'leave') found.set(event.id, 'gone');
     if (event.t === 'die' && !bursts.has(event.id) && unitById(b, event.id)?.side === 'foe') found.set(event.id, event.drowned ? 'sea' : last.get(event.id) ?? 'other');
   }
   return found;
@@ -90,7 +106,7 @@ const kegText = (after: Battle, cell: Cell): string => {
 };
 
 const nameOf = (unit: Unit): string => (unit.side === 'crew' ? CREW[unit.kind as CrewKind] : FOES[unit.kind as FoeKind]).name;
-const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends') };
+const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends'), gone: t('and will leave') };
 
 /** One thing that happens. */
 interface Part {

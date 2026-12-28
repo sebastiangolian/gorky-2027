@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
-import { foretell } from '../src/foretell';
+import { foretell, halvedInHand } from '../src/foretell';
 import { allowed, createFoe, run } from '../src/game/battle';
-import { attackOf, reachable, targets, terrain, unitAt, unitById } from '../src/game/board';
-import { crewFor } from '../src/game/campaign';
+import { attackOf, isLit, reachable, targets, terrain, unitAt, unitById } from '../src/game/board';
+import { crewFor, UPGRADES } from '../src/game/campaign';
 import { blowsOn } from '../src/game/falls';
 import type { Kind } from '../src/game/kinds';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
@@ -13,6 +13,7 @@ import { hunted, LESSONS } from '../src/lessons';
 import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
 import { table, type Inside } from './table';
+import { BattleView } from '../src/render/view';
 import { typical } from './typical';
 
 const END: Command = { do: 'end' };
@@ -154,7 +155,7 @@ describe('what is shown while an attack is aimed, on many boards', () => {
         // One that blows itself up is no news.
         if (foe.intents.some(({ attack }) => attackOf(foe, attack).last)) continue;
         const now = forecast.get(foe.id);
-        const said = now?.soon === true || (now?.threat === true && (now.dies || now.leaves === true));
+        const said = now?.soon === true || now?.leaves === true || (now?.threat === true && now.dies);
         const later = unitById(after, foe.id);
         const falls = later !== undefined && !unitById(then, foe.id);
         expect(said, JSON.stringify([command, foe, now])).toBe(falls);
@@ -278,4 +279,112 @@ it('whatever is said, the attack that is aimed has a frame on every creature it 
   const play = table(scene(['.......', '..sRs..', '...s...', '.......', '...s...']), 'rook');
   play.choose('rivet');
   expect([...(play.marks.prey ?? [])].sort((one, two) => one - two)).toEqual([9, 11, 17]);
+});
+
+describe('the red cross where two Gaffs are about', () => {
+  // One Gaff goes after Rook and the other after Mara, and the cell between that one and Mara has to count for Rook as well.
+  const both = () => {
+    const b = scene(['.......', 'g.....M', '.......', '....R..', '.......', '......g']);
+    const [one, two] = b.units.filter(({ kind }) => kind === 'gaff');
+    const [mara, rook] = [find(b, 'mara'), find(b, 'rook')];
+    Object.assign(one!, { x: 2, y: 1 });
+    b.terrain[4 * 7 + 5] = 'wall';
+    one!.intents = [{ attack: 'quill', aim: { who: mara.id } }];
+    two!.intents = [{ attack: 'quill', aim: { who: rook.id } }];
+    return { b, rook };
+  };
+
+  it('is on every cell where a quill of either would hit whoever is hunted', () => {
+    const { b, rook } = both();
+    const cells = reachable(b, rook).filter(({ path }) => path.length > 0);
+    const marked = hunted(b, rook, cells);
+    expect(marked.length).toBeGreaterThan(0);
+    const hit = cells.filter((cell) => {
+      const there = run(b, { do: 'move', id: rook.id, to: { x: cell.x, y: cell.y } }).battle;
+      return blowsOn(there, run(there, END).events, rook.id).some(({ with: attack }) => attack === 'quill');
+    });
+    expect(hit.filter((cell) => !marked.includes(cell)).map(({ x, y }) => `${x},${y}`), 'cells without a cross where a Gaff hits Rook').toEqual([]);
+  });
+
+  it('is not there at all for somebody whom nobody hunts', () => {
+    const { b, rook } = both();
+    for (const unit of b.units) if (unit.kind === 'gaff') unit.intents = unit.intents.filter(({ aim }) => !('who' in aim && aim.who === rook.id));
+    expect(hunted(b, rook, reachable(b, rook))).toEqual([]);
+  });
+});
+
+describe('½ for an attack that is only in hand', () => {
+  const upgraded = (b: Battle, who: 'rook' | 'hessel', id: string): Battle => {
+    const [attack, change] = UPGRADES.find((one) => one.id === id)!.mod!;
+    find(b, who).mods = { [attack]: change };
+    return b;
+  };
+
+  for (const [who, upgrade, attack, letter] of [['rook', 'rook-rivet', 'rivet', 'R'], ['hessel', 'hessel-oil', 'oil', 'H']] as const) it(`is not there with ${upgrade}, which lights what it hits`, () => {
+    const b = upgraded(scene(['.......', `.${letter}..s..`, '.......']), who, upgrade);
+    const foe = find(b, 'shuck');
+    expect(isLit(b, foe)).toBe(false);
+    const { battle: after } = run(b, { do: 'attack', id: find(b, who).id, attack, at: foe });
+    expect(foe.hp - (unitById(after, foe.id)?.hp ?? 0)).toBe(attackOf(find(b, who), attack).damage);
+    const play = table(b, who);
+    play.options.met.push('shuck');
+    play.choose(attack);
+    play.update(0);
+    expect(play.signs.half.size).toBe(0);
+  });
+
+  it('is there where fire cannot burn', () => {
+    const b = upgraded(scene(['.......', '.R..s..', '.......']), 'rook', 'rook-rivet');
+    b.terrain[7 + 4] = 'brine';
+    const play = table(b, 'rook');
+    play.options.met.push('shuck');
+    play.choose('rivet');
+    play.update(0);
+    expect([...play.signs.half]).toEqual([find(b, 'shuck').id]);
+  });
+
+  it('is on just those whom the blow really costs half, on many boards, with everything bought', () => {
+    let [right, wrong] = [0, 0];
+    for (const before of boards) {
+      const b = structuredClone(before);
+      for (const unit of crewOf(b)) unit.mods = Object.fromEntries(UPGRADES.flatMap(({ who, mod }) => (who === unit.kind && mod ? [mod] : [])));
+      for (const unit of crewOf(b).filter(({ acted }) => !acted)) for (const attack of unit.attacks) {
+        if (unit.charges[attack] === 0) continue;
+        const cells = targets(b, unit, attack);
+        const signs = halvedInHand(b, unit, attack, cells);
+        for (const cell of cells) {
+          const foe = unitAt(b, cell);
+          if (foe?.side !== 'foe' || isLit(b, foe)) continue;
+          const first = run(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }).events.find((event) => event.t === 'hurt' && event.id === foe.id);
+          const half = first?.t === 'hurt' && first.dark === true;
+          if (signs.has(foe.id) && !half) wrong += 1;
+          if (signs.has(foe.id)) right += 1;
+          // One that fills several cells has the sign only if it is so however it is aimed at.
+          if (foe.size === 1) expect(signs.has(foe.id), `${attack} on ${foe.kind}`).toBe(half);
+        }
+      }
+    }
+    expect(wrong).toBe(0);
+    expect(right).toBeGreaterThan(50);
+  });
+});
+
+describe('a cell that a creature may hide, on a small screen', () => {
+  const CELL = 27;
+  /** Is the cell to be seen well enough, with a creature drawn over so much of it from the top? */
+  const fair = (covered: number): boolean => BattleView.prototype.fair.call({
+    screen: ({ x, y }: { x: number; y: number }) => ({ x: x * CELL, y: y * CELL }),
+    stage: { pick: (x: number, y: number) => ({ x: Math.round(x / CELL), y: Math.round(y / CELL) }) },
+    drawnAt: (_: number, y: number) => (y / CELL - 2 < covered - 0.5 ? { side: 'foe' } : null),
+  } as unknown as BattleView, { x: 2, y: 2 });
+
+  it('is free for a finger when nothing is drawn over it, or only a little', () => {
+    expect(fair(0)).toBe(true);
+    expect(fair(0.15)).toBe(true);
+  });
+
+  it('is hidden when a creature covers most of it', () => {
+    expect(fair(0.6)).toBe(false);
+    expect(fair(1)).toBe(false);
+  });
 });

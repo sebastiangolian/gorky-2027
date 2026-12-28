@@ -510,10 +510,10 @@ export class Hud {
       // One that dies by itself has nothing left, and in a corner full of signs one that does nothing says nothing.
       const heap = !crew && !near && !big && !coming?.dies && !strikes && !reached.has(unit.id) && crowded(unit);
       const quiet = heap || (!crew && !near && !big && coming?.dies === true);
-      const health = (quiet && !heap) || big || coming?.soon || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
+      const health = (quiet && !heap) || big || coming?.soon || (coming?.leaves && !coming.threat && coming.loss > 0) || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
       const kind = !coming?.threat ? (crew ? 'friend' : 'loss') : crew ? 'threat' : 'own';
       let news = '';
-      if (coming?.leaves) news = mark('own', ICONS.sea);
+      if (coming?.leaves) news = `${!coming.threat && coming.loss > 0 ? `${mark('loss', `−${coming.loss}`)}<i>›</i>` : ''}${mark('own', ICONS.sea)}`;
       // For one of the crew there is the pin.
       else if (coming?.dies) news = crew ? '' : mark(kind === 'loss' ? 'kill' : kind, !crew && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull);
       // It loses something now, and the rest of it by itself.

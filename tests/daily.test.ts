@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { createDaily, dayOf, keepDaily, streakOn } from '../src/game/daily';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../src/app';
+import { newCampaign } from '../src/game/campaign';
+import type { Battle } from '../src/game/state';
+import { saveBattle } from '../src/store';
+import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from '../src/game/daily';
 import { createBattle } from '../src/game/setup';
 import { boast, boastSea } from '../src/share';
 import { readDaily } from '../src/store';
@@ -58,5 +62,45 @@ describe('what is told to a friend', () => {
     expect(boast(null, 23)).toBe('Saltlight: I held a night watch for 23 turns before the sea had the place. Can you hold longer?');
     // Nothing goes under on the ship.
     expect(boastSea(5)).toBe('Saltlight: I held a night watch on the Petrel for 5 turns. Can you hold longer?');
+  });
+});
+
+describe('a watch of the day that is left', () => {
+  interface Inside { [key: string]: any }
+  const night = (day: string, turn: number): Battle => { const { place, crew, seed } = createDaily(day); return { ...createBattle(place, crew, seed), turn }; };
+  /** The app without a screen: only what it says to the pages. */
+  const app = (daily: DailyRecord | null): Inside => {
+    const said: Inside = {};
+    const one = Object.create(App.prototype) as Inside;
+    Object.assign(one, { said, daily, campaign: newCampaign('steady'), settings: {}, play: null, ashore: () => {}, title: () => {}, pause: () => {},
+      screens: { watches: (state: unknown) => { said.watches = state; }, leaveWatch: (turns: number, how: string, actions: unknown) => { said.leave = { turns, how, actions }; }, watched: (...all: unknown[]) => { said.watched = all; } } });
+    return one;
+  };
+  const keep = (turn: number): void => saveBattle('daily', { mission: '2026-12-28', theme: 'pier', battle: night('2026-12-28', turn), rewinds: 2 });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); saveBattle('daily', null); });
+
+  it('does not tell others what was held on another day, when not one turn was held', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T20:00:00') });
+    const play = app({ day: '2026-12-27', best: 9, streak: 3, record: 12 });
+    keep(1);
+    play.leaveWatch('daily', () => {});
+    play.said.leave.actions.end();
+    const [turns, , , , , actions] = play.said.watched;
+    expect(turns).toBe(0);
+    let text = '';
+    vi.stubGlobal('navigator', { clipboard: { writeText: async (what: string) => { text = what; } } });
+    await actions.share();
+    expect(text).toContain('the watch of 28 December: I held for 0 turns.');
+  });
+
+  it('waits until midnight, and after that is said to be over', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T23:58:00') });
+    const play = app(null);
+    keep(7);
+    play.leaveWatch('daily', () => {});
+    expect(play.said.leave.how).toBe('tonight');
+    vi.setSystemTime(new Date('2026-12-29T00:03:00'));
+    play.leaveWatch('daily', () => {});
+    expect(play.said.leave.how).toBe('over');
   });
 });

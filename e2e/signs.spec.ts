@@ -270,7 +270,7 @@ for (const [w, h] of [[412, 865], [320, 568], [740, 360]] as const) {
   });
 }
 
-test('a chest is seen behind the creature on it, and says what it gave and to whom', async ({ page }) => {
+test('a chest is seen behind the creature on it, and says what it gave and to whom, without salvage in a mission won before', async ({ page }) => {
   await start(page, 412, 865);
   await crowd(page);
   const beside = () => page.evaluate(() => {
@@ -287,5 +287,5 @@ test('a chest is seen behind the creature on it, and says what it gave and to wh
   });
   await expect.poll(beside, slow).toBeGreaterThan(0.4);
   await tapCell(page, 3, 7);
-  await expect(page.locator('.lampline')).toHaveText('Mara opens a chest: +1 salvage, Harpoon +1.', slow);
+  await expect(page.locator('.lampline')).toHaveText('Mara opens a chest: Harpoon +1.', slow);
 });

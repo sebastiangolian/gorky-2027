@@ -7,7 +7,7 @@ import { allowed, floodIn, floodRow, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, goalLamps, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, parting, reasons, redCells, roughNews, snuffed, sumUp, toll } from './lessons';
-import { darkened, doomed, foretell, halvedBy, halves } from './foretell';
+import { darkened, doomed, foretell, halvedBy, halvedInHand } from './foretell';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { pointedAt, type Advice } from './game/advice';
@@ -46,6 +46,8 @@ export interface PlayOptions {
   rewinds: number;
   /** A riddle is one turn that can be tried as often as one likes: every step can be undone, and a turn that did not work out as well. */
   riddle?: Tried | undefined;
+  /** The chests here hold no salvage any more: the mission has been won before. */
+  unpaid?: boolean;
   /** The starts of the last turns, if the battle was begun before. */
   turns?: readonly Battle[] | undefined;
   /** What the last steps can be taken back to, if it was begun before. */
@@ -356,8 +358,8 @@ export class Play {
     if (this.looked === null) this.teach();
   }
 
-  private scene(): { threatened: boolean; canRewind: boolean; helps: boolean; crossed: boolean } {
-    return { crossed: this.crosses(), threatened: this.anybodyHit(), canRewind: this.rewinds > 0 && this.battle !== this.turns[0], helps: this.asks && (this.stuck || this.options.shows?.soon === true) };
+  private scene(): { threatened: boolean; canRewind: boolean; helps: boolean; crossed: boolean; unpaid: boolean } {
+    return { unpaid: this.options.unpaid === true, crossed: this.crosses(), threatened: this.anybodyHit(), canRewind: this.rewinds > 0 && this.battle !== this.turns[0], helps: this.asks && (this.stuck || this.options.shows?.soon === true) };
   }
 
   /** There is a red cross on the board: whoever is chosen is hunted, and can walk to where that does not help. */
@@ -481,8 +483,7 @@ export class Play {
         marks.aim = cells.map((cell) => at(battle, cell));
         this.within = new Set(cells.flatMap((cell) => unitAt(battle, cell)?.id ?? []));
         marks.prey = cells.filter((cell) => unitAt(battle, cell)?.side === 'foe').map((cell) => at(battle, cell));
-        const light = lightOf(battle);
-        if (halves(unit, this.attack)) this.half = new Set([...this.within].filter((id) => !isLit(battle, unitById(battle, id)!, light)));
+        this.half = halvedInHand(battle, unit, this.attack, cells);
       }
       else if (unit && !unit.moved && (this.looked === null || this.looked === this.fresh)) {
         marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
@@ -688,7 +689,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       if (!(coming.dies || coming.leaves) || unitById(this.battle, id)?.side !== 'foe') continue;
       const now = this.forecast.get(id);
       if (!now) this.forecast.set(id, coming);
-      else if (!now.threat && !now.dies) this.forecast.set(id, { ...now, soon: true });
+      else if (!now.threat && !now.dies) this.forecast.set(id, { ...now, ...(coming.leaves ? { leaves: true } : { soon: true }) });
     }
   }
 
@@ -1115,14 +1116,18 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.asking = false;
       this.read = null;
     } else if (this.pending) this.pending = this.behind = null;
-    else if (this.attack) this.attack = null;
+    // All about a creature was asked for with something in hand: closing that keeps it there.
+    else if (this.attack && !(this.more && this.looked !== null)) this.attack = null;
     else if (this.telling && this.counsel) {
       this.counsel = null;
       this.aside = true;
       // Not after the page has been opened again either.
       delete this.battle.again;
       this.options.onChange(this.battle, this.rewinds, this.turns, this.undos);
-    } else this.looked = null;
+    } else {
+      this.looked = this.behind = null;
+      this.more = false;
+    }
     this.refresh();
   }
 
@@ -1390,12 +1395,13 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     return found?.side === 'foe' ? found : undefined;
   }
 
-  /** All there is to know about the creature that the panel is about, in reach or not. What was being aimed is put away: a tap on the creature aims again. */
+  /** All there is to know about the creature that the panel is about, in reach or not. What was being aimed is put away, the attack stays in hand: a tap on the creature aims it again. */
   tell(): void {
-    const { subject, behind } = this;
+    const { subject, behind, attack } = this;
     if (!subject || this.waits(() => this.tell())) return;
     this.options.sound('tap');
     this.settle();
+    this.attack = attack;
     this.looked = subject.id;
     this.behind = behind;
     this.more = true;
@@ -1492,7 +1498,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.select(who.id);
       // Whoever is chosen already does not have to be chosen again. What they stand in may be meant.
       if (stays && isMarked(battle, who)) {
-        this.read = about(battle, who);
+        this.read = about(battle, who, !this.options.unpaid);
         this.refresh();
       }
       return;
@@ -1529,7 +1535,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.pending = this.pumps(unit);
       this.options.sound('tap');
     } else if (cell) {
-      const [here, cross] = [about(battle, cell), crossed(battle, cell)];
+      const [here, cross] = [about(battle, cell, !this.options.unpaid), crossed(battle, cell)];
       this.read = here && cross ? { title: here.title, text: `${here.text} ${cross.text}` } : here ?? cross;
     }
     this.looked = null;
@@ -1635,7 +1641,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       }
       // One line for all of them, and it stays when the next hint is there.
       if (out.some(({ at: when }) => when === i)) this.hud.tell(lampNews(out.filter(({ at: when }) => when <= i)));
-      if (event.t === 'pickup' && !event.fetched) this.hud.tell(chestNews(before, events.slice(0, i + 2)), LAMPS, 'salvage');
+      if (event.t === 'pickup' && !event.fetched) this.hud.tell(chestNews(before, events.slice(0, i + 2), !this.options.unpaid), LAMPS, 'salvage');
       if (command.do === 'end' && words && i === words.at && this.bark(words)) since = performance.now();
     });
     this.burning = null;

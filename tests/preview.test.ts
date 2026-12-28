@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { allowed, heelIn, run } from '../src/game/battle';
-import { pumpBy } from '../src/game/board';
+import { pumpBy, unitById, wardOf } from '../src/game/board';
 import type { AttackId } from '../src/game/attacks';
 import type { Kind } from '../src/game/kinds';
 import type { Battle, Command, Event, Unit } from '../src/game/state';
@@ -12,6 +12,7 @@ import type { Marks, Pushed } from '../src/render/board';
 import { helped, HELPS } from '../src/game/helps';
 import { ADVICE } from '../src/game/advice';
 import { LESSONS } from '../src/lessons';
+import { Hud, type HudState } from '../src/ui/hud';
 import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
 
@@ -572,6 +573,69 @@ describe('one of the crew who is about to fall', () => {
   });
 });
 
+describe('the sign of somebody who falls, while another order than an attack is being aimed', () => {
+  const danger = (): Battle => {
+    const b = declare(scene(['l......', 'M......', 's......', '......R']), 'shuck', 'pinch', { dir: 0 });
+    find(b, 'mara').hp = 2;
+    return b;
+  };
+
+  it('stays at a lamp that does not save them', () => {
+    const b = danger();
+    const mara = find(b, 'mara');
+    const play = table(b, 'mara');
+    expect([...play.shown.falls]).toEqual([mara.id]);
+    play.point({ x: 0, y: 0 }, null);
+    expect(play.pending).toMatchObject({ do: 'kindle' });
+    // The premise: the lamp does not save her.
+    expect(unitById(run(run(b, play.pending!).battle, { do: 'end' }).battle, mara.id)).toBeUndefined();
+    expect([...play.shown.falls]).toEqual([mara.id]);
+  });
+
+  it('stays on what is guarded as well', () => {
+    const b = declare(scene(['l......', 'M......', '.......', '..W....', '..s....'], { ward: 'bell' }), 'shuck', 'pinch', { dir: 0 });
+    wardOf(b)!.hp = 2;
+    const play = table(b, 'mara');
+    expect([...play.shown.falls]).toEqual([wardOf(b)!.id]);
+    play.point({ x: 0, y: 0 }, null);
+    expect(run(run(b, play.pending!).battle, { do: 'end' }).battle.result).toBe('lost');
+    expect([...play.shown.falls]).toEqual([wardOf(b)!.id]);
+  });
+
+  it('goes while a shown walk waits that saves them, and the numbers stay', () => {
+    const b = danger();
+    const mara = find(b, 'mara');
+    const play = table(b, 'mara') as Inside & { shown: HudState; forecast: ReadonlyMap<number, { dies: boolean }> };
+    const walk: Command = { do: 'move', id: mara.id, to: { x: 1, y: 1 } };
+    Object.assign(play, { does: [walk], pending: walk });
+    play.refresh();
+    expect([...play.shown.falls]).toEqual([]);
+    expect(play.shown.feelings[mara.id]).not.toBe('surprised');
+    expect(play.forecast.get(mara.id)?.dies).toBe(true);
+    play.cancel();
+    expect([...play.shown.falls]).toEqual([mara.id]);
+  });
+});
+
+describe('what a screen reader hears', () => {
+  const part = () => ({ textContent: '', innerHTML: '', className: '', hidden: false, disabled: false, classList: { toggle: () => {}, contains: () => false }, setAttribute: () => {}, getAttribute: () => null });
+
+  it('of an order that fells a friend at once is not that they fall when the turn ends', () => {
+    const b = scene(['.......', '..M....', '..R....', '......s']);
+    find(b, 'mara').hp = 1;
+    const play = table(b, 'rook') as Inside & { shown: HudState };
+    Object.assign(play, { attack: 'rivet', pending: { do: 'attack', id: find(b, 'rook').id, attack: 'rivet', at: { x: 2, y: 1 } } });
+    play.refresh();
+    expect(unitById(run(b, play.pending!).battle, find(b, 'mara').id)).toBeUndefined();
+    const parts = Object.fromEntries(['root', 'alarm', 'refused', 'turn', 'tilt', 'dare', 'who', 'hint', 'attacks', 'crew', 'end', 'undo', 'rewind'].map((name) => [name, part()]));
+    const hud = Object.assign(Object.create(Hud.prototype) as object, { ...parts, old: '', lit: null, swing: null }) as unknown as Hud;
+    hud.draw(play.shown);
+    expect(parts.alarm!.textContent).toBe('Mara will fall at once.');
+    expect(parts.crew!.innerHTML).toContain('will fall at once');
+    expect(parts.crew!.innerHTML).not.toContain('will fall when the turn ends');
+  });
+});
+
 describe('an attack that is not the best one', () => {
   /** Rook beside a creature, with a gun for 2 and a welder for 3, and a lamp to put up. */
   const aim = (tap: AttackId | null, change: (b: Battle) => void = () => {}): Inside => {
@@ -681,6 +745,55 @@ describe('the end of a turn', () => {
     play.end();
     expect(play.log).toEqual(['end']);
     expect(next(12)).toBe(false);
+  });
+
+  /** Orders are carried out, and nothing is shown. */
+  const carried = (b: Battle, tricks: string[] = []) => {
+    const toasts: string[] = [];
+    let left = tricks;
+    const play = table(b, 'mara') as Inside & { toasts: string[]; fetched: number; begin: () => void };
+    delete (play as Partial<Inside>).send;
+    Object.assign(play.options, { said: new Set(), sound: () => {}, onChange: () => {}, onDecided: () => {}, onEnd: () => {}, onPlayed: () => { const now = left; left = []; return now; } });
+    Object.assign(play, { toasts, fetched: 0, later: null, quiet: 99, warned: -Infinity });
+    Object.assign((play as unknown as { view: object }).view, { still: true, speed: 1, show: () => {}, wait: async () => {}, play: async () => {}, cheer: async () => {} });
+    Object.assign(play.hud, { draw: () => {}, label: () => {}, hush: () => {}, announce: () => {}, tell: () => {}, iris: () => {}, toast: (feats: string[]) => { toasts.push(...feats); }, praised: null });
+    return play;
+  };
+
+  it('praises what came off in the turn of the creatures, and not a whole turn later', async () => {
+    const play = carried(scene(['M......', '.......', '......s']), ['rings']);
+    await play.send({ do: 'end' });
+    expect(play.battle.turn).toBe(2);
+    expect(play.toasts).toEqual(['rings']);
+  });
+
+  it('praises at the start of the next battle what had not been praised when the last one was left', () => {
+    const play = carried(scene(['M......', '.......', '......s']));
+    const praised: string[] = [];
+    Object.assign(play.options, { unpraised: ['rings'], onPraised: (tricks: string[]) => praised.push(...tricks) });
+    Object.assign(play, { busy: true, stage: { sideways: false, toScreen: () => ({ x: 0, y: 0 }) } });
+    play.begin();
+    expect(play.toasts).toEqual(['rings']);
+    expect(praised).toEqual(['rings']);
+  });
+
+  it('does not count a chest that somebody was dragged onto in the last turn as fetched by the crew', async () => {
+    const b = declare(scene(['a$.M...'], { goal: { kind: 'survive', turns: 1 } }), 'angler', 'lure', { dir: 1 });
+    // The premise: the Angler is still there, so nobody fetches anything, and the chest was opened on the way.
+    const { battle, events } = run(b, { do: 'end' });
+    expect(battle.result).toBe('won');
+    expect(events.filter(({ t }) => t === 'pickup')).toHaveLength(1);
+    expect(battle.units.some(({ kind }) => kind === 'angler')).toBe(true);
+    const play = carried(b);
+    await play.send({ do: 'end' });
+    expect(play.fetched).toBe(0);
+  });
+
+  it('counts the ones that the crew did fetch', async () => {
+    const play = carried(scene(['M$....$'], { goal: { kind: 'clear' } }));
+    await play.send({ do: 'end' });
+    expect(play.battle.result).toBe('won');
+    expect(play.fetched).toBe(2);
   });
 
   it('never asks that in a riddle', () => {

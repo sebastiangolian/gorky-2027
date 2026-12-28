@@ -464,7 +464,7 @@ class Turn {
       b.props.splice(b.props.indexOf(prop), 1);
       b.salvage += 1;
       b.crates += 1;
-      this.say({ t: 'pickup', id: near.unit.id, prop: prop.id });
+      this.say({ t: 'pickup', id: near.unit.id, prop: prop.id, fetched: true });
     }
   }
 

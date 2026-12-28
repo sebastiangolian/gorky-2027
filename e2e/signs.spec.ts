@@ -164,6 +164,25 @@ test('in a corner full of signs a creature that hurts nobody says nothing until 
   await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
 });
 
+test('the pointer to whoever the signs are about stays as long for the one that is looked at', async ({ page }) => {
+  await start(page, 412, 865);
+  await crowd(page);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+  let seen = 0;
+  for (const id of [901, 902, 903, 904]) {
+    await page.evaluate((tapped) => {
+      const play = window.app.play! as unknown as { looked: number; refresh: () => void };
+      play.looked = tapped;
+      play.refresh();
+    }, id);
+    await expect(page.locator('.label.marked')).toHaveCount(1, slow);
+    const pointers = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.label.marked .lead:not([hidden])')].map((one) => ({ way: getComputedStyle(one).width, drawn: getComputedStyle(one.firstElementChild!).width })));
+    for (const { way, drawn } of pointers) expect(drawn, `${id}`).toBe(way);
+    seen += pointers.length;
+  }
+  expect(seen).toBeGreaterThan(0);
+});
+
 test('that somebody is held is shown for whoever is chosen', async ({ page }) => {
   await start(page, 412, 865);
   await crowd(page);

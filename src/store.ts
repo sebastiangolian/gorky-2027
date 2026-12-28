@@ -307,6 +307,21 @@ export const saveSaid = (said: ReadonlySet<string>, storage: Pick<Storage, 'setI
   write(SAID_KEY, storage, () => storage.setItem(SAID_KEY, JSON.stringify([...said])));
 };
 
+const UNPRAISED_KEY = 'saltlight-unpraised';
+
+/** Tricks that are in the notebook, but that nobody has been praised for yet. */
+export const loadUnpraised = (storage: Pick<Storage, 'getItem'> = kept()): FeatId[] => {
+  try {
+    return readFeats(JSON.parse(storage.getItem(UNPRAISED_KEY) ?? 'null'));
+  } catch {
+    return [];
+  }
+};
+
+export const saveUnpraised = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = kept()): void => {
+  write(UNPRAISED_KEY, storage, () => storage.setItem(UNPRAISED_KEY, JSON.stringify(feats)));
+};
+
 export const saveFeats = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = kept()): void => {
   write(FEATS_KEY, storage, () => storage.setItem(FEATS_KEY, JSON.stringify(feats)));
 };

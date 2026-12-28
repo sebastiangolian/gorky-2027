@@ -260,6 +260,43 @@ describe('what a shown walk costs is said, whatever it is for', () => {
   });
 });
 
+describe('a shown move that is the end of whoever makes it', () => {
+  /** Mara has struck and has one health left: all she can do is stand in the way of what is aimed at the bell. */
+  const sacrifice = (bell: number): Battle => {
+    const b = declare(scene(['w.W', '.M.', '...', '..R'], { ward: 'bell' }), 'wheeze', 'spit', { dir: 1 });
+    wardOf(b)!.hp = bell;
+    Object.assign(find(b, 'mara'), { hp: 1, acted: true });
+    Object.assign(find(b, 'rook'), { moved: true, acted: true });
+    return b;
+  };
+
+  it('is shown where the mission is lost otherwise, says so first, and marks who walks', () => {
+    const b = sacrifice(1);
+    const { id } = find(b, 'mara');
+    const idea = shown(b)!;
+    // The premises: this is what is shown, it saves the bell, and she falls.
+    expect(idea.does).toEqual([{ do: 'move', id, to: { x: 1, y: 0 } }]);
+    const after = dusk(run(b, idea.does[0]!).battle);
+    expect(after.result).toBe('playing');
+    expect(unitById(after, id)).toBeUndefined();
+    expect(saying(b, idea.does)).toBe('Then I fall, but the bell holds.');
+    const play = table(b, 'mara') as Inside & { shown: { falls: ReadonlySet<number> } };
+    Object.assign(play, { does: idea.does, pending: idea.does[0] });
+    play.refresh();
+    expect([...play.shown.falls]).toEqual([id]);
+  });
+
+  it('is not shown where the mission goes on without it, whatever else speaks for it', () => {
+    const b = sacrifice(4);
+    const { id } = find(b, 'mara');
+    expect(dusk(b).result).toBe('playing');
+    // An advice of a mission, say, that would have her exactly there.
+    const idea = shown(b, (then) => (unitById(then, id) && same(unitById(then, id)!, { x: 1, y: 0 }) ? 500 : 0));
+    const after = dusk((idea?.does ?? []).reduce((now, command) => run(now, command).battle, b));
+    expect(unitById(after, id), JSON.stringify(idea)).toBeDefined();
+  });
+});
+
 describe('when there is nothing left but to end the turn', () => {
   const doomedBell = (map: string[]): Battle => {
     const b = declare(scene(map, { ward: 'bell' }), 'shuck', 'pinch', { dir: 0 });

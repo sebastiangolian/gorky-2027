@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Screens } from '../src/ui/screens';
 import { buy, changeLevel, changeLevelAmidBattle, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
 import { CREW, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
@@ -445,4 +446,22 @@ it.each(['raking', 'rope', 'shift'])('makes what is guarded in %s sturdier on Ca
   const usual = WARDS[mission.ward!].hp;
   const [calm, steady, grim] = (['calm', 'steady', 'grim'] as const).map((level) => wardOf(createBattle(mission, mission.crew.map(recruit), 1, level))!);
   expect([calm, steady, grim].map((ward) => [ward!.hp, ward!.maxHp])).toEqual([[usual + 3, usual + 3], [usual, usual], [usual + 3, usual + 3]]);
+});
+
+describe('the word about a chest on the page of a won mission', () => {
+  const page = (id: string, fetched: number): string => {
+    let html = '';
+    const screens = Object.assign(Object.create(Screens.prototype) as object, { set: () => {}, show: (_: string, text: string) => { html = text; } }) as unknown as Screens;
+    const reward = { stars: 3, nobodyFell: true, extra: true, salvage: 5, parts: [], joined: null, helps: [], dare: null, rested: false };
+    screens.won(newCampaign('steady'), missionById(id)!, reward as never, null, fetched, [], { go: () => {} });
+    return html;
+  };
+
+  it('does not speak of all of them when the player has opened one of two', () => {
+    expect(page('landfall', 1)).toContain('The crew fetched it after the fight.');
+    const html = page('wrecks', 1);
+    expect(html).toContain('Every chest opened');
+    expect(html).toContain('The crew fetched one of them after the fight.');
+    expect(page('wrecks', 2)).toContain('The crew fetched 2 of them after the fight.');
+  });
 });

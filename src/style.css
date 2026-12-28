@@ -187,7 +187,8 @@ svg { width: 24px; height: 24px; flex: none; }
 /* Whoever is looked at has them larger, and the others step back. */
 .label.marked .signs b { min-width: 23px; height: 23px; font-size: 17px; }
 .label.marked .signs .dark { min-width: 27px; font-size: 22px; }
-.label.marked .signs svg { width: 18px; height: 18px; }
+/* Not the pointer: it is as long as the way to whoever the signs are about. */
+.label.marked .signs :not(.lead) > svg { width: 18px; height: 18px; }
 .label.marked .signs .plan { height: 26px; }
 .label.marked .signs .hp { min-width: 27px; height: 25px; }
 /* Among words. */

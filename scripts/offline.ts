@@ -30,7 +30,8 @@ self.addEventListener('fetch', (event) => {
   // A network that is there but does not answer, as in a train, must not keep anybody waiting.
   if (request.mode === 'navigate') {
     const kept = () => caches.match('./');
-    const page = fetch(request);
+    // An error page of the server is no better than no network: a game that is kept goes first.
+    const page = fetch(request).then((got) => (got.status >= 400 ? kept().then((hit) => hit ?? got) : got));
     const late = new Promise((done) => setTimeout(done, PATIENCE)).then(kept).then((hit) => hit ?? page);
     event.respondWith(Promise.race([page, late]).catch(kept));
   }

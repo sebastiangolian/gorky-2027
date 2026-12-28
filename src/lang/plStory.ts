@@ -86,7 +86,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Nobody gets past them. Whatever comes for the engine from there has to go around.': 'Tędy nikt nie przejdzie. Kto się stąd dobiera do silnika, musi iść naokoło.',
   'Sandbags from the harbour office. He had filled them for the tide.': 'Worki z kapitanatu. Napełnił je, bo szedł przypływ.',
   'A raft': 'Tratwa',
-  'It carries people. A creature that runs or is thrown onto it goes down with it.': 'Ludzi utrzyma. Stwór, który na nią wpadnie, idzie z nią na dno.',
+  'It carries people. A creature that runs or is thrown onto it goes down with it, unless it flies.': 'Ludzi utrzyma. Stwór, który na nią wpadnie, idzie z nią na dno, chyba że lata.',
   'The raft of the harbour master. When they charge, we step aside.': 'Tratwa kapitana portu. Jak ruszą, schodzimy im z drogi.',
   'Two crystals': 'Dwa kryształy',
   'A lamp nearby makes them shine. Creatures next to them lose 1 each time they begin to.': 'Lampa w pobliżu sprawia, że świecą. Gdy się rozświetlają, stwory obok tracą 1.',

@@ -30,7 +30,7 @@ describe('the service worker', () => {
   });
 
   describe('gives the page', () => {
-    const ask = async (network: () => Promise<string>, kept: string | undefined): Promise<unknown> => {
+    const ask = async (network: () => Promise<unknown>, kept: string | undefined): Promise<unknown> => {
       const handlers: Record<string, (event: { request: unknown; respondWith: (answer: Promise<unknown>) => void }) => void> = {};
       const self = { addEventListener: (name: string, handler: (typeof handlers)[string]) => (handlers[name] = handler) };
       new Function('self', 'caches', 'fetch', 'location', worker(['./'], 'x'))(self, { match: async () => kept }, network, { origin: 'https://game.example' });
@@ -53,6 +53,18 @@ describe('the service worker', () => {
     it('from the phone when there is no network, or one that does not answer', async () => {
       expect(await ask(() => Promise.reject(new Error('offline')), 'kept')).toBe('kept');
       expect(await ask(never, 'kept')).toBe('kept');
+    });
+
+    it('from the phone when the server has no page any more, or is out of order', async () => {
+      for (const status of [404, 500, 503]) expect(await ask(async () => new Response('Site not found', { status }), 'kept'), String(status)).toBe('kept');
+    });
+
+    it('as the server sends it when nothing is kept, and a way elsewhere as well', async () => {
+      const missing = new Response('Site not found', { status: 404 });
+      expect(await ask(async () => missing, undefined)).toBe(missing);
+      // What the browser hands over for a redirect has no status of its own.
+      const elsewhere = { status: 0, type: 'opaqueredirect' };
+      expect(await ask(async () => elsewhere, 'kept')).toBe(elsewhere);
     });
 
     it('from a slow network on the first visit, when nothing is kept yet', async () => {

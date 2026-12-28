@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowed, floodIn, open, run } from '../src/game/battle';
+import { allowed, createFoe, floodIn, open, run } from '../src/game/battle';
 import { distances, isAid, pumpBy, reachable, terrain, wardOf } from '../src/game/board';
 import { finish, isCharted, isOpen, lose, newCampaign, unlose, wayTo, type Campaign } from '../src/game/campaign';
 import { dareById, DARES } from '../src/game/dares';
@@ -11,6 +11,7 @@ import { ALL_MISSIONS, missionById, STORY, type Mission } from '../src/game/miss
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
 import { about } from '../src/lessons';
+import { Play } from '../src/play';
 import { readCampaign, loadBattle, saveBattle } from '../src/store';
 import { declare, find, has, play, scene } from './helpers';
 
@@ -211,6 +212,31 @@ describe('a defeat opens a way', () => {
     const battle: Battle = { ...begin(office, won()), result: 'won' };
     expect(finish(won('toll'), office, battle).reward.helps.map(({ to }) => to)).toEqual(['raking', 'causeway']);
     expect(finish(won('toll', 'office'), office, battle).reward.helps).toEqual([]);
+  });
+});
+
+describe('what is said of the helps', () => {
+  it('the raft goes down with whatever is thrown onto it, but not with what flies, and says so', () => {
+    const start = begin(missionById('causeway')!, won('office'));
+    const mara = { ...find(start, 'mara'), x: 3, y: 6 };
+    const stays = (kind: 'shuck' | 'wickeater'): boolean => {
+      const foe = { ...createFoe(start, kind, { x: 4, y: 6 }), hp: 9, maxHp: 9 };
+      const { battle, events } = run({ ...start, units: [mara, foe] }, { do: 'attack', id: mara.id, attack: 'hook', at: { x: 4, y: 6 } });
+      expect(events.some((event) => event.t === 'push' && event.to.x === 5 && event.to.y === 6)).toBe(true);
+      return battle.units.some((unit) => unit.kind === kind);
+    };
+    expect([stays('shuck'), stays('wickeater')]).toEqual([false, true]);
+    expect(HELPS.find(({ id }) => id === 'office-causeway')!.text).toMatch(/goes down with it, unless it flies\.$/);
+  });
+
+  it('a creature behind the pump is out of reach because the pump is in the way', () => {
+    const start = begin(missionById('cisterns')!, won('rope'));
+    const mara = { ...find(start, 'mara'), x: 3, y: 2 };
+    const b: Battle = { ...start, units: [mara] };
+    const foe = createFoe(b, 'shuck', { x: 6, y: 2 });
+    b.units.push(foe);
+    const play = Object.assign(Object.create(Play.prototype), { battle: b }) as { why: (unit: unknown, id: string, foe: unknown) => string };
+    expect(play.why(mara, 'harpoon', foe)).toBe('The pump is in the way.');
   });
 });
 

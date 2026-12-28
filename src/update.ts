@@ -8,10 +8,8 @@ export const outdated = (): boolean => old;
 /** An installed game can stay open for days, and nobody reloads it. So it looks for a new version whenever it comes back to the front. */
 export const keepFresh = async (): Promise<void> => {
   const { serviceWorker } = navigator;
-  // On the first visit the worker that takes over belongs to this very page.
-  const before = serviceWorker.controller;
+  // Also on the first visit, when the worker that takes over has as a rule kept this very version.
   serviceWorker.addEventListener('controllerchange', () => {
-    if (!before) return;
     // The page comes from the network, so it is often the new one already.
     void caches.match('./').then((page) => page?.text()).then((html) => {
       old = html !== undefined && !html.includes(import.meta.url.split('/').at(-1)!);

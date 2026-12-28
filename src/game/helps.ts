@@ -60,7 +60,7 @@ export const HELPS: readonly Help[] = [
   // One heap closes one side. With two the engine was as good as saved.
   help('office', 'raking', 'bags', [[4, 4]], 'mara', 'Sandbags', 'Nobody gets past them. Whatever comes for the engine from there has to go around.', 'Sandbags from the harbour office. He had filled them for the tide.', 'There are sandbags in the harbour office. Nobody needs them there any more.'),
   // It lies where the planks have a hole, and where a Hullback ends up that has run past somebody.
-  help('office', 'causeway', 'raft', [[5, 6]], 'mara', 'A raft', 'It carries people. A creature that runs or is thrown onto it goes down with it.', 'The raft of the harbour master. When they charge, we step aside.', 'The harbour master had a raft. It must still be at his office.'),
+  help('office', 'causeway', 'raft', [[5, 6]], 'mara', 'A raft', 'It carries people. A creature that runs or is thrown onto it goes down with it, unless it flies.', 'The raft of the harbour master. When they charge, we step aside.', 'The harbour master had a raft. It must still be at his office.'),
   help('gallery', 'lamp', 'crystals', [[2, 3], [4, 3]], 'juno', 'Two crystals', 'A lamp nearby makes them shine. Creatures next to them lose 1 each time they begin to.', 'Two crystals from the gallery. They always liked a bit of light.', 'In the crystal gallery one candle was enough for the whole ceiling. We could do with that here.'),
   // Near the top: whoever is up first works it for whoever is last.
   help('rope', 'cisterns', 'pump', [[4, 2]], 'hessel', 'A pump', 'Stand next to it and tap it: this turn the sea takes no row. It takes the action, and it works once.', 'The eleven from the stairs have dragged a pump up here. The arms have to be ours.', 'There is still the small bell. Whoever hears it may know how to work a pump.'),
@@ -116,6 +116,9 @@ const stands = (b: Battle, { kind }: Help, cell: Cell): boolean => {
   if (kind === 'crystals') return ground === 'crystal';
   return b.props.some((prop) => prop.kind === kind && same(prop, cell) && (kind !== 'lamp' || prop.lit));
 };
+
+/** What of all that can be told about. A battle saved before a raft or a pump was there has none on its board. A loose bolt is nowhere to be seen. */
+export const helpsThere = (b: Battle): Help[] => helpsOn(b).filter((one) => one.kind === 'bolt' || one.cells.some((cell) => stands(b, one, cell)));
 
 /** What was brought here from another mission, if it is on this cell. */
 export const helpAt = (b: Battle, cell: Cell): Help | undefined => helpsOn(b).find((one) => one.cells.some((own) => same(own, cell)) && stands(b, one, cell));

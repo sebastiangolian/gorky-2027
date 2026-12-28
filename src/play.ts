@@ -4,11 +4,12 @@ import { remark, type Remark } from './barks';
 import { listed, many, plural, small, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run, SEA_DAMAGE } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, pumpBy, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, flies, goalLamps, isLit, lampsBy, lightOf, pumpBy, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, parting, reasons, redCells, roughNews, sumUp, toll } from './lessons';
+import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, lampNews, LESSONS, parting, reasons, redCells, roughNews, snuffed, sumUp, toll } from './lessons';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
+import { pointedAt, type Advice } from './game/advice';
 import { helpsOn, helpsThere, type Help } from './game/helps';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { missionById, type Feeling } from './game/missions';
@@ -52,6 +53,8 @@ export interface PlayOptions {
   tips?: Partial<Record<number, string>>;
   /** What somebody says when the battle begins. */
   opening?: { who: CrewKind; text: string } | null;
+  /** What somebody says to whoever tries once more. It stays until it has been read. */
+  advice?: Advice | null;
   /** Lessons that have been shown. New ones are added. */
   learned: string[];
   /** Creatures the player knows. New ones are introduced and added. */
@@ -141,6 +144,10 @@ const REMIND = 3;
 const GREETING = 5000;
 /** Two taps in less than so many milliseconds are one tap of an unsteady finger. They do not answer a warning that nobody can have read. */
 const TWICE = 450;
+/** So many milliseconds the line about lamps stays when the creatures are done. */
+const LAMPS = 5000;
+/** How long somebody needs to read this, in milliseconds. */
+export const takes = (text: string): number => Math.max(2000, text.length * 50);
 
 export class Play {
   readonly view: BattleView;
@@ -153,6 +160,16 @@ export class Play {
   private tipping = false;
   /** What waits here from another mission, until the first order: it is pointed at before anything else is explained. */
   private news: readonly Help[] = [];
+  /** What somebody says to whoever tries once more, until it has been read or closed. */
+  private counsel: Advice | null = null;
+  /** The player has picked somebody and wants to read about them, so what can wait does. */
+  private aside = false;
+  /** What is on the panel, and since when. */
+  private reading = { text: '', since: 0 };
+  /** For how many milliseconds other texts have been there. */
+  private readonly beheld = new Map<string, number>();
+  /** While the creatures have their turn: how many lamps still burn, as far as it has been shown. */
+  private burning: number | null = null;
   /** A creature nobody knows can still be introduced in this turn: something more urgent came first. */
   private owed = false;
   /** How many things have been explained in this turn. */
@@ -257,7 +274,11 @@ export class Play {
     this.busy = false;
     const fresh = this.battle.turn === 1 && this.battle === this.turns.at(-1);
     if (this.battle === this.turns.at(-1)) this.tip = this.told(this.battle);
-    if (fresh) this.news = helpsThere(this.battle);
+    if (fresh && this.battle.again && this.options.advice) {
+      this.counsel = this.options.advice;
+      // It takes the place of what has been said here before.
+      this.tip = null;
+    } else if (fresh) this.news = helpsThere(this.battle);
     // A tap too many on the talk is not meant for the board.
     this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
@@ -293,7 +314,7 @@ export class Play {
     // The page with the gifts lies on top. Afterwards it can be read.
     if (this.battle.gifts?.length) return;
     if (this.options.learned.includes('walk') && this.teach(true)) return;
-    if (this.news.length > 0) return;
+    if (this.news.length > 0 || this.counsel) return;
     const foe = this.owed ? this.stranger() : undefined;
     // What the player is aiming or reading lies on top. The card would count as read without having been seen, so it waits for the next order.
     if (foe && (this.attack || this.pending || this.asking || this.read || this.looked !== null)) return;
@@ -409,7 +430,7 @@ export class Play {
       // The explanation speaks of an amber frame.
       const meant = this.explaining && this.meant !== null ? unitById(battle, this.meant) : undefined;
       if (meant) marks.aim = [at(battle, meant)];
-      if (this.telling) marks.here = this.news.flatMap(({ cells }) => cells.map((cell) => at(battle, cell)));
+      if (this.telling) marks.here = (this.counsel ? pointedAt(this.counsel, battle) : this.news.flatMap(({ cells }) => cells)).map((cell) => at(battle, cell));
     }
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.view.mark(marks);
@@ -593,16 +614,58 @@ export class Play {
     else if (unit && this.attack) hint = { title: `${attackOf(unit, this.attack).name}.`, text: `${told(attackOf(unit, this.attack).text)}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.parting) hint = { title: '', text: this.parting };
     else if (this.lesson) hint = { title: '', text: this.lesson };
-    else if (this.news.length > 0) hint = { title: '', text: this.news.map((one) => `${missionById(one.from)!.name}: ${small(one.name)}.${this.news.length > 1 ? '' : ` ${one.text}`}`).join(' ') };
+    else if (this.counsel && !this.aside) hint = { title: `${CREW[this.counsel.who].name}:`, text: this.counsel.text, picture: portrait(this.counsel.who), closes: true };
+    else if (this.news.length > 0 && !this.aside) hint = { title: '', text: this.news.map((one) => `${missionById(one.from)!.name}: ${small(one.name)}.${this.news.length > 1 ? '' : ` ${one.text}`}`).join(' ') };
     // The text of a riddle stays until there is nothing left to do.
-    else if (this.tip !== null && !(this.options.riddle && this.done) && !this.grave) hint = { title: '', text: this.tip };
+    else if (this.tip !== null && !this.aside && !(this.options.riddle && this.done) && !this.grave) hint = { title: '', text: this.tip };
     else if (unit) {
       const text = this.advice(unit);
       // This is about everybody, not about whoever happens to be chosen.
       hint = { title: text === t('Everybody is done. End the turn.') ? '' : `${CREW[unit.kind as CrewKind].name}.`, text };
     }
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
-    return { battle, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    this.behold(hint?.text ?? '');
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+  }
+
+  /** Keeps count of how long every text has been on the panel. */
+  private behold(text: string): void {
+    const { reading } = this;
+    if (reading.text === text) return;
+    const now = performance.now();
+    this.beheld.set(reading.text, (this.beheld.get(reading.text) ?? 0) + now - reading.since);
+    this.reading = { text, since: now };
+  }
+
+  /** Has this been there for long enough? */
+  private known(text: string): boolean {
+    const { reading } = this;
+    return (this.beheld.get(text) ?? 0) + (reading.text === text ? performance.now() - reading.since : 0) >= takes(text);
+  }
+
+  /**
+   * Whoever picks somebody wants to read about them. What has stood on the panel gives way, and comes back after the next order if
+   * nobody can have read it by now. What cannot wait stays, and so does the text of a riddle.
+   */
+  private giveWay(): void {
+    const { learned, riddle } = this.options;
+    if (riddle) return;
+    const lesson = LESSONS.find(({ text }) => this.lesson === t(text));
+    if (lesson?.urgent) return;
+    if (lesson) {
+      const place = learned.indexOf(lesson.id);
+      if (place >= 0 && !this.known(this.lesson!)) {
+        learned.splice(place, 1);
+        this.taught -= 1;
+      }
+      this.lesson = null;
+      this.meant = null;
+      this.darkness = false;
+    }
+    this.aside = true;
+    this.tipping = false;
+    if (this.tip !== null && this.known(this.tip)) this.tip = null;
+    if (this.counsel && this.known(this.counsel.text)) this.counsel = null;
   }
 
   /** What is being aimed hurts friends, or what they guard. */
@@ -851,6 +914,7 @@ export class Play {
     this.selected = id;
     this.picked = true;
     this.settle();
+    this.giveWay();
     this.refresh();
   }
 
@@ -887,7 +951,13 @@ export class Play {
       this.read = null;
     } else if (this.pending) this.pending = null;
     else if (this.attack) this.attack = null;
-    else this.looked = null;
+    else if (this.telling && this.counsel) {
+      this.counsel = null;
+      this.aside = true;
+      // Not after the page has been opened again either.
+      delete this.battle.again;
+      this.options.onChange(this.battle, this.rewinds, this.turns, this.undos);
+    } else this.looked = null;
     this.refresh();
   }
 
@@ -928,7 +998,7 @@ export class Play {
 
   /** What waits here is being pointed at. */
   private get telling(): boolean {
-    return this.news.length > 0 && this.lesson === null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
+    return (this.news.length > 0 || this.counsel !== null) && !this.aside && this.parting === null && this.lesson === null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
   }
 
   /** Nobody has moved or acted in this turn. */
@@ -987,6 +1057,7 @@ export class Play {
     this.options.sound('undo');
     this.tip = this.told(this.turns.at(-1)!);
     this.tipping = false;
+    this.aside = false;
     this.restore(this.turns.at(-1)!);
     if (!this.options.riddle) this.hud.announce(t('Turn taken back'), 'calm');
   }
@@ -1032,6 +1103,7 @@ export class Play {
     const card = this.fresh !== null && this.looked === this.fresh ? unitById(this.battle, this.fresh) : undefined;
     if (card) this.options.met.splice(this.options.met.indexOf(card.kind as FoeKind), 1);
     this.battle = battle;
+    this.hud.tell('');
     this.recheck();
     this.seen = 0;
     this.options.onChange(battle, this.rewinds, this.turns, this.undos);
@@ -1270,6 +1342,9 @@ export class Play {
     if (this.tipping && !this.options.riddle && command.do !== 'gift') this.tip = null;
     this.tipping = false;
     this.news = [];
+    // Under something more urgent nobody has seen it yet.
+    if (this.counsel && !this.aside && (this.reading.text === this.counsel.text || this.beheld.has(this.counsel.text))) this.counsel = null;
+    this.aside = false;
     const before = this.battle;
     const { battle, events } = run(before, command);
     if (command.do === 'move' || this.options.riddle) this.undos.push(before);
@@ -1303,16 +1378,34 @@ export class Play {
     this.blows = command.do === 'end' || command.do === 'attack';
     this.settle();
     this.lesson = null;
+    const alight = new Set(goalLamps(before).flatMap(({ id, lit }) => (lit ? [id] : [])));
+    this.burning = alight.size;
     this.refresh();
+    const out = command.do === 'end' ? snuffed(before, events) : [];
     if (command.do === 'end') {
+      this.hud.tell('');
       this.hud.announce(t('They move'), 'foes');
       await this.view.wait(0.35);
     }
     // In the creatures' turn it is said when it happens. Afterwards everybody is busy with the new numbers.
     let since = 0;
-    await this.view.play(events, words && command.do === 'end' ? (i) => {
-      if (i === words.at && this.bark(words)) since = performance.now();
-    } : undefined);
+    await this.view.play(events, (i) => {
+      if (this.gone) return;
+      const event = events[i]!;
+      if (event.t === 'gone' || (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.own)) {
+        if (event.t === 'prop' && event.prop.lit) alight.add(event.prop.id);
+        else alight.delete(event.t === 'prop' ? event.prop.id : event.id);
+        if (alight.size !== this.burning) {
+          this.burning = alight.size;
+          this.hud.draw(this.state());
+        }
+      }
+      // One line for all of them, and it stays when the next hint is there.
+      if (out.some(({ at: when }) => when === i)) this.hud.tell(lampNews(out.filter(({ at: when }) => when <= i)));
+      if (command.do === 'end' && words && i === words.at && this.bark(words)) since = performance.now();
+    });
+    this.burning = null;
+    if (out.length > 0) this.hud.tell(lampNews(out), LAMPS);
     if (since > 0 && this.view.speed === 1) await this.view.wait(Math.max(0, 1.5 - (performance.now() - since) / 1000));
     if (this.gone) return;
     this.hud.hush();

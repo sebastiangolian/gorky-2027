@@ -126,6 +126,12 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'The night shift still has a lamp. One like that is missing on this deck.': 'Nocna zmiana ma jeszcze lampę. Na tym pokładzie takiej brakuje.',
 
   // What a beaten crew knows the next time
+  'First the Drudge, it hits the hardest.': 'Najpierw Mozół, bo bije najmocniej.',
+  'First whatever stands at the engine. The rest can wait.': 'Najpierw to, co stoi przy silniku. Reszta może poczekać.',
+  'First the Shucks, they will catch up with us anyway.': 'Najpierw Szczypaki, bo i tak nas dogonią.',
+  'First the Ballast, before it rolls again.': 'Najpierw Balast, zanim znowu się potoczy.',
+  'First the Murks, then the other creatures, and the lamps last.': 'Najpierw Mroczniki, potem reszta stworów, a lampy na końcu.',
+  'First the Wick-eaters, then the other creatures, and the lamps last.': 'Najpierw Knotojady, potem reszta stworów, a lampy na końcu.',
   'They come for it, not for us. This time we stand in the way.': 'Idą po to, czego pilnujemy, nie po nas. Tym razem stajemy im na drodze.',
   'The boy first. Everything else can wait.': 'Najpierw chłopak. Cała reszta poczeka.',
   'The water does not wait. This time nobody stays behind.': 'Woda nie czeka. Tym razem nikt nie zostaje z tyłu.',

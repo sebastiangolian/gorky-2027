@@ -152,13 +152,14 @@ test('the pump is worked with two taps by whoever stands beside it, and the sea 
 
 test('after a defeat somebody says what they know now, and after a win nobody does', async ({ page }) => {
   await open(page, veteran());
-  await go(page, 'The Raking Floors');
+  // Nobody has a better advice for this place.
+  await go(page, 'The Bell Rope');
   await page.evaluate(() => {
     const play = window.app.play! as unknown as { battle: Battle; send: (command: { do: 'end' }) => Promise<void> };
     play.battle = { ...play.battle, props: play.battle.props.map((prop) => (prop.hp === undefined ? prop : { ...prop, hp: 1 })), units: play.battle.units.map((unit) => (unit.side === 'crew' ? unit : { ...unit, x: 3, y: 4, intents: [{ attack: 'pinch' as const, aim: { dir: 2 as const } }] })).filter((unit, i, all) => unit.side === 'crew' || all.findIndex(({ side }) => side === 'foe') === i) };
     void play.send({ do: 'end' });
   });
-  await expect(page.locator('.lost')).toContainText('The engine is broken.', { timeout: 60_000 });
+  await expect(page.locator('.lost')).toContainText('The bell is broken.', { timeout: 60_000 });
   await page.getByRole('button', { name: 'Try again' }).tap();
   await expect(page.locator('.bark')).toContainText('They come for it, not for us.');
 });

@@ -49,6 +49,12 @@ const reason = (b: Battle, { id, to }: Move): string => {
   if (goal.kind === 'lamps' && nearer(goalLamps(b).filter(({ lit }) => !lit))) return `${t('I go here. That is closer to a dark lamp.')}${costs}`;
   if (goal.kind === 'gather' && nearer(props.filter(({ kind }) => kind === 'crate'))) return `${t('I go here. That is closer to a chest.')}${costs}`;
   if (nearer(foes)) return `${t('I go here. That is closer to the creatures.')}${costs}`;
+  // Not nearer for whoever walks, but nearer than any of us is now to one of them. That is most of what else counts to the thinker.
+  const people = b.units.filter(({ side }) => side === 'crew');
+  const reached = (cells: readonly Cell[]): boolean => cells.some((cell) => walk(cell, to) < Math.min(...people.map((other) => walk(cell, other))));
+  if (goal.kind === 'lamps' && reached(goalLamps(b).filter(({ lit }) => !lit))) return `${t('I go here. That brings us closer to one of the dark lamps.')}${costs}`;
+  if (goal.kind === 'gather' && reached(props.filter(({ kind }) => kind === 'crate'))) return `${t('I go here. That brings us closer to one of the chests.')}${costs}`;
+  if (reached(foes)) return `${t('I go here. That brings us closer to one of the creatures.')}${costs}`;
   return `${t('I go here. That is a better place.')}${costs}`;
 };
 

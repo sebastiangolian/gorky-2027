@@ -80,10 +80,13 @@ const readDared = (value: unknown): Dared | undefined => {
   return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? Math.floor(value.count) : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(Array.isArray(value.did) ? { did } : {}) };
 };
 /** What the rules do not need can be missing or damaged. A battle must not stop over it. */
-const mended = ({ dare, deeds, falls, tally, helps, ...battle }: Battle): Battle => {
+/** What the light bulb has shown in this turn. */
+const isShown = (value: unknown): boolean => isRecord(value) && count(value.turn) && (value.idea === undefined || (isRecord(value.idea) && count(value.idea.id) && Array.isArray(value.idea.does) && value.idea.does.length > 0 && value.idea.does.every((one) => isRecord(one) && typeof one.do === 'string')));
+
+const mended = ({ dare, deeds, falls, tally, helps, shown, ...battle }: Battle): Battle => {
   const goodHelps = Array.isArray(helps) ? HELPS.map(({ id }) => id).filter((id) => helps.includes(id)) : [];
   const [goodDare, goodDeeds, goodFalls, goodTally] = [readDared(dare), readDeeds(deeds), readFalls(falls), readTally(tally)];
-  return { ...battle, ...(goodDare ? { dare: goodDare } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}), ...(goodHelps.length > 0 ? { helps: goodHelps } : {}) };
+  return { ...battle, ...(goodDare ? { dare: goodDare } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}), ...(goodHelps.length > 0 ? { helps: goodHelps } : {}), ...(isShown(shown) ? { shown } : {}) };
 };
 
 /** Saved games can be old, cut short or edited by hand. Anything that does not fit is left out. */

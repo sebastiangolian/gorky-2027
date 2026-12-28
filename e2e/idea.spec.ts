@@ -82,6 +82,57 @@ test('it is there once a turn, and two quick taps are no yes', async ({ page }) 
   await expect(bulb(page)).toBeVisible(slow);
 });
 
+const again = async (page: Page): Promise<void> => {
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  await expect(page.locator('.crew button').first()).toBeVisible();
+};
+
+test('opening the page again brings no new one: what was shown can be seen again, and a step or a turn taken back does what it did', async ({ page }) => {
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  await alone(page);
+  await bulb(page).tap();
+  await expect(yes(page)).toBeVisible(slow);
+  const walk = await pending(page);
+  await again(page);
+  await bulb(page).tap();
+  await expect(yes(page)).toBeVisible(slow);
+  expect(await pending(page)).toEqual(walk);
+  await agree(page);
+  await settled(page);
+  if ((await pending(page)) !== null) await page.locator('.hint .no').tap();
+  await expect(bulb(page)).toHaveCount(0);
+  await again(page);
+  await expect(bulb(page)).toHaveCount(0);
+  await page.evaluate(() => window.app.play!.undo());
+  await bulb(page).tap();
+  await expect(yes(page)).toBeVisible(slow);
+  expect(await pending(page)).toEqual(walk);
+});
+
+test('a turn taken back may be asked about again, also after a step that was taken back', async ({ page }) => {
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  const step = () => page.evaluate(() => { const play = window.app.play!; const one = play.battle.units.find(({ kind }) => kind === 'mara')!; void play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y - 1 } }); });
+  await step();
+  await settled(page);
+  await bulb(page).tap();
+  await expect(yes(page)).toBeVisible(slow);
+  await page.locator('.hint .no').tap();
+  await page.evaluate(() => window.app.play!.undo());
+  // Once a turn, also on the board before.
+  await expect(bulb(page)).toHaveCount(0);
+  await again(page);
+  await expect(bulb(page)).toHaveCount(0);
+  await step();
+  await settled(page);
+  await page.evaluate(() => window.app.play!.rewind());
+  await settled(page);
+  await expect(bulb(page)).toBeVisible(slow);
+});
+
 test('whoever does something else has made up their mind', async ({ page }) => {
   await open(page, third());
   await go(page, 'The Infirmary');

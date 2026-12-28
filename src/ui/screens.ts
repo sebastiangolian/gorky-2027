@@ -200,6 +200,11 @@ const offer = (to: Difficulty | null | undefined, names: typeof EASIER): string 
   return why ? `<button type="button" class="offer" data-go="level">${SWITCH[to]}<small>${why}</small></button>` : '';
 };
 
+/** How far a film or a talk has got, so that whoever is in a hurry sees that it ends soon: a dot for every step, or two numbers where the dots would be too many to take in. */
+const dots = (at: number, all: number): string => (all < 2 ? '' : `<span class="steps">${all > 8 ? `${at + 1}/${all}` : Array.from({ length: all }, (_, i) => (i <= at ? '<b class="gone"></b>' : '<b></b>')).join('')}</span>`);
+/** The same for whoever listens. */
+const counted = (at: number, all: number): string => (all < 2 ? '' : `<span class="heard">, ${t('{n} of {all}', { n: at + 1, all })}</span>`);
+
 export class Screens {
   private readonly root: HTMLElement;
   /** Moves the face of whoever is talking. */
@@ -595,7 +600,7 @@ export class Screens {
         <button type="button" class="say ${right ? 'right' : ''}" data-go="next" data-first>
           ${who ? `<img src="${drawn(who, 'still', false, feeling)}" alt=""><b>${CREW[who].name}<small>${CREW[who].role}</small></b>` : ''}
           ${other ? `<img class="other" src="${drawn(other.who, 'still', false, other.feeling)}" alt="">` : ''}
-          <span class="text">${text}</span><span class="more" aria-hidden="true">${i + 1 < lines.length ? '▾' : '●'}</span>
+          <span class="text">${text}</span>${counted(i, lines.length)}<span class="more" aria-hidden="true">${dots(i, lines.length)}${i + 1 < lines.length ? '▾' : lines.length > 1 ? '' : '●'}</span>
         </button>`, {
         next: () => {
           i += 1;
@@ -636,7 +641,7 @@ export class Screens {
     const draw = (i: number): void => {
       const shot = shots[i]!;
       const next = i + 1 < shots.length ? () => draw(i + 1) : done;
-      this.show('film', `${frame(shot, window.innerWidth > window.innerHeight)}<button type="button" class="tell" data-go="next" data-first><span>${told(shot.text)}<i aria-hidden="true">${i + 1 < shots.length ? '▾' : '●'}</i></span></button>
+      this.show('film', `${frame(shot, window.innerWidth > window.innerHeight)}<button type="button" class="tell" data-go="next" data-first><span>${told(shot.text)}${counted(i, shots.length)}<i aria-hidden="true">${dots(i, shots.length)}${i + 1 < shots.length ? '▾' : shots.length > 1 ? '' : '●'}</i></span></button>
         <button type="button" class="skip" data-go="skip">${t('Skip')}</button>`, { next, skip, back });
       if (shot.sound) this.sound(shot.sound);
     };

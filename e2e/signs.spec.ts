@@ -61,11 +61,11 @@ for (const [w, h, least, font] of [[412, 865, 16, 11], [320, 568, 14, 10], [740,
     // What each creature has left, as a number, and who is about to lose what: Rook has two left.
     expect(all.filter(({ kind }) => kind === 'hp').map(({ text }) => text).sort()).toEqual(['1', '12', '2', '2', '3', '3']);
     expect(all.filter(({ kind }) => kind === 'threat').map(({ text }) => text)).toEqual(['−4', '−2']);
-    expect(all.filter(({ kind }) => kind === 'fall')).toHaveLength(1);
+    await expect(page.locator('.label .falls')).toHaveCount(1);
     expect(all.filter(({ kind }) => kind === 'plan')).toHaveLength(4);
     expect(all.filter(({ kind }) => kind === 'plan spent').map(({ text }) => text)).toEqual(['2']);
     // Nothing else is said unasked, apart from the health of whoever is chosen.
-    expect(all.filter(({ kind }) => !['hp', 'hp ours', 'threat', 'fall', 'plan', 'plan spent'].includes(kind))).toEqual([]);
+    expect(all.filter(({ kind }) => !['hp', 'hp ours', 'threat', 'plan', 'plan spent'].includes(kind))).toEqual([]);
   });
 }
 
@@ -77,8 +77,10 @@ test('what is quiet comes large and in words when a creature is tapped, and goes
   const usual = (await signs(page)).find(({ kind }) => kind === 'plan spent')!;
   await tapCell(page, 0, 1);
   await expect(page.locator('.label.marked .dark')).toBeVisible(slow);
+  // Why comes first and alone, everything else with the next tap.
+  await expect(page.locator('.hint p')).toHaveText('Shuck. Out of reach. Harpoon flies in a straight line only. Tap it again to read more.');
+  await tapCell(page, 0, 1);
   await expect(page.locator('.hint')).toContainText('Shuck, 2 of 3 health.');
-  await expect(page.locator('.hint')).toContainText('Out of reach.');
   await expect(page.locator('.hint')).toContainText('Its blow hits nobody now.');
   await expect(page.locator('.hint')).toContainText('Half damage in the dark.');
   expect((await signs(page)).find(({ kind }) => kind === 'plan spent')!.least).toBeGreaterThan(usual.least + 2);
@@ -94,6 +96,72 @@ test('what is quiet comes large and in words when a creature is tapped, and goes
   await expect(page.locator('.label.foe .dark')).toHaveCount(1, slow);
   await page.evaluate(() => window.app.play!.cancel());
   await expect(page.locator('.label .dark')).toHaveCount(0, slow);
+});
+
+for (const [w, h, least] of [[412, 865, 44], [320, 568, 38], [740, 360, 38]] as const) {
+  test(`that one of the crew is about to fall is seen before everything else at ${w}x${h}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await start(page, w, h);
+    await crowd(page);
+    const pin = page.locator('.label .falls');
+    await expect(pin).toHaveCount(1, slow);
+    // It says who, with a face, and is not a sign among the others: it is more than twice as large, round, and nothing lies on it or under it.
+    await expect(pin.locator('img')).toHaveCount(1);
+    const places = () => page.evaluate(() => {
+      const play = window.app.play!;
+      const canvas = document.querySelector('canvas')!.getBoundingClientRect();
+      const [x, y] = [canvas.left, canvas.top];
+      const middle = document.querySelector('.label .falls')!.getBoundingClientRect();
+      const face = document.querySelector('.label .falls img')!.getBoundingClientRect();
+      const rook = play.battle.units.find(({ kind }) => kind === 'rook')!;
+      const foot = play.screen(rook);
+      const signs = [...document.querySelectorAll('.label .signs')].map((one) => one.getBoundingClientRect());
+      const r = face.width / 2;
+      return {
+        wide: face.width * 1.4,
+        beside: Math.hypot(middle.x - x - foot.x, middle.y - y - foot.y) / (play.screen({ x: 1, y: 4 }).x - play.screen({ x: 0, y: 4 }).x || 40),
+        under: signs.filter((one) => one.left < middle.x + r && one.right > middle.x - r && one.top < middle.y + r && one.bottom > middle.y - r).length,
+        above: [...document.querySelectorAll('.label')].filter((one) => Number(getComputedStyle(one).zIndex) >= 3).length,
+        inside: middle.x - r > 0 && middle.x + r < innerWidth && middle.y - r > document.querySelector('.goal')!.getBoundingClientRect().bottom - 8,
+      };
+    });
+    await expect.poll(async () => (await places()).under, slow).toBe(0);
+    const seen = await places();
+    expect(seen.wide).toBeGreaterThanOrEqual(least);
+    expect(seen.beside).toBeLessThan(2.4);
+    expect(seen.above).toBe(1);
+    expect(seen.inside).toBe(true);
+    // The faces below say it as well, and a screen reader hears it once.
+    await expect(page.getByRole('button', { name: /^Rook, 2 of 8 health, will fall when the turn ends$/ }).locator('.skull')).toBeVisible();
+    await expect(page.locator('.crew .falls')).toHaveCount(1);
+    await expect(page.getByText('Rook will fall when the turn ends.')).toHaveCount(1);
+    // Out of danger there is nothing left of it.
+    await page.evaluate(() => {
+      const play = window.app.play!;
+      play.battle = { ...play.battle, units: play.battle.units.map((one) => (one.kind === 'rook' ? { ...one, x: 0, y: 7 } : one)) };
+      play.view.show(play.battle);
+      play.refresh();
+    });
+    await expect(page.locator('.falls')).toHaveCount(0, slow);
+    await expect(page.getByText('Rook will fall when the turn ends.')).toHaveCount(0);
+  });
+}
+
+test('in a corner full of signs a creature that hurts nobody says nothing until it is tapped', async ({ page }) => {
+  await start(page, 412, 865);
+  await crowd(page);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    // Mara has struck, so nothing is in her reach any more.
+    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one.id === 904 ? { ...one, intents: [] } : one.kind === 'mara' ? { ...one, acted: true } : one)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  // The one beside the crowd that does nothing either keeps its heart: there is room for it.
+  await expect(page.locator('.label.foe .hp')).toHaveCount(5, slow);
+  await tapCell(page, 3, 6);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
 });
 
 test('that somebody is held is shown for whoever is chosen', async ({ page }) => {

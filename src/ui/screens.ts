@@ -825,14 +825,16 @@ export class Screens {
     });
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fallen: readonly CrewKind[], actions: { go: () => void; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer }, where?: Where): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fetched: number, fallen: readonly CrewKind[], actions: { go: () => void; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer }, where?: Where): void {
     this.set(where);
     this.picked = beside(campaign, mission);
-    const line = (good: boolean, text: string): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}</span></li>`;
+    const line = (good: boolean, text: string, why = ''): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}${why ? `<small>${why}</small>` : ''}</span></li>`;
+    // A star for a chest nobody went to needs a word.
+    const fetches = many(fetched, 'The crew fetched it after the fight.', 'The crew fetched {n} of them after the fight.');
     this.show('result won', `
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
-      <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'))}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
+      <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
       ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ') })}</span></p>`}
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, again: actions.again, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
@@ -962,7 +964,7 @@ export class Screens {
       [true, `<div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people, 3 if it throws them over something, and leaves them where the arrow points.')}</dd></div>`],
       [met.has('brine'), `<div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>`],
       [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],
-      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach. Its card says why, how it is, and how far it can walk.')}</dd></div>`],
+      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach, and you read why. Another tap says what it does, how it is, and how far it can walk. In a crowd those that hurt nobody show their health only then.')}</dd></div>`],
       [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes, H shows one good move.')}</dd></div>`],
       [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
       [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],

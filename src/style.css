@@ -71,6 +71,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .hint { min-height: 48px; display: flex; align-items: center; gap: 8px; }
 .hint p { margin: 0; flex: 1; font-size: 14px; color: #cfdedd; text-wrap: pretty; }
 .hint b { color: var(--ink); }
+.hint i.again { font-style: normal; color: var(--dim); }
 .hint i.harm { font-style: normal; font-weight: 700; color: #ff9c86; }
 .hint img { width: 48px; height: 48px; border-radius: 10px; background: #14303a; }
 .yes, .no { height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
@@ -102,7 +103,14 @@ svg { width: 24px; height: 24px; flex: none; }
 .row .crew button { position: relative; flex: 1 1 0; max-width: 76px; height: 68px; border-radius: 12px; border: 2px solid transparent; background: #12303a; overflow: hidden; }
 .row .crew img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
 .row .crew .chosen { border-color: var(--amber); }
-.row .crew .done img { filter: grayscale(0.8) brightness(0.55); }
+/* About to fall. The faces are looked at in every turn, so it is said here as well: a frame, a skull that stands out over the edge, and the number. */
+.row .crew .falls { overflow: visible; border-color: #ff4a30; box-shadow: 0 0 0 2px #ff4a30, inset 0 0 0 40px #d3200c4d; background: #7a1c12; }
+.row .crew .falls img { border-radius: 9px; }
+.row .crew .falls.chosen { border-color: var(--amber); }
+.row .crew .falls b { background: #d3200c; }
+.row .crew .skull { position: absolute; right: -5px; top: -9px; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 2.5px solid var(--pen); color: #17121a; display: grid; place-items: center; }
+.row .crew .skull svg { width: 19px; height: 19px; stroke-width: 2.3; }
+.row .crew .done:not(.falls) img { filter: grayscale(0.8) brightness(0.55); }
 .row .crew .bar { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 6px; border-radius: 3px; background: #06141a; overflow: hidden; }
 .row .crew .bar i { display: block; height: 100%; background: var(--green); }
 /* On a plate of its own: on a white beard a white number cannot be read, and a grin beside it looks like a minus. */
@@ -125,8 +133,22 @@ svg { width: 24px; height: 24px; flex: none; }
 .label > * { position: absolute; left: 0; top: 0; }
 .label.crew, .label.ward { z-index: 1; }
 .label.grave { z-index: 2; }
+/* Whoever is about to fall, on top of everything else on the board. */
+.label.pinned { z-index: 3; }
+.pin { width: 0; height: 0; }
+.pin .drop { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; overflow: visible; transform: rotate(var(--to, 0)); }
+.pin img { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: #ffd9c4; object-fit: cover; }
+.pin i { position: absolute; left: 5px; top: -31px; width: 29px; height: 29px; border-radius: 50%; background: #fff; border: 2.5px solid var(--pen); color: #17121a; display: grid; place-items: center; }
+.pin i svg { width: 22px; height: 22px; stroke-width: 2.5; }
+.pin.thing i { left: -17px; top: -17px; width: 34px; height: 34px; border: 0; }
+.pin.thing i svg { width: 28px; height: 28px; }
+/* It comes with a jump, once, and then it stands still. */
+.pin { animation: land 0.55s ease-out; }
+@keyframes land { from { transform: scale(0.2); } 45% { transform: scale(1.4); } 70% { transform: scale(0.94); } to { transform: none; } }
+.pin.points .drop { animation: point 0.9s 0.55s 3; }
+@keyframes point { 50% { transform: rotate(var(--to, 0)) translateX(-7px); } }
 /* Somebody was tapped: the others step back. */
-.labels.focus .label:not(.marked) { opacity: 0.4; }
+.labels.focus .label:not(.marked):not(.pinned) { opacity: 0.4; }
 /* While blows fall one looks at faces. What is lost is said by the numbers that fly up. */
 .labels.hushed .label { opacity: 0; }
 .life { display: flex; align-items: center; gap: 4px; }
@@ -151,7 +173,9 @@ svg { width: 24px; height: 24px; flex: none; }
 .signs .hp.ours { color: #0b3316; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22' preserveAspectRatio='none'%3E%3Cpath d='M12 20.8C4.5 16.5 1.2 12 1.2 7.6 1.2 3.8 3.9 1.2 7 1.2c2.2 0 4 1 5 2.5 1-1.5 2.8-2.5 5-2.5 3.1 0 5.8 2.6 5.8 6.400 0 4.400-3.300 8.9-10.8 13.2z' fill='%238df0a4' stroke='%230b0d14' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .signs .hp.ward { color: #2a1a04; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22' preserveAspectRatio='none'%3E%3Cpath d='M12 20.8C4.5 16.5 1.2 12 1.2 7.6 1.2 3.8 3.9 1.2 7 1.2c2.2 0 4 1 5 2.5 1-1.5 2.8-2.5 5-2.5 3.1 0 5.8 2.6 5.8 6.400 0 4.400-3.300 8.9-10.8 13.2z' fill='%23ffbe5c' stroke='%230b0d14' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .signs .threat, .signs .friend { background: #fff; color: #a51f0c; font-size: 15px; }
-.signs .fall { background: #a51f0c; color: #fff; border-color: #fff; box-shadow: 0 0 0 1.5px var(--pen); }
+.signs .fall { border-radius: 50% 50% 50% 3px; background: #d3200c; color: #fff; border-color: #fff; box-shadow: 0 0 0 1.5px var(--pen); }
+.signs .lead { position: absolute; left: 0; top: 0; height: 12px; z-index: -1; transform-origin: 0 50%; }
+.signs .lead svg { display: block; width: 100%; height: 100%; }
 .signs .friend { box-shadow: 0 0 0 2.5px var(--red); animation: pulse 0.45s infinite alternate; }
 .signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
 .signs .own { background: #8df0a4; color: #0b3316; }
@@ -180,17 +204,9 @@ svg { width: 24px; height: 24px; flex: none; }
 /* Good news waits above the head until it has been read. */
 @keyframes gain { 15% { transform: translate(-50%, -130%) scale(1.15); } 30%, 75% { transform: translate(-50%, -140%); opacity: 1; } to { transform: translate(-50%, -190%); opacity: 0; } }
 @keyframes rise { 20% { transform: translate(-50%, -110%) scale(1.25); } to { transform: translate(-50%, -230%); opacity: 0; } }
-.toast { position: absolute; top: calc(66px + env(safe-area-inset-top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; animation: toast 3.4s both; }
-/* It comes in the middle of a turn, so it lies on the line with the goal and not on the board: that one knows by now. Nothing under it is lost to a finger. */
-@media (orientation: portrait) {
-  .toast { top: calc(4px + env(safe-area-inset-top)); z-index: 2; }
-  .hud .toast p { max-width: calc(100% - 128px); box-sizing: border-box; padding: 4px 10px 5px 32px; }
-  .hud .toast svg { left: 8px; top: 6px; width: 18px; height: 18px; }
-  .hud .toast b { display: block; font-size: 15px; line-height: 1.1; }
-  .hud .toast small { font-size: 12px; line-height: 1.12; }
-  /* The health of a great creature stands below the goal. There the name has to do, the rest is in the notebook. */
-  .hud:has(.boss:not(:empty)) .toast small { display: none; }
-}
+/* It comes when nothing can be ordered, and lies where the orders are: not on the board, nor on the line with the turn and the goal, where one looks at what the creatures do. */
+.toast { position: absolute; left: 8px; right: 8px; bottom: calc(84px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 5px; pointer-events: none; animation: toast 3.4s both; }
+.panel:has(.toast) :is(.hint, .attacks) { visibility: hidden; }
 .toast p { margin: 0; max-width: 330px; padding: 8px 14px 9px 40px; position: relative; border-radius: 14px; background: #efe4c9; color: #2a2119; box-shadow: 0 6px 18px rgb(0 0 0 / 45%), 0 0 0 2px #15131a; }
 .toast svg { position: absolute; left: 11px; top: 10px; width: 21px; height: 21px; color: #d08a1c; }
 .toast b { font: 600 17px/1.2 var(--serif); }
@@ -198,8 +214,7 @@ svg { width: 24px; height: 24px; flex: none; }
 /* What the creatures did to the lamps. Small, because it lies over the edge of the board. */
 .lampline { position: absolute; left: 50%; max-width: calc(100% - 24px); box-sizing: border-box; transform: translateX(-50%); width: max-content; margin: 0; padding: 4px 12px 4px 7px; display: flex; align-items: center; gap: 5px; pointer-events: none; z-index: 1; border-radius: 12px; background: #efe4c9; color: #2a2119; font: 600 15px/1.2 var(--serif); box-shadow: 0 0 0 2px #15131a, 0 3px 10px rgb(0 0 0 / 40%); }
 .lampline svg { width: 19px; height: 19px; color: #a9452f; }
-.hud:has(.lampline) .toast { margin-top: 34px; }
-@keyframes toast { 0% { opacity: 0; transform: translateY(-16px); } 7%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes toast { 0% { opacity: 0; transform: translateY(16px); } 7%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .banner { position: absolute; top: 38%; left: 0; right: 0; text-align: center; font: 600 34px/1 var(--serif); opacity: 0; text-shadow: 0 2px 14px #000, 0 0 3px #000; }
 .banner.show { animation: banner 1.1s ease-out; }
 .banner.foes { color: #ffab97; }
@@ -214,7 +229,6 @@ svg { width: 24px; height: 24px; flex: none; }
   .banner.foes:not(.slow) { right: 330px; top: 66px; }
   /* In the middle of the board, which has all but the orders on the right. */
   .lampline { left: calc((100% - 334px) / 2); max-width: calc(100% - 360px); }
-  .hud:has(.lampline) .toast { margin-top: 0; }
   .panel { left: auto; top: 0; width: 330px; justify-content: flex-end; background: linear-gradient(to left, rgb(5 14 19 / 94%) 85%, transparent); padding-left: 18px; }
   .who { display: flex; align-items: flex-end; flex: 1 1 0; min-height: 0; pointer-events: none; }
   .who img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; max-height: 190px; transform: scaleX(-1); }
@@ -222,8 +236,7 @@ svg { width: 24px; height: 24px; flex: none; }
   .hint { align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; }
   .hint img { display: none; }
   .hint p { flex: 1 0 60%; }
-  /* Beside the board, not on it. */
-  .toast { left: auto; width: 316px; right: calc(6px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); }
+  .toast { left: 18px; }
 }
 /* A short phone: the orders take less, the board gets more. */
 @media (orientation: portrait) and (max-height: 640px) {
@@ -241,6 +254,8 @@ svg { width: 24px; height: 24px; flex: none; }
   .attacks span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
   .row .crew button { height: 52px; }
   .undo, .end { height: 52px; }
+  .toast { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .toast p { padding-block: 5px 6px; }
   .end { padding: 4px 0 3px; font-size: 11px; line-height: 1; }
   .end svg { width: 19px; height: 19px; }
 }
@@ -250,7 +265,7 @@ svg { width: 24px; height: 24px; flex: none; }
   .attacks svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .end.ready, .yes.nudge, .idea.new, .idea svg, .signs b, .cast img { animation: none !important; }
+  .end.ready, .yes.nudge, .idea.new, .idea svg, .signs b, .pin, .pin .drop, .cast img { animation: none !important; }
 }
 
 /* Pages between battles */
@@ -763,8 +778,9 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 /* Dares: a flag on the chart, over the board and on the slip of a won mission. Pale while it is open, gold when it was won. Red is for danger. */
 .flag { width: 18px; height: 18px; flex: none; color: #dfe9e2; }
 :is(.spot em, .dared b, .dares .has, .earned .good, .tricks) .flag { color: #ffc53d; }
-.about > .start { flex: none; display: grid; gap: 8px; }
-.dared { min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line); background: #12303a; display: flex; align-items: center; justify-content: center; gap: 5px; font: 600 14px system-ui; color: var(--dim); }
+/* A finger that wants to go must not meet a dare: they lie well apart, and the dare is the quiet one. */
+.about > .start { flex: none; display: grid; gap: 24px; }
+.dared { min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px dashed var(--line); background: none; display: flex; align-items: center; justify-content: center; gap: 5px; font: 600 14px system-ui; color: var(--dim); }
 .dared span { display: flex; }
 .dared b { display: contents; }
 .dared .flag + .flag, .dared b + .flag, .dared .flag + b .flag, .dared b + b .flag { margin-left: -4px; }

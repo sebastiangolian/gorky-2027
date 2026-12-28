@@ -33,40 +33,40 @@ const reason = (b: Battle, move: Move): string => {
   const { battle: there, events } = run(b, { do: 'move', id, to });
   const one = unitById(b, id)!;
   const [here, then] = [dusk(b), dusk(there)];
-  if (events.some((event) => event.t === 'pickup')) return `${t('I go here and open the chest.')}${costs}`;
+  if (events.some((event) => event.t === 'pickup')) return `${t("I'll open that chest.")}${costs}`;
   const healed = events.reduce((sum, event) => sum + (event.t === 'heal' && event.id === id ? event.amount : 0), 0);
-  if (healed > 0) return `${t('I go here and get {n} health back.', { n: healed })}${costs}`;
-  if (there.result === 'won') return t('I go here.');
-  if (b.goal.kind === 'exit' && terrain(b, to) === 'exit' && terrain(b, one) !== 'exit') return `${t('I go here. This is where we all have to be.')}${costs}`;
+  if (healed > 0) return `${t('Over there I get {n} health back.', { n: healed })}${costs}`;
+  if (there.result === 'won') return t("I'll stand here.");
+  if (b.goal.kind === 'exit' && terrain(b, to) === 'exit' && terrain(b, one) !== 'exit') return `${t('Off to where we all have to be.')}${costs}`;
   const [before, after] = [lost(one, here), lost(unitById(there, id)!, then)];
   const stays = unitById(then, id);
   if (b.marks.some((mark) => same(mark, to)) && stays && same(stays, to)) return `${t('I stand on the ring, so nothing comes up here.')}${costs}`;
-  if (after < before) return after === 0 ? t('I go here. Nothing can hurt me there this turn.') : t('I go here. That way I lose {n} health less.', { n: before - after });
-  if (floodIn(b) <= 1 && floodRow(b) === one.y && to.y !== one.y) return `${t('I go here, off the row that the sea takes next.')}${costs}`;
+  if (after < before) return after === 0 ? t("I'll stand here. Nothing can hurt me this turn.") : t('Here I lose {n} health less.', { n: before - after });
+  if (floodIn(b) <= 1 && floodRow(b) === one.y && to.y !== one.y) return `${t('Off this row, the sea takes it next.')}${costs}`;
   // Whoever stands in the way of a blow, or draws it away.
   const ward = wardOf(b);
   const others = [...b.units.filter((other) => other.side === 'crew' && other.id !== id).map((other) => ({ id: other.id, hp: other.hp, name: nameOf(other) })), ...(ward ? [{ id: ward.id, hp: ward.hp, name: WARDS[ward.kind].name }] : [])];
   const [spared] = others.map((other) => ({ ...other, n: lost(other, here) - lost(other, then) })).sort((first, second) => second.n - first.n);
-  if (spared && spared.n > 0) return `${t('I go here. Then {name} loses {n} health less.', { name: spared.name, n: spared.n })}${costs}`;
+  if (spared && spared.n > 0) return `${t('{name} loses {n} health less if I stand here.', { name: spared.name, n: spared.n })}${costs}`;
   const foes = b.units.filter(({ side }) => side === 'foe');
   const more = foes.reduce((sum, foe) => sum + lost(foe, then) - lost(foe, here), 0);
-  if (more > 0) return `${t('I go here. That costs the creatures {n} more health when the turn ends.', { n: more })}${costs}`;
+  if (more > 0) return `${t('If I stand here, the creatures lose {n} more health when the turn ends.', { n: more })}${costs}`;
   const nearer = (cells: readonly Cell[]): boolean => cells.length > 0 && Math.min(...cells.map((cell) => walk(cell, to))) < Math.min(...cells.map((cell) => walk(cell, one)));
   const { goal, props } = b;
   if (goal.kind === 'exit') {
     const far = distances(b, one, b.terrain.flatMap((kind, i): Cell[] => (kind === 'exit' ? [{ x: i % b.w, y: Math.floor(i / b.w) }] : [])));
-    if (far[to.y * b.w + to.x]! < far[one.y * b.w + one.x]!) return `${t('I go here. That is closer to the way out.')}${costs}`;
+    if (far[to.y * b.w + to.x]! < far[one.y * b.w + one.x]!) return `${t('A little closer to the way out.')}${costs}`;
   }
-  if (goal.kind === 'lamps' && nearer(goalLamps(b).filter(({ lit }) => !lit))) return `${t('I go here. That is closer to a dark lamp.')}${costs}`;
-  if (goal.kind === 'gather' && nearer(props.filter(({ kind }) => kind === 'crate'))) return `${t('I go here. That is closer to a chest.')}${costs}`;
-  if (nearer(foes)) return `${t('I go here. That is closer to the creatures.')}${costs}`;
+  if (goal.kind === 'lamps' && nearer(goalLamps(b).filter(({ lit }) => !lit))) return `${t('A little closer to a dark lamp.')}${costs}`;
+  if (goal.kind === 'gather' && nearer(props.filter(({ kind }) => kind === 'crate'))) return `${t('A little closer to a chest.')}${costs}`;
+  if (nearer(foes)) return `${t('A little closer to the creatures.')}${costs}`;
   // Not nearer for whoever walks, but nearer than any of us is now to one of them. That is most of what else counts to the thinker.
   const people = b.units.filter(({ side }) => side === 'crew');
   const reached = (cells: readonly Cell[]): boolean => cells.some((cell) => walk(cell, to) < Math.min(...people.map((other) => walk(cell, other))));
-  if (goal.kind === 'lamps' && reached(goalLamps(b).filter(({ lit }) => !lit))) return `${t('I go here. That brings us closer to one of the dark lamps.')}${costs}`;
-  if (goal.kind === 'gather' && reached(props.filter(({ kind }) => kind === 'crate'))) return `${t('I go here. That brings us closer to one of the chests.')}${costs}`;
-  if (reached(foes)) return `${t('I go here. That brings us closer to one of the creatures.')}${costs}`;
-  return `${t('I go here. That is a better place.')}${costs}`;
+  if (goal.kind === 'lamps' && reached(goalLamps(b).filter(({ lit }) => !lit))) return `${t('That brings us closer to one of the dark lamps.')}${costs}`;
+  if (goal.kind === 'gather' && reached(props.filter(({ kind }) => kind === 'crate'))) return `${t('That brings us closer to one of the chests.')}${costs}`;
+  if (reached(foes)) return `${t('That brings us closer to one of the creatures.')}${costs}`;
+  return `${t('This is a better place.')}${costs}`;
 };
 
 /** Why there is nothing better than to end the turn. */
@@ -89,8 +89,8 @@ export const saying = (b: Battle, [first, second]: readonly Command[]): string =
   const last = second ? run(there, second).battle : there;
   const wins = last.result === 'won' ? ` ${t('That wins the mission.')}` : '';
   if (first.do !== 'move') return `${second ? `${t('Then I walk on.')}${cost(b, [first, second])}` : ''}${wins}`.trim();
-  if (second?.do === 'kindle') return `${t('I go here. Then I light the lamp.')}${cost(b, [first, second])}${wins}`;
-  if (second?.do === 'pump') return `${t('I go here. Then I work the pump.')}${cost(b, [first, second])}${wins}`;
+  if (second?.do === 'kindle') return `${t('I walk over and light the lamp.')}${cost(b, [first, second])}${wins}`;
+  if (second?.do === 'pump') return `${t('I walk over and work the pump.')}${cost(b, [first, second])}${wins}`;
   if (second?.do !== 'attack') return `${reason(b, first)}${wins}`;
-  return `${t('I go here. Then {attack}: {what}.', { attack: attackOf(unitById(there, second.id)!, second.attack).name, what: foretell(there, second).parts.slice(0, 2).join(', ') })}${cost(b, [first, second])}${wins}`;
+  return `${t('I stand here, then {attack}: {what}.', { attack: attackOf(unitById(there, second.id)!, second.attack).name, what: foretell(there, second).parts.slice(0, 2).join(', ') })}${cost(b, [first, second])}${wins}`;
 };

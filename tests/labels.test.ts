@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Random } from '../src/core/random';
 import type { Box } from '../src/ui/balloon';
 import { arrange, type Stand, type Tag } from '../src/ui/labels';
 
@@ -83,5 +84,80 @@ describe('signs', () => {
     const before = stands.flatMap(({ tags }) => tags.map(({ spot }) => spot));
     arrange(stands.map((one) => ({ ...one, body: { ...one.body, top: one.body.top - 1 }, face: { ...one.face!, top: one.face!.top - 1, bottom: one.face!.bottom - 1 } })), 390);
     expect(stands.flatMap(({ tags }) => tags.map(({ spot }) => spot))).toEqual(before);
+  });
+
+  /** Somebody who is about to fall, with others on every side. */
+  const surrounded = (): Stand[] => {
+    const others = [[1, 0], [0, 1], [2, 1], [1, 2], [2, 0]].map(([x, y]) => stand(x! + 1, y! + 1, 30, 14, [two()]));
+    return [{ ...stand(2, 2, 46, 36, []), pin: { r: 24, tail: 13, x: 0, y: 0, angle: 0 } }, ...others];
+  };
+  const round = ({ x, y, pin }: Stand): Box => ({ left: x + pin!.x - pin!.r, right: x + pin!.x + pin!.r, top: y + pin!.y - pin!.r, bottom: y + pin!.y + pin!.r });
+
+  it('keep out of the way of the pin of somebody who is about to fall, which touches them and nobody else', () => {
+    const stands = surrounded();
+    arrange(stands, 390);
+    const [one] = stands as [Stand];
+    const pin = round(one);
+    for (const other of stands.slice(1)) for (const tag of other.tags) expect(touch(boxOf(other, tag), pin)).toBe(false);
+    // From its middle to the end of its tip.
+    const { r, tail, x, y, angle } = one.pin!;
+    const tip = { x: one.x + x + Math.cos(angle) * (r + tail), y: one.y + y + Math.sin(angle) * (r + tail) };
+    expect(tip.x).toBeGreaterThan(one.body.left - 6);
+    expect(tip.x).toBeLessThan(one.body.right + 6);
+    expect(tip.y).toBeGreaterThan(one.body.top - 6);
+    expect(tip.y).toBeLessThan(one.body.bottom + 6);
+    // It covers nobody's face, and least of all theirs.
+    for (const { face } of stands) expect(touch(pin, face!)).toBe(false);
+  });
+
+  it('leave the pin where it is while somebody walks past, and in the picture at every edge', () => {
+    const stands = surrounded();
+    arrange(stands, 390);
+    const { x, y } = stands[0]!.pin!;
+    arrange([stands[0]!, { ...stand(3, 3, 30, 14, []), tags: stands[1]!.tags }, ...stands.slice(2)], 390, (i) => i !== 1);
+    expect(stands[0]!.pin).toMatchObject({ x, y });
+    const wide = 330;
+    for (const [cx, cy] of [[0, 0], [4, 0], [0, 5], [4, 5]] as const) {
+      const one = { ...stand(cx, cy, 46, 36, []), pin: { r: 24, tail: 13, x: 0, y: 0, angle: 0 } };
+      arrange([one], wide, undefined, { top: 50, bottom: 330 });
+      const { left, right, top, bottom } = round(one);
+      expect(Math.min(left, wide - right, top - 50, 330 - bottom), `${cx},${cy}`).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('hang on a body rather than in the air, over many crowded boards', () => {
+    const random = new Random(7);
+    let [all, off] = [0, 0];
+    for (let board = 0; board < 120; board++) {
+      const cells = Array.from({ length: 16 }, (_, i) => ({ x: i % 4, y: Math.floor(i / 4) })).sort(() => random.next() - 0.5).slice(0, 5);
+      const stands = cells.map(({ x, y }, i) => (i < 1 ? stand(x, y, 46, 36, [one()], true) : stand(x, y, 30, 14, i < 3 ? [two()] : [one(22, 20)])));
+      arrange(stands, 390);
+      for (const each of stands) for (const tag of each.tags) {
+        const box = boxOf(each, tag);
+        const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+        all += 1;
+        if (x < each.body.left - 4 || x > each.body.right + 4 || y < each.body.top - 4 || y > each.body.bottom + 4) off += 1;
+      }
+    }
+    // The bodies here are small beside their signs. Without a price for the air it is seven in ten.
+    expect(off / all).toBeLessThan(0.5);
+  });
+
+  it('hang on whoever they are about, all of them together, and point there where they cannot', () => {
+    const stands = [...crowd(), stand(4, 1, 30, 14, [two(), one(19)])];
+    arrange(stands, 390);
+    for (const each of stands) for (const tag of each.tags) {
+      const box = boxOf(each, tag);
+      const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+      const away = Math.hypot(Math.max(each.body.left - x, 0, x - each.body.right), Math.max(each.body.top - y, 0, y - each.body.bottom));
+      expect(tag.lead || away < 8, JSON.stringify(box)).toBeTruthy();
+    }
+    // Alone there is room for all of it in one block.
+    const [first, second] = stands.at(-1)!.tags.map((tag) => boxOf(stands.at(-1)!, tag)) as [Box, Box];
+    expect(Math.max(first.left - second.right, second.left - first.right, first.top - second.bottom, second.top - first.bottom)).toBeLessThan(6);
+    // A wall of faces on all sides: the sign is pushed away from its owner, and says whose it is.
+    const lost = { ...stand(2, 2, 30, 14, [one()]), body: { left: 400, right: 430, top: 60, bottom: 90 } };
+    arrange([lost], 390);
+    expect(lost.tags[0]!.lead).toBeTruthy();
   });
 });

@@ -563,35 +563,41 @@ test('the first red cells are explained before the creature that made them', asy
   await expect(hint).toContainText('Red cells are hit when you end the turn.');
   // Whoever has read about a creature by themselves is not told again.
   await page.evaluate(() => { const play = window.app.play!; const { x, y } = play.battle.units.find(({ side }) => side === 'foe')!; const place = play.screen({ x, y }); play.tap(place.x, place.y); });
-  await expect(hint).toContainText('Shuck, 3 of 3 health.');
+  await expect(hint).toContainText('Pinches whatever is next to it.');
   await endTurn(page);
   await settled(page);
   await expect(hint).not.toContainText('New: Shuck');
 });
 
-test('the creature an explanation is about has an amber frame, until something else is done', async ({ page }) => {
-  await open(page, veteran({ learned: 'walk red crate dark ring back lampout lamp barrel tide brine gaff'.split(' '), met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'angler', 'gaff', 'burr'] }));
+test('an arrow in front of everything points at the creature an explanation is about, until something else is done', async ({ page }) => {
+  await open(page, veteran({ learned: 'walk red crate dark ring back lampout lamp barrel tide brine gaff idea'.split(' '), met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'angler', 'gaff', 'burr'] }));
   await go(page, 'The Salt Road');
-  const seen = await page.evaluate(() => {
-    const play = window.app.play! as unknown as { battle: Battle; view: { mark: (marks: { aim?: Iterable<number> }) => void; show: (battle: Battle) => void }; teach: () => void; refresh: () => void; choose: (attack: string) => void; tip: string | null };
+  const shore = await page.evaluate(() => {
+    const play = window.app.play! as unknown as { battle: Battle; view: { show: (battle: Battle) => void }; teach: () => void; refresh: () => void; tip: string | null };
     const { battle } = play;
     const water = battle.terrain.indexOf('water');
-    const shore = [water - 1, water + 1, water - battle.w, water + battle.w].find((i) => battle.terrain[i] === 'floor')!;
+    const at = [water - 1, water + 1, water - battle.w, water + battle.w].find((i) => battle.terrain[i] === 'floor')!;
+    const place = { x: at % battle.w, y: Math.floor(at / battle.w) };
     const foe = battle.units.find(({ kind }) => kind === 'shuck')!;
-    play.battle = { ...battle, units: [...battle.units.filter(({ side }) => side === 'crew'), { ...foe, x: shore % battle.w, y: Math.floor(shore / battle.w), intents: [] }] };
+    play.battle = { ...battle, units: [...battle.units.filter(({ side }) => side === 'crew'), { ...foe, ...place, intents: [] }] };
     play.view.show(play.battle);
     play.tip = null;
-    let aim: number[] = [];
-    const mark = play.view.mark.bind(play.view);
-    play.view.mark = (marks) => { aim = [...(marks.aim ?? [])]; mark(marks); };
     play.teach();
     play.refresh();
-    const framed = aim;
-    play.choose('hook');
-    return { shore, framed, after: aim, hint: document.querySelector('.hint')!.textContent };
+    return place;
   });
-  expect(seen.framed).toEqual([seen.shore]);
-  expect(seen.after).not.toEqual([seen.shore]);
+  await expect(page.locator('.hint')).toContainText('The creature the arrow points at stands next to the water.');
+  const arrow = page.locator('.label .points');
+  await expect(arrow).toHaveCount(1, { timeout: 60_000 });
+  // Its tip is on the creature: less than a cell away from the middle of the body.
+  await expect.poll(() => page.evaluate((cell) => {
+    const play = window.app.play!;
+    const { x, y } = document.querySelector('.label .points')!.getBoundingClientRect();
+    const [foot, next] = [play.screen(cell), play.screen({ x: cell.x, y: cell.y + 1 })];
+    return Math.hypot(x - foot.x, y - foot.y) / Math.abs(next.y - foot.y);
+  }, shore), { timeout: 60_000 }).toBeLessThan(2.2);
+  await page.evaluate(() => window.app.play!.choose('hook'));
+  await expect(arrow).toHaveCount(0, { timeout: 60_000 });
 });
 
 test('a win because nobody was left says so, and a first watch says what it is about', async ({ page }) => {
@@ -998,8 +1004,9 @@ test('what is guarded shows its health and what it would lose, and the game asks
     play.refresh();
   });
   await expect(page.locator('.label.ward .hp')).toHaveText('2');
-  // It would break: a skull and no number.
-  await expect(page.locator('.label.ward .fall svg')).toBeVisible();
+  // It would break: a large skull and no number.
+  await expect(page.locator('.label .falls.thing svg').first()).toBeVisible();
+  await expect(page.locator('.label.ward .threat')).toHaveCount(0);
   await page.getByRole('button', { name: 'End turn' }).tap();
   await expect(page.locator('.hint')).toContainText('The bell will break.');
   await page.getByRole('button', { name: 'End', exact: true }).tap();

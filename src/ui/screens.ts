@@ -389,11 +389,12 @@ export class Screens {
   }
 
   /** Before a night watch is left: it waits, or it is over and says what it came to. */
-  leaveWatch(turns: number, tonight: boolean, actions: { wait: () => void; end: () => void; back: () => void }): void {
+  leaveWatch(turns: number, how: 'waits' | 'tonight' | 'over', actions: { wait: () => void; end: () => void; back: () => void }): void {
+    const over = how === 'over';
     this.show('choice menu', `
       <h2>${t('Leave the watch?')}</h2>
-      <p class="lead">${many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${tonight ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
-      <div class="stack"><button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button><button type="button" data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
+      <p class="lead">${many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${over ? t('Midnight has passed, so this watch is over.') : how === 'tonight' ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
+      <div class="stack">${over ? '' : `<button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button>`}<button type="button" ${over ? 'class="big" data-first ' : ''}data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
 
   difficulty(old: Campaign | null, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {

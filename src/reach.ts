@@ -70,7 +70,8 @@ export const wouldKill = (b: Battle, { id, attack, at }: Strike): AttackId | nul
   if (!unit || foe?.side !== 'foe') return null;
   const { battle: after } = run(b, { do: 'attack', id, attack, at });
   const hurt = b.units.filter((one) => one.side === 'foe' && (unitById(after, one.id)?.hp ?? 0) < one.hp);
-  if (dooms(after).has(foe.id) || hurt.some((one) => !unitById(after, one.id)) || (hurt.length > 1 && ['around', 'ring'].includes(attackOf(unit, attack).shape))) return null;
+  const end = dooms(after).get(foe.id);
+  if ((end && end !== 'gone') || hurt.some((one) => !unitById(after, one.id)) || (hurt.length > 1 && ['around', 'ring'].includes(attackOf(unit, attack).shape))) return null;
   const best = bestStrike(b, { ...unit, attacks: unit.attacks.filter((one) => one !== attack) }, foe);
   const other = best && strike(b, unit, best.attack, foe);
   return other?.kills && !other.harm ? best!.attack : null;

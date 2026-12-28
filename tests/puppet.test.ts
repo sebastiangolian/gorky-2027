@@ -6,7 +6,7 @@ import { crewPicture } from '../src/render/figures/crew';
 import { foePicture } from '../src/render/figures/foes';
 import { THINGS } from '../src/render/figures/things';
 import { partsOf } from '../src/render/figures/people';
-import { COARSE, layOut, type Parts } from '../src/render/figures/puppet';
+import { COARSE, layOut, Puppet, type Parts } from '../src/render/figures/puppet';
 
 const people = Object.keys(CREW) as CrewKind[];
 const creatures = Object.keys(FOES) as FoeKind[];
@@ -66,5 +66,15 @@ describe('drawn figures', () => {
     expect(paint).toBeGreaterThan(0);
     expect(svg.match(/#ff0000/g)).toHaveLength(1);
     expect(svg.match(/opacity/g)).toHaveLength(1);
+  });
+});
+
+describe('a finger on a figure that has not been posed yet', () => {
+  // Three.js draws "everything" until it is told how much: a count without an end, which was walked through for ever.
+  it('gets no answer, instead of a game that stands still', () => {
+    let asked = 0;
+    const attribute = { getX: () => { if (++asked > 1000) throw new Error('endless'); return 0; }, getY: () => 0 };
+    const figure = { sheet: { solid: () => ({ w: 1, h: 1, full: new Uint8Array(1) }) }, geometry: { drawRange: { count: Infinity } }, place: attribute, spot: attribute };
+    expect(Puppet.prototype.on.call(figure as unknown as Puppet, 0, 0.3)).toBeNull();
   });
 });

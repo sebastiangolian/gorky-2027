@@ -451,7 +451,8 @@ export class App {
     const turns = held(after);
     this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), fates(after), {
       rewind, again: () => this.startDaily(day), back: () => this.watches(),
-      share: () => share(boast(day, this.daily?.best ?? turns, streakOn(this.daily, day))),
+      // A night in which not one turn was held is not written down: what is written is about another day.
+      share: () => share(this.daily?.day === day ? boast(day, this.daily.best, streakOn(this.daily, day)) : boast(day, turns)),
     }, { ...pictured(theme, after), tonight: true });
   }
 
@@ -694,6 +695,8 @@ export class App {
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, undos, sound: this.noise, tips: place.tips,
       riddle, first, opening, advice, shows,
+      // Chests pay the first time a mission is won, and never in a riddle.
+      unpaid: kind === 'riddle' || (kind === 'mission' && this.campaign!.stars[mission!] !== undefined),
       unpraised: this.unpraised,
       onPraised: (tricks) => saveUnpraised((this.unpraised = this.unpraised.filter((id) => !tricks.includes(id)))),
       onPlayed: (before, command, events, after) => {
@@ -736,7 +739,8 @@ export class App {
     if (!kept) return this.watches();
     const { battle, mission } = kept;
     const theme = kept.theme as Theme;
-    this.screens.leaveWatch(held(battle), kind === 'daily', {
+    // The watch of a day that has passed cannot wait any more.
+    this.screens.leaveWatch(held(battle), kind !== 'daily' ? 'waits' : mission === dayOf(new Date()) ? 'tonight' : 'over', {
       wait: () => this.watches(),
       end: () => {
         const best = this.reckon(kind, mission, held(battle));

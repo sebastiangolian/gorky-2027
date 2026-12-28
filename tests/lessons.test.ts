@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { fallsIn } from '../src/game/falls';
 import type { Battle, Event } from '../src/game/state';
+import { table } from './table';
 import { about, blasts, carried, chestNews, fates, forgotten, growthNews, idle, inVain, LESSONS, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
 import { FOES } from '../src/game/kinds';
 import { PL } from '../src/lang/pl';
@@ -384,4 +385,21 @@ it('a chest says what it gave, and to whom', () => {
   const night = (b: Battle): void => void (b.goal = { kind: 'watch' });
   expect(open((b) => { night(b); find(b, 'mara').hp = 3; })).toBe('Mara opens a chest: +2 health.');
   expect(open(night)).toBe('Mara opens a chest: nothing is missing.');
+});
+
+it('a chest promises no salvage in a mission that has been won before', () => {
+  const b = scene(['M$..', '...s']);
+  const { events } = run(b, { do: 'move', id: find(b, 'mara').id, to: { x: 1, y: 0 } });
+  expect(chestNews(b, events, false)).toBe('Mara opens a chest: nothing is missing.');
+  expect(about(b, { x: 1, y: 0 }, false)!.text).not.toContain('salvage');
+  expect(about(b, { x: 1, y: 0 })!.text).toContain('1 salvage');
+  const crate = LESSONS.find(({ id }) => id === 'crate')!;
+  const scenery = { threatened: false, canRewind: false };
+  expect(crate.when(b, scenery)).toBe(true);
+  expect(crate.when(b, { ...scenery, unpaid: true })).toBe(false);
+  // The panel asks for it the same way.
+  const play = table(b, 'mara');
+  Object.assign(play.options, { unpaid: true });
+  play.point({ x: 1, y: 0 }, null);
+  expect(play.shown.hint?.text ?? '').not.toContain('salvage');
 });

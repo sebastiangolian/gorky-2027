@@ -20,7 +20,7 @@ export interface Lesson {
   /** The creature it is about. An arrow points at it, so that nobody has to guess. */
   who?: (b: Battle) => Unit | undefined;
   /** `helps`: there is a button that shows one good move, and whoever sits here may want it by now. `crossed`: there is a red cross on the board now. */
-  when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean; crossed?: boolean }) => boolean;
+  when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean; crossed?: boolean; unpaid?: boolean }) => boolean;
 }
 
 const dangerous = (b: Battle): Cell[] =>
@@ -50,9 +50,9 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'grim', text: 'On a grim night whoever has acted can only walk 1 more cell. Think first, then strike.', when: (b) => b.grim && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'red', urgent: true, text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
   // Not before somebody is chosen who has one on the board: about a sign that nobody sees there is nothing to say.
-  { id: 'cross', text: 'The red cross on a blue cell: a Gaff goes after this person and still hits them there. On a blue cell without one they are safe from it.', when: (_, { crossed: on }) => on === true },
+  { id: 'cross', text: 'The red cross on a blue cell: a Gaff goes after this person, and a Gaff still hits them there. On a blue cell without one no Gaff does.', when: (_, { crossed: on }) => on === true },
   { id: 'idea', text: 'Not sure what to do? Tap the light bulb, and somebody shows you one good move. Once a turn.', when: (_, { helps }) => helps === true },
-  { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b) => b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
+  { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b, { unpaid }) => !unpaid && b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
   { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
@@ -77,7 +77,7 @@ export const LESSONS: readonly Lesson[] = [
 export const huntersOf = (b: Battle, prey: Unit): Unit[] => b.units.filter((foe) => foe.intents.some(({ aim }) => 'who' in aim && aim.who === prey.id));
 
 /**
- * Of these cells, the ones where a creature that goes after this person would still hit them. They walk there and the turn ends: what
+ * Of these cells, the ones where a creature that goes after this person would still hit them, or the quill of any other Gaff. They walk there and the turn ends: what
  * stands in the way now may be gone by the time it strikes, and the creature may not get that far.
  */
 export const hunted = (b: Battle, prey: Unit, cells: readonly Cell[]): Cell[] => {
@@ -87,10 +87,11 @@ export const hunted = (b: Battle, prey: Unit, cells: readonly Cell[]): Cell[] =>
     const { battle: there } = run(b, { do: 'move', id: prey.id, to: { x, y } });
     if (there.result !== 'playing') return false;
     let who: number | null = null;
+    let quill = false;
     return nightfall(there).events.some((event) => {
-      if (event.t === 'attack') who = event.id;
-      else if (event.t === 'intents' || event.t === 'heel') who = null;
-      return event.t === 'hurt' && event.id === prey.id && who !== null && hunters.has(who);
+      if (event.t === 'attack') [who, quill] = [event.id, event.attack === 'quill'];
+      else if (event.t === 'intents' || event.t === 'heel') [who, quill] = [null, false];
+      return event.t === 'hurt' && event.id === prey.id && who !== null && (quill || hunters.has(who));
     });
   });
 };
@@ -278,7 +279,7 @@ export const forgotten = (b: Battle): Unit | null => {
 export const isMarked = (b: Battle, cell: Cell): boolean => ['brine', 'spikes'].includes(terrain(b, cell)) || b.fire[at(b, cell)]! > 0 || b.marks.some((mark) => same(mark, cell));
 
 /** What a tap on something that cannot be used right now says about it. */
-export const about = (b: Battle, cell: Cell): { title: string; text: string } | null => {
+export const about = (b: Battle, cell: Cell, paid = true): { title: string; text: string } | null => {
   const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
   if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
   if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };
@@ -287,7 +288,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   const brought = helpAt(b, cell);
   if (brought) return { title: `${brought.name}.`, text: brought.text };
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
-  if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') };
+  if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : paid ? t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') : t('Walk onto it to open it: one spent use back for every skill.') };
   if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: t('Blows up when it is hit: 2 damage all around, and fire.') };
   if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: t('Lamp.'), text: t('It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.') };
   if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it, not diagonally, and tap it to light it.') };
@@ -305,7 +306,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
 };
 
 /** What somebody found in the chests they opened, and who it was. Nothing if nobody opened any. */
-export const chestNews = (b: Battle, events: readonly Event[]): string => {
+export const chestNews = (b: Battle, events: readonly Event[], paid = true): string => {
   const found = new Map<number, string[]>();
   for (const [i, event] of events.entries()) {
     if (event.t !== 'pickup' || event.fetched) continue;
@@ -313,7 +314,7 @@ export const chestNews = (b: Battle, events: readonly Event[]): string => {
     if (!unit) continue;
     const next = events[i + 1];
     found.set(unit.id, [
-      ...(found.get(unit.id) ?? []), ...(b.goal.kind === 'watch' ? [] : [t('+{n} salvage', { n: 1 })]), ...(event.filled ?? []).map((id) => `${attackOf(unit, id).name} +1`),
+      ...(found.get(unit.id) ?? []), ...(b.goal.kind === 'watch' || !paid ? [] : [t('+{n} salvage', { n: 1 })]), ...(event.filled ?? []).map((id) => `${attackOf(unit, id).name} +1`),
       ...(b.goal.kind === 'watch' && next?.t === 'heal' && next.id === unit.id ? [t('+{n} health', { n: next.amount })] : []),
     ]);
   }

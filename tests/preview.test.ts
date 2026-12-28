@@ -12,6 +12,7 @@ import type { Pushed } from '../src/render/board';
 import { helped, HELPS } from '../src/game/helps';
 import { ADVICE } from '../src/game/advice';
 import { LESSONS } from '../src/lessons';
+import { foretell } from '../src/foretell';
 import { Hud, type HudState } from '../src/ui/hud';
 import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
@@ -882,4 +883,58 @@ it('a line thrown to a friend shows where they land, and into which water they f
   // She comes as far as the water, falls in, and climbs out where she was before.
   expect(arrow(['.....', 'D.~.M', '.....'])).toEqual({ arrows: ['4-3', '3-2 crash'], text: '<i class="harm">Mara falls into the water and climbs out: −2</i>.' });
   expect(arrow(['.....', 'D.~M.', '.....']).arrows).toEqual(['3-2 crash']);
+});
+
+describe('a card that is put away', () => {
+  it('takes the button for the cell behind the creature with it', () => {
+    const b = scene(['.......', '.M.....', '.......', '.....s.', '.......']);
+    const play = table(b, 'mara') as Inside & { behind: unknown };
+    play.options.met.push('shuck');
+    play.point(find(b, 'shuck'), null);
+    expect(play.looked).toBe(find(b, 'shuck').id);
+    // What tap() does after that when the cell is hidden.
+    play.behind = { x: 3, y: 2 };
+    play.refresh();
+    expect(play.shown.behind).toBe(true);
+    play.cancel();
+    expect(play.looked).toBeNull();
+    expect(play.shown.hint!.text).not.toContain('Out of reach');
+    expect(play.shown.behind).toBe(false);
+  });
+
+  it('leaves the attack that was chosen in hand, when all about the creature was asked for', () => {
+    const b = scene(['.......', '.M.s...', '.......']);
+    const play = table(b, 'mara');
+    play.options.met.push('shuck');
+    play.choose('harpoon');
+    play.point(find(b, 'shuck'), null);
+    expect(play.pending).toMatchObject({ do: 'attack', attack: 'harpoon' });
+    play.tell();
+    expect(play.pending).toBeNull();
+    expect(play.looked).toBe(find(b, 'shuck').id);
+    play.cancel();
+    expect(play.looked).toBeNull();
+    expect(play.attack).toBe('harpoon');
+    play.point(find(b, 'shuck'), null);
+    expect(play.pending).toMatchObject({ do: 'attack', attack: 'harpoon' });
+  });
+});
+
+describe('a creature that goes into the water by itself after the blow that is aimed', () => {
+  it('has the sign of the sea also when the blow hits it, and the words say that it leaves', () => {
+    // Mara swings the anchor: the Shuck falls, the Tender lives and has nobody left to look after.
+    const b = scene(['.......', '..sMt..', '.......', '~~~~~~~'], { goal: { kind: 'clear' } });
+    find(b, 'shuck').hp = 1;
+    const play = table(b, 'mara');
+    const command = { do: 'attack' as const, id: find(b, 'mara').id, attack: 'anchor' as const, at: { x: 2, y: 1 } };
+    const tender = find(b, 'tender');
+    const { battle: after } = run(b, command);
+    expect(unitById(after, tender.id)).toBeDefined();
+    expect(run(after, { do: 'end' }).events.some((event) => event.t === 'leave' && event.id === tender.id)).toBe(true);
+    Object.assign(play, { attack: 'anchor', pending: command });
+    play.refresh();
+    expect(play.forecast.get(tender.id)).toMatchObject({ leaves: true });
+    expect(play.forecast.get(tender.id)!.soon ?? false).toBe(false);
+    expect(foretell(b, command).text).toContain('and will leave');
+  });
 });

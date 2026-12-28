@@ -4,45 +4,19 @@ import { allowed, heelIn, run } from '../src/game/battle';
 import { pumpBy, unitById, wardOf } from '../src/game/board';
 import type { AttackId } from '../src/game/attacks';
 import type { Kind } from '../src/game/kinds';
-import type { Battle, Command, Event, Unit } from '../src/game/state';
+import type { Battle, Command, Event } from '../src/game/state';
 import { missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { Play } from '../src/play';
-import type { Marks, Pushed } from '../src/render/board';
+import type { Pushed } from '../src/render/board';
 import { helped, HELPS } from '../src/game/helps';
 import { ADVICE } from '../src/game/advice';
 import { LESSONS } from '../src/lessons';
 import { Hud, type HudState } from '../src/ui/hud';
 import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
+import { table, type Inside } from './table';
 
-/** What these tests look at. */
-interface Inside {
-  battle: Battle; pending: Command | null; posed: { at: number }; cursor: { x: number; y: number } | null; selected: number | null; asking: boolean;
-  marks: Marks; signs: { doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null }; log: string[];
-  choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: Unit | null) => void; key: (key: string) => void;
-  options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { falls: ReadonlySet<number>; hint: { title: string; text: string } | null }; cancel: () => void;
-  send: (command: Command) => Promise<void>; undo: () => void; during?: (() => void) | undefined; hud: { free: () => { top: number; bottom: number } }; fitted: { bottom: number };
-  explain: (begins?: boolean) => void; settle: () => void; resize: () => void; does: readonly Command[]; attack: AttackId | null; select: (id: number) => void;
-  refresh: () => void; update: (dt: number) => void; describe: (command: Command) => { text: string };
-}
-
-/** The half of the game that thinks before an order, without a screen. */
-const table = (battle: Battle, who: Kind, riddle = false): Inside => {
-  const play = Object.create(Play.prototype) as Inside;
-  const log: string[] = [];
-  Object.assign(play, {
-    log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, praise: [], more: false, unread: false, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
-    stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
-    fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
-    view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
-    hud: { draw: (state: Inside['shown']) => { play.shown = state; }, free: () => ({ top: 0, bottom: 0 }), nudge: (reason: string) => log.push(`refused: ${reason}`), label: (...all: unknown[]) => { play.signs = all[5] as Inside['signs']; } },
-    send: (command: Command) => { log.push(command.do); },
-  });
-  play.refresh();
-  return play;
-};
 /** Long enough for somebody to have read what is asked. */
 const read = (play: Inside): void => void (play.posed.at -= 1000);
 const arrows = ({ marks }: Inside): string[] => (marks.pushed ?? []).map(({ from, to, slides }: Pushed) => `${from.x},${from.y} ${slides ?? 'pushed'} ${to.x},${to.y}`).sort();
@@ -405,7 +379,7 @@ describe('a creature that was tapped and cannot be hit', () => {
 
   const why = 'Out of reach. Harpoon flies in a straight line only.';
 
-  it('says why first and alone, what it is with another tap, and is put away with the third', () => {
+  it('says why first and alone, and that once more with another tap: only the button for more tells the rest', () => {
     const b = scene(['.......', '.M.....', '.......', '.....s.']);
     const play = table(b, 'mara');
     const tap = (): string => { play.point(find(play.battle, 'shuck'), null); return `${play.shown.hint!.title} ${play.shown.hint!.text}`; };
@@ -413,34 +387,43 @@ describe('a creature that was tapped and cannot be hit', () => {
     expect(tap()).toBe(`Shuck. ${why} Quick and small. Pinches whatever is next to it.`);
     play.settle();
     // From now on the reason stands alone.
-    expect(tap().replace(/<[^>]*>/g, '')).toBe(`Shuck. ${why} Tap it again to read more.`);
-    expect(tap()).toMatch(/^Shuck, 3 of 3 health\. Quick and small\. Pinches whatever is next to it\. /);
+    expect(tap()).toBe(`Shuck. ${why}`);
+    expect(play.log).toEqual([]);
+    expect(play.shown.more).toBe('known');
+    expect(tap()).toBe(`Shuck. ${why}`);
+    // The panel shakes its head, so that nobody thinks the finger was not felt.
+    expect(play.log).toEqual(['refused: reach']);
+    play.tell();
+    expect(`${play.shown.hint!.title} ${play.shown.hint!.text}`).toMatch(/^Shuck, 3 of 3 health\. Quick and small\. Pinches whatever is next to it\. /);
     expect(play.shown.hint!.text).not.toContain('Out of reach');
-    tap();
-    expect(play.looked).toBeNull();
+    expect(play.shown.more).toBeNull();
   });
 
-  it('leaves out what is on the board as well when there is no room for it, and then the board gives way', () => {
+  it('leaves out what is on the board as well when there is no room for it, and the board stays where it is', () => {
     const b = scene(['.......', '.M.....', '.......', '.....s.']);
     b.glows.push({ x: 5, y: 3, turns: 9 });
     const play = table(b, 'mara');
     play.options.met.push('shuck');
-    // The panel is as high as its text is long.
-    play.hud.free = () => ({ top: 0, bottom: 500 - (play.shown?.hint?.text.length ?? 0) });
+    // As if this many letters fitted.
+    let room = 500;
+    Object.defineProperty(play.hud, 'crammed', { get: () => (play.shown?.hint?.text.length ?? 0) > room });
     play.resize = () => { play.log.push('gives way'); };
-    const read = (bottom: number): string => {
+    // Something larger than before, as when a longer text comes.
+    play.hud.free = () => ({ top: 0, bottom: -50 });
+    const read = (letters: number): string => {
       play.settle();
-      play.fitted.bottom = -Infinity;
+      room = letters;
       play.point(find(b, 'shuck'), null);
-      play.fitted.bottom = bottom;
-      play.point(find(b, 'shuck'), null);
+      play.tell();
       return play.shown.hint!.text;
     };
-    expect(read(300)).toBe('Quick and small. Pinches whatever is next to it. Pale frames: where it can walk.');
+    expect(read(500)).toBe('Quick and small. Pinches whatever is next to it. Pale frames: where it can walk.');
+    expect(read(60)).toBe('Quick and small. Pinches whatever is next to it.');
+    expect(read(10)).toBe('Quick and small. Pinches whatever is next to it.');
     expect(play.log).toEqual([]);
-    expect(read(440)).toBe('Quick and small. Pinches whatever is next to it.');
-    expect(play.log).toEqual([]);
-    expect(read(470)).toBe('Quick and small. Pinches whatever is next to it.');
+    // Only a new turn may bring another picture.
+    play.battle.turn += 1;
+    play.refresh();
     expect(play.log).toEqual(['gives way']);
   });
 
@@ -468,7 +451,7 @@ describe('a creature that was tapped and cannot be hit', () => {
     declare(b, 'shuck', 'pinch', { dir: 0 });
     find(b, 'shuck').hp = 2;
     const play = table(b, 'mara');
-    const twice = (): void => [1, 2].forEach(() => play.point(find(b, 'shuck'), null));
+    const twice = (): void => { play.point(find(b, 'shuck'), null); play.tell(); };
     twice();
     expect(play.shown.hint!.title).toBe('Shuck, 2 of 3 health.');
     expect(play.shown.hint!.text).toContain('Its blow hits nobody now.');
@@ -692,6 +675,7 @@ it('a double tap does not say yes to a warning about the dare, but to an attack 
     b.waves = {};
     if (dared) b.dare = { id: 'toll-last', kind: 'last', n: 0, who: 'mara', pays: 1, count: 0, state: 'open' };
     const play = table(b, 'rook');
+    play.options.met.push('shuck');
     play.choose('rivet');
     play.point({ x: 2, y: 1 }, null);
     play.point({ x: 2, y: 1 }, null);
@@ -884,4 +868,18 @@ describe('what stands on the panel', () => {
     expect(play.marks.here).toBeUndefined();
     expect(play.battle.again).toBeUndefined();
   });
+});
+
+it('a line thrown to a friend shows where they land, and into which water they fall on the way', () => {
+  const arrow = (map: string[]) => {
+    const b = scene(map);
+    const play = table(b, 'edda');
+    play.choose('rope');
+    play.point(find(b, 'mara'), null);
+    return { arrows: [...(play.marks.pushed ?? [])].map(({ from, to, crash }) => `${from.x}-${to.x}${crash ? ' crash' : ''}`), text: play.shown.hint!.text };
+  };
+  expect(arrow(['.....', 'D...M', '.....'])).toEqual({ arrows: ['4-1'], text: '<i class="harm">Mara is dragged all the way</i>.' });
+  // She comes as far as the water, falls in, and climbs out where she was before.
+  expect(arrow(['.....', 'D.~.M', '.....'])).toEqual({ arrows: ['4-3', '3-2 crash'], text: '<i class="harm">Mara falls into the water and climbs out: −2</i>.' });
+  expect(arrow(['.....', 'D.~M.', '.....']).arrows).toEqual(['3-2 crash']);
 });

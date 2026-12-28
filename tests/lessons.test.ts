@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { fallsIn } from '../src/game/falls';
 import type { Battle, Event } from '../src/game/state';
-import { about, blasts, carried, fates, forgotten, growthNews, idle, inVain, LESSONS, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
+import { about, blasts, carried, chestNews, fates, forgotten, growthNews, idle, inVain, LESSONS, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
 import { FOES } from '../src/game/kinds';
 import { PL } from '../src/lang/pl';
 import { declare, find, scene } from './helpers';
@@ -369,4 +369,19 @@ describe('somebody who was forgotten', () => {
   it('is also somebody who could open a chest', () => {
     expect(forgotten(waiting(['.$...', '.....', 'M...R']))?.kind).toBe('mara');
   });
+});
+
+it('a chest says what it gave, and to whom', () => {
+  const open = (change: (b: Battle) => void) => {
+    const b = scene(['M$..', '...s']);
+    change(b);
+    const { events } = run(b, { do: 'move', id: find(b, 'mara').id, to: { x: 1, y: 0 } });
+    return chestNews(b, events);
+  };
+  expect(open(() => {})).toBe('Mara opens a chest: +1 salvage.');
+  expect(open((b) => { Object.assign(find(b, 'mara').charges, { harpoon: 1, anchor: 0 }); })).toBe('Mara opens a chest: +1 salvage, Harpoon +1, Anchor swing +1.');
+  // In the watch there is nothing to buy, but bandages.
+  const night = (b: Battle): void => void (b.goal = { kind: 'watch' });
+  expect(open((b) => { night(b); find(b, 'mara').hp = 3; })).toBe('Mara opens a chest: +2 health.');
+  expect(open(night)).toBe('Mara opens a chest: nothing is missing.');
 });

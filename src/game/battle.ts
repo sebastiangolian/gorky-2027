@@ -87,11 +87,9 @@ class Turn {
     this.b.props.splice(this.b.props.indexOf(crate), 1);
     this.b.salvage += 1;
     this.b.crates += 1;
-    for (const id of unit.attacks) {
-      const most = attackOf(unit, id).charges;
-      if (most !== undefined) unit.charges[id] = Math.min(most, (unit.charges[id] ?? 0) + 1);
-    }
-    this.say({ t: 'pickup', id: unit.id, prop: crate.id });
+    const filled = unit.attacks.filter((id) => (unit.charges[id] ?? 0) < (attackOf(unit, id).charges ?? 0));
+    for (const id of filled) unit.charges[id] = (unit.charges[id] ?? 0) + 1;
+    this.say({ t: 'pickup', id: unit.id, prop: crate.id, filled });
     if (this.b.goal.kind === 'watch' && unit.hp < unit.maxHp) {
       // Nobody rests during the watch, so crates hold bandages too.
       const amount = Math.min(2, unit.maxHp - unit.hp);
@@ -114,7 +112,8 @@ class Turn {
   /** Damage to one unit. Creatures in the dark have a hard crust, which halves it. */
   private hurt(unit: Unit, damage: number, blunt = false, cause?: Cause): void {
     if (damage <= 0 || unit.hp <= 0) return;
-    const dark = !blunt && unit.side === 'foe' && !isLit(this.b, unit, this.light);
+    // One is as little as there is: that is not halved, and nobody should be told that it was.
+    const dark = damage > 1 && !blunt && unit.side === 'foe' && !isLit(this.b, unit, this.light);
     const amount = Math.min(unit.hp, dark ? Math.ceil(damage / 2) : damage);
     unit.hp -= amount;
     this.say({ t: 'hurt', id: unit.id, amount, hp: unit.hp, dark, ...(cause ? { cause } : {}) });
@@ -928,12 +927,15 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
  * How the turn would end if it ended now: everything the board shows before that, and nothing of what the creatures will do next, which
  * nobody can know yet. That is also the quicker half.
  */
-export const dusk = (before: Battle): Battle => {
+export const dusk = (before: Battle): Battle => nightfall(before).battle;
+
+/** The same with everything that happens until then. */
+export const nightfall = (before: Battle): { battle: Battle; events: readonly Event[] } => {
   const battle = copy(before);
   const turn = new Turn(battle);
   turn.end(true);
   if (before.dare) battle.dare = judge(before.dare, before, { do: 'end' }, turn.events, battle);
-  return battle;
+  return { battle, events: turn.events };
 };
 
 /** Lets the creatures declare their first attacks. */

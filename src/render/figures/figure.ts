@@ -48,6 +48,8 @@ export interface Figure {
   wide: number;
   /** Where its face is, in cells from the feet as one sees it, and how large. From behind it has no width. */
   gaze: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** Is something of the drawing there, that far to the right of its feet and above them, in cells? Nothing as long as nobody knows. */
+  on: (x: number, y: number) => boolean | null;
   /** Shows it through whoever stands in front of it, 0 to 1. */
   peek: (clear: number) => void;
   /** A pale edge where it covers somebody. */

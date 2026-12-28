@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { AttackId } from '../src/game/attacks';
 import type { Battle } from '../src/game/state';
 import { endTurn, go, lastBlow, newGame, open, seen, settled, tapCell, unit, veteran, watch } from './helpers';
 import { LESSONS } from '../src/lessons';
@@ -133,20 +134,55 @@ test('salvage is spent in the camp', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Long hook/ })).toHaveCount(0);
 });
 
-test('the board gives way when a long text makes the panel higher', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await open(page, veteran());
-  await go(page, 'The Cisterns');
-  // Letters are wider or larger on some phones than on others.
-  await page.addStyleTag({ content: '.hint p { font-size: 20px; }' });
-  await expect(page.locator('.hint')).toContainText('New: ');
-  await page.evaluate(() => window.app.play!.refresh());
-  const { panel, corner } = await page.evaluate(() => {
-    const play = window.app.play!;
-    return { panel: document.querySelector('.panel')!.getBoundingClientRect().top, corner: play.screen({ x: 0, y: play.battle.h - 1 }).y };
+for (const [width, height] of [[320, 568], [412, 865], [740, 360]] as const) {
+  test(`the board stays where it is through a whole turn, whatever the panel says, at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, veteran());
+    await go(page, 'The Cisterns');
+    const seen = await page.evaluate(() => {
+      const play = window.app.play! as unknown as { battle: Battle; tell: () => void; looked: number | null; lesson: string | null; refresh: () => void; settle: () => void; select: (id: number) => void; choose: (attack: AttackId) => void; screen: (cell: { x: number; y: number }) => { x: number; y: number } };
+      const { battle } = play;
+      const places: string[] = [];
+      let [most, low] = [0, Infinity];
+      const look = (): void => {
+        const [one, two] = [play.screen({ x: 0, y: 0 }), play.screen({ x: battle.w - 1, y: battle.h - 1 })];
+        places.push([one.x, one.y, two.x, two.y].map((n) => n.toFixed(1)).join());
+        const [text, box, panel] = [document.querySelector('.hint p'), document.querySelector('.hint')!, document.querySelector('.panel')!];
+        most = Math.max(most, box.getBoundingClientRect().height);
+        // On a phone that lies the panel is beside the board.
+        if (panel.getBoundingClientRect().left < innerWidth * 0.4) low = Math.min(low, panel.getBoundingClientRect().top - two.y);
+        if (text && text.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom + 1) places.push('the words run over');
+      };
+      play.settle();
+      play.refresh();
+      look();
+      for (const unit of battle.units.filter(({ side }) => side === 'crew')) {
+        play.select(unit.id);
+        look();
+        for (const attack of unit.attacks) { play.choose(attack); look(); play.settle(); }
+      }
+      for (const foe of battle.units.filter(({ side }) => side === 'foe')) {
+        play.settle();
+        play.looked = foe.id;
+        play.refresh();
+        look();
+        play.tell();
+        look();
+      }
+      // Longer than anything there is, and in letters larger than here.
+      play.settle();
+      for (const [length, size] of [[60, 14], [400, 14], [400, 20]] as const) {
+        document.querySelector<HTMLElement>('.hud')!.style.setProperty('font-size', `${size}px`);
+        play.lesson = 'word '.repeat(length / 5);
+        play.refresh();
+        look();
+      }
+      return { places: [...new Set(places)], most, low };
+    });
+    expect(seen.places).toHaveLength(1);
+    expect(seen.low).toBeGreaterThan(8);
   });
-  expect(corner).toBeLessThan(panel);
-});
+}
 
 for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on its side', 740, 360], ['a computer', 1280, 800]] as const) {
   test(`everything fits on ${name}`, async ({ page }) => {
@@ -368,14 +404,11 @@ test('a finger on the head of a creature means the creature, not the cell behind
     const foot = play.screen({ x: 3, y: 4 });
     const head = play.view.head(drudge.id)!;
     const missed: (number | string)[] = [];
-    // On a phone that lies the board lies too, so the cell behind it is another one than on a phone that stands.
-    const behind = [[2, 4], [4, 4], [3, 3], [3, 5]].map(([x, y]) => play.screen({ x: x!, y: y! }));
-    const across = Math.hypot(behind[3]!.x - foot.x, behind[3]!.y - foot.y);
     let tried = 0;
     for (const k of [0.2, 0.35, 0.5, 0.65, 0.8, 0.95]) {
       const [x, y] = [foot.x + (head.x - foot.x) * k, foot.y + (head.y - foot.y) * k];
-      // Around the middle of a cell the ground is meant.
-      if (behind.some((middle) => Math.hypot(middle.x - x, middle.y - y) < across * 0.36)) continue;
+      // In the middle of the cell behind it as well, as long as something of the creature is drawn there.
+      if (play.view.drawnAt(x, y, 0)?.id !== drudge.id) continue;
       tried += 1;
       play.select(mara.id);
       play.tap(x, y);
@@ -417,39 +450,58 @@ test('a finger on the ground of a blue cell walks there, whatever stands in fron
   expect(wrong).toEqual([]);
 });
 
-test('the middle of a blue cell is the ground, also behind somebody tall, but not for whoever looks at just them', async ({ page }) => {
-  await open(page, veteran({ met: ['drudge', 'shuck', 'gaff', 'murk'] }));
-  await go(page, 'The Salt Road');
-  const found = await page.evaluate(() => {
-    const play = window.app.play!;
-    const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
-    const drudge = play.battle.units.find(({ kind }) => kind === 'drudge')!;
-    const sent: string[] = [];
-    play.send = async (command) => { sent.push(command.do === 'move' ? `${command.to.x},${command.to.y}` : command.do); };
-    const hint = (): string => document.querySelector('.hint')!.textContent!;
-    return (['gaff', 'murk', 'drudge'] as const).map((kind) => {
-      play.battle = { ...play.battle, terrain: play.battle.terrain.map(() => 'floor'), props: [], marks: [], units: [{ ...mara, x: 1, y: 6, move: 5 }, { ...drudge, kind, id: 950, x: 3, y: 6, intents: [] }] };
-      play.view.show(play.battle);
-      play.select(mara.id);
-      const middle = play.screen({ x: 3, y: 5 });
-      play.tap(middle.x, middle.y);
-      const walks = sent.pop();
-      // Lower on the body it is the creature.
-      const foot = play.screen({ x: 3, y: 6 });
-      play.select(mara.id);
-      play.tap(foot.x, foot.y);
-      const body = hint();
-      // Whoever has it in hand already means it wherever it is seen.
-      play.tap(middle.x, middle.y);
-      return { kind, walks, body, then: sent.pop() };
+for (const [width, height] of [[412, 865], [320, 568]] as const) {
+  test(`whatever is drawn of a creature means the creature, and the cell behind it can be walked to all the same, at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, veteran({ met: ['drudge', 'shuck', 'gaff', 'murk', 'tender'] }));
+    await go(page, 'The Salt Road');
+    const found = await page.evaluate(async () => {
+      const play = window.app.play!;
+      const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
+      const drudge = play.battle.units.find(({ kind }) => kind === 'drudge')!;
+      const sent: string[] = [];
+      play.send = async (command) => { sent.push(command.do === 'move' ? `${command.to.x},${command.to.y}` : command.do); };
+      const said = [];
+      for (const kind of ['gaff', 'murk', 'drudge', 'tender'] as const) {
+        play.battle = { ...play.battle, terrain: play.battle.terrain.map(() => 'floor'), props: [], marks: [], units: [{ ...mara, x: 1, y: 6, move: 5 }, { ...drudge, kind, id: 950, x: 3, y: 6, intents: [] }] };
+        play.view.show(play.battle);
+        // Its picture has to be there.
+        while (play.view.drawnAt(play.screen({ x: 3, y: 6 }).x, play.screen({ x: 3, y: 6 }).y - 6, 0)?.id !== 950) await new Promise((done) => setTimeout(done, 50));
+        const [middle, side] = [play.screen({ x: 3, y: 5 }), play.screen({ x: 4, y: 5 })];
+        const cell = side.x - middle.x;
+        const result = { kind, fair: play.view.fair({ x: 3, y: 5 }), body: 0, wrong: 0, walks: 0, button: 0 };
+        for (let dx = -0.48; dx < 0.5; dx += 0.08) for (let dy = -0.4; dy < 0.45; dy += 0.08) {
+          const [x, y] = [middle.x + dx * cell, middle.y + dy * cell];
+          play.select(mara.id);
+          const drawn = play.view.drawnAt(x, y, 0)?.id === 950;
+          play.tap(x, y);
+          const walked = sent.pop() === '3,5';
+          const card = document.querySelector('.hint')!.textContent!.toLowerCase().includes(kind);
+          if (drawn) result.body += 1;
+          if (drawn && (walked || !card)) result.wrong += 1;
+          if (walked) result.walks += 1;
+          const behind = document.querySelector<HTMLElement>('.hint .behind');
+          if (behind) {
+            behind.click();
+            if (sent.pop() === '3,5') result.button += 1;
+          }
+        }
+        said.push(result);
+      }
+      return said;
     });
+    for (const { kind, fair, body, wrong, walks, button } of found) {
+      expect(wrong, kind).toBe(0);
+      // One of the two ways there is always there.
+      expect(walks + button, kind).toBeGreaterThan(0);
+      // Where a finger does not get to the ground there is the button.
+      if (!fair) expect(button, kind).toBeGreaterThan(0);
+      if (kind === 'gaff' || kind === 'tender') expect(body, kind).toBeGreaterThan(3);
+    }
+    // Otherwise that would say nothing.
+    if (width === 320) expect(found.some(({ fair }) => !fair)).toBe(true);
   });
-  for (const { kind, walks, body, then } of found) {
-    expect(walks, kind).toBe('3,5');
-    expect(body.toLowerCase(), kind).toContain(kind);
-    if (kind !== 'drudge') expect(then, kind).toBe('attack');
-  }
-});
+}
 
 test('the signs of those who stand still stay where they are while somebody walks past', async ({ page }) => {
   await open(page, veteran({ met: ['drudge', 'shuck', 'wheeze'] }));

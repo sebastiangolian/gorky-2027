@@ -5,6 +5,7 @@ import { allowed, run } from './game/battle';
 import { attackOf, blockAt, cellsOf, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Prop, Unit } from './game/state';
+import { dooms } from './foretell';
 
 /** Which attack a tap on a creature means, and what is said when there is none that gets there. */
 
@@ -39,21 +40,37 @@ const strike = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): { command: 
   return { command, loss: foe.hp - left, kills: left === 0, harm, free: attackOf(unit, attack).charges === undefined };
 };
 
-/**
- * The best way to hit a creature from here: the one that kills it, or else the one that costs it most. A use is not spent where a free
- * attack does the same. What hurts friends is only offered if nothing else reaches.
- */
-export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null =>
+/** How soon one takes it: a kill for nothing, a kill that spends a use, what else costs nothing, and only then what else spends a use. */
+const rank = ({ kills, free }: { kills: boolean; free: boolean }): number => (kills ? 0 : 2) + (free ? 0 : 1);
+/** All that hurts it from here, the best first. What hurts friends comes last. */
+const strikes = (b: Battle, unit: Unit, foe: Unit) =>
   blows(unit).flatMap((attack) => strike(b, unit, attack, foe) ?? []).filter(({ loss }) => loss > 0)
-    .sort((one, two) => Number(one.harm) - Number(two.harm) || Number(two.kills) - Number(one.kills) || two.loss - one.loss || Number(two.free) - Number(one.free))[0]?.command ?? null;
+    .sort((one, two) => Number(one.harm) - Number(two.harm) || rank(one) - rank(two) || two.loss - one.loss);
 
-/** Another attack that would kill the creature which this one leaves standing. Nothing if somebody dies anyway, or if it is not clear who is meant. */
+/**
+ * The best way to hit a creature from here: one that kills it, or else the one that costs it most. A use is only spent to kill, or
+ * where nothing free does anything. What hurts friends is only offered if nothing else reaches.
+ */
+export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null => strikes(b, unit, foe)[0]?.command ?? null;
+
+/** The free attack that was passed over for this one because it would hurt friends as well: without a word it would look like a mistake. */
+export const sparedText = (b: Battle, unit: Unit, foe: Unit): string => {
+  const [best, ...others] = strikes(b, unit, foe);
+  if (!best || best.harm || best.free) return '';
+  const other = others.filter(({ harm, free }) => harm && free).sort((one, two) => rank(one) - rank(two) || two.loss - one.loss).find((one) => rank(one) < rank(best));
+  if (!other) return '';
+  const { name } = attackOf(unit, other.command.attack);
+  const kind = gender(name);
+  return kind === 'she' ? t('{name} would also hurt your own side.|she', { name }) : kind === 'it' ? t('{name} would also hurt your own side.|it', { name }) : t('{name} would also hurt your own side.', { name });
+};
+
+/** Another attack that would kill the creature which this one leaves standing. Nothing if somebody dies anyway, now or when the turn ends, or if it is not clear who is meant. */
 export const wouldKill = (b: Battle, { id, attack, at }: Strike): AttackId | null => {
   const [unit, foe] = [unitById(b, id), unitAt(b, at)];
   if (!unit || foe?.side !== 'foe') return null;
   const { battle: after } = run(b, { do: 'attack', id, attack, at });
   const hurt = b.units.filter((one) => one.side === 'foe' && (unitById(after, one.id)?.hp ?? 0) < one.hp);
-  if (hurt.some((one) => !unitById(after, one.id)) || (hurt.length > 1 && ['around', 'ring'].includes(attackOf(unit, attack).shape))) return null;
+  if (dooms(after).has(foe.id) || hurt.some((one) => !unitById(after, one.id)) || (hurt.length > 1 && ['around', 'ring'].includes(attackOf(unit, attack).shape))) return null;
   const best = bestStrike(b, { ...unit, attacks: unit.attacks.filter((one) => one !== attack) }, foe);
   const other = best && strike(b, unit, best.attack, foe);
   return other?.kills && !other.harm ? best!.attack : null;

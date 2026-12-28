@@ -164,7 +164,7 @@ export type Event =
   | { t: 'boom'; at: Cell; /** A creature, not a barrel. */ thorns?: boolean }
   | { t: 'prop'; prop: Prop }
   | { t: 'gone'; id: number }
-  | { t: 'pickup'; id: number; prop: number; /** The crew went to get it when nobody was left to stop them. */ fetched?: true }
+  | { t: 'pickup'; id: number; prop: number; /** The crew went to get it when nobody was left to stop them. */ fetched?: true; /** The skills that got a spent use back. */ filled?: readonly AttackId[] }
   | { t: 'terrain'; cells: Cell[]; terrain: Terrain; /** It is not the sea that rises: a raft has gone down. */ raft?: true }
   | { t: 'fire'; fire: number[] }
   | { t: 'light'; light: number[] }

@@ -3,12 +3,13 @@ import type { Battle, Command, Event, Unit } from './game/state';
 
 /** Short remarks of the crew during a battle, in a balloon. Rare, never needed, and none comes back before the others have been heard. */
 
-export type Moment = 'drown' | 'many' | 'chest' | 'lamp' | 'own' | 'hurt' | 'fell' | 'leave';
+export type Moment = 'drown' | 'many' | 'heap' | 'chest' | 'lamp' | 'own' | 'hurt' | 'fell' | 'leave';
 
 export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>> = {
   mara: {
     drown: ['Back where you came from.', 'Man overboard. Not ours.'],
     many: ['Two with one swing. Log that.', 'That is how you clear a deck.'],
+    heap: ['Clear the deck. All of it.'],
     chest: ['Salvage. That is the job.', 'Whoever packed this, thank you.'],
     lamp: ['Now we can see them.', 'Better. Keep it burning.'],
     own: ['They do our work for us.', 'Let them. Nobody interrupt.'],
@@ -19,6 +20,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
   rook: {
     drown: ['Mind the edge.', 'It never learned to swim.'],
     many: ['Buy one, get one.', 'Ha! They fell like fence posts.'],
+    heap: ['Cheaper by the dozen.'],
     chest: ['Ha! Somebody packed for me.', 'Good hinges. Shame about the owner.'],
     lamp: ['Good wiring, that.', 'There. Like new. Nearly.'],
     own: ['Go on, sort it out among yourselves.', 'I would pay to see that again.'],
@@ -29,6 +31,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
   juno: {
     drown: ['Mind the step!', 'It is lovely once you are in.'],
     many: ['Did you see that? Did anybody see that?', 'Two! I am telling everyone.'],
+    heap: ['I ran out of fingers!'],
     chest: ['Finders keepers!', 'Please be biscuits.'],
     lamp: ['Hello, light. I missed you.', 'Much better. Uglier, but better.'],
     own: ['Oh, that looked rude.', 'Was that on purpose?'],
@@ -39,6 +42,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
   hessel: {
     drown: ['The sea can have it back.', 'Down you go. Mind the crabs.'],
     many: ['And that was with my bad knee.', 'I was aiming at one of them.'],
+    heap: ['All I did was sneeze.'],
     chest: ['I wondered where I had put that.', 'Ninety years of cupboards, and still.'],
     lamp: ['Eleven seconds. Steady, now.', 'One lit lamp is worth ten brave men.'],
     own: ['No manners at all.', 'In my day they took turns.'],
@@ -49,6 +53,7 @@ export const LINES: Record<CrewKind, Partial<Record<Moment, readonly string[]>>>
   edda: {
     drown: ['One less on the books.', 'No refunds.'],
     many: ['Two. I count everything twice.', 'A discount for quantity.'],
+    heap: ['I shall need another page.'],
     chest: ['That one was paid for in March.', 'I will need a signature for this.'],
     lamp: ['And who pays for the oil?', 'There. Now I can read the prices.'],
     own: ['That is what I call good service.', 'I shall not stand in their way.'],
@@ -113,7 +118,8 @@ export const remark = (before: Battle, command: Command, events: readonly Event[
   }
   if (command.do === 'gift') return null;
   const own = crew.filter(({ id }) => id === command.id);
-  if (foes.length > 1) return say('many', own);
+  // Some of those lines count to two.
+  if (foes.length > 1) return say(foes.length > 2 ? 'heap' : 'many', own);
   if (foes.some(({ drowned }) => drowned)) return say('drown', own);
   // There are many chests, so only about every other one.
   if (events.some((event) => event.t === 'pickup')) return chance() < 0.5 ? say('chest', own) : null;

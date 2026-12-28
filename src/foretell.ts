@@ -1,6 +1,7 @@
-import { same, spread, type Cell } from './core/grid';
-import { many, plural, t } from './core/lang';
-import { heelIn, puller, run } from './game/battle';
+import { same, spread, walk, type Cell } from './core/grid';
+import { listed, many, plural, t } from './core/lang';
+import { heelIn, nightfall, puller, run } from './game/battle';
+import type { AttackId } from './game/attacks';
 import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Command, Event, Unit } from './game/state';
@@ -47,6 +48,38 @@ export const shownBy = (b: Battle, after: Battle): Set<number> => {
   }));
 };
 
+/** Creatures that this attack costs less because they stand in the dark. In the light of it, or with something heavy, it costs them all of it. */
+export const halvedBy = (events: readonly Event[]): Set<number> => new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])));
+/** The same before it is aimed at anybody: would this attack do only half to whoever stands in the dark? */
+export const halves = (unit: Unit, id: AttackId): boolean => {
+  const { damage, blunt, light } = attackOf(unit, id);
+  return damage > 1 && !blunt && !light;
+};
+
+/** What is the end of a creature when the turn ends as everybody stands then, without anybody doing anything more: fire, the sea, or a blow of its own side. */
+export type Doom = 'fire' | 'sea' | 'other';
+export const dooms = (b: Battle): Map<number, Doom> => {
+  const found = new Map<number, Doom>();
+  if (b.result !== 'playing') return found;
+  const last = new Map<number, Doom>();
+  // One that blows itself up is no surprise, and the blow says it.
+  const bursts = new Set(b.units.filter((unit) => unit.intents.some(({ attack }) => attackOf(unit, attack).last)).map(({ id }) => id));
+  for (const event of nightfall(b).events) {
+    if (event.t === 'hurt') last.set(event.id, event.cause === 'fire' ? 'fire' : 'other');
+    if (event.t === 'die' && !bursts.has(event.id) && unitById(b, event.id)?.side === 'foe') found.set(event.id, event.drowned ? 'sea' : last.get(event.id) ?? 'other');
+  }
+  return found;
+};
+
+/** The two that run into each other, if there are only two: what both of them lose is said together with the reason. */
+const crash = (events: readonly Event[]): readonly [number, number] | null => {
+  const [first, ...more] = events.flatMap((event) => (event.t === 'bump' && event.into !== undefined ? [[event.id, event.into] as const] : []));
+  return first && more.length === 0 ? first : null;
+};
+
+/** So many kinds of creatures that fall are said by name. Of more only how many: the board shows which. */
+const NAMED = 2;
+
 /** What becomes of a barrel that is put down here. */
 const kegText = (after: Battle, cell: Cell): string => {
   const barrel = after.props.find((prop) => prop.kind === 'barrel' && same(prop, cell));
@@ -56,96 +89,139 @@ const kegText = (after: Battle, cell: Cell): string => {
   return t('a barrel here. When it is hit: 2 damage all around, and fire');
 };
 
+const nameOf = (unit: Unit): string => (unit.side === 'crew' ? CREW[unit.kind as CrewKind] : FOES[unit.kind as FoeKind]).name;
+const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends') };
+
+/** One thing that happens. */
+interface Part {
+  text: string;
+  /** How it is said when it is true of several creatures at once. */
+  several?: (n: number) => string;
+  /** Whom it is about. */
+  id?: number;
+  mine?: boolean;
+  /** The end of a creature. */
+  ends?: boolean;
+  /** The same without that they ran into somebody, for when that is said of both. */
+  bare?: string;
+}
+const red = (text: string): string => `<i class="harm">${text}</i>`;
+
 /** Friends and what is guarded come first, then the creatures. `parts` is all of it, `text` as much as fits. */
 export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>): { name: string; parts: string[]; text: string; dark: string } => {
   const unit = unitById(b, command.id)!;
-  const { name } = attackOf(unit, command.attack);
+  const attack = attackOf(unit, command.attack);
   const { battle: after, events } = run(b, command);
   const { hits, lit } = tolls(b, after, events);
-  const parts: string[] = [];
-  /** How a part is said when it is true of several creatures at once. */
-  const several = new Map<string, (n: number) => string>();
-  const alike = (text: string, again: (n: number) => string): string => {
-    several.set(text, again);
-    return text;
-  };
+  const doom = dooms(after);
+  const pair = crash(events);
+  const parts: Part[] = [];
   /** The one creature this blow brings into the light, if it is only one: that goes with what else happens to it. */
   let shown = lit.size === 1 ? [...lit][0]! : null;
-  /** Those parts that are the end of somebody. */
-  const ends = new Set<string>();
-  const red = (text: string): string => `<i class="harm">${text}</i>`;
-  // Friends and what is guarded come first: that must never be among the "more".
   const mine = (id: number): boolean => unitById(b, id)?.side !== 'foe';
+  /** Next to whoever pulls, or stopped on the way there. */
+  const beside = (id: number): boolean => {
+    const later = unitById(after, id);
+    return later !== undefined && cellsOf(later).some((cell) => walk(unit, cell) === 1);
+  };
   for (const [id, { loss, dies, heal }] of [...hits].sort(([one], [two]) => Number(mine(two)) - Number(mine(one)))) {
     const other = unitById(b, id);
     if (!other) {
-      const ward = wardOf(b)!;
-      parts.push(red(dies ? t('{name} breaks', { name: WARDS[ward.kind].name }) : `${WARDS[ward.kind].name} −${loss}`));
+      const { name } = WARDS[wardOf(b)!.kind];
+      parts.push({ text: red(dies ? t('{name} breaks', { name }) : `${name} −${loss}`), id, mine: true });
       continue;
     }
-    const who = other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
-    const drowned = events.some((event) => event.t === 'die' && event.id === id && event.drowned);
-    const crash = events.some((event) => event.t === 'bump' && event.id === id);
-    const spikes = events.some((event) => event.t === 'push' && event.id === id && sharp(terrain(b, event.to)) && !flies(other));
-    const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
-    const how = spikes ? (terrain(b, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? t('on the crystals') : t('on the spikes')) : crash ? t('with the crash') : moved ? (moved.drag ? t('and dragged') : t('and pushed')) : '';
-    const also = how && ` ${how}`;
-    let text: string;
-    if (dies && other.side === 'foe' && FOES[other.kind as FoeKind].pulls) text = alike(t('{name} swims off', { name: who }), (n) => t('{name} swims off ×{n}', { name: plural(who), n }));
-    else if (drowned) text = alike(t('{name} drowns', { name: who }), (n) => t('{name} drowns ×{n}', { name: plural(who), n }));
-    else if (dies) {
-      const where = spikes ? also : crash ? ` ${t('in the crash')}` : '';
-      text = alike(`${t('{name} falls', { name: who })}${where}`, (n) => t('{name} falls{how} ×{n}', { name: plural(who), how: where, n }));
-    } else {
-      let what = loss > 0 ? `−${loss}${also}${heal > 0 ? ` +${heal}` : ''}` : `+${heal}`;
-      if (id === shown && loss > 0) {
-        what = `${what} ${t('and in the light')}`;
-        shown = null;
-      }
-      text = alike(`${who} ${what}`, (n) => t('{name} {what} ×{n}', { name: plural(who), what, n }));
+    const who = nameOf(other);
+    const of = events.filter((event) => 'id' in event && event.id === id);
+    const pushed = of.filter((event): event is Extract<Event, { t: 'push' }> => event.t === 'push');
+    const hard = of.some((event) => event.t === 'bump' && event.into === undefined);
+    const met = events.some((event) => event.t === 'bump' && event.into !== undefined && (event.id === id || event.into === id));
+    const thorns = pushed.filter(({ to }) => sharp(terrain(b, to)) && !flies(other)).at(-1);
+    const spikes = thorns && (terrain(b, thorns.to) === 'crystal' ? t('on the crystals') : t('on the spikes'));
+    if (dies) {
+      const drowned = of.some((event) => event.t === 'die' && event.drowned);
+      const where = spikes ? ` ${spikes}` : hard || met ? ` ${t('in the crash')}` : '';
+      const said = other.side === 'foe' && FOES[other.kind as FoeKind].pulls ? { text: t('{name} swims off', { name: who }), several: (n: number) => t('{name} swims off ×{n}', { name: plural(who), n }) }
+        : drowned ? { text: t('{name} drowns', { name: who }), several: (n: number) => t('{name} drowns ×{n}', { name: plural(who), n }) }
+        : { text: `${t('{name} falls', { name: who })}${where}`, several: (n: number) => t('{name} falls{how} ×{n}', { name: plural(who), how: where, n }) };
+      const bare = drowned ? said.text : t('{name} falls', { name: who });
+      parts.push(mine(id) ? { text: red(said.text), bare: red(bare), id, mine: true } : { ...said, bare, id, ends: true });
+      continue;
     }
-    parts.push(other.side === 'crew' && loss > 0 ? red(text) : text);
-    if (dies) ends.add(parts.at(-1)!);
+    const wet = of.some((event) => event.t === 'splash');
+    const how = spikes ?? (met ? t('in the crash') : hard || wet || pushed.length === 0 ? '' : !pushed[0]!.drag ? t('and pushed') : beside(id) ? t('and dragged all the way') : t('and dragged'));
+    const end = doom.get(id);
+    const next = end ? DOOMS[end] : id === shown && loss > 0 ? t('and in the light') : '';
+    if (next && id === shown) shown = null;
+    // Where it is pushed to is shown by an arrow. What comes of it is not.
+    const reason = next && !spikes && !met ? '' : how;
+    const change = (reason: string): string => [`${loss > 0 ? `−${loss}` : `+${heal}`}`, loss > 0 ? reason : '', loss > 0 && heal > 0 ? `+${heal}` : '', next].filter(Boolean).join(' ');
+    const what = change(reason);
+    // Against something that does not mind.
+    const part: Part = wet && !spikes && !met && loss > 0
+      ? { text: `${t('{name} falls into the water and climbs out', { name: who })}: ${what}` }
+      : hard && !met && !spikes && loss > 0 ? { text: `${t('{name} hits something hard', { name: who })}: ${what}`, several: (n) => `${t('{name} hits something hard ×{n}', { name: plural(who), n })}: ${what}` }
+      : { text: `${who} ${what}`, several: (n) => t('{name} {what} ×{n}', { name: plural(who), what, n }), bare: `${who} ${change('')}` };
+    parts.push(mine(id) ? { text: loss > 0 ? red(part.text) : part.text, bare: red(part.bare ?? part.text), id, mine: true } : { ...part, id });
   }
-  const dark = [...new Set(events.flatMap((event) => (event.t === 'hurt' && event.dark ? [event.id] : [])))].map((id) => unitById(b, id)).filter((one): one is Unit => one !== undefined);
   // Nobody is hurt, but somebody ends up elsewhere. A push over two cells is still one push.
   const elsewhere = new Set<number>();
-  let friends = [...hits.keys()].filter(mine).length;
+  let friends = parts.filter((part) => part.mine).length;
   for (const event of events) {
     if (event.t !== 'push' || hits.has(event.id) || elsewhere.has(event.id)) continue;
     elsewhere.add(event.id);
     const other = unitById(b, event.id);
-    const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
-    if (!who) continue;
-    const text = event.drag ? alike(t('{name} is dragged', { name: who }), (n) => t('{name} is dragged ×{n}', { name: plural(who), n })) : alike(t('{name} is pushed', { name: who }), (n) => t('{name} is pushed ×{n}', { name: plural(who), n }));
+    if (!other) continue;
+    const who = nameOf(other);
+    const end = doom.get(event.id);
+    const next = end ? ` ${DOOMS[end]}` : '';
+    if (end && shown === event.id) shown = null;
+    const text = `${!event.drag ? t('{name} is pushed', { name: who }) : beside(event.id) ? t('{name} is dragged all the way', { name: who }) : t('{name} is dragged', { name: who })}${next}`;
     // Friends before creatures here as well.
-    if (other!.side === 'crew') parts.splice(friends++, 0, red(text));
-    else parts.push(text);
+    if (other.side === 'crew') parts.splice(friends++, 0, { text: red(text), id: other.id, mine: true });
+    else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed ×{n}', { name: plural(who), n })}${next}` }) });
   }
   const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
-  if (small.length > 0) parts.push(small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }));
-  if (shown !== null) parts.push(t('{name} in the light', { name: FOES[unitById(b, shown)!.kind as FoeKind].name }));
-  else if (lit.size > 1) parts.push(many(lit.size, '{n} creature in the light', '{n} creatures in the light'));
+  if (small.length > 0) parts.push({ text: small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }) });
+  if (shown !== null) parts.push({ text: t('{name} in the light', { name: FOES[unitById(b, shown)!.kind as FoeKind].name }) });
+  else if (lit.size > 1) parts.push({ text: many(lit.size, '{n} creature in the light', '{n} creatures in the light') });
   const out = darkened(events).length;
-  const goes = many(out, 'a lamp goes out', '{n} lamps go out');
+  const goes = { text: many(out, 'a lamp goes out', '{n} lamps go out') };
   // Where the lamps are the goal, that comes before everything else.
   if (out > 0 && b.goal.kind === 'lamps') parts.unshift(goes);
   else if (out > 0) parts.push(goes);
-  if (parts.length === 0) parts.push(after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attackOf(unit, command.attack).keg ? kegText(after, command.at) : t('a new lamp here'));
+  if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attack.keg ? kegText(after, command.at) : t('a new lamp here') });
   // It lights the ground, so one would think that it lights a lamp.
-  if (attackOf(unit, command.attack).shape === 'lob' && attackOf(unit, command.attack).light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push(t('the lamp has to be lit by hand'));
-  // "Shuck falls ×3" instead of the same words three times.
-  const grouped = [...new Set(parts)].map((text) => ({ text, times: parts.filter((one) => one === text).length }));
-  const most = Math.max(3, friends + (parts[0] === goes ? 1 : 0));
-  // What there is no room for. The board shows all of it, but nobody should wonder what a bare number counts.
-  const rest = grouped.slice(most);
-  const fall = rest.reduce((sum, { text, times }) => sum + (ends.has(text) ? times : 0), 0);
-  const more = `${fall > 0 ? `, ${many(fall, '1 more falls', '{n} more fall')}` : ''}${rest.some(({ text }) => !ends.has(text)) ? `, ${t('the rest is on the board')}` : ''}`;
-  const said = grouped.map(({ text, times }) => (times > 1 ? several.get(text)?.(times) ?? `${text} ×${times}` : text));
+  if (attack.shape === 'lob' && attack.light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push({ text: t('the lamp has to be lit by hand') });
+
+  /** "Shuck falls ×3" instead of the same words three times. */
+  const grouped = (all: readonly Part[]): (Part & { times: number })[] => [...new Set(all.map(({ text }) => text))].map((text) => {
+    const same = all.filter((part) => part.text === text);
+    const [{ several }, times] = [same[0]!, same.length];
+    return { ...same[0]!, times, text: times > 1 ? several?.(times) ?? `${text} ×${times}` : text };
+  });
+  /** As much as fits. What there is no room for the board shows, but nobody should wonder what a bare number counts. */
+  const joined = (all: readonly Part[]): string => {
+    let list = grouped(all);
+    const ends = list.filter((part) => part.ends);
+    const fallen = ends.reduce((sum, { times }) => sum + times, 0);
+    if (ends.length > NAMED) list = list.flatMap((part) => (!part.ends ? [part] : part === ends[0] ? [{ text: many(fallen, '', '{n} creatures fall'), times: 1 }] : []));
+    const most = Math.max(3, list.filter((part) => part.mine).length + (list[0]?.text === goes.text ? 1 : 0));
+    return [...list.slice(0, most).map(({ text }) => text), ...(list.length > most ? [t('the rest is on the board')] : [])].join(', ');
+  };
+  const both = pair?.map((id) => parts.find((part) => part.id === id)) ?? [];
+  const [one, two] = both.sort((first, second) => Number(second?.mine ?? false) - Number(first?.mine ?? false));
+  const others = parts.filter((part) => part !== one && part !== two);
+  // "Shuck −3, Mara −1, because they crash". What else happens to friends comes before that.
+  const text = !one?.bare || !two?.bare ? joined(parts) : [
+    joined(others.filter((part) => part.mine)), t('{one}, {two}, because they crash', { one: one.bare, two: two.bare }), joined(others.filter((part) => !part.mine)),
+  ].filter(Boolean).join('. ');
+  // Whoever falls anyway does not care about the dark.
+  const dark = [...new Set([...halvedBy(events)].filter((id) => !hits.get(id)?.dies).map((id) => FOES[unitById(b, id)!.kind as FoeKind].name))];
   return {
-    name,
-    parts: said,
-    text: `${said.slice(0, most).join(', ')}${more}`,
-    dark: dark.length === 0 ? '' : dark.length < hits.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.'),
+    name: attack.name,
+    parts: grouped(parts).map((part) => part.text),
+    text,
+    dark: dark.length === 0 ? '' : [...hits.keys()].every((id) => halvedBy(events).has(id)) ? t('Half damage in the dark.') : t('Half damage in the dark for {name}.', { name: listed(dark) }),
   };
 };

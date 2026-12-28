@@ -77,14 +77,16 @@ test('what is quiet comes large and in words when a creature is tapped, and goes
   const usual = (await signs(page)).find(({ kind }) => kind === 'plan spent')!;
   await tapCell(page, 0, 1);
   await expect(page.locator('.label.marked .dark')).toBeVisible(slow);
-  // Why comes first and alone, everything else with the next tap.
-  await expect(page.locator('.hint p')).toHaveText('Shuck. Out of reach. Harpoon flies in a straight line only. Tap it again to read more.');
+  // Why comes first and alone, also with another tap, and everything else with the button for it.
+  await expect(page.locator('.hint p')).toHaveText('Shuck. Out of reach. Harpoon flies in a straight line only.');
   await tapCell(page, 0, 1);
+  await expect(page.locator('.hint p.nudge')).toHaveText('Shuck. Out of reach. Harpoon flies in a straight line only.');
+  await page.getByRole('button', { name: 'More' }).tap();
   await expect(page.locator('.hint')).toContainText('Shuck, 2 of 3 health.');
   await expect(page.locator('.hint')).toContainText('Its blow hits nobody now.');
   await expect(page.locator('.hint')).toContainText('Half damage in the dark.');
   expect((await signs(page)).find(({ kind }) => kind === 'plan spent')!.least).toBeGreaterThan(usual.least + 2);
-  await tapCell(page, 0, 1);
+  await page.evaluate(() => window.app.play!.cancel());
   await expect(page.locator('.label .dark')).toHaveCount(0, slow);
   // It also comes for whom the attack in hand can reach, and only for them.
   await page.evaluate(() => {
@@ -147,7 +149,7 @@ for (const [w, h, least] of [[412, 865, 44], [320, 568, 38], [740, 360, 38]] as 
   });
 }
 
-test('in a corner full of signs a creature that hurts nobody says nothing until it is tapped', async ({ page }) => {
+test('in a corner full of signs a creature that hurts nobody still has its heart, with the number or small and without it', async ({ page }) => {
   await start(page, 412, 865);
   await crowd(page);
   await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
@@ -159,9 +161,13 @@ test('in a corner full of signs a creature that hurts nobody says nothing until 
     play.refresh();
   });
   // The one beside the crowd that does nothing either keeps its heart: there is room for it.
-  await expect(page.locator('.label.foe .hp')).toHaveCount(5, slow);
+  // It is the one sign that may be left out. How much room there is decides labels.ts.
+  await expect(page.locator('.label.foe .signs.may .hp')).toHaveCount(1, slow);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6);
+  // Looked at, it is there for certain.
   await tapCell(page, 3, 6);
-  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+  await expect(page.locator('.label.foe .signs.may')).toHaveCount(0, slow);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6);
 });
 
 test('the pointer to whoever the signs are about stays as long for the one that is looked at', async ({ page }) => {
@@ -241,3 +247,45 @@ for (const [w, h] of [[412, 865], [320, 568]] as const) {
     await fits();
   });
 }
+
+for (const [w, h] of [[412, 865], [320, 568], [740, 360]] as const) {
+  test(`the button for more about a creature is there in reach and out of reach, large enough for a finger, at ${w}x${h}`, async ({ page }) => {
+    await start(page, w, h);
+    await crowd(page);
+    const more = page.getByRole('button', { name: 'More' });
+    const { battle } = { battle: () => page.evaluate(() => JSON.stringify(window.app.play!.battle.units)) };
+    const before = await battle();
+    for (const [x, y, title] of [[0, 1, 'Shuck.'], [3, 4, 'Boat hook:']] as const) {
+      await page.evaluate(() => window.app.play!.select(window.app.play!.battle.units.find(({ kind }) => kind === 'mara')!.id));
+      await tapCell(page, x, y);
+      await expect(page.locator('.hint')).toContainText(title, slow);
+      const box = (await more.boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      await more.tap();
+      await expect(page.locator('.hint')).toContainText('Pinches whatever is next to it.', slow);
+      await expect(more).toHaveCount(0);
+    }
+    expect(await battle()).toBe(before);
+  });
+}
+
+test('a chest is seen behind the creature on it, and says what it gave and to whom', async ({ page }) => {
+  await start(page, 412, 865);
+  await crowd(page);
+  const beside = () => page.evaluate(() => {
+    const play = window.app.play! as unknown as { view: { props: Map<number, { root: { position: { x: number; z: number } } }> } };
+    const { x, z } = play.view.props.get(700)!.root.position;
+    return Math.hypot(x, z - 1);
+  });
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    const chest = { kind: 'crate' as const, lit: false };
+    play.battle = { ...play.battle, props: [{ ...chest, id: 700, x: 0, y: 1 }, { ...chest, id: 701, x: 3, y: 7 }], units: play.battle.units.map((one) => (one.kind === 'mara' ? { ...one, y: 8, charges: { ...one.charges, harpoon: 1 } } : one)) };
+    play.view.show(play.battle);
+    play.select(play.battle.units.find(({ kind }) => kind === 'mara')!.id);
+  });
+  await expect.poll(beside, slow).toBeGreaterThan(0.4);
+  await tapCell(page, 3, 7);
+  await expect(page.locator('.lampline')).toHaveText('Mara opens a chest: +1 salvage, Harpoon +1.', slow);
+});

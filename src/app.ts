@@ -32,7 +32,7 @@ import { boast, boastRiddle, boastSea, share } from './share';
 import { allSaved, load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, loadUnpraised, saveUnpraised, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, endsChapter, pictured, Screens, whereOf, type Chance, type Moving } from './ui/screens';
-import { pack, settle, unpack } from './travel';
+import { arrival, pack, settle, unpack } from './travel';
 import { byHand, install } from './install';
 import { own, settleIn } from './size';
 import { outdated } from './update';
@@ -60,6 +60,9 @@ interface Fight {
 }
 
 const mood = (battle: Battle, theme: Theme): Mood => (battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : MOODS[theme]);
+
+/** The turn in which the last of the crew fell, or nothing when somebody was left, as in a watch that was ended. */
+const fellIn = ({ units, turn }: Battle): number | undefined => (units.some(({ side }) => side === 'crew') ? undefined : turn);
 
 /** The crew of a battle, those who fell as well. */
 const wereThere = ({ units, fallen }: Battle): CrewKind[] => CREW_KINDS.filter((kind) => fallen.includes(kind) || units.some((unit) => unit.kind === kind));
@@ -227,9 +230,10 @@ export class App {
     this.stage.dawn = false;
   }
 
-  title(): void {
+  /** `came` says what has just arrived from another device. */
+  title(came?: string): void {
     // Nothing is going on here: the moment for a new version, if everything is saved.
-    if (outdated() && allSaved()) return location.reload();
+    if (!came && outdated() && allSaved()) return location.reload();
     this.ashore();
     this.screens.title(this.campaign, { mission: loadBattle('mission') ?? loadDefeat(), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
@@ -249,7 +253,7 @@ export class App {
       settings: () => this.options(),
       language: () => this.translate(),
       install: () => this.install(() => this.title()),
-    });
+    }, came);
   }
 
   /** The game speaks the other language from its next start, which is now. */
@@ -295,13 +299,13 @@ export class App {
   /** The way of a game from one device to another. */
   private luggage(): Moving {
     return {
-      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles, today: this.today }),
+      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles, today: this.today, battles: { mission: loadBattle('mission') ?? loadDefeat(), watch: loadBattle('watch'), sea: loadBattle('sea'), daily: this.tonight() } }),
       copy: (code) => navigator.clipboard?.writeText(code).then(() => true, () => false) ?? Promise.resolve(false),
       use: (text) => {
         const found = unpack(text);
         if (!found) return false;
-        // Battles that were going on belong to the game that was here.
-        for (const kind of ['mission', 'watch', 'sea', 'daily'] as const) saveBattle(kind, null);
+        // Battles that were going on belong to the game that was here. Those of the code take their places.
+        for (const kind of ['mission', 'watch', 'sea', 'daily'] as const) saveBattle(kind, found.battles?.[kind] ?? null);
         this.daily = found.daily;
         if (found.daily) saveDaily(found.daily);
         // Tricks done here are not lost.
@@ -310,7 +314,7 @@ export class App {
         this.today = joinToday(this.today, found.today);
         if (this.today) saveToday(this.today);
         this.keep(found.campaign);
-        this.title();
+        this.title(arrival(found, dayOf(new Date())));
         return true;
       },
     };
@@ -388,7 +392,7 @@ export class App {
   private reckon(kind: 'watch' | 'sea' | 'daily', day: string | null, turns: number): boolean {
     if (kind !== 'daily') {
       const { campaign, best } = reckonWatch(this.campaign!, kind, turns);
-      if (best) this.keep(campaign);
+      if (campaign !== this.campaign) this.keep(campaign);
       return best;
     }
     const { record, best } = reckonDaily(this.daily, day!, turns);
@@ -397,7 +401,8 @@ export class App {
     return best;
   }
 
-  private watches(): void {
+  /** `back` leads to where one came from: the title, or the chart. */
+  private watches(back: () => void = () => this.title()): void {
     this.ashore();
     const day = dayOf(new Date());
     // The watch of another day can not be gone on with any more: it is over, and counts.
@@ -414,7 +419,7 @@ export class App {
     }, {
       tonight: () => {
         // The page may have been open since yesterday.
-        if (dayOf(new Date()) !== day) this.watches();
+        if (dayOf(new Date()) !== day) this.watches(back);
         else if (!this.resume('daily')) this.startDaily(day);
       },
       other: () => {
@@ -423,7 +428,7 @@ export class App {
       sea: () => {
         if (!this.resume('sea')) this.watch(undefined, true);
       },
-      back: () => this.title(),
+      back,
     });
   }
 
@@ -453,12 +458,13 @@ export class App {
       rewind, again: () => this.startDaily(day), back: () => this.watches(),
       // A night in which not one turn was held is not written down: what is written is about another day.
       share: () => share(this.daily?.day === day ? boast(day, this.daily.best, streakOn(this.daily, day)) : boast(day, turns)),
-    }, { ...pictured(theme, after), tonight: true });
+    }, { ...pictured(theme, after), tonight: true, fell: fellIn(after) });
   }
 
   chart(): void {
     this.ashore();
-    this.screens.chart(this.campaign!, { play: (mission, dare) => this.brief(mission, dare), camp: (who) => this.camp(who), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title() });
+    const waiting = this.tonight() ?? loadBattle('watch') ?? loadBattle('sea');
+    this.screens.chart(this.campaign!, { play: (mission, dare) => this.brief(mission, dare), camp: (who) => this.camp(who), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title(), ...(waiting ? { watch: { turn: waiting.battle.turn, go: () => this.watches(() => this.chart()) } } : {}) });
   }
 
   private camp(who?: CrewKind): void {
@@ -645,7 +651,7 @@ export class App {
 
   private watchOver(kind: 'watch' | 'sea', theme: Theme, after: Battle, best: boolean, rewind: Chance | 'spent' | undefined): void {
     const turns = held(after);
-    this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), fates(after), { rewind, again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(turns) : boast(null, turns)) }, { ...pictured(theme, after), tonight: false });
+    this.screens.watched(turns, after.beaten ?? 0, best, wereThere(after), fates(after), { rewind, again: () => this.watch(undefined, kind === 'sea'), back: () => this.watches(), share: () => share(kind === 'sea' ? boastSea(turns) : boast(null, turns)) }, { ...pictured(theme, after), tonight: false, fell: fellIn(after) });
   }
 
   /** The page after a defeat once more, if it was closed there. */

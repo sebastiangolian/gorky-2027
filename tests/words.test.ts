@@ -57,7 +57,7 @@ describe('in Polish', () => {
     for (const one of battle.units.filter(({ side }) => side === 'foe')) one.hp = 1;
     battle.glows.push(...[1, 2, 3].map((x) => ({ x, y: 1, turns: 9 })));
     find(battle, 'hessel').hp = 9;
-    expect(blow(battle, 'hessel', 'foghorn', 2, 1, 1)).toContain('giną 3 stwory');
+    expect(blow(battle, 'hessel', 'foghorn', 2, 1, 1)).toContain('padną 3 stwory');
     const fire = scene(['.....', '.Ms..', '.....']);
     fire.fire[1 * 5 + 3] = 2;
     find(fire, 'shuck').hp = 3;

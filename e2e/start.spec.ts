@@ -218,7 +218,7 @@ for (const [name, width, height] of [['a small phone', 320, 568], ['a phone on i
 
 test('the night watch ends with a result and keeps the best one', async ({ page }) => {
   const errors = watch(page);
-  await open(page, veteran());
+  await open(page, veteran({ watch: 1 }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await page.getByRole('button', { name: /^Another place/ }).tap();
   await settled(page);
@@ -1021,7 +1021,9 @@ test('the watch of the day is the same after a break, is remembered and can be s
   });
   await page.getByRole('button', { name: 'End turn' }).tap();
   await page.getByRole('button', { name: 'End', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'Your best tonight' })).toBeVisible();
+  // The first watch of a night beats nothing.
+  await expect(page.getByRole('heading', { name: 'The watch is over' })).toBeVisible();
+  await expect(page.locator('.watched .lead')).toContainText('Turns held: 7. The crew fell in turn 8.');
   await page.getByRole('button', { name: 'Tell somebody' }).tap();
   await expect(page.getByRole('button', { name: /^Tell somebody/ })).toContainText('Copied');
   expect(await page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain('I held for 7 turns');
@@ -1667,7 +1669,7 @@ test('the little ship at the top says what it means, by itself on the first nigh
 });
 
 test('nobody smiles when all have fallen, not even after the longest watch', async ({ page }) => {
-  await open(page, veteran());
+  await open(page, veteran({ watch: 1 }));
   await page.evaluate(() => window.app.watch(3));
   await settled(page);
   await page.evaluate(async () => {

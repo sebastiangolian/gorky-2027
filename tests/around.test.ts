@@ -25,14 +25,17 @@ const before = (id: string): Campaign => {
 describe('a night watch that is over', () => {
   it('counts the turns that were held, for the watch of the day and for the others', () => {
     expect(held({ turn: 11 })).toBe(10);
-    expect(reckonDaily(null, '2026-12-28', 10)).toEqual({ record: { day: '2026-12-28', best: 10, streak: 1, record: 10 }, best: true });
+    // The first watch of a night beats nothing, and neither does the first one ever.
+    expect(reckonDaily(null, '2026-12-28', 10)).toEqual({ record: { day: '2026-12-28', best: 10, streak: 1, record: 10 }, best: false });
+    expect(reckonDaily({ day: '2026-12-27', best: 2, streak: 1, record: 2 }, '2026-12-28', 10).best).toBe(false);
+    expect(reckonDaily({ day: '2026-12-28', best: 2, streak: 1, record: 2 }, '2026-12-28', 10).best).toBe(true);
     expect(reckonDaily({ day: '2026-12-28', best: 12, streak: 1, record: 12 }, '2026-12-28', 10).best).toBe(false);
     // Nothing was held: no night in a row.
     expect(reckonDaily(null, '2026-12-28', 0)).toEqual({ record: null, best: false });
     const campaign = { ...newCampaign('steady'), watch: 4 };
     expect(reckonWatch(campaign, 'watch', 10)).toMatchObject({ best: true, campaign: { watch: 10 } });
     expect(reckonWatch(campaign, 'watch', 3)).toEqual({ campaign, best: false });
-    expect(reckonWatch(campaign, 'sea', 3)).toMatchObject({ best: true, campaign: { sea: 3, watch: 4 } });
+    expect(reckonWatch(campaign, 'sea', 3)).toMatchObject({ best: false, campaign: { sea: 3, watch: 4 } });
   });
 });
 

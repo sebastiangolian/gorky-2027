@@ -222,6 +222,8 @@ export class Screens {
   private picked: string | null = null;
   /** The dare that was taken there, for as long as that mission is on the card. */
   private dared: string | null = null;
+  /** A line on the chart has led from one mission to another: the card there says so. */
+  private came: { from: string; to: string } | null = null;
   /** A tap is being answered right now. */
   private tapped = false;
 
@@ -309,7 +311,7 @@ export class Screens {
     return page;
   }
 
-  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null; riddles: number; waits: boolean }, actions: { riddles: () => void; go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void; install: () => void }): void {
+  title(campaign: Campaign | null, kept: { mission: Interrupted | null; watch: Interrupted | null; today: number | null; riddles: number; waits: boolean }, actions: { riddles: () => void; go: () => void; fresh: () => void; settings: () => void; watch: () => void; language: () => void; install: () => void }, came?: string): void {
     const next = campaign ? nextMission(campaign) : undefined;
     const where = kept.mission ? `${missionById(kept.mission.mission ?? '')?.name ?? ''}, ${t('turn {turn}', { turn: kept.mission.battle.turn })}` : next ? next.name : t('{some} of {all} stars', { some: Object.values(campaign?.stars ?? {}).reduce((sum, stars) => sum + stars, 0), all: ALL_MISSIONS.length * 3 });
     const lit = lampBurns(campaign);
@@ -317,7 +319,7 @@ export class Screens {
     this.cover(campaign);
     this.show(lit ? 'title dawn' : 'title', `
       <h1>Saltlight</h1>
-      <p class="lead">${lead}</p>
+      ${came ? `<p class="lead came" role="status">${came}</p>` : `<p class="lead">${lead}</p>`}
       ${campaign && byHand() ? `<p class="warn">${t('Put the game on the home screen, or Safari may forget it.')}</p>` : ''}
       <div class="stack">
         ${campaign ? `<button type="button" class="big" data-go="go" data-first>${t('Continue')}<small>${where}</small></button>` : ''}
@@ -392,7 +394,7 @@ export class Screens {
   leaveWatch(turns: number, how: 'waits' | 'tonight' | 'over', actions: { wait: () => void; end: () => void; back: () => void }): void {
     const over = how === 'over';
     this.show('choice menu', `
-      <h2>${t('Leave the watch?')}</h2>
+      <h2>${over ? t('The watch is over') : t('Leave the watch?')}</h2>
       <p class="lead">${many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${over ? t('Midnight has passed, so this watch is over.') : how === 'tonight' ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
       <div class="stack">${over ? '' : `<button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button>`}<button type="button" ${over ? 'class="big" data-first ' : ''}data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
@@ -449,8 +451,11 @@ export class Screens {
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: (who?: CrewKind) => void; notes: () => void; back: () => void }, turned?: number): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: (who?: CrewKind) => void; notes: () => void; back: () => void; /** Only while a night watch waits. */ watch?: { turn: number; go: () => void } }, turned?: number): void {
     this.cover(campaign);
+    const { watch } = actions;
+    /** The card that is shown. */
+    let shown: string | undefined;
     const talk = waiting(campaign);
     const next = nextMission(campaign);
     const picked = this.picked === null ? undefined : missionById(this.picked);
@@ -492,26 +497,36 @@ export class Screens {
           const stars = campaign.stars[mission.id];
           return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${wanted(mission.id) ? `, ${t('something useful waits there')}` : ''}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : ''}"><span></span>${wanted(mission.id) ? `<u class="lit">${ICONS.parcel}</u>` : ''}${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
+        ${watch ? `<button type="button" class="lantern" data-go="watch" aria-label="${t('Night watch')}: ${t('Go on, turn {turn}', { turn: watch.turn })}">${ICONS.lamp}</button>` : ''}
         ${sheets.length > 1 ? `<button type="button" class="leaf" data-go="leaf">${sheets[after]!.leaf}</button>` : ''}
       </div></div>
       <section class="card about" aria-live="polite"></section>
       <div class="pair"><button type="button" class="wide ${canSpend(campaign) ? 'glow' : ''}" data-go="camp">${t('Camp')}${talk ? `<span class="two" role="img" aria-label="${chatting(talk)}">${faces(talk)}</span>` : ''}<small></small></button><button type="button" class="wide" data-go="notes">${t('Notes')}</button></div>`, {
       ...actions,
+      watch: () => watch!.go(),
       // Without a face, whatever else the button hands over.
-      camp: () => actions.camp(),
+      camp: () => {
+        this.came = null;
+        actions.camp();
+      },
       meet: (who: string) => actions.camp(who as CrewKind),
       leaf: () => {
         this.picked = null;
+        this.came = null;
         this.chart(campaign, actions, after);
       },
       pick: (id: string) => {
         this.picked = id;
+        if (this.came?.to !== id) this.came = null;
         // From the list of dares back to the card, also for whoever plays with the keyboard.
         const [back, helped] = ['.dares', '.helps'].map((side) => about.querySelector(side)?.contains(document.activeElement));
         describe(missionById(id)!);
         if (back) about.querySelector<HTMLElement>(helped ? '.parcels' : '.dared')?.focus({ preventScroll: true });
       },
-      play: (id: string) => actions.play(missionById(id)!, this.dared ?? undefined),
+      play: (id: string) => {
+        this.came = null;
+        actions.play(missionById(id)!, this.dared ?? undefined);
+      },
       // The card turns over, and shows what the crew can be dared to do there.
       dares: (id: string) => {
         const mission = missionById(id)!;
@@ -543,6 +558,12 @@ export class Screens {
       },
       // It may lie on another chart.
       visit: (id: string) => {
+        this.came = shown === undefined ? null : { from: shown, to: id };
+        this.picked = id;
+        this.chart(campaign, actions);
+      },
+      return: (id: string) => {
+        this.came = null;
         this.picked = id;
         this.chart(campaign, actions);
       },
@@ -569,6 +590,13 @@ export class Screens {
     };
     /** One line on the card, and the rest on its back: what waits there counts for more than what can still be had, and that for more than what is of use later. */
     const parcels = (mission: Mission, dare?: Dare): string => {
+      // Whoever has just been led here reads why, and can go back.
+      const from = this.came?.to === mission.id ? missionById(this.came.from) : undefined;
+      const found = from ? HELPS.filter((one) => one.from === mission.id && one.to === from.id) : [];
+      if (found.length > 0) {
+        const words = t('Back to “{name}”. Here: {things}', { name: from!.name, things: listed(found.map(({ name }) => small(name))) });
+        return `<button type="button" class="parcels back" data-go="return" data-value="${from!.id}" aria-label="${words}"><i aria-hidden="true">‹</i><span>${words}</span></button>`;
+      }
       // The one that would be in the way of the dare is not on the board.
       const gone = away(campaign, mission, dare);
       const there = helpsIn(campaign, mission, dare);
@@ -582,9 +610,10 @@ export class Screens {
       const to = gone.length + there.length + later.length === 0 ? leadsTo(campaign, open) : null;
       // There is nothing on the back when it is only about what stays away.
       if (there.length + open.length + later.length === 0) return `<div class="parcels">${ICONS.parcel}<span>${line}</span></div>`;
-      return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="${to ? 'visit' : 'helps'}" data-value="${to ?? mission.id}" aria-label="${line}">${ICONS.parcel}<span>${line}</span></button>`;
+      return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="${to ? 'visit' : 'helps'}" data-value="${to ?? mission.id}" aria-label="${line}${to ? `. ${t('Show on the chart')}` : ''}">${ICONS.parcel}<span>${line}${to ? '\u00a0›' : ''}</span></button>`;
     };
     const describe = (mission: Mission): void => {
+      shown = mission.id;
       this.retreat = actions.back;
       const offered = daresOf(campaign, mission);
       const dare = offered.find((one) => one.id === this.dared && !hasDared(campaign, one));
@@ -816,8 +845,12 @@ export class Screens {
   }
 
   /** Everybody who was there, with the face that fits. */
-  private cast(crew: readonly CrewKind[], face: (kind: CrewKind) => Feeling): string {
-    return `<div class="cast" aria-hidden="true">${crew.map((kind) => `<img src="${drawn(kind, 'still', false, face(kind))}" alt="" class="${face(kind)}">`).join('')}</div>`;
+  /** Whoever is hurt shuts their eyes over it. */
+  private cast(crew: readonly CrewKind[], face: (kind: CrewKind) => Feeling | 'hurt'): string {
+    return `<div class="cast" aria-hidden="true">${crew.map((kind) => {
+      const feels = face(kind);
+      return `<img src="${feels === 'hurt' ? drawn(kind, 'ouch', false, 'worried') : drawn(kind, 'still', false, feels)}" alt="" class="${feels}">`;
+    }).join('')}</div>`;
   }
 
   /** The chart will open on this mission. */
@@ -855,7 +888,7 @@ export class Screens {
     // Where there are several, "it" would sound like all of them.
     const fetches = fetched === 1 && chestsIn(mission) > 1 ? t('The crew fetched one of them after the fight.') : many(fetched, 'The crew fetched it after the fight.', 'The crew fetched {n} of them after the fight.');
     this.show('result won', `
-      ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
+      ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'hurt' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
       ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ') })}</span></p>`}
@@ -890,12 +923,12 @@ export class Screens {
       <div class="stack">${gifts.map((id, i) => `<button type="button" class="card" data-go="take" data-value="${id}" ${i === 0 ? 'data-first' : ''}><b>${GIFTS[id].name}</b><small>${GIFTS[id].text}</small></button>`).join('')}<button type="button" class="look" data-go="look">${t('Look at the board')}</button></div>`, { take: (id: string) => actions.take(id as GiftId), look }, null);
   }
 
-  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share: () => Promise<string> }, where: Where & { tonight: boolean }): void {
-    const { tonight } = where;
+  watched(turns: number, beaten: number, best: boolean, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; share: () => Promise<string> }, where: Where & { tonight: boolean; /** In which turn the last of the crew fell, if they all did. */ fell?: number | undefined }): void {
+    const { tonight, fell } = where;
     this.set({ ...where, dark: !best });
     const page = this.show('result watched', `
       ${this.cast(crew, () => (best ? 'tired' : 'worried'))}<div class="slip">
-      <h2>${!best ? t('The watch is over') : tonight ? t('Your best tonight') : t('Your longest watch')}</h2><p class="lead">${many(turns, 'You held for {b}{n}{/b} turn', 'You held for {b}{n}{/b} turns', BOLD)}${beaten > 0 ? ` ${many(beaten, 'and beat {b}{n}{/b} creature', 'and beat {b}{n}{/b} creatures', BOLD)}` : ''}.</p>${fellTo(fates)}
+      <h2>${!best ? t('The watch is over') : tonight ? t('Your best tonight') : t('Your longest watch')}</h2><p class="lead">${[t('Turns held: {b}{n}{/b}.', { ...BOLD, n: turns }), fell === undefined ? '' : t('The crew fell in turn {turn}.', { turn: fell }), beaten > 0 ? t('Creatures beaten: {n}.', { n: beaten }) : ''].filter(Boolean).join(' ')}</p>${fellTo(fates)}
       <div class="stack">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${tonight ? t('Try again') : t('Another place')}</button><button type="button" data-go="share">${t('Tell somebody')}</button><button type="button" data-go="back">${t('Leave')}</button></div></div>`, {
       ...actions, rewind: goBack(actions.rewind),
       share: () => this.tell(page, actions.share),

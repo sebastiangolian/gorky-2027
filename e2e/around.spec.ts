@@ -29,7 +29,7 @@ test('a night watch that is left waits, and one that is ended says what it came 
   await settled(page);
   await leave();
   await page.getByRole('button', { name: /^End the watch/ }).tap();
-  await expect(page.locator('.watched')).toContainText('You held for', slow);
+  await expect(page.locator('.watched')).toContainText('Turns held:', slow);
   await page.getByRole('button', { name: 'Leave', exact: true }).tap();
   await expect(page.getByRole('button', { name: /^Another place/ })).not.toContainText('Go on', slow);
   expect(errors).toEqual([]);

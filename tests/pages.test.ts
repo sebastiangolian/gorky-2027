@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { ALL_MISSIONS, EBB_MISSIONS } from '../src/game/missions';
+import { MANY_PL, PL } from '../src/lang/pl';
+import { TOLD_PL } from '../src/lang/pl';
+import { Screens } from '../src/ui/screens';
+
+/** A page as it is written, without a screen to show it on. */
+const written = (name: 'leaveWatch' | 'watched' | 'won', ...args: unknown[]): string => {
+  const proto = Screens.prototype as unknown as Record<string, (...all: unknown[]) => unknown>;
+  let html = '';
+  proto[name]!.call({ set: () => {}, cast: proto.cast, show: (_: string, page: string) => (html = page) }, ...args);
+  return html;
+};
+
+describe('the page before a watch is left', () => {
+  it('asks while the watch can still wait, and says that it is over after midnight', () => {
+    expect(written('leaveWatch', 3, 'tonight', {})).toContain('<h2>Leave the watch?</h2>');
+    expect(written('leaveWatch', 3, 'over', {})).toContain('<h2>The watch is over</h2>');
+    expect(PL['The watch is over']).toBe('Koniec warty');
+  });
+});
+
+describe('the result of a watch', () => {
+  const result = (fell?: number): string => written('watched', 5, 6, false, [], [], { rewind: undefined }, { theme: 'pier', tonight: true, fell });
+
+  it('counts the turns one way, and says in which one the crew fell', () => {
+    expect(result(6)).toContain('Turns held: <b>5</b>. The crew fell in turn 6. Creatures beaten: 6.');
+    expect(result()).not.toContain('fell in turn');
+    expect(result(6)).toContain('<h2>The watch is over</h2>');
+  });
+});
+
+describe('the faces on the result of a mission', () => {
+  it('show who fell as hurt, and the others as glad', () => {
+    const reward = { nobodyFell: false, extra: false, helps: [], salvage: 4, parts: [], rested: false };
+    const html = written('won', {}, ALL_MISSIONS[0], reward, null, 0, ['rook'], {});
+    expect(html.match(/class="hurt"/g)).toHaveLength(1);
+    expect(html.match(/class="glad"/g)).toHaveLength(ALL_MISSIONS[0]!.crew.length - 1);
+  });
+});
+
+describe('what a hint says is what the rules do', () => {
+  const tips = EBB_MISSIONS.flatMap(({ tips }) => Object.values(tips ?? {}) as string[]);
+
+  it('gives both prices of the sea, in both languages', () => {
+    const sea = tips.find((tip) => tip.includes('throws people'))!;
+    expect(sea).toContain('for 2 health, 3 if over something');
+    expect(TOLD_PL[sea]).toContain('2 zdrowia, a 3');
+  });
+
+  it('does not point at green numbers that may not be there', () => {
+    const mending = tips.find((tip) => tip.startsWith('Tenders mend'))!;
+    expect(mending).not.toContain('The green numbers show who');
+    expect(TOLD_PL[mending]).not.toContain('pokazują, kogo');
+  });
+
+  it('is said the way people talk', () => {
+    expect(PL['The hint for this turn is used. The next one comes next turn.']).toBe('W tej turze rada już była. Następna w kolejnej.');
+    expect(PL['Extra: up to {n} salvage']).toBe('Misja dodatkowa: nawet {n} złomu');
+    expect(PL['Half damage in the dark for {name}.']).toBe('W ciemności o połowę słabiej: {name}.');
+    expect(MANY_PL['{n} creatures fall'][2]).toBe('padnie {n} stworów');
+    expect(MANY_PL['So far: {n} turns held.'][2]).toBe('Za wami na razie {n} tur.');
+  });
+});

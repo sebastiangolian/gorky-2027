@@ -469,7 +469,7 @@ for (const [width, height] of [[412, 865], [320, 568]] as const) {
         while (play.view.drawnAt(play.screen({ x: 3, y: 6 }).x, play.screen({ x: 3, y: 6 }).y - 6, 0)?.id !== 950) await new Promise((done) => setTimeout(done, 50));
         const [middle, side] = [play.screen({ x: 3, y: 5 }), play.screen({ x: 4, y: 5 })];
         const cell = side.x - middle.x;
-        const result = { kind, body: 0, wrong: 0, walks: 0, button: 0 };
+        const result = { kind, fair: play.view.fair({ x: 3, y: 5 }), body: 0, wrong: 0, walks: 0, button: 0 };
         for (let dx = -0.48; dx < 0.5; dx += 0.08) for (let dy = -0.4; dy < 0.45; dy += 0.08) {
           const [x, y] = [middle.x + dx * cell, middle.y + dy * cell];
           play.select(mara.id);
@@ -490,12 +490,16 @@ for (const [width, height] of [[412, 865], [320, 568]] as const) {
       }
       return said;
     });
-    for (const { kind, body, wrong, walks, button } of found) {
+    for (const { kind, fair, body, wrong, walks, button } of found) {
       expect(wrong, kind).toBe(0);
       // One of the two ways there is always there.
       expect(walks + button, kind).toBeGreaterThan(0);
+      // Where a finger does not get to the ground there is the button.
+      if (!fair) expect(button, kind).toBeGreaterThan(0);
       if (kind === 'gaff' || kind === 'tender') expect(body, kind).toBeGreaterThan(3);
     }
+    // Otherwise that would say nothing.
+    if (width === 320) expect(found.some(({ fair }) => !fair)).toBe(true);
   });
 }
 

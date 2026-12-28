@@ -356,11 +356,11 @@ export const changeLine = ({ stays, comes }: { stays: readonly CrewKind[]; comes
   ].filter(Boolean).join(' ');
 };
 
-/** Helps that can still be had, each with the place where it waits. A place that is on no chart yet is not named. */
+/** Helps that can still be had. A single one is said with the place where it waits, unless that is on no chart yet: with more of them the places are on the back of the card, where there is room. */
 export const wanting = (campaign: Campaign, helps: readonly Help[]): string =>
   listed(helps.map(({ name, from }) => {
     const source = missionById(from)!;
-    return isCharted(campaign, source) ? `${small(name)} (${source.name})` : small(name);
+    return helps.length === 1 && isCharted(campaign, source) ? `${small(name)} (${source.name})` : small(name);
   }));
 
 /** Where a tap on that line leads, if there is only one place it can mean, and it can be gone to. */

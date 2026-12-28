@@ -98,7 +98,7 @@ for (const locale of ['pl-PL', 'en-GB']) test.describe(`the camp in ${locale}`, 
   });
 });
 
-test('whoever talks by the fire is not in the room behind them as well, and what can be bought stays where it is', async ({ page }) => {
+test('while two talk by the fire they are the only people in the room, and what can be bought stays where it is', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await open(page, late({ salvage: 20 }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
@@ -106,7 +106,8 @@ test('whoever talks by the fire is not in the room behind them as well, and what
   await expect(page.locator('.scene svg g.nod')).toHaveCount(6);
   await page.getByRole('button', { name: /^By the fire/ }).tap();
   await expect(page.locator('.scene')).toHaveAttribute('data-place', /talking/);
-  await expect(page.locator('.scene svg g.nod')).toHaveCount(4);
+  // The two, and the cat.
+  await expect(page.locator('.scene svg g.nod')).toHaveCount(3);
   await page.getByRole('button', { name: 'Skip' }).tap();
   await expect(page.locator('.scene svg g.nod')).toHaveCount(6);
   await page.getByRole('button', { name: /^Edda/ }).tap();

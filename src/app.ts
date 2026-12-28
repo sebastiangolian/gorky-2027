@@ -8,7 +8,7 @@ import { dareById, sent, taken, tipsWith } from './game/dares';
 import { witness } from './game/deeds';
 import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
-import { helped, helpsIn, helpsOn, tipsAfter } from './game/helps';
+import { helped, helpsIn, helpsThere, tipsAfter } from './game/helps';
 import { endingOf, hindsight, seaWon } from './game/hindsight';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
@@ -27,7 +27,7 @@ import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { boast, boastRiddle, boastSea, share } from './share';
-import { load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { allSaved, load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, endsChapter, pictured, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -223,8 +223,8 @@ export class App {
   }
 
   title(): void {
-    // Nothing is going on here, and everything is saved: the moment for a new version.
-    if (outdated()) return location.reload();
+    // Nothing is going on here: the moment for a new version, if everything is saved.
+    if (outdated() && allSaved()) return location.reload();
     this.ashore();
     this.screens.title(this.campaign, { mission: loadBattle('mission') ?? loadDefeat(), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
@@ -495,7 +495,7 @@ export class App {
     // Whoever tries again is still dared to do the same.
     const again = (): void => this.start(mission, battle.dare?.id);
     // What was learned here the last time counts for more than what has been brought: that is on the panel as well.
-    const [help] = helpsOn(battle);
+    const [help] = helpsThere(battle);
     const opening = hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
     this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle) }, {
       kind: 'mission', mission: mission.id, kept, first, again, opening,

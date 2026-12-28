@@ -36,6 +36,30 @@ test('what waits from another mission is on the card, on the board and in what s
   expect(errors).toEqual([]);
 });
 
+test('a battle saved before the raft was there says nothing of a raft', async ({ page }) => {
+  await open(page, veteran({ stars: { ...veteran().stars, office: 2 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^11\. The Causeway/ }).tap();
+  await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
+  await settled(page);
+  await expect(page.locator('.hint')).toContainText('a raft');
+  // As the version before saved it: the help is written down, and the rubble still lies where the raft is now.
+  const old = await page.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem('saltlight-battle')!) as { battle: { terrain: string[] }; turns: { terrain: string[] }[] };
+    for (const battle of [kept.battle, ...kept.turns]) battle.terrain = battle.terrain.map((ground) => (ground === 'raft' ? 'rubble' : ground));
+    return JSON.stringify(kept);
+  });
+  await page.addInitScript((battle) => localStorage.setItem('saltlight-battle', battle), old);
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => [window.app.play!.battle.helps, window.app.play!.battle.terrain.includes('raft')])).toEqual([['office-causeway'], false]);
+  await expect(page.locator('.hint')).not.toContainText('a raft');
+  // Long enough for whoever would have spoken.
+  await page.waitForTimeout(2500);
+  await expect(page.locator('.bark', { hasText: 'The raft of the harbour master' })).toHaveCount(0);
+});
+
 test('what would make a dare harder stays away from it, and the card says so', async ({ page }) => {
   await open(page, veteran({ stars: { ...veteran().stars, office: 2 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();

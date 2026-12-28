@@ -26,13 +26,28 @@ export interface Saved {
 
 type Kept = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 const memory = new Map<string, string>();
+const MEMORY: Kept = { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => void memory.set(key, value), removeItem: (key) => void memory.delete(key) };
 /** A browser that blocks cookies does not even let one look. Then the game lasts for as long as the page. */
 const kept = (): Kept => {
   try {
     localStorage.getItem(KEY);
     return localStorage;
   } catch {
-    return { getItem: (key) => memory.get(key) ?? null, setItem: (key, value) => void memory.set(key, value), removeItem: (key) => void memory.delete(key) };
+    return MEMORY;
+  }
+};
+
+/** What did not get into the storage the last time it was written. It is only in the memory of the page. */
+const unsaved = new Set<string>();
+export const allSaved = (): boolean => unsaved.size === 0;
+/** Storage can be full or closed. The game goes on without it for as long as the page is open. */
+const write = (key: string, storage: object, work: () => void): void => {
+  try {
+    work();
+    if (storage === MEMORY) unsaved.add(key);
+    else unsaved.delete(key);
+  } catch {
+    unsaved.add(key);
   }
 };
 
@@ -116,11 +131,7 @@ export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {
 };
 
 export const save = (saved: Saved, storage: Pick<Storage, 'setItem'> = kept()): void => {
-  try {
-    storage.setItem(KEY, JSON.stringify(saved));
-  } catch {
-    // Private windows may refuse. The game goes on without saving.
-  }
+  write(KEY, storage, () => storage.setItem(KEY, JSON.stringify(saved)));
 };
 
 /** Kept apart from the settings: index.html reads it before the game is there. Returns false when it will not be there. */
@@ -205,12 +216,10 @@ export const loadDefeat = (storage: Pick<Storage, 'getItem'> = kept()): Defeat |
 };
 
 export const saveBattle = (kind: BattleKind, battle: Omit<Interrupted, 'version'> | Omit<Defeat, 'version'> | null, storage: Pick<Storage, 'setItem' | 'removeItem'> = kept()): void => {
-  try {
+  write(BATTLE_KEYS[kind], storage, () => {
     if (battle) storage.setItem(BATTLE_KEYS[kind], JSON.stringify({ version: BATTLE_VERSION, ...battle }));
     else storage.removeItem(BATTLE_KEYS[kind]);
-  } catch {
-    // Without storage an interrupted battle is lost, as before.
-  }
+  });
 };
 
 export const readDaily = (value: unknown): DailyRecord | null => {
@@ -229,11 +238,7 @@ export const loadDaily = (storage: Pick<Storage, 'getItem'> = kept(), key = DAIL
 };
 
 export const saveDaily = (record: DailyRecord, storage: Pick<Storage, 'setItem'> = kept(), key = DAILY_KEY): void => {
-  try {
-    storage.setItem(key, JSON.stringify(record));
-  } catch {
-    // The watch still counts until the page is closed.
-  }
+  write(key, storage, () => storage.setItem(key, JSON.stringify(record)));
 };
 
 const FEATS_KEY = 'saltlight-feats';
@@ -264,11 +269,7 @@ export const loadTries = (day: string, storage: Pick<Storage, 'getItem'> = kept(
   }
 };
 export const saveTries = (day: string, failed: number, storage: Pick<Storage, 'setItem'> = kept()): void => {
-  try {
-    storage.setItem(TRIES_KEY, JSON.stringify({ day, failed }));
-  } catch {
-    // They count until the page is closed.
-  }
+  write(TRIES_KEY, storage, () => storage.setItem(TRIES_KEY, JSON.stringify({ day, failed })));
 };
 
 const RIDDLES_KEY = 'saltlight-riddles';
@@ -284,11 +285,7 @@ export const loadRiddles = (storage: Pick<Storage, 'getItem'> = kept()): string[
 };
 
 export const saveRiddles = (solved: readonly string[], storage: Pick<Storage, 'setItem'> = kept()): void => {
-  try {
-    storage.setItem(RIDDLES_KEY, JSON.stringify(solved));
-  } catch {
-    // They stay solved until the page is closed.
-  }
+  write(RIDDLES_KEY, storage, () => storage.setItem(RIDDLES_KEY, JSON.stringify(solved)));
 };
 
 const SAID_KEY = 'saltlight-said';
@@ -304,17 +301,9 @@ export const loadSaid = (storage: Pick<Storage, 'getItem'> = kept()): Set<string
 };
 
 export const saveSaid = (said: ReadonlySet<string>, storage: Pick<Storage, 'setItem'> = kept()): void => {
-  try {
-    storage.setItem(SAID_KEY, JSON.stringify([...said]));
-  } catch {
-    // Then the jokes come back sooner.
-  }
+  write(SAID_KEY, storage, () => storage.setItem(SAID_KEY, JSON.stringify([...said])));
 };
 
 export const saveFeats = (feats: readonly FeatId[], storage: Pick<Storage, 'setItem'> = kept()): void => {
-  try {
-    storage.setItem(FEATS_KEY, JSON.stringify(feats));
-  } catch {
-    // They are known until the page is closed.
-  }
+  write(FEATS_KEY, storage, () => storage.setItem(FEATS_KEY, JSON.stringify(feats)));
 };

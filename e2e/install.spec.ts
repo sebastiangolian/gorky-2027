@@ -92,6 +92,42 @@ test.describe('an iPhone', () => {
   });
 });
 
+/** As if a new version had been deployed, and its worker had taken over. */
+const newer = (page: Page) => page.evaluate(async () => {
+  const [name] = await caches.keys();
+  await (await caches.open(name!)).put('./', new Response('<script src="./assets/index-newer.js"></script>', { headers: { 'content-type': 'text/html' } }));
+  navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+  // The page looks at what is kept in its own time.
+  await new Promise((done) => setTimeout(done, 1000));
+});
+
+test('a page that is open since the first visit takes a new version as well', async ({ page }) => {
+  await open(page);
+  await looked(page);
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await newer(page);
+  await page.evaluate(() => window.app.title());
+  await page.waitForFunction(() => window.app && !('stayed' in window), null, { timeout: 60_000 });
+});
+
+test('a reload for a new version does not lose a game that could not be saved', async ({ page }) => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await open(page);
+  await looked(page);
+  await page.reload();
+  await looked(page);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Steady/ }).tap();
+  await page.evaluate(() => window.app.title());
+  await expect(page.getByRole('button', { name: /^Continue/ })).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await newer(page);
+  await page.evaluate(() => window.app.title());
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
+  await expect(page.getByRole('button', { name: /^Continue/ })).toBeVisible();
+});
+
 test('a game that was open for days takes the new version on the title page, and only then', async ({ page }) => {
   await open(page);
   await looked(page);

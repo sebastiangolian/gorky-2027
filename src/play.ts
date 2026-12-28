@@ -9,11 +9,11 @@ import type { GiftId } from './game/gifts';
 import { about, aboutTilt, blasts, carried, forgotten, growthNews, hunted, idle, inVain, LESSONS, parting, reasons, redCells, roughNews, sumUp, toll } from './lessons';
 import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
-import { helpsOn, type Help } from './game/helps';
+import { helpsOn, helpsThere, type Help } from './game/helps';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { missionById, type Feeling } from './game/missions';
 import { momentOf } from './game/moment';
-import type { Battle, Command, Event, Unit } from './game/state';
+import type { Battle, Command, Event, Prop, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
 import { Reel } from './reel';
 import { portrait } from './render/portraits';
@@ -79,6 +79,21 @@ const puts = (b: Battle, command: Command): boolean => command.do === 'attack' &
 
 /** Lamps that go out among these events. */
 const darkened = (events: readonly Event[]): Cell[] => events.flatMap((event) => (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit ? [event.prop] : []));
+
+const ward = (kind: WardKind): string => t('{name} is in the way.', { name: WARDS[kind].name });
+/** What is said of a thing that stands in the way of an attack. Every kind has to be here; over chests and what heals one reaches. */
+const IN_THE_WAY: Record<Prop['kind'], string | null> = {
+  lamp: t('A lamp is in the way.'),
+  barrel: t('A barrel is in the way.'),
+  pump: t('The pump is in the way.'),
+  bell: ward('bell'),
+  engine: ward('engine'),
+  stove: ward('stove'),
+  crate: null,
+  medicine: null,
+  basket: null,
+  teapot: null,
+};
 
 /** Does this barrel get to what tilts the ship? Before the last turn: would it, as everybody stands now? */
 const arrives = (b: Battle, id: number): boolean => {
@@ -242,7 +257,7 @@ export class Play {
     this.busy = false;
     const fresh = this.battle.turn === 1 && this.battle === this.turns.at(-1);
     if (this.battle === this.turns.at(-1)) this.tip = this.told(this.battle);
-    if (fresh) this.news = helpsOn(this.battle);
+    if (fresh) this.news = helpsThere(this.battle);
     // A tap too many on the talk is not meant for the board.
     this.awaits = performance.now() + 350;
     if (this.unit) this.hud.iris(this.stage.toScreen(new Vector3(this.unit.x, 0.5, this.unit.y)));
@@ -677,7 +692,8 @@ export class Play {
       const who = unitAt(this.battle, cell);
       if (who) return t('{name} is in the way.', { name: who.side === 'crew' ? CREW[who.kind as CrewKind].name : FOES[who.kind as FoeKind].name });
       const thing = blockAt(this.battle, cell);
-      if (thing) return thing.kind === 'lamp' ? t('A lamp is in the way.') : thing.kind === 'barrel' ? t('A barrel is in the way.') : t('{name} is in the way.', { name: WARDS[thing.kind as WardKind].name });
+      const said = thing && IN_THE_WAY[thing.kind];
+      if (said) return said;
       if (terrain(this.battle, cell) === 'wall') return t('There is a wall in the way.');
     }
     return t('{name} cannot hit {foe} from here.', { name, foe: FOES[target.kind as FoeKind].name });

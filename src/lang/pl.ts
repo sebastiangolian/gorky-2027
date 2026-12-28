@@ -152,6 +152,7 @@ export const PL = {
   '{name} is in the way.': 'Po drodze stoi {name}.',
   'A lamp is in the way.': 'Po drodze stoi lampa.',
   'A barrel is in the way.': 'Po drodze stoi beczka.',
+  'The pump is in the way.': 'Po drodze stoi pompa.',
   'There is a wall in the way.': 'Po drodze jest ściana.',
   '{name} cannot hit {foe} from here.': '{name}: {foe} jest stąd nie do trafienia.',
   '{name} will break.': '{name} się rozpadnie.',

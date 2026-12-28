@@ -273,6 +273,16 @@ export const changeLevel = (campaign: Campaign, difficulty: Difficulty): Campaig
   return after;
 };
 
+/**
+ * The same from the pause page. The battle under way goes on as it was set up, and it keeps a hold of the lists of what it has met
+ * and taught: those stay the very same ones.
+ */
+export const changeLevelAmidBattle = (campaign: Campaign, difficulty: Difficulty): Campaign => {
+  if (difficulty === campaign.difficulty) return campaign;
+  const { met, learned } = campaign;
+  return { ...changeLevel(campaign, difficulty), met, learned };
+};
+
 export const lose = (campaign: Campaign, mission: Mission, how?: Ending): Campaign => ({ ...campaign, lost: mission.id, clean: 0, ...(how ? { ended: { of: mission.id, how } } : {}) });
 
 /**

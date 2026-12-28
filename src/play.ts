@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { same, spread, step, towards, walk, type Cell, type Dir } from './core/grid';
 import { remark, type Remark } from './barks';
-import { listed, many, small, t, told } from './core/lang';
+import { listed, many, plural, small, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, floodIn, floodRow, heelIn, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, flies, isLit, lampsBy, lightOf, pumpBy, reachable, sharp, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
@@ -742,6 +742,14 @@ export class Play {
     const name = attackOf(unit, command.attack).name;
     const { battle: after, events } = run(this.battle, command);
     const parts: string[] = [];
+    /** How a part is said when it is true of several creatures at once. */
+    const several = new Map<string, (n: number) => string>();
+    const alike = (text: string, again: (n: number) => string): string => {
+      several.set(text, again);
+      return text;
+    };
+    /** The one creature this blow brings into the light, if it is only one: that goes with what else happens to it. */
+    let shown = this.lit.size === 1 ? [...this.lit][0]! : null;
     /** Those parts that are the end of somebody. */
     const ends = new Set<string>();
     const red = (text: string): string => `<i class="harm">${text}</i>`;
@@ -761,7 +769,20 @@ export class Play {
       const moved = events.find((event): event is Extract<Event, { t: 'push' }> => event.t === 'push' && event.id === id);
       const how = spikes ? (terrain(this.battle, events.flatMap((event) => (event.t === 'push' && event.id === id ? [event.to] : [])).at(-1)!) === 'crystal' ? t('on the crystals') : t('on the spikes')) : crash ? t('with the crash') : moved ? (moved.drag ? t('and dragged') : t('and pushed')) : '';
       const also = how && ` ${how}`;
-      const text = dies && other.side === 'foe' && FOES[other.kind as FoeKind].pulls ? t('{name} swims off', { name: who }) : drowned ? t('{name} drowns', { name: who }) : dies ? `${t('{name} falls', { name: who })}${spikes ? also : crash ? ` ${t('in the crash')}` : ''}` : loss > 0 ? `${who} −${loss}${also}${heal > 0 ? ` +${heal}` : ''}` : `${who} +${heal}`;
+      let text: string;
+      if (dies && other.side === 'foe' && FOES[other.kind as FoeKind].pulls) text = alike(t('{name} swims off', { name: who }), (n) => t('{name} swims off ×{n}', { name: plural(who), n }));
+      else if (drowned) text = alike(t('{name} drowns', { name: who }), (n) => t('{name} drowns ×{n}', { name: plural(who), n }));
+      else if (dies) {
+        const where = spikes ? also : crash ? ` ${t('in the crash')}` : '';
+        text = alike(`${t('{name} falls', { name: who })}${where}`, (n) => t('{name} falls{how} ×{n}', { name: plural(who), how: where, n }));
+      } else {
+        let what = loss > 0 ? `−${loss}${also}${heal > 0 ? ` +${heal}` : ''}` : `+${heal}`;
+        if (id === shown && loss > 0) {
+          what = `${what} ${t('and in the light')}`;
+          shown = null;
+        }
+        text = alike(`${who} ${what}`, (n) => t('{name} {what} ×{n}', { name: plural(who), what, n }));
+      }
       parts.push(other.side === 'crew' && loss > 0 ? red(text) : text);
       if (dies) ends.add(parts.at(-1)!);
     }
@@ -774,15 +795,16 @@ export class Play {
       elsewhere.add(event.id);
       const other = unitById(this.battle, event.id);
       const who = !other ? '' : other.side === 'crew' ? CREW[other.kind as CrewKind].name : FOES[other.kind as FoeKind].name;
-      const text = event.drag ? t('{name} is dragged', { name: who }) : t('{name} is pushed', { name: who });
       if (!who) continue;
+      const text = event.drag ? alike(t('{name} is dragged', { name: who }), (n) => t('{name} is dragged ×{n}', { name: plural(who), n })) : alike(t('{name} is pushed', { name: who }), (n) => t('{name} is pushed ×{n}', { name: plural(who), n }));
       // Friends before creatures here as well.
       if (other!.side === 'crew') parts.splice(friends++, 0, red(text));
       else parts.push(text);
     }
     const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
-    if (small.length > 0) parts.push(small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: small[0]! }) : t('a {name} comes out', { name: small[0]! }));
-    if (this.lit.size > 0) parts.push(this.lit.size === 1 ? t('{name} in the light', { name: FOES[unitById(this.battle, [...this.lit][0]!)!.kind as FoeKind].name }) : many(this.lit.size, '{n} creature in the light', '{n} creatures in the light'));
+    if (small.length > 0) parts.push(small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }));
+    if (shown !== null) parts.push(t('{name} in the light', { name: FOES[unitById(this.battle, shown)!.kind as FoeKind].name }));
+    else if (this.lit.size > 1) parts.push(many(this.lit.size, '{n} creature in the light', '{n} creatures in the light'));
     const out = darkened(events).length;
     const goes = many(out, 'a lamp goes out', '{n} lamps go out');
     // Where the lamps are the goal, that comes before everything else.
@@ -799,7 +821,7 @@ export class Play {
     const fall = rest.reduce((sum, { text, times }) => sum + (ends.has(text) ? times : 0), 0);
     const more = `${fall > 0 ? `, ${many(fall, '1 more falls', '{n} more fall')}` : ''}${rest.some(({ text }) => !ends.has(text)) ? `, ${t('the rest is on the board')}` : ''}`;
     const instead = this.swapped?.command === command ? `${t('{name} does not reach.', { name: attackOf(unit, this.swapped.from).name })} ` : '';
-    return { title: `${instead}${name}:`, text: `${grouped.slice(0, most).map(({ text, times }) => (times > 1 ? `${text} ×${times}` : text)).join(', ')}${more}.${dark.length > 0 ? ` ${dark.length < this.forecast.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.')}` : ''}` };
+    return { title: `${instead}${name}:`, text: `${grouped.slice(0, most).map(({ text, times }) => (times > 1 ? several.get(text)?.(times) ?? `${text} ×${times}` : text)).join(', ')}${more}.${dark.length > 0 ? ` ${dark.length < this.forecast.size ? t('Half damage in the dark for {name}.', { name: FOES[dark[0]!.kind as FoeKind].name }) : t('Half damage in the dark.')}` : ''}` };
   }
 
   /** What becomes of a barrel that is put down here. */

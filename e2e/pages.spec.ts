@@ -689,3 +689,19 @@ test('the level can be changed from the pause page of a mission, and of nothing 
   await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^How dark is the night/ })).toHaveCount(0);
 });
+
+test('a bought upgrade shows that it can be tapped', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 3 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: /^Camp/ }).tap();
+  const tag = page.locator('.owned summary').first();
+  const arrow = () => tag.evaluate((one) => {
+    const { borderBottomWidth, transform } = getComputedStyle(one, '::after');
+    return [parseFloat(borderBottomWidth), transform];
+  });
+  const shut = await arrow();
+  expect(shut[0]).toBeGreaterThan(1);
+  await tag.tap();
+  await expect(page.locator('.owned details').first()).toHaveAttribute('open', '');
+  await expect.poll(arrow).not.toEqual(shut);
+});

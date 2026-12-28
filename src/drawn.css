@@ -86,11 +86,11 @@ button:not(:disabled):active { transform: translateY(2px); }
   position: absolute; inset: 0; z-index: 5; pointer-events: none; animation: iris 0.6s ease-in both;
   background: radial-gradient(circle at var(--x) var(--y), transparent var(--open), var(--pen) calc(var(--open) + 1.5px) calc(var(--open) + 7px), #0a1424 calc(var(--open) + 8px));
 }
-@keyframes iris { 0% { --open: 0px; animation-timing-function: ease-out; } 35% { --open: 54px; } 50% { --open: 54px; } 100% { --open: 130vmax; } }
+@keyframes iris { 0% { --open: 0px; animation-timing-function: ease-out; } 35% { --open: 54px; } 50% { --open: 54px; } 100% { --open: calc(130 * var(--vmax, 1vmax)); } }
 @media (prefers-reduced-motion: reduce) { .iris { display: none; } }
 
 /* The last blow once more, between the two bars of a film. Its lid shuts, opens on the slow picture, and shuts again. */
-.reel { --bar: 21vh; position: absolute; inset: 0; z-index: 6; overflow: hidden; touch-action: manipulation; }
+.reel { --bar: calc(21 * var(--vh, 1vh)); position: absolute; inset: 0; z-index: 6; overflow: hidden; touch-action: manipulation; }
 .reel p, .reel::after { content: ''; position: absolute; left: -2%; right: -2%; height: var(--bar); box-sizing: border-box; margin: 0; background: #0a1424; border: solid var(--pen); visibility: hidden; }
 .reel p {
   top: 0; border-width: 0 0 3px; border-radius: 0 0 52% 48% / 0 0 5px 7px; box-shadow: 0 1.5px 0 rgb(240 226 190 / 45%);
@@ -101,9 +101,9 @@ button:not(:disabled):active { transform: translateY(2px); }
 .filming .reel :is(p, .skip), .filming .reel::after { visibility: visible; }
 .filming .hud { visibility: hidden; }
 /* A trick that was done with this blow is told in the lower bar. */
-.filming .hud.hud .toast { visibility: visible; z-index: 7; inset: auto 0 calc((21vh - 58px) / 2); width: auto; }
+.filming .hud.hud .toast { visibility: visible; z-index: 7; inset: auto 0 calc((21 * var(--vh, 1vh) - 58px) / 2); width: auto; }
 @media (orientation: landscape) {
-  .reel { --bar: 15vh; }
+  .reel { --bar: calc(15 * var(--vh, 1vh)); }
   .reel p { padding-top: calc((var(--bar) - 30px) / 2); }
   .reel .skip { top: calc((var(--bar) - 47px) / 2); }
   .filming .hud.hud .toast { inset: auto auto 3px calc(10px + env(safe-area-inset-left)); }
@@ -114,7 +114,7 @@ button:not(:disabled):active { transform: translateY(2px); }
 }
 .reel.shuts i { animation: lid 0.3s ease-in both; }
 .reel.opens i { animation: lid 0.35s ease-in reverse both; }
-@keyframes lid { 0% { --open: 100vmax; } 100% { --open: 0px; } }
+@keyframes lid { 0% { --open: calc(100 * var(--vmax, 1vmax)); } 100% { --open: 0px; } }
 .reel.leaves { opacity: 0; transition: opacity 0.3s; }
 
 /* A balloon, as in a comic. */

@@ -13,6 +13,7 @@ Turn-based tactics in the browser, phones first. Read `README.md` for how it is 
 - A new creature needs a line in `NOTES`, a figure with three faces (at rest, about to strike, hit) in `src/render/figures`, and a sound. A new person needs a look, a letter in `setup.ts` and `watch.ts`, and a lantern (`LANTERNS` in `materials.ts`). The compiler finds most of it.
 - The style is a drawn film: ink lines, few flat tones, clear faces. People face the player between orders. Places are in `scenery.ts`, charts and films are SVG.
 - Buttons are at least 44 px high. Check 320×568, 390×844 and 740×360.
+- With "Desktop site" on, Chrome gives a phone a page of 980 px. `src/size.ts` enlarges `#app` then, so sizes from the browser (`clientX`, `getBoundingClientRect`) go through `own()`, and `vh`, `vw` and `vmax` in the styles through `var(--vh, 1vh)` and the like.
 - Fonts are wider on CI and on some phones than on a Mac. Texts may take one line more than you see: the board gives way to the panel, pages scroll, and the way out of a page stays in sight.
 - `public/manifest.webmanifest` and `manifest.pl.webmanifest` differ only in words (`tests/offline.test.ts`). The icons come from `scripts/icons.mjs`.
 - No downloaded art, fonts or sounds. No billing, no servers.

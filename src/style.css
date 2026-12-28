@@ -240,7 +240,7 @@ svg { width: 24px; height: 24px; flex: none; }
   position: relative; height: 100%; max-width: 480px; margin: 0 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
   padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
-.page h1 { font: 600 clamp(52px, 17vw, 78px)/0.95 var(--serif); letter-spacing: -0.02em; margin: 5vh 0 0; color: #fff3da; text-shadow: 0 0 34px rgb(255 176 70 / 55%), 0 2px 10px #000; }
+.page h1 { font: 600 clamp(52px, calc(17 * var(--vw, 1vw)), 78px)/0.95 var(--serif); letter-spacing: -0.02em; margin: calc(5 * var(--vh, 1vh)) 0 0; color: #fff3da; text-shadow: 0 0 34px rgb(255 176 70 / 55%), 0 2px 10px #000; }
 .page h2 { font: 600 28px/1.1 var(--serif); margin: 0; text-shadow: 0 1px 8px #000; }
 .lead { font: 18px/1.35 var(--serif); margin: 0; color: #cfdedd; text-shadow: 0 1px 6px #000; }
 .title .stack { margin-top: auto; }

@@ -65,6 +65,11 @@
       <p>The light is on its way.</p>
     </div>
     <script>
+      // With "Desktop site" on, a phone shrinks the page (see src/size.ts). These words have to be read before the game can do something about it.
+      (function () {
+        var real = innerWidth > innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+        if (matchMedia('(pointer: coarse)').matches && real > 0 && innerWidth > 1.2 * real) document.documentElement.style.fontSize = 16 * innerWidth / real + 'px';
+      })();
       var polish = document.documentElement.lang === 'pl';
       if (polish) document.querySelector('#boot p').textContent = 'Światło jest już w drodze.';
       // A network that breaks off must not leave a picture that waits for ever.

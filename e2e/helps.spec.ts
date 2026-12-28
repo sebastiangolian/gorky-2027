@@ -10,11 +10,12 @@ test('what waits from another mission is on the card, on the board and in what s
   await open(page, veteran({ stars: { landfall: 3, road: 2, infirmary: 3, boilers: 2 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   // Before: what can be had, and where.
-  await expect(page.getByRole('button', { name: 'Would be of use here: bandages' })).toBeVisible();
-  await page.getByRole('button', { name: 'Would be of use here: bandages' }).tap();
-  // What it does is said before it has been won, and the name of the other place leads there.
+  // The line names the other place, and one tap leads there.
+  await page.getByRole('button', { name: 'Would be of use here: bandages (The Lamp Store)' }).tap();
+  // What it does is said there, before it has been won.
+  await page.locator('.parcels').tap();
   await expect(page.locator('.helps')).toContainText('Whoever walks there hurt gets 3 health back.');
-  await page.locator('.helps').getByRole('button', { name: /The Lamp Store/ }).tap();
+  await page.locator('.dares .round').tap();
   await expect(page.locator('.about')).toContainText('Of use later: bandages');
   // Afterwards it waits, and whoever plays sees where.
   await page.evaluate(() => {

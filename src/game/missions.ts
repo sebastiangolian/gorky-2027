@@ -264,7 +264,7 @@ export const MISSIONS: readonly Mission[] = ([
       ['hessel', 'I hope not. In the dark they mend. Give them light, and be quick, and be kind.', 'worried'],
     ],
     after: [['hessel', 'Goodnight, Anna. Goodnight, Per. Goodnight, Little Per.', 'worried'], ['mara', 'Take your time, Keeper.', 'worried'], ['hessel', 'No. They would tell me to hurry up.', 'worried']],
-    tips: { 1: 'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it and tap it), a flare or the mirror.' },
+    tips: { 1: 'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it, not diagonally, and tap it), a flare or the mirror.' },
   },
   {
     id: 'cisterns', name: 'The Cisterns', theme: 'mine', scene: 'cistern', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],

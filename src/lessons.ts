@@ -59,7 +59,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', urgent: true, text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
   { id: 'ward', urgent: true, text: 'What you guard stands on a red cell. It cannot step aside: push, drag or strike whoever aims at it.', when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
-  { id: 'lamp', text: 'Tap a dark lamp next to you to light it. It takes the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
+  { id: 'lamp', text: 'Tap a dark lamp next to you, not diagonally, to light it. It takes the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
@@ -290,7 +290,7 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
   if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') };
   if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: t('Blows up when it is hit: 2 damage all around, and fire.') };
   if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: t('Lamp.'), text: t('It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.') };
-  if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it and tap it to light it.') };
+  if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it, not diagonally, and tap it to light it.') };
   if (b.fire[at(b, cell)]! > 0) return { title: t('Fire.'), text: t('Whoever is in it when the turn ends loses 1 health, unless they fly.') };
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {
     water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly or swim. People are hauled out and lose 2 health.') },

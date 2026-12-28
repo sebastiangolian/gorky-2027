@@ -44,13 +44,14 @@ describe('the boat house', () => {
     }
   });
 
-  it('nobody is in the room twice while they talk by the fire', () => {
+  it('nobody else is in the room while two talk by the fire', () => {
     const things = THINGS.map(({ id }) => id);
     const people = (picture: string): number => picture.match(/<image href/g)?.length ?? 0;
     for (const wide of [false, true]) {
       expect(people(place('camp', wide, { things }))).toBe(5);
       const talk = place('camp', wide, { things, talking: ['mara', 'hessel'] });
-      expect(people(talk)).toBe(3);
+      // Only the two who talk, one of them in the armchair.
+      expect(people(talk)).toBe(2);
       // The armchair stays, and the picture moves so that the fire is seen beside whoever speaks.
       expect(talk).toContain('#7c4256');
       expect(talk.match(/viewBox="[^"]*"/)![0]).not.toBe(place('camp', wide, { things }).match(/viewBox="[^"]*"/)![0]);

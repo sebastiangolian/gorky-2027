@@ -181,3 +181,9 @@ const LETTERS = { mara: 'M', rook: 'R', juno: 'J', hessel: 'H', edda: 'D', tam: 
 export const riddleCrew = ({ map }: Pick<Riddle, 'map'>): CrewKind[] => CREW_KINDS.filter((kind) => map.some((row) => row.includes(LETTERS[kind])));
 
 export const isKnown = (campaign: Campaign, { after }: Riddle): boolean => campaign.stars[after] !== undefined;
+
+/** The next one to solve after this one, further down the list first and then from its beginning. */
+export const nextRiddle = (campaign: Campaign, solved: readonly string[], { id }: Pick<Riddle, 'id'>): Riddle | undefined => {
+  const at = RIDDLES.findIndex((one) => one.id === id);
+  return [...RIDDLES.slice(at + 1), ...RIDDLES.slice(0, at)].find((one) => !solved.includes(one.id) && isKnown(campaign, one));
+};

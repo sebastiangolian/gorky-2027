@@ -56,33 +56,40 @@ const dares = (all: Record<string, readonly (readonly [kind: DareKind, what: Wha
     id: `${mission}-${kind}`, kind, n: typeof what === 'number' ? what : 0, ...(typeof what !== 'string' ? {} : kind === 'ward' ? { guards: what as WardKind } : { who: what as CrewKind }), pays,
   }))]));
 
-/** Chosen by hand: only what is fun there. `tests/dares.test.ts` wins every one of them with the crew one has by then. An id stays what it is, also when the number changes: players have it in their games. */
+/**
+ * Chosen by hand: only what is fun there. What one pays follows from how hard it is, as `scripts/dares.ts` measures it with the
+ * bot that means it, at both levels of care together: 3 where it wins at most one time in three, 1 where it wins three times in four
+ * or more, or five times in twelve without being told, 2 otherwise. One that it wins at all often without being told is not worth 3,
+ * and to let the sea have four or more is never worth only 1: people find that far harder than the bot does.
+ * `tests/dares.test.ts` wins every one of them with the crew one has by then. An id stays what it is, also when the number changes:
+ * players have it in their games.
+ */
 export const DARES = dares({
   road: [['own', 2, 1]],
-  infirmary: [['last', 'juno', 2]],
+  infirmary: [['last', 'juno', 1]],
   boilers: [['lamps', null, 2]],
-  toll: [['last', 'juno', 2], ['few', 'juno', 1]],
+  toll: [['last', 'juno', 1], ['few', 'juno', 1]],
   raking: [['many', 3, 2]],
   engine: [['many', 3, 1]],
-  cottage: [['last', 'mara', 2], ['own', 2, 1]],
-  choir: [['dark', null, 1], ['last', 'hessel', 2]],
-  cisterns: [['drown', 6, 1], ['many', 3, 1]],
-  causeway: [['drown', 3, 2], ['own', 2, 2]],
-  lamp: [['last', 'hessel', 2], ['each', 4, 1]],
+  cottage: [['last', 'mara', 1], ['own', 2, 1]],
+  choir: [['dark', null, 1], ['last', 'hessel', 1]],
+  cisterns: [['drown', 6, 2], ['many', 3, 3]],
+  causeway: [['drown', 3, 3], ['own', 2, 3]],
+  lamp: [['last', 'hessel', 2], ['each', 4, 2]],
   ebb: [['drown', 3, 2]],
-  wrecks: [['last', 'mara', 2], ['drown', 4, 2]],
-  channel: [['lamps', null, 2]],
-  legs: [['drown', 5, 1], ['last', 'edda', 2]],
-  tide: [['drown', 4, 1]],
-  nine: [['last', 'rook', 2], ['each', 4, 1]],
-  castoff: [['last', 'juno', 2], ['drown', 3, 2]],
+  wrecks: [['last', 'mara', 1], ['drown', 4, 2]],
+  channel: [['lamps', null, 3]],
+  legs: [['drown', 5, 2], ['last', 'edda', 1]],
+  tide: [['drown', 4, 2]],
+  nine: [['last', 'rook', 1], ['each', 4, 1]],
+  castoff: [['last', 'juno', 1], ['drown', 3, 2]],
   cargo: [['drown', 3, 1]],
   lightship: [['own', 2, 2], ['swift', 6, 2]],
   patience: [['hurt', 1, 1]],
-  wake: [['last', 'edda', 2], ['each', 4, 1]],
+  wake: [['last', 'edda', 1], ['each', 4, 1]],
 
-  store: [['many', 3, 2], ['few', 'mara', 1]],
-  office: [['many', 2, 2]],
+  store: [['many', 3, 1], ['few', 'mara', 1]],
+  office: [['many', 2, 3]],
   gallery: [['lamps', null, 2], ['many', 3, 2]],
   rope: [['many', 3, 2]],
   boy: [['hurt', 0, 1]],

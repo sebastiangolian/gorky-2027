@@ -483,7 +483,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Goodnight, Anna. Goodnight, Per. Goodnight, Little Per.': 'Dobranoc, Anno. Dobranoc, Per. Dobranoc, Mały Per.',
   'Take your time, Keeper.': 'Bez pośpiechu, latarniku.',
   'No. They would tell me to hurry up.': 'Nie. Powiedzieliby, żebym się pospieszył.',
-  'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it and tap it), a flare or the mirror.': 'Głosy zdrowieją w ciemności. Najpierw je oświetl: lampą obok (stań przy niej i jej dotknij), flarą albo lustrem.',
+  'Each voice heals in the dark. Light them up first: with a lamp beside them (stand next to it, not diagonally, and tap it), a flare or the mirror.': 'Głosy zdrowieją w ciemności. Najpierw je oświetl: lampą obok (stań przy niej, nie na ukos, i jej dotknij), flarą albo lustrem.',
   'The Cisterns': 'Cysterny',
   'Climb before the water does': 'Uciekajcie przed wodą',
   'Oil is on my back, all three barrels. So naturally the pumps have stopped.': 'Olej mam na plecach, wszystkie trzy beczki. No to oczywiście stanęły pompy.',

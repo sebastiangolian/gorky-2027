@@ -55,7 +55,7 @@ const veterans = () => CREW_KINDS.map((kind) => ({ ...recruit(kind), hp: 30, max
 it.each([...ALL_MISSIONS.map((mission) => [mission.name, () => mission] as const), ...ALL_MISSIONS.filter(({ id }) => HELPS.some(({ to }) => to === id)).map((mission) => [`${mission.name}, with everything from elsewhere,`, () => helped(mission, HELPS.filter(({ to }) => to === mission.id))] as const), ['The night watch', (seed: number) => createWatch(seed, CREW_KINDS)] as const])('%s stays possible whatever people do', (_, place) => {
   for (let seed = 1; seed <= 6; seed++) {
     const random = new Random(seed);
-    let b = createBattle(place(seed), veterans(), seed, seed % 2 === 0);
+    let b = createBattle(place(seed), veterans(), seed, seed % 2 === 0 ? 'grim' : 'steady');
     for (let i = 0; i < 260 && b.result === 'playing'; i++) {
       const command = anything(b, random);
       const before = JSON.stringify(b);

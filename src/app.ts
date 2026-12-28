@@ -489,7 +489,7 @@ export class App {
   start(mission: Mission, dareId?: string, { begin = true, again = false } = {}): void {
     const campaign = this.campaign!;
     const dare = dareById(dareId);
-    const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
+    const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty);
     this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(again && campaign.stars[mission.id] === undefined ? { again } : {}) });
     if (begin) this.begin();
   }
@@ -599,7 +599,7 @@ export class App {
     const kinds = all.filter((kind) => kind !== home);
     const place = createWatch(seed, kinds, sea);
     const crew = kinds.map((kind) => ({ ...fighter(campaign, kind), hp: maxHp(campaign, kind) }));
-    this.enterWatch(sea ? 'sea' : 'watch', place.theme, createBattle(place, crew, seed, campaign.difficulty === 'grim'));
+    this.enterWatch(sea ? 'sea' : 'watch', place.theme, createBattle(place, crew, seed, campaign.difficulty));
     this.begin();
   }
 

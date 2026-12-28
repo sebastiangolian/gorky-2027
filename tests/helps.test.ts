@@ -16,7 +16,7 @@ import { readCampaign, loadBattle, saveBattle } from '../src/store';
 import { declare, find, has, play, scene } from './helpers';
 
 const won = (...ids: string[]): Campaign => ({ ...newCampaign('steady'), stars: Object.fromEntries(ids.map((id) => [id, 2])) });
-const begin = (mission: Mission, campaign: Campaign, grim = false): Battle => createBattle(helped(mission, helpsIn(campaign, mission)), mission.crew.map(recruit), 7, grim);
+const begin = (mission: Mission, campaign: Campaign, grim = false): Battle => createBattle(helped(mission, helpsIn(campaign, mission)), mission.crew.map(recruit), 7, grim ? 'grim' : 'steady');
 const place = (id: string): number => { const { opens } = missionById(id)!; return opens ? STORY.findIndex((one) => one.id === opens) + 0.5 : STORY.findIndex((one) => one.id === id); };
 
 describe('one mission helps another', () => {

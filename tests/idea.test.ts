@@ -111,7 +111,7 @@ describe('one good move', () => {
   it.each(ALL_MISSIONS.map((mission, i) => [mission.name, mission, i] as const))('%s: what is shown can be done, and what is said comes true', (_, mission, i) => {
     for (let seed = 1; seed <= 3; seed++) {
       const dare = seed === 2 ? DARES[mission.id]?.[0] : undefined;
-      let b = dare ? dared(mission, dare) : createBattle(mission, crewFor(typical(mission, seed === 1 ? 'calm' : 'steady'), mission), seed * 31 + i);
+      let b = dare ? dared(mission, dare) : createBattle(mission, crewFor(typical(mission, seed === 1 ? 'calm' : 'steady'), mission), seed * 31 + i, seed === 1 ? 'calm' : 'steady');
       const random = new Random(seed);
       for (let turn = 0; turn < 7 && b.result === 'playing'; turn++) {
         // Somebody plays badly, and asks at the start, in the middle and at the end of a turn.

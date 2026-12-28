@@ -79,6 +79,12 @@ svg { width: 24px; height: 24px; flex: none; }
 .yes.nudge { animation: nudge 0.45s; outline: 3px solid #fff; outline-offset: 2px; }
 @keyframes nudge { 25%, 75% { transform: translateX(-5px); } 50% { transform: scale(1.06) translateX(5px); } }
 .no { width: 48px; border: 1px solid var(--line); background: var(--panel); }
+/* One good move. It stands where the yes comes up, and is quiet until somebody needs it. */
+.idea { width: 54px; height: 48px; flex: none; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; grid-template-rows: 1fr auto; padding: 4px 0 5px; font-size: 11px; font-weight: 600; line-height: 1; color: #cfdedd; }
+.idea svg { color: var(--amber); }
+.idea.new { animation: beat 1.4s infinite; }
+.idea.thinks svg { animation: glow 0.9s infinite alternate; }
+@keyframes glow { from { opacity: 0.3; } to { opacity: 1; filter: drop-shadow(0 0 5px var(--amber)); } }
 .attacks { display: flex; gap: 8px; min-height: 56px; }
 .attacks button {
   position: relative; flex: 1 1 0; min-width: 0; height: 56px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--line); background: #12303a;
@@ -222,7 +228,8 @@ svg { width: 24px; height: 24px; flex: none; }
   .panel { gap: 6px; padding-top: 4px; }
   .hint { min-height: 38px; }
   .hint p { font-size: 13px; line-height: 1.25; }
-  .yes, .no { height: 44px; }
+  .yes, .no, .idea { height: 44px; }
+  .idea { padding: 3px 0 4px; }
   .attacks { min-height: 44px; }
   .attacks button { height: 44px; }
   .attacks span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
@@ -237,7 +244,7 @@ svg { width: 24px; height: 24px; flex: none; }
   .attacks svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .end.ready, .yes.nudge, .signs b, .cast img { animation: none !important; }
+  .end.ready, .yes.nudge, .idea.new, .idea svg, .signs b, .cast img { animation: none !important; }
 }
 
 /* Pages between battles */

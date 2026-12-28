@@ -7,10 +7,10 @@
   --sheet: linear-gradient(101deg, rgb(255 255 255 / 5%) 0 7px, transparent 7.5px);
 }
 
-.round, .no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house, .people button, .yes, .card, .say, .slip {
+.round, .no, .idea, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house, .people button, .yes, .card, .say, .slip {
   border: 2.5px solid var(--pen); border-radius: var(--corners); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(190 230 232 / 16%);
 }
-.no, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house { background: var(--shade) var(--plank); }
+.no, .idea, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house { background: var(--shade) var(--plank); }
 /* Two shapes side by side should not have the same corners. */
 .stack button:nth-child(even), .attacks button:nth-child(even), .people button:nth-child(even), .wide:nth-child(even), .card:nth-child(even) { border-radius: 10px 16px 11px 15px / 15px 10px 16px 11px; }
 .round { background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 10%) 0 34%, transparent 35%) var(--plank); border-radius: 50% 47% 51% 48% / 48% 51% 47% 50%; }
@@ -25,6 +25,7 @@
 .yes:disabled { background: #29424a; }
 .list .giveback { background: transparent; border-color: var(--amber); box-shadow: none; }
 .wide.glow, .leaf, .tonight { border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
+.idea.new, .idea.thinks { box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
 .attacks .chosen { background: var(--shade) #5b4418; box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2.5px var(--amber); }
 
 /* Portraits stand in frames. */
@@ -42,9 +43,12 @@ button:not(:disabled):active { transform: translateY(2px); }
   .hint { padding: 5px 7px 5px 12px; background: var(--sheet) rgb(13 38 47 / 94%); border: 2.5px solid var(--pen); border-radius: 14px 10px 16px 9px / 10px 15px 9px 14px; box-shadow: 0 2.5px 0 var(--pen); transition: opacity 0.12s; }
   .hint:has(img) { padding-left: 6px; }
   .hint img { width: 42px; height: 42px; }
-  .hint .yes, .hint .no { height: 44px; }
+  .hint .yes, .hint .no, .hint .idea { height: 44px; }
   .hint.blank { opacity: 0; }
 }
+
+/* Beside a yes and a no there is no room for a face. It is the one with the frame, further down. */
+@media (orientation: portrait) and (max-width: 350px) { .hint:has(.yes) img { display: none; } .hint:has(.yes) { padding-left: 12px; } }
 
 /* The smallest phones: one line for each button leaves the crew on the title page more room. */
 @media (max-width: 350px) {

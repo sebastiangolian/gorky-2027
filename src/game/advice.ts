@@ -1,8 +1,9 @@
-import type { Cell } from '../core/grid';
+import { walk, type Cell } from '../core/grid';
 import { spoken } from '../core/lang';
+import { goalLamps } from './board';
 import type { CrewKind, FoeKind } from './kinds';
-import type { Mission } from './missions';
-import type { Battle } from './state';
+import { missionById, type Mission } from './missions';
+import type { Battle, Unit } from './state';
 
 /**
  * What somebody of the crew says to whoever begins the same mission again without having won it: one short sentence that is about
@@ -37,3 +38,24 @@ export const adviceOn = ({ id }: Pick<Mission, 'id'>, { again, grim, dare }: Pic
 
 /** Where that is right now. */
 export const pointedAt = ({ foe, cells = [] }: Advice, { units }: Pick<Battle, 'units'>): Cell[] => [...units.filter(({ kind }) => kind === foe), ...cells];
+
+/** So near to a place is at it. */
+const NEAR = 3;
+
+/** What it means to do as one is told, for the thinker: the creatures the advice speaks of, or those at the place it speaks of, are beaten first. Where the lamps come last, the others are beaten next. */
+export const heeding = (mission: string): ((b: Pick<Battle, 'units' | 'props'>) => number) | undefined => {
+  const told = ADVICE[mission];
+  if (!told) return undefined;
+  const { foe, cells = [] } = told;
+  const lamps = Number(missionById(mission)!.goal.kind === 'lamps');
+  const share = ({ kind, x, y }: Unit): number => Number(kind === foe || cells.some((cell) => walk(cell, { x, y }) <= NEAR)) + lamps;
+  return ({ units }) => -1.2 * units.reduce((sum, unit) => sum + (unit.side === 'foe' ? (unit.hp * 4 + 7) * share(unit) : 0), 0);
+};
+
+/** The same to the letter, for the crew itself: whoever has said that the lamps come last lights none before those it is about are gone, unless that wins. */
+export const meaning = (mission: string): ReturnType<typeof heeding> => {
+  const heeds = heeding(mission);
+  const { foe } = ADVICE[mission] ?? {};
+  if (!heeds || missionById(mission)!.goal.kind !== 'lamps') return heeds;
+  return (b) => heeds(b) - (b.units.some(({ kind }) => kind === foe) ? 40 * goalLamps(b).filter(({ lit }) => lit).length : 0);
+};

@@ -956,7 +956,7 @@ export class Screens {
       [met.has('brine'), `<div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>`],
       [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],
       [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach to read about it and to see how far it can walk.')}</dd></div>`],
-      [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.')}</dd></div>`],
+      [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes, H shows one good move.')}</dd></div>`],
       [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
       [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],
       [met.has('dare'), `<div><dt>${sign('dare')}${t('Dares')}</dt><dd>${t('From the fifth mission on, or when you play one again, the chart offers a harder way to win, for more salvage. The flag at the top of the board says how it stands: tap it to read more. A dare that fails costs nothing.')}</dd></div>`],

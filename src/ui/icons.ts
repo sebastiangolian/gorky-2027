@@ -27,6 +27,8 @@ export const ICONS = {
   pause: svg('<path d="M8 5v14M16 5v14"/>'),
   end: svg('<path d="M5 3h14M5 21h14M7 3c0 5 10 13 10 18M17 3c0 5-10 13-10 18"/>'),
   lamp: svg('<path d="M9 3h6M8 7h8l1 10H7zM12 3v4M6 21h12"/><path d="M12 10v4"/>'),
+  /** One good move. */
+  idea: svg('<path d="M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8z"/><path d="M9.500 20.500h5M12 17v-5M10 10l2 2 2-2"/>'),
   check: svg('<path d="m4 12 6 6L20 6"/>'),
   skull: svg('<path d="M5 11a7 7 0 0 1 14 0c0 3-2 4-2 6H7c0-2-2-3-2-6zM10 17v4M14 17v4"/><circle cx="9.500" cy="11.500" r="1"/><circle cx="14.500" cy="11.500" r="1"/>'),
   burst: svg('<path d="m12 2 2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/>'),

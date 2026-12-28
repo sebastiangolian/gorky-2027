@@ -4,24 +4,20 @@ import { describe, expect, it, vi } from 'vitest';
 vi.hoisted(() => vi.stubGlobal('document', { documentElement: { lang: 'pl' } }));
 
 import { plural, t } from '../src/core/lang';
-import type { AttackId } from '../src/game/attacks';
+import { foretell } from '../src/foretell';
+import { ATTACKS, type AttackId } from '../src/game/attacks';
 import { FOE_KINDS, FOES } from '../src/game/kinds';
-import type { Battle, Command } from '../src/game/state';
+import type { Battle } from '../src/game/state';
 import { sumUp } from '../src/lessons';
-import { Play } from '../src/play';
 import { find, scene } from './helpers';
 
 /** What the board says before this blow is struck. */
-const blow = (battle: Battle, who: 'mara' | 'juno' | 'hessel', attack: AttackId, x: number, y: number, seen: { lit?: number[]; loss?: number[] } = {}): string => {
+const blow = (battle: Battle, who: 'mara' | 'juno' | 'hessel', attack: AttackId, x: number, y: number, damage = ATTACKS[attack].damage): string => {
   const unit = find(battle, who);
   unit.attacks = [attack];
   unit.charges = { [attack]: 3 };
-  const play = Object.create(Play.prototype) as { describe: (command: Command) => { text: string } };
-  Object.assign(play, {
-    battle, swapped: null, lit: new Set(seen.lit),
-    forecast: new Map(battle.units.filter(({ id }) => seen.loss?.includes(id)).map(({ id }) => [id, { loss: 1, heal: 0, dies: false }])),
-  });
-  return play.describe({ do: 'attack', id: unit.id, attack, at: { x, y } }).text.replaceAll('\u00a0', ' ');
+  unit.mods = { [attack]: { damage } };
+  return foretell(battle, { do: 'attack', id: unit.id, attack, at: { x, y } }).text.replaceAll('\u00a0', ' ');
 };
 
 describe('in Polish', () => {
@@ -29,15 +25,14 @@ describe('in Polish', () => {
     const battle = scene(['.....', '.....', '.sss.', '..H..']);
     expect(blow(battle, 'hessel', 'foghorn', 2, 2)).toContain('Szczypaki ×3: odrzut');
     const shucks = battle.units.filter(({ kind }) => kind === 'shuck');
-    expect(blow(battle, 'hessel', 'foghorn', 2, 2, { loss: shucks.map(({ id }) => id) })).toContain('Szczypaki ×3 po −1 i odrzut');
+    expect(blow(battle, 'hessel', 'foghorn', 2, 2, 1)).toContain('Szczypaki ×3 po −1 i odrzut');
     for (const one of shucks) one.hp = 1;
-    expect(blow(battle, 'hessel', 'foghorn', 2, 2, { loss: shucks.map(({ id }) => id) })).not.toContain('Szczypak po');
+    expect(blow(battle, 'hessel', 'foghorn', 2, 2, 1)).not.toContain('Szczypak po');
   });
 
   it('the creature that is hit and lit is named once', () => {
     const battle = scene(['..d..', '.....', '.....', '..J..']);
-    const { id } = find(battle, 'drudge');
-    const said = blow(battle, 'juno', 'flare', 2, 0, { lit: [id], loss: [id] });
+    const said = blow(battle, 'juno', 'flare', 2, 0);
     expect(said).toContain('Mozół −1 i stanie w świetle');
     expect(said.match(/Mozół/g)).toHaveLength(1);
   });

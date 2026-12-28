@@ -1,0 +1,167 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Command } from '../src/game/state';
+import { go, open, settled, unit, veteran, watch } from './helpers';
+
+const slow = { timeout: 60_000 };
+const { crew: { mara, rook } } = veteran();
+/** The first two missions are won, and the third is next. */
+const third = (rest: Parameters<typeof veteran>[0] = {}) => veteran({ stars: { landfall: 3, road: 2 }, crew: { mara: mara!, rook: rook! }, met: ['shuck', 'wheeze', 'drudge'], ...rest });
+const bulb = (page: Page) => page.getByRole('button', { name: 'Show me one good move' });
+const yes = (page: Page) => page.locator('.hint .yes');
+/** What waits for a yes. */
+const pending = (page: Page) => page.evaluate(() => (window.app.play as unknown as { pending: Command | null }).pending);
+/** The first moments after it has come up do not count: that is where the light bulb was. */
+const agree = async (page: Page): Promise<void> => {
+  await expect(yes(page)).toBeVisible(slow);
+  await page.waitForFunction(() => { const play = window.app.play as unknown as { hasty: boolean }; return !play.hasty; }, null, slow);
+  await yes(page).tap();
+};
+
+/** Mara two steps from a creature that has one health left, and nothing else. */
+const alone = (page: Page): Promise<void> => page.evaluate(() => {
+  const play = window.app.play!;
+  const [mara, rook] = ['mara', 'rook'].map((kind) => play.battle.units.find((one) => one.kind === kind)!);
+  const shuck = play.battle.units.find(({ side }) => side === 'foe')!;
+  play.battle = { ...play.battle, marks: [], waves: { 9: ['shuck'] }, units: [{ ...mara!, x: 3, y: 7, attacks: ['hook'] }, { ...rook!, x: 5, y: 7, moved: true, acted: true }, { ...shuck, kind: 'shuck', x: 3, y: 4, hp: 1, intents: [] }] };
+  play.view.show(play.battle);
+  play.select(mara!.id);
+});
+
+test('the light bulb shows one good move, a step at a time, and nothing is done without a yes', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  await alone(page);
+  const box = (await bulb(page).boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await bulb(page).tap();
+  // First the walk, with the reason, said by whoever would go.
+  await expect(page.locator('.hint')).toContainText(/Mara: I go here\. Then Boat hook: Shuck falls/, slow);
+  await expect(page.locator('.hint img')).toBeVisible();
+  await expect(bulb(page)).toHaveCount(0);
+  const walk = await pending(page);
+  expect(walk).toMatchObject({ do: 'move' });
+  expect(await unit(page, 'mara')).toMatchObject({ x: 3, y: 7 });
+  // A no puts it away, and the same can be seen again as long as nothing has been done.
+  await page.locator('.hint .no').tap();
+  expect(await pending(page)).toBeNull();
+  await bulb(page).tap();
+  await agree(page);
+  await settled(page);
+  expect(await unit(page, 'mara')).toMatchObject({ ...(walk as Extract<Command, { do: 'move' }>).to });
+  // Then the blow, with the usual preview.
+  await expect(page.locator('.hint')).toContainText(/Boat hook: Shuck falls/, slow);
+  await expect(page.locator('.attacks .chosen')).toHaveCount(1);
+  await agree(page);
+  await expect.poll(() => page.evaluate(() => window.app.play!.battle.units.filter(({ side }) => side === 'foe').length), slow).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('it is there once a turn, and two quick taps are no yes', async ({ page }) => {
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  await page.keyboard.press('h');
+  await expect(yes(page)).toBeVisible(slow);
+  const before = await page.evaluate(() => {
+    const play = window.app.play!;
+    const { battle } = play;
+    // As if it had only just come up.
+    (play as unknown as { posed: { at: number } }).posed.at = performance.now();
+    document.querySelector<HTMLElement>('.hint .yes')!.click();
+    return play.battle === battle && !play.busy;
+  });
+  expect(before).toBe(true);
+  for (let i = 0; i < 2 && (await yes(page).count()) > 0; i++) {
+    await agree(page);
+    await settled(page);
+  }
+  await expect(page.locator('.hint')).toContainText(/\S/, slow);
+  await expect(bulb(page)).toHaveCount(0);
+  await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
+  await settled(page);
+  await expect(bulb(page)).toBeVisible(slow);
+});
+
+test('whoever does something else has made up their mind', async ({ page }) => {
+  await open(page, third());
+  await go(page, 'The Infirmary');
+  // Both in one go: a fast computer is done before a second tap.
+  const thinks = await page.evaluate(() => {
+    const play = window.app.play as unknown as { thought: unknown; pending: unknown; ask: () => void; select: (id: number) => void; battle: { units: { id: number; kind: string }[] } };
+    play.ask();
+    const before = play.thought !== null;
+    play.select(play.battle.units.find(({ kind }) => kind === 'rook')!.id);
+    return [before, play.thought !== null, play.pending];
+  });
+  expect(thinks).toEqual([true, false, null]);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 400)));
+  expect(await pending(page)).toBeNull();
+  await expect(bulb(page)).toBeVisible();
+});
+
+test('it is explained in the third mission at the latest', async ({ page }) => {
+  await open(page, third({ learned: ['walk', 'red', 'gaff', 'lampout'] }));
+  await go(page, 'The Infirmary');
+  // What the mission is about comes first, and after the first order the button.
+  await expect(page.locator('.hint')).toContainText('Juno throws flares', slow);
+  await page.evaluate(() => { const play = window.app.play!; void play.send({ do: 'move', id: play.battle.units.find(({ kind }) => kind === 'juno')!.id, to: { x: 1, y: 1 } }); });
+  await settled(page);
+  await expect(page.locator('.hint')).toContainText('Tap the light bulb', slow);
+});
+
+test('it is explained once to whoever begins again', async ({ page }) => {
+  const learned = ['walk', 'red', 'gaff', 'lampout'];
+  await open(page, third({ stars: { landfall: 3 }, learned }));
+  await go(page, 'The Salt Road');
+  const hint = page.locator('.hint');
+  await expect(bulb(page)).toBeVisible(slow);
+  await expect(hint).not.toContainText('light bulb');
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Start this mission again' }).tap();
+  await settled(page);
+  // First what works here. When that has been closed and somebody has gone a step, the button.
+  await expect(hint).toContainText('First the Drudge', slow);
+  await page.evaluate(() => { const play = window.app.play!; const one = play.battle.units.find(({ kind }) => kind === 'mara')!; void play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y - 1 } }); });
+  await settled(page);
+  await expect(hint).toContainText('Tap the light bulb', slow);
+  await expect(page.locator('.idea.new')).toBeVisible();
+  await bulb(page).tap();
+  await expect(yes(page)).toBeVisible(slow);
+  await page.locator('.hint .no').tap();
+  await expect(hint).not.toContainText('light bulb');
+  await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
+  await settled(page);
+  await expect(hint).not.toContainText('light bulb');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned)).toContain('idea');
+});
+
+test('it is not there on Grim, in a watch and in a riddle', async ({ page }) => {
+  await open(page, veteran({ difficulty: 'grim' }));
+  await go(page, 'The Boiler House');
+  await expect(page.locator('.hint')).toContainText(/\S/, slow);
+  await expect(bulb(page)).toHaveCount(0);
+  await page.keyboard.press('h');
+  expect(await page.evaluate(() => (window.app.play as unknown as { thought: unknown }).thought)).toBeNull();
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('saltlight')!);
+    saved.campaign.difficulty = 'steady';
+    localStorage.clear();
+    localStorage.setItem('saltlight', JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Saltlight' })).toBeVisible();
+  await page.evaluate(() => window.app.watch(5));
+  await settled(page);
+  await expect(page.locator('.crew button').first()).toBeVisible();
+  await expect(bulb(page)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Saltlight' })).toBeVisible();
+  await page.evaluate(() => window.app.riddleToday());
+  await settled(page);
+  await expect(page.locator('.crew button').first()).toBeVisible();
+  await expect(bulb(page)).toHaveCount(0);
+  // The same page on Steady has it.
+  await page.reload();
+  await go(page, 'The Boiler House');
+  await expect(bulb(page)).toBeVisible(slow);
+});

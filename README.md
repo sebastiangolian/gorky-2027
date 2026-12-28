@@ -27,7 +27,7 @@ Each turn everybody can move once and act once, in any order. Then the creatures
 they showed: red, hatched cells will be hit, and the number above a person is the health they would lose.
 
 - **Tap** a person, then a blue cell to walk or a creature to attack. The first tap shows what will happen, the second one does it.
-- **Light** decides damage. A creature marked ½ stands in the dark and takes half. Lamps, flares, fire and the lanterns of the crew light the cells around them.
+- **Light** decides damage. A creature in the dark takes half. The board marks it with ½ as soon as somebody looks at it or can reach it with the attack in hand. Lamps, flares, fire and the lanterns of the crew light the cells around them.
 - **Push and pull.** Water drowns creatures, spikes hurt, and a pushed creature takes its attack along, so it can hit its own.
 - **A Gaff** goes after one person and not after a cell. A red cross marks the cells on which it would still hit them: hide behind something, a creature will do.
 - **Something to guard**, such as a bell or a stove, cannot step aside. In three missions most creatures come for it.

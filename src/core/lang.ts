@@ -42,6 +42,9 @@ export const told = (text: string): string => (language === 'pl' ? bound(TOLD_PL
 /** The name of a creature when there are several of them. English says "Shuck ×3", Polish "Szczypaki ×3". */
 export const plural = (name: string): string => (language === 'pl' ? (PLURALS_PL[name] ?? name) : name);
 
+/** Polish verbs and pronouns go with the noun. The first word says which: "Spawarka", "Lustro", and "Bosak" or "Nóż nurka". */
+export const gender = (name: string): 'he' | 'she' | 'it' => ({ a: 'she', o: 'it' } as const)[name.split(' ')[0]!.slice(-1)] ?? 'he';
+
 /** A name in the middle of a sentence. */
 export const small = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);
 

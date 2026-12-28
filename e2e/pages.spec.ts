@@ -643,9 +643,9 @@ test('how to play begins with what has been met, and the rest is one button away
   await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('button', { name: 'How to play' }).tap();
   const titles = page.locator('.help dt:visible');
-  await expect(titles).toHaveText([/Each turn$/, /Red, hatched cells$/, /Portraits$/, /Taking back$/, /Push and pull$/, /Creatures$/, /Level$/]);
+  await expect(titles).toHaveText([/Each turn$/, /Red, hatched cells$/, /Health$/, /Portraits$/, /Taking back$/, /Push and pull$/, /Creatures$/, /Level$/]);
   await page.getByRole('button', { name: 'The rest of the rules' }).tap();
-  await expect(page.locator('.help dt')).toHaveCount(17);
+  await expect(page.locator('.help dt')).toHaveCount(18);
   await expect(page.getByText('Night watch', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'The rest of the rules' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });

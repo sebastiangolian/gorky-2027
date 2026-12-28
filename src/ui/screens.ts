@@ -14,6 +14,7 @@ import { film, frame, viewOf, type FilmId } from './film';
 import { furnish, hasHome, THINGS, type Thing } from '../game/home';
 import { thing } from './home';
 import { attackIcon, ICONS } from './icons';
+import { mark, signs, type MarkKind } from './marks';
 import { sign } from './signs';
 import { island } from './island';
 import { meeting, meetingOf } from './meetings';
@@ -49,8 +50,8 @@ const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests')
 /** Words in the middle of a sentence that are printed in bold. */
 const BOLD = { b: '<b>', '/b': '</b>' };
 /** The signs on the board, as they are shown in "How to play". */
-const mark = (text: string, back: string, ink: string): string => `<span class="mark" style="background:${back};color:${ink}">${text}</span>`;
-const MARKS = { red: mark('2', '#ff6a50', '#1c0905'), white: mark('−2', '#fff', '#a51f0c'), green: mark('−2', '#8df0a4', '#0b3316'), half: mark('½', '#1c3a4a', '#a9dcff') };
+const said = (kind: MarkKind, text: string): string => signs('said', mark(kind, text));
+const MARKS = { red: said('plan', '2'), spent: said('plan spent', '2'), white: said('threat', '−2'), fall: said('fall', ICONS.skull), heart: said('hp', '3'), green: said('own', ICONS.skull), half: said('dark', '½') };
 
 interface Staged {
   /** The speaker stands on the right. */
@@ -946,16 +947,17 @@ export class Screens {
     const met = metRules(campaign);
     const rules: [boolean, string][] = [
       [true, `<div><dt>${sign('turn')}${t('Each turn')}</dt><dd>${t('Everyone can move once and act once, in any order. Then the creatures do what they showed.')}</dd></div>`],
-      [true, `<div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey cross will hit nobody. Move away, or push the creature.', MARKS)}</dd></div>`],
+      [true, `<div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} on a creature is how hard it hits. Hollow and struck through, {spent}, it hits nobody. {white} on a person is what they would lose, and with {fall} they would fall. Move away, or push the creature.', MARKS)}</dd></div>`],
+      [true, `<div><dt>${sign('health')}${t('Health')}</dt><dd>${t('{heart} is the health a creature has left. {green} falls by itself when the turn ends. The health of the crew is on the faces below.', MARKS)}</dd></div>`],
       [met.has('cross'), `<div><dt>${sign('cross')}${t('Red crosses')}</dt><dd>${t('A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.')}</dd></div>`],
       [met.has('guard'), `<div><dt>${sign('guard')}${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd></div>`],
       [true, `<div><dt>${sign('face')}${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd></div>`],
       [true, `<div><dt>${sign('back')}${t('Taking back')}</dt><dd>${t('The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.')}</dd></div>`],
-      [met.has('light'), `<div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>`],
+      [met.has('light'), `<div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. The sign is there when an attack in hand reaches them. Lamps, flares, fire and your own lanterns break the crust. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>`],
       [true, `<div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people, 3 if it throws them over something, and leaves them where the arrow points.')}</dd></div>`],
       [met.has('brine'), `<div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>`],
       [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],
-      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach to read about it and to see how far it can walk.')}</dd></div>`],
+      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach. Its card says why, how it is, and how far it can walk.')}</dd></div>`],
       [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes, H shows one good move.')}</dd></div>`],
       [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
       [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],

@@ -563,7 +563,7 @@ test('the first red cells are explained before the creature that made them', asy
   await expect(hint).toContainText('Red cells are hit when you end the turn.');
   // Whoever has read about a creature by themselves is not told again.
   await page.evaluate(() => { const play = window.app.play!; const { x, y } = play.battle.units.find(({ side }) => side === 'foe')!; const place = play.screen({ x, y }); play.tap(place.x, place.y); });
-  await expect(hint).toContainText('Shuck.');
+  await expect(hint).toContainText('Shuck, 3 of 3 health.');
   await endTurn(page);
   await settled(page);
   await expect(hint).not.toContainText('New: Shuck');
@@ -789,7 +789,7 @@ test('a lamp is lit by a tap on its head, and an attack that does not reach says
   await page.getByRole('button', { name: /^Rook,/ }).tap();
   await page.getByRole('button', { name: /^Arc welder/ }).tap();
   await tapCell(page, 5, 3);
-  await expect(page.locator('.hint')).toContainText('Arc welder does not reach. Rivet gun:');
+  await expect(page.locator('.hint')).toContainText('Arc welder does not reach here. Rivet gun instead:');
 });
 
 test('a lamp is lit by a tap on the middle of its cell, whoever stands below it with their head in front of it', async ({ page }) => {
@@ -997,8 +997,9 @@ test('what is guarded shows its health and what it would lose, and the game asks
     play.view.show(play.battle);
     play.refresh();
   });
-  await expect(page.locator('.label.ward .on')).toHaveCount(2);
-  await expect(page.locator('.label.ward .threat')).toBeVisible();
+  await expect(page.locator('.label.ward .hp')).toHaveText('2');
+  // It would break: a skull and no number.
+  await expect(page.locator('.label.ward .fall svg')).toBeVisible();
   await page.getByRole('button', { name: 'End turn' }).tap();
   await expect(page.locator('.hint')).toContainText('The bell will break.');
   await page.getByRole('button', { name: 'End', exact: true }).tap();
@@ -1220,7 +1221,7 @@ test('a turn can still be taken back to its start after the page was closed in t
   expect(await now()).toBe(starts.start);
 });
 
-test('a blow that will hit nobody is a grey cross, and the sea says where it throws people', async ({ page }) => {
+test('a blow that will hit nobody is hollow, and the sea says where it throws people', async ({ page }) => {
   await open(page, veteran({ met: ['shuck'] }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await page.getByRole('button', { name: /^Another place/ }).tap();
@@ -1242,7 +1243,8 @@ test('a blow that will hit nobody is a grey cross, and the sea says where it thr
   await expect(plan).not.toHaveClass(/spent/);
   await place(2);
   await expect(plan).toHaveClass(/spent/);
-  await expect(plan).toHaveText('×');
+  // How hard it would hit can still be read.
+  await expect(plan).toHaveText('2');
   // As soon as the creatures move, their numbers are about new blows.
   await page.evaluate(() => { window.app.play!.busy = true; });
   await expect(plan).not.toHaveClass(/spent/);

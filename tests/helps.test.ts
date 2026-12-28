@@ -11,7 +11,7 @@ import { ALL_MISSIONS, missionById, STORY, type Mission } from '../src/game/miss
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
 import { about } from '../src/lessons';
-import { Play } from '../src/play';
+import { why } from '../src/reach';
 import { readCampaign, loadBattle, saveBattle } from '../src/store';
 import { declare, find, has, play, scene } from './helpers';
 
@@ -235,8 +235,7 @@ describe('what is said of the helps', () => {
     const b: Battle = { ...start, units: [mara] };
     const foe = createFoe(b, 'shuck', { x: 6, y: 2 });
     b.units.push(foe);
-    const play = Object.assign(Object.create(Play.prototype), { battle: b }) as { why: (unit: unknown, id: string, foe: unknown) => string };
-    expect(play.why(mara, 'harpoon', foe)).toBe('The pump is in the way.');
+    expect(why(b, mara, 'harpoon', foe)).toBe('The pump is in the way.');
   });
 });
 

@@ -129,14 +129,6 @@ svg { width: 24px; height: 24px; flex: none; }
 .labels.focus .label:not(.marked) { opacity: 0.4; }
 /* While blows fall one looks at faces. What is lost is said by the numbers that fly up. */
 .labels.hushed .label { opacity: 0; }
-.pips { display: flex; gap: 1px; max-width: 42px; padding: 1px; border-radius: 3px; background: rgb(3 10 14 / 82%); }
-.pips i { width: 4.5px; height: 5px; border-radius: 1px; background: #34454b; }
-.pips.full i { height: 3px; }
-.label .long { width: 26px; }
-.label .life { gap: 2px; }
-.label.crew .pips .on, .label.crew .long i { background: var(--green); }
-.label.ward .pips .on { background: var(--amber); }
-.label.foe .pips .on, .label.foe .long i { background: #ff8a6b; }
 .life { display: flex; align-items: center; gap: 4px; }
 .life em { font: 700 12px system-ui; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 .boss:empty { display: none; }
@@ -146,25 +138,39 @@ svg { width: 24px; height: 24px; flex: none; }
 .boss em { font-size: 14px; }
 .long { width: 64px; height: 8px; border-radius: 4px; background: rgb(3 10 14 / 82%); padding: 1.5px; }
 .long i { display: block; height: 100%; border-radius: 3px; }
-.signs { display: flex; gap: 1px; align-items: flex-end; }
-.signs b { min-width: 16px; height: 15px; padding: 0 2px; border-radius: 4px; font: 800 12px/15px system-ui; text-align: center; color: #1c0905; display: grid; place-items: center; }
-.signs svg { width: 13px; height: 13px; stroke-width: 2.2; }
-.signs .plan { background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%); height: 18px; line-height: 13px; padding-bottom: 4px; }
-/* It will hit nobody. */
-.signs .plan.spent { background: #4a5c66; color: #dbe6e9; min-width: 13px; height: 13px; padding: 0 0 2px; font-size: 14px; line-height: 11px; }
+/* What the signs mean is in marks.ts. Each has a shape of its own. None is under 16 px, also where the cells are small and the signs shrink with them. */
+.signs { display: flex; align-items: center; }
+.signs.stood { flex-direction: column; }
+.signs b { box-sizing: border-box; min-width: 19px; height: 19px; padding: 0 2px; border: 1.5px solid var(--pen); border-radius: 6px; font: 800 14px/16px system-ui; text-align: center; color: #1c0905; display: grid; place-items: center; }
+.signs svg { width: 15px; height: 15px; stroke-width: 2.4; }
+.signs .plan, .signs .hp { border: 0; border-radius: 0; background: center / 100% 100% no-repeat; }
+.signs .plan { height: 21px; padding-bottom: 4px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 24' preserveAspectRatio='none'%3E%3Cpath d='M1.2 1.2h19.6v14L11 22.8 1.2 15.2z' fill='%23ff6a50' stroke='%230b0d14' stroke-width='1.8' stroke-linejoin='round' /%3E%3C/svg%3E"); }
+/* It hits nobody: hollow, and struck through. */
+.signs .plan.spent { color: #dbe6e9; font-weight: 700; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 24' preserveAspectRatio='none'%3E%3Cpath d='M1.2 1.2h19.6v14L11 22.8 1.2 15.2z' fill='%2322333ce0' stroke='%239db2ba' stroke-width='1.8' stroke-linejoin='round' stroke-dasharray='3 2'/%3E%3Cpath d='M3.5 17L18.5 3' stroke='%23e07a63' stroke-width='2.4'/%3E%3C/svg%3E"); }
+.signs .hp { min-width: 22px; height: 20px; padding: 0 4px 2px; color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22' preserveAspectRatio='none'%3E%3Cpath d='M12 20.8C4.5 16.5 1.2 12 1.2 7.6 1.2 3.8 3.9 1.2 7 1.2c2.2 0 4 1 5 2.5 1-1.5 2.8-2.5 5-2.5 3.1 0 5.8 2.6 5.8 6.400 0 4.400-3.300 8.9-10.8 13.2z' fill='%237c2f3f' stroke='%230b0d14' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.signs .hp.ours { color: #0b3316; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22' preserveAspectRatio='none'%3E%3Cpath d='M12 20.8C4.5 16.5 1.2 12 1.2 7.6 1.2 3.8 3.9 1.2 7 1.2c2.2 0 4 1 5 2.5 1-1.5 2.8-2.5 5-2.5 3.1 0 5.8 2.6 5.8 6.400 0 4.400-3.300 8.9-10.8 13.2z' fill='%238df0a4' stroke='%230b0d14' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.signs .hp.ward { color: #2a1a04; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22' preserveAspectRatio='none'%3E%3Cpath d='M12 20.8C4.5 16.5 1.2 12 1.2 7.6 1.2 3.8 3.9 1.2 7 1.2c2.2 0 4 1 5 2.5 1-1.5 2.8-2.5 5-2.5 3.1 0 5.8 2.6 5.8 6.400 0 4.400-3.300 8.9-10.8 13.2z' fill='%23ffbe5c' stroke='%230b0d14' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.signs .threat, .signs .friend { background: #fff; color: #a51f0c; font-size: 15px; }
+.signs .fall { background: #a51f0c; color: #fff; border-color: #fff; box-shadow: 0 0 0 1.5px var(--pen); }
+.signs .friend { box-shadow: 0 0 0 2.5px var(--red); animation: pulse 0.45s infinite alternate; }
+.signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
+.signs .own { background: #8df0a4; color: #0b3316; }
+.signs .heal { background: var(--green); }
+.signs .dark { min-width: 22px; background: #1c3a4a; color: #cfeaff; font-size: 18px; }
 .signs .wet { background: #1d7384; color: #e8fbff; }
 .signs .held { background: #54702a; color: #fff3c4; }
 .signs .stuck { background: #4a5c66; color: #ffd27a; }
+/* Whoever is looked at has them larger, and the others step back. */
+.label.marked .signs b { min-width: 23px; height: 23px; font-size: 17px; }
+.label.marked .signs .dark { min-width: 27px; font-size: 22px; }
+.label.marked .signs svg { width: 18px; height: 18px; }
+.label.marked .signs .plan { height: 26px; }
+.label.marked .signs .hp { min-width: 27px; height: 25px; }
+/* Among words. */
+.signs.said { display: inline-flex; vertical-align: -4px; margin: -3px 1px; }
 /* What waits under a ring. */
 .shade { width: 25px; height: 25px; transform: translate(-50%, -50%); object-fit: contain; filter: brightness(0) drop-shadow(0 0 1px #d9b3ff) drop-shadow(0 0 2px #c98bff); opacity: 0.85; }
-.signs .dark { background: #1c3a4a; color: var(--cold); }
-.signs .loss, .signs .kill { background: var(--amber); animation: pulse 0.7s infinite alternate; }
-.signs .threat { background: #fff; color: #a51f0c; }
-.signs .friend { background: #fff; color: #a51f0c; box-shadow: 0 0 0 2.5px var(--red); animation: pulse 0.45s infinite alternate; }
-.signs .own { background: #8df0a4; color: #0b3316; }
-.signs .heal { background: var(--green); }
 @keyframes pulse { to { transform: scale(1.18); } }
-.label.marked .pips, .label.marked .long { outline: 2px solid var(--amber); }
 .float { position: absolute; font: 800 22px/1 system-ui; transform: translate(-50%, -50%); animation: rise 0.95s ease-out forwards; text-shadow: 0 0 4px #000, 0 2px 3px #000; white-space: nowrap; -webkit-text-stroke: 5px #0b0d14; paint-order: stroke fill; }
 .float.hurt { color: #ffd9a0; }
 .float.weak { color: var(--cold); font-size: 18px; }
@@ -641,7 +647,6 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 @media (prefers-reduced-motion: reduce) { .spot.next span, .isle svg :is(.fish, .bob) { animation: none; } }
 @media (hover: none) and (pointer: coarse) { .keys { display: none; } }
 .screens.open.help { background: rgb(5 15 21 / 95%); }
-dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius: 5px; font: 800 13px/18px system-ui; text-align: center; }
 
 @media (max-width: 350px) {
   .health img { width: 44px; height: 70px; margin-block: 0 -8px; }
@@ -726,7 +731,7 @@ dd .mark { display: inline-block; min-width: 20px; padding: 0 4px; border-radius
 .folk u { display: flex; align-items: center; gap: 3px; font: 700 13px/1 system-ui; text-decoration: none; color: #d5e2e0; }
 .folk u svg { width: 15px; height: 15px; color: var(--amber); }
 .folk u.out, .folk u.out svg { color: #ff9a80; }
-.signs i { font: 800 13px/15px system-ui; color: #fff; text-shadow: 0 0 3px #000; }
+.signs i { font: 800 15px/19px system-ui; color: #fff; text-shadow: 0 0 3px #000; }
 @media (orientation: portrait) and (max-height: 640px) {
   .watched .stack { display: grid; grid-template-columns: 1.4fr 1fr; }
   .watched .stack .turns, .watched .stack .spent, .watched .stack [data-go=again] { grid-column: 1 / -1; }

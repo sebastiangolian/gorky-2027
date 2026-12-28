@@ -22,7 +22,7 @@ interface Inside {
   choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: null) => void; key: (key: string) => void;
   options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { hint: { title: string; text: string } | null };
   send: (command: Command) => Promise<void>; undo: () => void; during?: (() => void) | undefined; hud: { free: () => { top: number; bottom: number } }; fitted: { bottom: number };
-  explain: (begins?: boolean) => void; settle: () => void; select: (id: number) => void;
+  explain: (begins?: boolean) => void; settle: () => void; resize: () => void; does: readonly Command[]; attack: AttackId | null; select: (id: number) => void;
   refresh: () => void; update: (dt: number) => void; describe: (command: Command) => { text: string };
 }
 
@@ -32,7 +32,7 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, readUp: new Set(), swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
     stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
@@ -220,6 +220,7 @@ it('the sign for a fall into the sea stays while the game asks whether to end th
   const play = table(deck(['..M~...', '.......']), 'mara');
   const wet = (): number => { play.update(0); return play.signs.wet.size; };
   expect(wet()).toBe(1);
+  expect(play.shown.hint!.text).toContain('Will land in the water and climb out.');
   play.key('Enter');
   expect(play.pending).toEqual({ do: 'end' });
   expect(wet()).toBe(1);
@@ -401,24 +402,101 @@ describe('a creature that was tapped and cannot be hit', () => {
     expect(card(['M...s..'], 'mara', (b) => { find(b, 'mara').charges.harpoon = 0; })).toContain('Out of reach. Boat hook only hits the next cell.');
   });
 
-  it('says it only where that takes no room from the board', () => {
+  it('always says why, and leaves out first what is on the board as well or has been read', () => {
     const b = scene(['.......', '.M.....', '.......', '.....s.']);
+    b.glows.push({ x: 5, y: 3, turns: 9 });
     const play = table(b, 'mara');
-    // The panel is as high as its text is long. The board has given way for the card once already.
+    // The panel is as high as its text is long.
     play.hud.free = () => ({ top: 0, bottom: 500 - (play.shown?.hint?.text.length ?? 0) });
+    play.resize = () => { play.log.push('gives way'); };
     const { x, y } = find(b, 'shuck');
-    play.fitted.bottom = 400;
-    play.point({ x, y }, null);
-    expect(play.shown.hint!.text).toContain('Out of reach.');
-    play.settle();
-    play.fitted.bottom = 415;
-    play.point({ x, y }, null);
-    expect(play.shown.hint!.text).toContain('Pale frames: where it can walk.');
-    expect(play.shown.hint!.text).not.toContain('Out of reach.');
+    const read = (bottom: number): string => {
+      play.settle();
+      play.fitted.bottom = bottom;
+      play.point({ x, y }, null);
+      return play.shown.hint!.text;
+    };
+    const why = 'Out of reach. Harpoon flies in a straight line only.';
+    expect(read(300)).toMatch(new RegExp(`^${why} .*Pinches whatever is next to it. Pale frames`));
+    // Now it has been read. Nothing else is left out while there is room.
+    expect(read(300)).toContain('Pinches');
+    expect(play.log).toEqual([]);
+    expect(read(420)).toBe(why);
+    // There is no room for that either: the board gives way.
+    expect(read(470)).toBe(why);
+    expect(play.log).toEqual(['gives way']);
   });
 
-  it('says nothing of it to somebody who has acted', () => {
-    expect(card(['M......', '.....s.'], 'mara', (b) => { find(b, 'mara').acted = true; })).not.toContain('Out of reach');
+  it('says it to somebody who has acted, and to somebody who has nothing left', () => {
+    expect(card(['M......', '.....s.'], 'mara', (b) => { find(b, 'mara').acted = true; })).toMatch(/^Mara has already acted this turn\. /);
+    expect(card(['Ms.....'], 'mara', (b) => { find(b, 'mara').acted = true; })).toMatch(/^Mara has already acted this turn\. /);
+    expect(card(['M...s..'], 'mara', (b) => { Object.assign(find(b, 'mara'), { attacks: ['harpoon'], charges: { harpoon: 0 } }); })).toMatch(/^Mara has nothing left to strike with\. /);
+  });
+
+  it('is there with an attack in hand as well, which stays', () => {
+    const b = scene(['.......', '.M.....', '.......', '.....s.']);
+    const play = table(b, 'mara');
+    play.choose('hook');
+    play.point(find(b, 'shuck'), null);
+    expect(play.shown.hint).toMatchObject({ title: 'Shuck, 3 of 3 health.' });
+    expect(play.shown.hint!.text).toMatch(/^Out of reach\. Boat hook only hits the next cell\. /);
+    expect(play.attack).toBe('hook');
+    // The next tap aims with it.
+    play.point({ x: 2, y: 1 }, null);
+    expect([play.pending, play.looked]).toMatchObject([{ do: 'attack', attack: 'hook' }, null]);
+  });
+
+  it('says in words what the board shows only for whoever is looked at', () => {
+    const b = scene(['.......', 'M......', '......s']);
+    declare(b, 'shuck', 'pinch', { dir: 0 });
+    find(b, 'shuck').hp = 2;
+    const play = table(b, 'mara');
+    play.point(find(b, 'shuck'), null);
+    expect(play.shown.hint!.title).toBe('Shuck, 2 of 3 health.');
+    expect(play.shown.hint!.text).toContain('Its blow hits nobody now.');
+    expect(play.shown.hint!.text).toContain('Half damage in the dark.');
+    b.fire[2 * 7 + 6] = 2;
+    play.settle();
+    play.point(find(b, 'shuck'), null);
+    expect(play.shown.hint!.text).toContain('Loses 1 by itself when the turn ends.');
+    expect(play.shown.hint!.text).not.toContain('Half damage');
+  });
+});
+
+describe('an attack that is not the best one', () => {
+  /** Rook beside a creature, with a gun for 2 and a welder for 3, and a lamp to put up. */
+  const aim = (tap: AttackId | null, change: (b: Battle) => void = () => {}): Inside => {
+    const b = scene(['.......', '..Rs...', '.......']);
+    b.props.push({ id: 900, kind: 'lamp', x: 4, y: 0, lit: true });
+    change(b);
+    const play = table(b, 'rook');
+    if (tap) play.choose(tap);
+    play.point(find(b, 'shuck'), null);
+    return play;
+  };
+  const said = ({ shown: { hint } }: Inside): string => `${hint!.title} ${hint!.text}`;
+
+  it('stays if it was chosen, and the line says what would kill', () => {
+    const play = aim('rivet');
+    expect(play.pending).toMatchObject({ attack: 'rivet' });
+    expect(said(play)).toBe('Rivet gun: Shuck −2. Arc welder would kill it.');
+    expect(said(aim('rivet', (b) => { find(b, 'rook').charges.arc = 0; }))).toBe('Rivet gun: Shuck −2.');
+    // Nothing to add where it dies anyway.
+    expect(said(aim('rivet', (b) => { find(b, 'shuck').hp = 2; }))).toBe('Rivet gun: Shuck falls.');
+  });
+
+  it('gives way to the one that kills if it does not get there, and the line says so', () => {
+    const play = aim('worklamp');
+    expect(play.pending).toMatchObject({ attack: 'arc' });
+    expect(said(play)).toBe('Work lamp needs an empty cell. Arc welder instead: Shuck falls.');
+    expect(said(aim('arc', (b) => { find(b, 'shuck').x = 5; }))).toBe('Arc welder does not reach here. Rivet gun instead: Shuck −2.');
+  });
+
+  it('is not talked about while somebody shows a move', () => {
+    const play = aim('rivet');
+    play.does = [play.pending!];
+    play.refresh();
+    expect(said(play)).not.toContain('would kill');
   });
 });
 

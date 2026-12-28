@@ -1,0 +1,150 @@
+import { expect, test, type Page } from '@playwright/test';
+import { go, open, settled, tapCell, veteran } from './helpers';
+
+const slow = { timeout: 60_000 };
+
+/**
+ * Six creatures and three people close together: some threatened, one about to fall, one creature that will hit nobody, one in the
+ * dark far away. Whoever is asked for is in hand.
+ */
+const crowd = (page: Page, who = 'mara'): Promise<void> => page.evaluate((chosen) => {
+  const play = window.app.play!;
+  const { battle } = play;
+  const crew = battle.units.filter(({ side }) => side === 'crew');
+  const foe = battle.units.find(({ side }) => side === 'foe')!;
+  const pinch = (dir: 0 | 1 | 2 | 3) => [{ attack: 'pinch' as const, aim: { dir } }];
+  const shuck = { ...foe, kind: 'shuck' as const, maxHp: 3, hp: 3, attacks: ['pinch' as const], intents: [] };
+  const place: Record<string, [number, number, number]> = { mara: [3, 5, 5], rook: [2, 6, 2], juno: [4, 6, 6] };
+  play.battle = {
+    ...battle, goal: { kind: 'clear' }, marks: [], glows: [{ x: 3, y: 5, turns: 9 }], waves: { 9: ['shuck'] }, terrain: battle.terrain.map(() => 'floor' as const), fire: battle.fire.map(() => 0), props: [],
+    units: [
+      ...crew.map((one) => ({ ...one, x: place[one.kind]![0], y: place[one.kind]![1], hp: place[one.kind]![2], moved: false, acted: false })),
+      { ...shuck, id: 901, x: 3, y: 4, hp: 3, intents: pinch(2) },
+      { ...shuck, id: 902, x: 2, y: 5, hp: 2, intents: pinch(2) },
+      { ...shuck, id: 903, x: 4, y: 5, hp: 1, intents: pinch(3) },
+      { ...shuck, id: 904, x: 3, y: 6, hp: 3, intents: pinch(1) },
+      { ...shuck, id: 905, x: 0, y: 1, hp: 2, intents: pinch(1) },
+      { ...shuck, id: 906, kind: 'drudge' as const, x: 6, y: 1, hp: 12, maxHp: 12, intents: [] },
+    ],
+  };
+  play.view.show(play.battle);
+  play.select(crew.find(({ kind }) => kind === chosen)!.id);
+}, who);
+
+const start = async (page: Page, w: number, h: number): Promise<void> => {
+  await page.setViewportSize({ width: w, height: h });
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'burr'] }));
+  await go(page, 'The Boiler House');
+};
+
+/** Every sign on the board, in pixels of the game. */
+const signs = (page: Page) => page.evaluate(() => {
+  const canvas = document.querySelector('canvas')!;
+  const times = canvas.getBoundingClientRect().width / canvas.offsetWidth;
+  return [...document.querySelectorAll<HTMLElement>('.label .signs b')].map((one) => {
+    const { width, height } = one.getBoundingClientRect();
+    return { kind: one.className, text: one.textContent, least: Math.min(width, height) / times, font: one.querySelector('svg') ? 99 : (parseFloat(getComputedStyle(one).fontSize) * height) / times / one.offsetHeight };
+  });
+});
+
+for (const [w, h, least, font] of [[412, 865, 16, 11], [320, 568, 14, 10], [740, 360, 14, 10], [1280, 800, 16, 11]] as const) {
+  test(`every sign on a crowded board can be read at ${w}x${h}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await start(page, w, h);
+    await crowd(page);
+    await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+    const all = await signs(page);
+    for (const one of all) {
+      expect(one.least, `${one.kind} ${one.text}`).toBeGreaterThanOrEqual(least);
+      expect(one.font, `${one.kind} ${one.text}`).toBeGreaterThanOrEqual(font);
+    }
+    // What each creature has left, as a number, and who is about to lose what: Rook has two left.
+    expect(all.filter(({ kind }) => kind === 'hp').map(({ text }) => text).sort()).toEqual(['1', '12', '2', '2', '3', '3']);
+    expect(all.filter(({ kind }) => kind === 'threat').map(({ text }) => text)).toEqual(['−4', '−2']);
+    expect(all.filter(({ kind }) => kind === 'fall')).toHaveLength(1);
+    expect(all.filter(({ kind }) => kind === 'plan')).toHaveLength(4);
+    expect(all.filter(({ kind }) => kind === 'plan spent').map(({ text }) => text)).toEqual(['2']);
+    // Nothing else is said unasked, apart from the health of whoever is chosen.
+    expect(all.filter(({ kind }) => !['hp', 'hp ours', 'threat', 'fall', 'plan', 'plan spent'].includes(kind))).toEqual([]);
+  });
+}
+
+test('what is quiet comes large and in words when a creature is tapped, and goes again', async ({ page }) => {
+  await start(page, 412, 865);
+  await crowd(page);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+  await expect(page.locator('.label .dark')).toHaveCount(0);
+  const usual = (await signs(page)).find(({ kind }) => kind === 'plan spent')!;
+  await tapCell(page, 0, 1);
+  await expect(page.locator('.label.marked .dark')).toBeVisible(slow);
+  await expect(page.locator('.hint')).toContainText('Shuck, 2 of 3 health.');
+  await expect(page.locator('.hint')).toContainText('Out of reach.');
+  await expect(page.locator('.hint')).toContainText('Its blow hits nobody now.');
+  await expect(page.locator('.hint')).toContainText('Half damage in the dark.');
+  expect((await signs(page)).find(({ kind }) => kind === 'plan spent')!.least).toBeGreaterThan(usual.least + 2);
+  await tapCell(page, 0, 1);
+  await expect(page.locator('.label .dark')).toHaveCount(0, slow);
+  // It also comes for whom the attack in hand can reach, and only for them.
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, units: play.battle.units.filter(({ id, side }) => side === 'crew' || id > 904).map((one) => (one.id === 905 ? { ...one, x: 3 } : one)) };
+    play.view.show(play.battle);
+    play.choose('harpoon');
+  });
+  await expect(page.locator('.label.foe .dark')).toHaveCount(1, slow);
+  await page.evaluate(() => window.app.play!.cancel());
+  await expect(page.locator('.label .dark')).toHaveCount(0, slow);
+});
+
+test('that somebody is held is shown for whoever is chosen', async ({ page }) => {
+  await start(page, 412, 865);
+  await crowd(page);
+  await page.evaluate(() => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, units: play.battle.units.map((one) => (one.kind === 'juno' ? { ...one, held: [903] } : one)) };
+    play.view.show(play.battle);
+    play.refresh();
+  });
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+  await expect(page.locator('.label .held')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Juno/ }).tap();
+  await expect(page.locator('.label.crew .held')).toBeVisible(slow);
+  await expect(page.locator('.hint')).toContainText('holds on: no walking');
+});
+
+for (const [w, h] of [[412, 865], [320, 568]] as const) {
+  test(`the attack chosen stays and the line says what would kill, at ${w}x${h}`, async ({ page }) => {
+    await start(page, w, h);
+    await crowd(page, 'rook');
+    const { hint, yes } = { hint: page.locator('.hint'), yes: page.locator('.hint .yes') };
+    /** All of the text is in the panel, and the panel on the screen. */
+    const fits = async (): Promise<void> => {
+      expect(await page.evaluate(() => {
+        const [text, box] = [document.querySelector('.hint p')!, document.querySelector('.hint')!].map((one) => one.getBoundingClientRect());
+        return text!.top >= box!.top - 1 && text!.bottom <= box!.bottom + 1 && text!.width > 90 && box!.right <= innerWidth && document.querySelector('.panel')!.getBoundingClientRect().bottom <= innerHeight + 1;
+      })).toBe(true);
+    };
+    // In the light, so that the gun takes 2 of 3 and the welder all of it.
+    await page.evaluate(() => { const play = window.app.play!; play.battle = { ...play.battle, glows: [{ x: 3, y: 6, turns: 9 }] }; play.view.show(play.battle); });
+    await page.getByRole('button', { name: /^Rivet gun/ }).tap();
+    await tapCell(page, 3, 6);
+    await expect(hint).toContainText('Rivet gun: Shuck −2. Arc welder would kill it.', slow);
+    await expect(page.getByRole('button', { name: /^Rivet gun/ })).toHaveAttribute('aria-pressed', 'true');
+    const box = (await yes.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    await fits();
+    await page.locator('.hint .no').tap();
+    // One that does not get there gives way to the best one that does.
+    await page.getByRole('button', { name: /^Work lamp/ }).tap();
+    await tapCell(page, 3, 6);
+    await expect(hint).toContainText('Work lamp needs an empty cell. Arc welder instead: Shuck falls.', slow);
+    await fits();
+    await yes.tap();
+    await settled(page);
+    // Whoever has struck hears that, beside the light bulb.
+    await page.getByRole('button', { name: /^Rook/ }).tap();
+    await tapCell(page, 0, 1);
+    await expect(hint).toContainText('Rook has already acted this turn.', slow);
+    await fits();
+  });
+}

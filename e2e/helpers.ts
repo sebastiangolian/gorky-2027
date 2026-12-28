@@ -62,9 +62,18 @@ export const endTurn = async (page: Page): Promise<void> => {
   if (idle) await page.getByRole('button', { name: 'End', exact: true }).tap();
 };
 
+/** Where a cell is in the window. On screens larger than a phone the game is enlarged. */
+export const cellAt = (page: Page, x: number, y: number): Promise<{ x: number; y: number }> => page.evaluate(([cx, cy]) => {
+  const canvas = document.querySelector<HTMLElement>('canvas')!;
+  const { left, top, width } = canvas.getBoundingClientRect();
+  const times = width / canvas.offsetWidth;
+  const at = window.app.play!.screen({ x: cx!, y: cy! });
+  return { x: left + at.x * times, y: top + at.y * times };
+}, [x, y]);
+
 /** A finger on the middle of a cell. */
 export const tapCell = async (page: Page, x: number, y: number): Promise<void> => {
-  const place = await page.evaluate(([cx, cy]) => window.app.play!.screen({ x: cx!, y: cy! }), [x, y]);
+  const place = await cellAt(page, x, y);
   await page.touchscreen.tap(place.x, place.y);
 };
 

@@ -67,8 +67,9 @@
     <script>
       // With "Desktop site" on, a phone shrinks the page (see src/size.ts). These words have to be read before the game can do something about it.
       (function () {
-        var real = innerWidth > innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-        if (matchMedia('(pointer: coarse)').matches && real > 0 && innerWidth > 1.2 * real) document.documentElement.style.fontSize = 16 * innerWidth / real + 'px';
+        var short = Math.min(screen.width, screen.height), long = Math.max(screen.width, screen.height);
+        var times = innerWidth > innerHeight ? Math.max(innerWidth / long, innerHeight / short) : innerWidth / short;
+        if (matchMedia('(pointer: coarse)').matches && short > 0 && times > 1.2) document.documentElement.style.fontSize = 16 * times + 'px';
       })();
       var polish = document.documentElement.lang === 'pl';
       if (polish) document.querySelector('#boot p').textContent = 'Światło jest już w drodze.';

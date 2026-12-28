@@ -22,6 +22,8 @@ export interface Mind {
   rush?: number;
   /** Looks at whether the mission itself would be won or lost at the end of this turn, and not only at who is hurt: what is guarded may break with everybody well. */
   sure?: boolean;
+  /** Nobody of these is given up: an order after which fewer of them fall is better, whatever else it brings, unless the mission is lost with it. */
+  keeps?: readonly number[];
   /** Something else that counts, such as an advice that it follows. */
   heeds?: (b: Battle) => number;
   /** How the turn would end. Nobody knows more than the board shows, only the tests look further. */
@@ -76,9 +78,16 @@ const wayOut = (b: Battle, one: Unit): number[] => {
   return ways.far;
 };
 
+/** Far more than anything else counts: a mission that is lost, and somebody who is given up. */
+const [LOSS, FALL] = [1e7, 1e5];
+
+/** What it counts against an order how it leaves those who are to be kept, once the turn is over. */
+const given = (end: Battle, { keeps }: Mind): number => (!keeps ? 0 : end.result === 'lost' ? LOSS : FALL * keeps.filter((id) => !unitById(end, id)).length);
+
 const value = (b: Battle, mind: Mind, caution: number): number => {
-  if (b.result === 'won') return b.dare?.state === 'failed' && !mind.blind ? -1000 : 10_000;
-  if (b.result === 'lost') return -10_000;
+  if (b.result === 'won') return (b.dare?.state === 'failed' && !mind.blind ? -1000 : 10_000) - given(b, mind);
+  // Lost at once is worse than lost when the turn ends: then somebody else may still stop it.
+  if (b.result === 'lost') return -10_000 - (mind.keeps ? 2 * LOSS : 0);
   const people = b.units.filter((unit) => unit.side === 'crew');
   const { rush = 1 } = mind;
   const hurry = (kind: Unit['kind']): number => (b.goal.kind === 'clear' || (b.goal.kind === 'hunt' && b.goal.foe === kind) ? 1 : rush);
@@ -119,7 +128,7 @@ const value = (b: Battle, mind: Mind, caution: number): number => {
   }
   score -= ((wardOf(b)?.hp ?? 0) - (wardOf(after)?.hp ?? 0)) * (mind.sure ? 16 : 6) * caution;
   score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp * hurry(unit.kind), 0) * 0.5 * caution;
-  score += mind.heeds?.(b) ?? 0;
+  score += (mind.heeds?.(b) ?? 0) - given(after, mind);
   return score + mind.random.range(0, 0.01);
 };
 
@@ -209,7 +218,7 @@ export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<und
   // Whoever has lost the dare still wants to win the mission.
   const b: Battle = dare?.state === 'failed' ? rest : before;
   const harm = (then: Battle): number => b.units.reduce((sum, { side, id, hp }) => sum + (side === 'crew' ? Math.max(0, hp - (unitById(then, id)?.hp ?? 0)) : 0), Math.max(0, (wardOf(b)?.hp ?? 0) - (wardOf(then)?.hp ?? 0)));
-  const mind: Mind = { care: 1, random: new Random(b.turn), leaves: true, sure: true, heeds: (then) => heeds(then, b) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0) };
+  const mind: Mind = { care: 1, random: new Random(b.turn), leaves: true, sure: true, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), heeds: (then) => heeds(then, b) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0) };
   const best = yield* think(b, b.units.filter(({ side, moved, acted }) => side === 'crew' && !(moved && acted)).map(({ id }) => id), mind);
   return best && best.does.length > 0 && best.score > value(b, mind, mind.care) + WORTH ? { id: best.id, does: best.does } : null;
 }

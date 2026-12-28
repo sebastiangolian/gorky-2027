@@ -28,7 +28,7 @@ import { shared } from './render/materials';
 import { Stage, type Quality } from './render/stage';
 import { Awake } from './awake';
 import { boast, boastRiddle, boastSea, share } from './share';
-import { allSaved, load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
+import { allSaved, load, loadBattle, loadDefeat, loadFeats, loadDaily, loadRiddles, loadSaid, loadToday, loadTries, saveToday, saveTries, readRiddles, saveRiddles, saveSaid, moveOldWatch, save, saveBattle, saveFeats, loadUnpraised, saveUnpraised, saveLanguage, saveDaily, type BattleKind, type Interrupted, type Settings } from './store';
 import { meetingOf } from './ui/meetings';
 import { bringsDawn, endsChapter, pictured, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
@@ -69,6 +69,7 @@ export class App {
   private campaign: Campaign | null;
   private settings: Settings;
   private feats = loadFeats();
+  private unpraised = loadUnpraised();
   private riddles = loadRiddles();
   private today = loadToday();
   /** Tries of riddles since the page was opened. */
@@ -665,6 +666,8 @@ export class App {
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, undos, sound: this.noise, tips: place.tips,
       riddle, first, opening, advice, shows,
+      unpraised: this.unpraised,
+      onPraised: (tricks) => saveUnpraised((this.unpraised = this.unpraised.filter((id) => !tricks.includes(id)))),
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];
@@ -672,7 +675,11 @@ export class App {
         after.tally = remember(before, command, events);
         keep(after, ...rest);
         const fresh = feats(before, command, events, after).filter((id) => !this.feats.includes(id));
-        if (fresh.length > 0) saveFeats((this.feats = [...this.feats, ...fresh]));
+        if (fresh.length > 0) {
+          saveFeats((this.feats = [...this.feats, ...fresh]));
+          // Kept until it has been praised: the battle may be left before that.
+          saveUnpraised((this.unpraised = [...this.unpraised, ...fresh]));
+        }
         return fresh;
       },
       said: this.said, met: kind === 'riddle' ? [...FOE_KINDS] : this.campaign!.met, learned: kind === 'riddle' ? LESSONS.map(({ id }) => id) : this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,

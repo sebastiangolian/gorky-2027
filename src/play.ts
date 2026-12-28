@@ -15,7 +15,7 @@ import { helpsOn, helpsThere, type Help } from './game/helps';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { missionById, type Feeling } from './game/missions';
 import { goodMove, type Idea, type Heeds } from './game/thinker';
-import { saying } from './idea';
+import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -79,6 +79,10 @@ export interface PlayOptions {
   onChange: (battle: Battle, rewinds: number, turns: readonly Battle[], undos: readonly Battle[]) => void;
   /** After every command, before it is shown. */
   onPlayed: (before: Battle, command: Command, events: readonly Event[], after: Battle) => FeatId[];
+  /** Tricks from an earlier battle that nobody has been praised for yet. */
+  unpraised?: readonly FeatId[] | undefined;
+  /** These have been praised. */
+  onPraised?: ((tricks: readonly FeatId[]) => void) | undefined;
 }
 
 /** The explanation of the button that shows one good move. */
@@ -200,6 +204,7 @@ export class Play {
   private spent: ReadonlySet<number> = new Set();
   /** Who of the crew will fall when the turn ends, or what they guard will break: as everybody stands, or after the attack in hand. */
   private falls: ReadonlySet<number> = NOBODY;
+  private fells: ReadonlySet<number> = NOBODY;
   /** The creatures that whoever is chosen can strike from where they stand. */
   private reached: ReadonlySet<number> = NOBODY;
   /** The creatures that the chosen attack can reach. */
@@ -299,6 +304,9 @@ export class Play {
     }
     // Kept only now: a page closed during the conversation starts with the conversation again.
     this.options.onChange(this.battle, this.rewinds, this.turns, this.undos);
+    // What was done just before a battle was left has not been praised yet.
+    this.praise.push(...(this.options.unpraised ?? []));
+    this.applaud();
     this.offer();
   }
 
@@ -409,7 +417,7 @@ export class Play {
     this.forecast = new Map();
     this.lit = new Set();
     this.within = NOBODY;
-    this.falls = this.reached = NOBODY;
+    this.falls = this.fells = this.reached = NOBODY;
     if (!this.busy && !this.over) {
       const coming = this.foresee();
       Object.assign(marks, redCells(battle, this.ahead, this.looked === this.fresh ? null : this.looked));
@@ -441,7 +449,11 @@ export class Play {
         // Where people would be thrown or dragged.
         marks.pushed = this.dimmed(this.thrown);
       }
-      this.falls = this.pending?.do === 'attack' ? this.doomedBy(this.pending) : new Set([...this.forecast].flatMap(([id, { dies }]) => (dies && unitById(battle, id)?.side !== 'foe' ? [id] : [])));
+      if (this.pending && this.pending.do !== 'end') {
+        // Of what is being shown, all the steps count: the one after this may be what saves them, or what does not.
+        this.falls = this.doomedBy(this.showing ? this.does : [this.pending]);
+        this.fells = this.goneFrom(run(battle, this.pending).battle);
+      } else this.falls = new Set([...this.forecast].flatMap(([id, { dies }]) => (dies && unitById(battle, id)?.side !== 'foe' ? [id] : [])));
       if (unit && !unit.acted) this.reached = new Set(unit.attacks.filter((id) => unit.charges[id] !== 0 && attackOf(unit, id).damage > 0).flatMap((id) => targets(battle, unit, id).flatMap((cell) => unitAt(battle, cell)?.id ?? [])));
       const looked = this.looked === null ? undefined : unitById(battle, this.looked);
       // Where the creature could go after its attack.
@@ -465,12 +477,16 @@ export class Play {
     else if (free.bottom < bottom - 1 || free.top > top + 1) this.resize(w, h);
   }
 
-  /** Who of the crew falls through this order, or would when the turn ends after it. The sign goes away as soon as an order that saves them is being aimed. */
-  private doomedBy(command: Command): ReadonlySet<number> {
-    const { battle: after } = run(this.battle, command);
-    const end = after.result === 'playing' ? run(after, { do: 'end' }).battle : after;
+  /** Who of the crew falls through these orders, or would when the turn ends after them. The sign goes away as soon as an order that saves them is being aimed. */
+  private doomedBy(orders: readonly Command[]): ReadonlySet<number> {
+    const after = orders.reduce((now, command) => run(now, command).battle, this.battle);
+    return this.goneFrom(after.result === 'playing' ? run(after, { do: 'end' }).battle : after);
+  }
+
+  /** Who of the crew is not there any more, and what is guarded if it broke. */
+  private goneFrom(then: Battle): ReadonlySet<number> {
     const ward = wardOf(this.battle);
-    return new Set([...this.crew().filter(({ id }) => !unitById(end, id)).map(({ id }) => id), ...(ward && wardOf(end)?.hp === 0 ? [ward.id] : [])]);
+    return new Set([...this.crew().filter(({ id }) => !unitById(then, id)).map(({ id }) => id), ...(ward && wardOf(then)?.hp === 0 ? [ward.id] : [])]);
   }
 
   /** What the creatures' turn will do to people where they stand now. */
@@ -522,6 +538,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   private applaud(): void {
     if (this.praise.length === 0) return;
     this.hud.toast(this.praise);
+    this.options.onPraised?.(this.praise);
     this.options.sound('trick');
     this.praise = [];
   }
@@ -629,7 +646,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     return Object.fromEntries(this.crew().map((unit): [number, Feeling] => {
       const coming = this.forecast.get(unit.id);
       if (this.battle.result === 'won' || (coming && coming.heal > 0 && coming.loss === 0)) return [unit.id, 'glad'];
-      if (coming?.dies) return [unit.id, 'surprised'];
+      // While an order that saves them is waiting for its yes, they are only worried.
+      if (coming?.dies && this.falls.has(unit.id)) return [unit.id, 'surprised'];
       if ((coming && coming.loss > 0) || unit.hp <= unit.maxHp / 3) return [unit.id, 'worried'];
       return [unit.id, this.attack && unit.id === this.unit?.id ? 'stern' : 'calm'];
     }));
@@ -699,7 +717,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -834,7 +852,9 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const step = this.second ? '2/2 · ' : this.does.length > 1 ? '1/2 · ' : '';
     if (command.do === 'move' || command.do === 'end') return { title: `${step}${CREW[kind as CrewKind].name}:`, text: said, picture };
     const { title, text } = this.describe(command);
-    return { title: `${step}${title}`, text: `${text}${said ? ` ${said}` : ''}`, picture };
+    // Who falls comes first, also before what the order itself does.
+    const end = fate(this.battle, this.does);
+    return { title: `${step}${title}`, text: [end, text, said.slice(end.length).trim()].filter(Boolean).join(' '), picture };
   }
 
   private describe(command: Command): { title: string; text: string } {
@@ -1460,8 +1480,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (battle.result !== 'playing' && !again) {
       this.over = true;
       this.alone = events.some((event) => event.t === 'end' && event.quiet === true);
-      // Whoever walks onto a chest has gone there. All the others are opened after the last blow.
-      if (battle.result === 'won' && command.do !== 'move') this.fetched = events.slice(events.map(({ t: what }) => what).lastIndexOf('die') + 1).filter(({ t: what }) => what === 'pickup').length;
+      // Whoever walks onto a chest has gone there, and whoever is dragged onto one as well.
+      this.fetched = events.filter((event) => event.t === 'pickup' && event.fetched).length;
       this.options.onDecided(battle);
     }
     this.busy = true;
@@ -1502,11 +1522,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.gone) return;
     this.hud.hush();
     this.praise.push(...tricks);
-    if (battle.result !== 'playing') this.applaud();
-    else if (command.do === 'end') {
-      // It stood where the orders are, and those are needed again.
+    // What the creatures' turn has brought belongs to this turn.
+    if (battle.result !== 'playing' || command.do === 'end') this.applaud();
+    if (battle.result === 'playing' && command.do === 'end') {
+      // It stood where the orders are, and those are needed again. What has only just come up is seen also by whoever hurries.
       const read = this.hud.praised;
-      if (read !== null && this.view.speed === 1) await this.view.wait(Math.max(0, PRAISE - read));
+      if (read !== null && (this.view.speed === 1 || tricks.length > 0)) await this.view.wait(Math.max(0, PRAISE - read));
       if (this.gone) return;
       this.hud.toast([]);
     }

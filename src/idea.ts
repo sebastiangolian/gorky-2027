@@ -3,7 +3,7 @@ import { listed, t } from './core/lang';
 import { foretell } from './foretell';
 import { dusk, floodIn, floodRow, run } from './game/battle';
 import { attackOf, distances, goalLamps, terrain, unitById, wardOf } from './game/board';
-import { CREW, WARDS, type CrewKind } from './game/kinds';
+import { CREW, WARDS, type CrewKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Unit } from './game/state';
 
 /**
@@ -24,6 +24,30 @@ const cost = (b: Battle, does: readonly Command[]): string => {
   if (!there || last.result === 'won') return '';
   const after = lost(there, dusk(last));
   return after > lost(unitById(b, id)!, dusk(b)) ? ` ${t('That costs me {n} health.', { n: after })}` : '';
+};
+
+/** Who of the crew is not there after all of this and the end of the turn: whoever does it, and whoever would not fall without it. */
+const falling = (b: Battle, does: readonly Command[]): { me: boolean; others: Unit[]; end: Battle } => {
+  const { id } = does[0] as Move;
+  const last = does.reduce((now, command) => run(now, command).battle, b);
+  const end = last.result === 'playing' ? dusk(last) : last;
+  const left = dusk(b);
+  const gone = b.units.filter((one) => one.side === 'crew' && !unitById(end, one.id));
+  return { me: gone.some((one) => one.id === id), others: gone.filter((one) => one.id !== id && unitById(left, one.id)), end };
+};
+
+/** What is guarded stands only thanks to these orders. */
+const holds = (b: Battle, end: Battle): string => {
+  const ward = wardOf(b);
+  if (!ward || wardOf(dusk(b))?.hp !== 0 || !wardOf(end)?.hp) return '';
+  return { bell: t('Then I fall, but the bell holds.'), engine: t('Then I fall, but the engine holds.'), stove: t('Then I fall, but the stove holds.') }[ward.kind as WardKind];
+};
+
+/** Said before anything else of a move that is the end of somebody. */
+export const fate = (b: Battle, does: readonly Command[]): string => {
+  if (!does[0] || does[0].do === 'end') return '';
+  const { me, others, end } = falling(b, does);
+  return [me ? holds(b, end) || t('Then I fall.') : '', others.length > 0 ? t('{names} will fall.', { names: listed(others.map(nameOf)) }) : ''].filter(Boolean).join(' ');
 };
 
 /** What a walk alone is good for. The first of these that is true is said. */
@@ -83,8 +107,16 @@ const enough = (b: Battle): string => {
 };
 
 /** The next step of what is shown, in the words of whoever does it. An attack that is next has a preview, so of it only what follows is said. */
-export const saying = (b: Battle, [first, second]: readonly Command[]): string => {
+export const saying = (b: Battle, does: readonly Command[]): string => {
+  const [first, second] = does;
   if (!first || first.do === 'end') return enough(b);
+  const end = fate(b, does);
+  // "The bell loses less" after "the bell holds" would be the same thing twice.
+  if (end && !second && first.do === 'move' && holds(b, falling(b, does).end) === end) return end;
+  return [end, followed(b, first, second)].filter(Boolean).join(' ');
+};
+
+const followed = (b: Battle, first: Command, second: Command | undefined): string => {
   const { battle: there } = run(b, first);
   const last = second ? run(there, second).battle : there;
   const wins = last.result === 'won' ? ` ${t('That wins the mission.')}` : '';

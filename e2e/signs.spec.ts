@@ -164,6 +164,31 @@ test('in a corner full of signs a creature that hurts nobody says nothing until 
   await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
 });
 
+test('the pointer to whoever the signs are about stays as long for the one that is looked at', async ({ page }) => {
+  await start(page, 412, 865);
+  await crowd(page);
+  await expect(page.locator('.label.foe .hp')).toHaveCount(6, slow);
+  await page.evaluate(() => {
+    const play = window.app.play! as unknown as { looked: number; refresh: () => void };
+    play.looked = 903;
+    play.refresh();
+  });
+  await expect(page.locator('.label.marked .signs')).toHaveCount(1, slow);
+  // Whether one is needed depends on who stands where, so its way is given here: what is drawn has to go all of it.
+  const drawn = await page.evaluate(() => {
+    const signs = document.querySelector('.label.marked .signs')!;
+    const lead = document.createElement('i');
+    lead.className = 'lead';
+    lead.style.width = '31px';
+    lead.innerHTML = '<svg viewBox="0 0 10 10"></svg>';
+    signs.append(lead);
+    const width = getComputedStyle(lead.firstElementChild!).width;
+    lead.remove();
+    return width;
+  });
+  expect(drawn).toBe('31px');
+});
+
 test('that somebody is held is shown for whoever is chosen', async ({ page }) => {
   await start(page, 412, 865);
   await crowd(page);

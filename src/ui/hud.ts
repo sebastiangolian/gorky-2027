@@ -65,6 +65,8 @@ export interface HudState {
   canRewind: boolean;
   /** Who of the crew will fall when the turn ends, after what is being aimed, or at once through it. The thing to guard as well, if it breaks. */
   falls: ReadonlySet<number>;
+  /** Those of them whom the order that is being aimed fells at once. */
+  fells: ReadonlySet<number>;
   /** Faces of the crew, by id. */
   feelings: Readonly<Record<number, Feeling>>;
   /** Nothing is left to do that would matter. */
@@ -322,14 +324,15 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], state.done, state.sideways, state.dare, state.risk]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], [...state.fells], state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
     this.root.classList.toggle('busy', busy);
-    const falls = battle.units.filter(({ id }) => state.falls.has(id)).map(({ kind }) => CREW[kind as CrewKind].name);
+    const named = (now: boolean): string[] => battle.units.filter(({ id }) => state.falls.has(id) && state.fells.has(id) === now).map(({ kind }) => CREW[kind as CrewKind].name);
+    const [at, later] = [named(true), named(false)];
     const breaks = battle.props.find(({ id }) => state.falls.has(id));
-    const alarm = [falls.length > 0 ? t('{names} will fall when the turn ends.', { names: listed(falls) }) : '', breaks ? t('{name} will break.', { name: WARDS[breaks.kind as WardKind].name }) : ''].filter(Boolean).join(' ');
+    const alarm = [at.length > 0 ? t('{names} will fall at once.', { names: listed(at) }) : '', later.length > 0 ? t('{names} will fall when the turn ends.', { names: listed(later) }) : '', breaks ? t('{name} will break.', { name: WARDS[breaks.kind as WardKind].name }) : ''].filter(Boolean).join(' ');
     // Only a change is read out, so nobody hears it again after every step. A new turn is news.
     if ((!busy || locked) && this.alarm.textContent !== alarm) this.alarm.textContent = alarm;
     const { goal } = battle;
@@ -393,7 +396,7 @@ export class Hud {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;
       const falls = state.falls.has(unit.id);
-      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${t('will fall when the turn ends')}` : ''}">
+      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${state.fells.has(unit.id) ? t('will fall at once') : t('will fall when the turn ends')}` : ''}">
         <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span>${falls ? `<span class="skull">${ICONS.skull}</span>` : ''}</button>`;
     }).join('');

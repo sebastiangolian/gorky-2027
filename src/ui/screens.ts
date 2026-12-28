@@ -830,7 +830,8 @@ export class Screens {
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string, why = ''): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}${why ? `<small>${why}</small>` : ''}</span></li>`;
     // A star for a chest nobody went to needs a word.
-    const fetches = many(fetched, 'The crew fetched it after the fight.', 'The crew fetched {n} of them after the fight.');
+    // Where there are several, "it" would sound like all of them.
+    const fetches = fetched === 1 && chestsIn(mission) > 1 ? t('The crew fetched one of them after the fight.') : many(fetched, 'The crew fetched it after the fight.', 'The crew fetched {n} of them after the fight.');
     this.show('result won', `
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'worried' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>

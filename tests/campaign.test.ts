@@ -392,6 +392,15 @@ describe('an interrupted battle', () => {
     for (const bad of [null, '{', '{}']) expect(loadDefeat(box(bad))).toBeNull();
   });
 
+  it('keeps what the light bulb has shown, and drops what cannot be read', () => {
+    const { text, battle } = kept();
+    const shown = { turn: 1, idea: { id: 1, does: [{ do: 'end' }] } };
+    const written = (value: unknown): string => JSON.stringify({ ...JSON.parse(text), battle: { ...battle, shown: value } });
+    expect(loadBattle('mission', box(written(shown)))!.battle.shown).toEqual(shown);
+    expect(loadBattle('mission', box(written({ turn: 2 })))!.battle.shown).toEqual({ turn: 2 });
+    for (const bad of [7, {}, { turn: 1, idea: {} }, { turn: 1, idea: { id: 1, does: [] } }, { turn: 1, idea: { id: 1, does: [null] } }]) expect(loadBattle('mission', box(written(bad)))!.battle.shown, JSON.stringify(bad)).toBeUndefined();
+  });
+
   it('of an older version, kept in the wrong place, is moved to the night watch', () => {
     const places = new Map([['saltlight-battle', kept().text.replace('"mission":"boilers"', '"mission":null')]]);
     const storage = { getItem: (key: string) => places.get(key) ?? null, setItem: (key: string, value: string) => void places.set(key, value), removeItem: (key: string) => void places.delete(key) };

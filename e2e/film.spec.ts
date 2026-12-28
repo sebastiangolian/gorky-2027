@@ -303,3 +303,28 @@ test('without motion a tap too many on the talk moves nobody either, and the cra
   expect(crab.x).toBeGreaterThan(0);
   expect(crab.x + crab.width).toBeLessThan(page.viewportSize()!.width);
 });
+
+test('a film and a talk show quietly how far they have got', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'New game' }).tap();
+  await page.getByRole('button', { name: /^Steady/ }).tap();
+  for (let i = 1; i <= 3; i++) {
+    const tell = page.locator('.tell');
+    await expect(tell.locator('.steps b')).toHaveCount(3);
+    await expect(tell.locator('.steps b.gone')).toHaveCount(i);
+    // Said to whoever listens, and the dots themselves are not.
+    await expect(tell).toHaveAccessibleName(new RegExp(`, ${i} of 3$`));
+    await tell.tap();
+  }
+  const say = page.locator('.say');
+  await expect(say).toContainText('No radio');
+  const lines = await say.locator('.steps b').count();
+  expect(lines).toBeGreaterThan(1);
+  await expect(say).toHaveAccessibleName(new RegExp(`, 1 of ${lines}$`));
+  await say.tap();
+  await expect(say.locator('.steps b.gone')).toHaveCount(2);
+  // Too many dots to take in at a look are two numbers.
+  await page.evaluate(() => (window.app as unknown as { screens: { talk: (lines: string[][], done: () => void) => void } }).screens.talk(Array.from({ length: 9 }, () => ['mara', 'Aye.']), () => undefined));
+  await expect(say.locator('.steps')).toHaveText('1/9');
+  await expect(say.locator('.steps b')).toHaveCount(0);
+});

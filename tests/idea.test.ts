@@ -70,6 +70,10 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/closer to the creatures/, () => nearer(b.units.filter(({ side }) => side === 'foe')));
   holds(/closer to a dark lamp/, () => nearer(goalLamps(b).filter(({ lit }) => !lit)));
   holds(/closer to a chest/, () => nearer(b.props.filter(({ kind }) => kind === 'crate')));
+  const reached = (cells: readonly { x: number; y: number }[]): boolean => cells.some((cell) => b.units.filter(({ side }) => side === 'crew').every((other) => walk(cell, to) < walk(cell, other)));
+  holds(/brings us closer to one of the creatures/, () => reached(b.units.filter(({ side }) => side === 'foe')));
+  holds(/brings us closer to one of the dark lamps/, () => reached(goalLamps(b).filter(({ lit }) => !lit)));
+  holds(/brings us closer to one of the chests/, () => reached(b.props.filter(({ kind }) => kind === 'crate')));
   holds(/light the lamp/, () => second?.do === 'kindle');
   holds(/work the pump/, () => second?.do === 'pump');
   if (second?.do === 'attack' && !text.includes(`Then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
@@ -132,6 +136,15 @@ describe('one good move', () => {
       }
     }
   }, 60_000);
+
+  it('says whom a walk brings nearer, also when whoever walks is no nearer to the creatures than before', () => {
+    // Mara stands next to one creature and walks towards the other, away from the first.
+    const b = scene(['s......', 'M......', '.......', '.......', '......s'], {});
+    const mara = find(b, 'mara');
+    const does: Command[] = [{ do: 'move', id: mara.id, to: { x: 2, y: 2 } }];
+    expect(saying(b, does)).toBe('I go here. That brings us closer to one of the creatures.');
+    expect(lies(b, does)).toEqual([]);
+  });
 
   it('takes the last lamp, and says that this wins', () => {
     const b = scene(['l....', '.....', '..M..'], { goal: { kind: 'lamps' } });

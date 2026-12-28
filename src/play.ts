@@ -225,8 +225,6 @@ export class Play {
   private warned = -Infinity;
   /** Somebody is thinking about what could be done. */
   private thought: { steps: ReturnType<typeof goodMove>; since: number; told: boolean } | null = null;
-  /** What was shown last, and for which board. Once a turn, but as often as one likes while nothing has been done. */
-  private shown: { battle: Battle; idea: Idea } | null = null;
   /** The orders that are being shown. The first of them waits for a yes. */
   private does: readonly Command[] = [];
   /** This battle was lost or begun once more, so nobody has to find out by themselves that there is a button for that. */
@@ -876,8 +874,9 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** One good move can be asked for: once a turn, not on Grim, and not where everybody has to do without. */
   private get asks(): boolean {
-    const { battle, shown } = this;
-    return this.options.shows !== undefined && !battle.grim && !this.busy && !this.over && !this.pending && !this.asking && !this.done && (!shown || shown.battle === battle || shown.battle.turn !== battle.turn);
+    const { battle } = this;
+    const { shown } = battle;
+    return this.options.shows !== undefined && !battle.grim && !this.busy && !this.over && !this.pending && !this.asking && !this.done && (!shown || shown.idea !== undefined || shown.turn !== battle.turn);
   }
 
   /** What waits for a yes is what somebody has shown, and not an order of the player. */
@@ -894,8 +893,10 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     // Whoever has found the button does not need to be told about it.
     if (!this.options.learned.includes(IDEA.id)) this.options.learned.push(IDEA.id);
     if (this.lesson === t(IDEA.text)) this.lesson = null;
-    if (this.shown?.battle === this.battle) {
-      this.show(this.shown.idea);
+    const kept = this.battle.shown?.idea;
+    // One that an update of the rules has made impossible is thought about again.
+    if (kept && allowed(this.battle, kept.does[0]!)) {
+      this.show(kept);
       return;
     }
     this.thought = { steps: goodMove(this.battle, this.options.shows?.heeds), since: performance.now(), told: false };
@@ -913,7 +914,9 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.thought = null;
       // With nothing left that helps, whoever can still act says so.
       const idea = value ?? { id: (this.unit && !(this.unit.moved && this.unit.acted) ? this.unit : this.crew().find(({ moved, acted }) => !moved || !acted) ?? this.crew()[0]!).id, does: [{ do: 'end' } as const] };
-      this.shown = { battle: this.battle, idea };
+      // Kept with the board at once, so that closing the page does not bring another one.
+      this.battle.shown = { turn: this.battle.turn, idea };
+      this.options.onChange(this.battle, this.rewinds, this.turns, this.undos);
       this.show(idea);
       return;
     }
@@ -1061,6 +1064,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const before = this.undos.pop();
     if (!before) return;
     this.options.sound('undo');
+    // A step back gives no new one: it is still once a turn.
+    if (this.battle.shown?.turn === before.turn) before.shown ??= { turn: before.turn };
     this.restore(before);
   }
 
@@ -1073,7 +1078,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (fresh) this.turns.pop();
     this.rewinds -= 1;
     this.undos.length = 0;
-    this.shown = null;
+    // The turn begins anew, and with it what may be asked.
+    delete this.turns.at(-1)!.shown;
     this.options.sound('undo');
     this.tip = this.told(this.turns.at(-1)!);
     this.tipping = false;
@@ -1354,6 +1360,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const before = this.battle;
     const steps = this.showing && command === this.pending ? this.does.slice(1) : [];
     const { battle, events } = run(before, command);
+    // What was shown was for the board before this order.
+    if (battle.shown) battle.shown = { turn: battle.shown.turn };
     if (command.do === 'move' || this.options.riddle) this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;

@@ -7,7 +7,7 @@
 .film .tell span { max-width: 560px; animation: film-text 1s both; text-shadow: 0 1px 6px #000; }
 .film .tell i { display: block; color: var(--amber); font-style: normal; margin-top: 6px; }
 .film .tell:focus-visible { outline: none; }
-.film .tell:focus-visible i { width: 34px; margin-inline: auto; border-radius: 8px; box-shadow: 0 0 0 2px var(--amber); }
+.film .tell:focus-visible i { width: fit-content; min-width: 34px; padding-inline: 8px; margin-inline: auto; border-radius: 8px; box-shadow: 0 0 0 2px var(--amber); }
 @media (orientation: landscape) and (max-height: 500px) { .film .tell { padding-bottom: calc(8px + env(safe-area-inset-bottom)); font-size: 17px; } .film .tell i { margin-top: 0; } .film .tell span { max-width: 640px; } }
 
 :is(.film, .scene) svg path, :is(.film, .scene) svg rect, :is(.film, .scene) svg circle, :is(.film, .scene) svg ellipse { stroke: #0b1016; stroke-width: 0.5; stroke-linejoin: round; stroke-linecap: round; }

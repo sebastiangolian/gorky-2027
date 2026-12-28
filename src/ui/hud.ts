@@ -3,6 +3,7 @@ import { listed, many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
 import { tiltsTo } from '../lessons';
+import { own } from '../size';
 import { counts, isMet, taskOf, type Dared } from '../game/dares';
 import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
@@ -496,7 +497,7 @@ export class Hud {
     element.textContent = text;
     element.style.left = `${place.x}px`;
     // Under the head line, up to where it rises.
-    element.style.top = `${Math.max(place.y, this.top.getBoundingClientRect().bottom + element.offsetHeight * 1.9)}px`;
+    element.style.top = `${Math.max(place.y, own(this.top.getBoundingClientRect().bottom) + element.offsetHeight * 1.9)}px`;
     // All of it stays in the picture, also while it is a little larger.
     const half = element.offsetWidth * 0.625 + 6;
     element.style.left = `${Math.max(half, Math.min(this.labels.clientWidth - half, place.x))}px`;
@@ -531,7 +532,7 @@ export class Hud {
     element.style.animation = 'none';
     const lines = document.createRange();
     lines.selectNodeContents(element);
-    element.style.width = `${Math.ceil(Math.max(...[...lines.getClientRects()].map(({ width }) => width))) + 31}px`;
+    element.style.width = `${Math.ceil(Math.max(...[...lines.getClientRects()].map(({ width }) => own(width)))) + 31}px`;
     element.style.animation = '';
     const { x, y, tail, lean, under, hides, far } = spot({ w: element.offsetWidth, h: element.offsetHeight }, head, feet, room, others);
     if (hides > 0.6 && !needed) {
@@ -593,9 +594,10 @@ export class Hud {
   free(w: number, h: number): { left: number; top: number; right: number; bottom: number } {
     const top = this.top.getBoundingClientRect();
     const panel = this.panel.getBoundingClientRect();
-    const beside = panel.left > w * 0.4;
+    const [left, above, below] = [panel.left, panel.top, top.bottom].map(own) as [number, number, number];
+    const beside = left > w * 0.4;
     // Hats and spines in the last row need some room.
-    return { left: beside ? 8 : 4, top: top.bottom + (beside ? 24 : 12), right: beside ? panel.left - 8 : w - 4, bottom: beside ? h - 8 : panel.top - 4 };
+    return { left: beside ? 8 : 4, top: below + (beside ? 24 : 12), right: beside ? left - 8 : w - 4, bottom: beside ? h - 8 : above - 4 };
   }
 
   dispose(): void {

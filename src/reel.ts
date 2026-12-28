@@ -85,7 +85,7 @@ export class Reel {
     // The signs of the battle are gone while this is seen, and a film has its own frame.
     this.parent.classList.add('filming');
     const goal = moment.cells.at(-1)!;
-    const { height } = this.root.querySelector('p')!.getBoundingClientRect();
+    const height = this.root.querySelector('p')!.offsetHeight;
     stage.near({ cells: moment.cells, goal, share: 1 - (2 * height) / stage.size.h, seconds: LONGEST });
     this.state = 'runs';
     this.lid('opens');

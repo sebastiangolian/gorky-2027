@@ -32,6 +32,7 @@ import { meetingOf } from './ui/meetings';
 import { bringsDawn, endsChapter, pictured, Screens, whereOf, type Chance, type Moving } from './ui/screens';
 import { pack, settle, unpack } from './travel';
 import { byHand, install } from './install';
+import { own, settleIn } from './size';
 import { outdated } from './update';
 
 const REWINDS = { calm: 3, steady: 1, grim: 0 } as const;
@@ -94,6 +95,7 @@ export class App {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', t('The board'));
     root.append(canvas);
+    settleIn(root);
     this.quality = this.settings.quality;
     this.stage = new Stage(canvas, this.quality);
     this.audio.set(this.settings.sound, this.settings.music);
@@ -108,7 +110,7 @@ export class App {
       else again();
     });
     canvas.addEventListener('pointerup', (event) => {
-      if (event.isPrimary && !this.paused) this.play?.tap(event.clientX, event.clientY);
+      if (event.isPrimary && !this.paused) this.play?.tap(own(event.clientX), own(event.clientY));
     });
     window.addEventListener('keydown', (event) => {
       this.touched = performance.now();
@@ -158,7 +160,7 @@ export class App {
   };
 
   private readonly resize = (): void => {
-    const { innerWidth: w, innerHeight: h } = window;
+    const { w, h } = settleIn(this.root);
     this.screens.resize(w, h);
     if (this.play) this.play.resize(w, h);
   };

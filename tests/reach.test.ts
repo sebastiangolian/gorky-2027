@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import type { AttackId } from '../src/game/attacks';
+import { attackOf, unitById } from '../src/game/board';
+import { run } from '../src/game/battle';
+import type { Kind } from '../src/game/kinds';
+import type { Battle, Unit } from '../src/game/state';
+import { bestStrike, why, whyNot, wouldKill } from '../src/reach';
+import { find, scene } from './helpers';
+
+/** Somebody with these attacks, with a lamp in the corner for the board and full light on the creature. */
+const board = (map: string[], change: (b: Battle) => void = () => {}): Battle => {
+  const b = scene(map);
+  const { x, y } = find(b, 'shuck');
+  b.glows.push({ x, y, turns: 9 });
+  change(b);
+  return b;
+};
+const best = (b: Battle, who: Kind): AttackId | undefined => bestStrike(b, find(b, who), find(b, 'shuck'))?.attack;
+const change = (who: Kind, some: Partial<Unit>) => (b: Battle): void => void Object.assign(find(b, who), some);
+
+describe('the attack that a tap on a creature means', () => {
+  it('is the one that kills', () => {
+    // The gun takes 2 of 3, the welder all of it.
+    expect(best(board(['Rs']), 'rook')).toBe('arc');
+    // The flare burns for 1, the knife cuts for 2.
+    expect(best(board(['Js'], change('shuck', { hp: 2 })), 'juno')).toBe('knife');
+  });
+
+  it('is the one that costs it most, if none kills', () => {
+    expect(best(board(['Rs'], change('shuck', { hp: 5, maxHp: 5 })), 'rook')).toBe('arc');
+    expect(best(board(['R..s'], change('shuck', { hp: 5, maxHp: 5 })), 'rook')).toBe('rivet');
+  });
+
+  it('spends no use where a free one does the same', () => {
+    expect(best(board(['Rs'], change('shuck', { hp: 2 })), 'rook')).toBe('rivet');
+    // Boat hook, harpoon and anchor all take 2.
+    for (const hp of [2, 5]) expect(best(board(['Ms.'], change('shuck', { hp, maxHp: 5 })), 'mara')).toBe('hook');
+  });
+
+  it('spends none that is not there, and is none at all where nothing reaches', () => {
+    expect(best(board(['Rs'], (b) => { find(b, 'rook').charges.arc = 0; }), 'rook')).toBe('rivet');
+    expect(best(board(['R......s']), 'rook')).toBeUndefined();
+  });
+
+  it('hurts a friend only if nothing else gets there', () => {
+    // Brine carries the welder to Mara.
+    const wet = (b: Battle): void => void (b.terrain = b.terrain.map((kind, i) => (i > 0 && i < 3 ? 'brine' : kind)));
+    expect(best(board(['RsM'], wet), 'rook')).toBe('rivet');
+    expect(best(board(['RsM'], (b) => { wet(b); find(b, 'rook').attacks = ['arc']; }), 'rook')).toBe('arc');
+  });
+});
+
+describe('what would kill', () => {
+  const instead = (b: Battle, who: Kind, attack: AttackId): AttackId | null => wouldKill(b, { do: 'attack', id: find(b, who).id, attack, at: { x: find(b, 'shuck').x, y: find(b, 'shuck').y } });
+
+  it('is said of another attack that is left and hurts no friend', () => {
+    expect(instead(board(['Rs']), 'rook', 'rivet')).toBe('arc');
+    expect(instead(board(['Rs']), 'rook', 'arc')).toBeNull();
+    expect(instead(board(['Rs'], (b) => { find(b, 'rook').charges.arc = 0; }), 'rook', 'rivet')).toBeNull();
+    expect(instead(board(['R.s']), 'rook', 'rivet')).toBeNull();
+    expect(instead(board(['Rs'], change('shuck', { hp: 2 })), 'rook', 'rivet')).toBeNull();
+    expect(instead(board(['RsM'], (b) => { b.terrain = b.terrain.map((kind, i) => (i > 0 && i < 3 ? 'brine' : kind)); }), 'rook', 'rivet')).toBeNull();
+  });
+
+  it('is right', () => {
+    const b = board(['Rs']);
+    const other = instead(b, 'rook', 'rivet')!;
+    const { battle } = run(b, { do: 'attack', id: find(b, 'rook').id, attack: other, at: { x: 1, y: 0 } });
+    expect(unitById(battle, find(b, 'shuck').id)).toBeUndefined();
+  });
+
+  it('is not said where several are hit at once and nobody knows which one is meant', () => {
+    const b = board(['.....', '.sM..', '..s..', '.....'], change('mara', { charges: { anchor: 1 } }));
+    for (const one of b.units) if (one.side === 'foe') one.hp = 3;
+    Object.assign(find(b, 'mara').mods, { hook: { damage: 3 } });
+    expect(instead(b, 'mara', 'anchor')).toBeNull();
+    b.units.pop();
+    expect(instead(b, 'mara', 'anchor')).toBe('hook');
+  });
+});
+
+describe('why a creature cannot be hit', () => {
+  const said = (map: string[], who: Kind, attack: AttackId, some: (b: Battle) => void = () => {}): string => {
+    const b = board(map, some);
+    return why(b, find(b, who), attack, find(b, 'shuck'));
+  };
+  const prop = (kind: 'lamp' | 'barrel' | 'pump' | 'bell' | 'engine' | 'stove') => (b: Battle): void => void b.props.push({ id: 900, kind, x: 2, y: 0, lit: false });
+
+  it.each([
+    [['M.s'], 'mara', 'hook', 'Boat hook only hits the next cell.'],
+    [['M.s'], 'mara', 'anchor', 'Anchor swing only hits the next cell.'],
+    [['J.....s'], 'juno', 'flare', 'Flare flies 4 cells.'],
+    [['M....', '...s.'], 'mara', 'harpoon', 'Harpoon flies in a straight line only.'],
+    [['R.....s'], 'rook', 'rivet', 'Rivet gun reaches 4 cells.'],
+    [['M.R.s'], 'mara', 'harpoon', 'Rook is in the way.'],
+    [['M.#.s'], 'mara', 'harpoon', 'There is a wall in the way.'],
+    [['Rs.'], 'rook', 'worklamp', 'Work lamp needs an empty cell.'],
+    [['R.s'], 'rook', 'worklamp', 'Work lamp only hits the next cell.'],
+    [['Ds.'], 'edda', 'keg', 'Powder keg needs an empty cell.'],
+    [['Js.'], 'juno', 'patch', 'Patch up is only for friends.'],
+  ] as const)('%j, %s with %s: %s', (map, who, attack, text) => {
+    expect(said([...map], who, attack)).toBe(text);
+  });
+
+  it.each([['lamp', 'A lamp is in the way.'], ['barrel', 'A barrel is in the way.'], ['pump', 'The pump is in the way.'], ['bell', 'The bell is in the way.'], ['engine', 'The engine is in the way.'], ['stove', 'The stove is in the way.']] as const)('something between them: %s', (kind, text) => {
+    expect(said(['M...s'], 'mara', 'harpoon', prop(kind))).toBe(text);
+  });
+
+  it('has an answer for everybody, wherever they stand, exactly when nothing gets there', () => {
+    let [hit, missed] = [0, 0];
+    for (const [who, letter] of [['mara', 'M'], ['rook', 'R'], ['juno', 'J'], ['hessel', 'H'], ['edda', 'D'], ['tam', 'B']] as const) for (let x = 0; x < 7; x++) for (let y = 0; y < 4; y++) for (const acted of [false, true]) {
+      if (x === 3 && y === 1) continue;
+      const b = board(['.......', '...s...', '.......', '.......'], (b) => { b.units.push({ ...find(scene([letter]), who), id: 800, x, y, acted }); });
+      const [unit, foe] = [find(b, who), find(b, 'shuck')];
+      const reaches = !acted && unit.attacks.some((id) => attackOf(unit, id).damage > 0) && bestStrike(b, unit, foe) !== null;
+      const text = whyNot(b, unit, foe);
+      expect(text === '', `${who} at ${x},${y}: ${text}`).toBe(reaches);
+      if (reaches) hit += 1;
+      else missed += 1;
+    }
+    expect(Math.min(hit, missed)).toBeGreaterThan(20);
+  });
+});

@@ -17,6 +17,7 @@ import { drawn } from './drawn';
 import { spot, type Box, type Seen } from './balloon';
 import { arrange, type Stand, type Tag } from './labels';
 import { attackIcon, ICONS } from './icons';
+import { mark, signs } from './marks';
 
 /** What will happen to a unit, shown above its head before the player decides. */
 export interface Forecast {
@@ -93,8 +94,6 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, paren
   return element;
 };
 
-const pips = (hp: number, most: number): string => Array.from({ length: most }, (_, i) => `<i class="${i < hp ? 'on' : ''}"></i>`).join('');
-
 interface Label {
   root: HTMLElement;
   html: string;
@@ -106,8 +105,13 @@ interface Label {
   last: { x: number; y: number };
 }
 
-/** A bar or a sign on the screen. Now is where it is on the way to its place. */
+/** Signs on the screen. Now is where they are on the way to their place. */
 interface Shown extends Tag {
+  /** What they are about. */
+  about: string;
+  /** Which way they stand on the screen, and for which size of the labels they were measured. */
+  stood?: number;
+  sized?: number;
   element: HTMLElement;
   now: { x: number; y: number } | null;
   written: string;
@@ -374,7 +378,7 @@ export class Hud {
     this.labels.classList.toggle('hushed', on);
   }
 
-  /** The label with this number, with this in it. A bar and signs, each of which finds its own place. */
+  /** The label with this number, with this in it. Each group of signs finds its own place. */
   private written(id: number, name: string, html: string): Label {
     let label = this.shown.get(id);
     if (!label) {
@@ -382,13 +386,13 @@ export class Hud {
       this.shown.set(id, label);
     }
     if (html !== label.html) {
-      const [bars, signs] = [true, false].map((is) => label!.tags.filter(({ bar }) => bar === is));
+      const before = label.tags;
       label.root.innerHTML = label.html = html;
       label.tags = [...label.root.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.childElementCount > 0).map((element) => {
-        const bar = !element.classList.contains('signs');
+        const about = element.className;
         // What takes the place of another one stays there, if it can.
-        const old = (bar ? bars : signs)!.shift();
-        return { element, written: '', w: 0, h: 0, bar, x: old?.x ?? 0, y: old?.y ?? 0, now: old?.now ?? null, ...(old?.spot === undefined ? {} : { spot: old.spot }) };
+        const old = before.find((one) => one.about === about);
+        return { element, about, written: '', ways: [{ w: 0, h: 0 }], way: old?.way ?? 0, x: old?.x ?? 0, y: old?.y ?? 0, now: old?.now ?? null, ...(old?.spot === undefined ? {} : { spot: old.spot }) };
       });
       // Places are looked for again.
       label.x = NaN;
@@ -397,7 +401,7 @@ export class Hud {
   }
 
   /** Health and intentions of everybody, each in the own cell. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { lit, spent, within, taught, focus, marks, turn, doomed, wet }: { lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, lit, spent, within, taught, focus, marks, turn, doomed, wet }: { chosen: number | null; lit: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; taught: boolean; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
@@ -407,8 +411,8 @@ export class Hud {
     const cell = Math.hypot(next!.x - here!.x, next!.y - here!.y);
     // How high a cell looks: the board is seen from above and in front.
     const deep = Math.max(...[new Vector3(0, 0, 5), new Vector3(1, 0, 4)].map((at) => Math.abs(stage.toScreen(at).y - here!.y)));
-    // Labels shrink with the cells.
-    const size = Math.min(1, Math.max(0.74, cell / 46));
+    // Labels shrink with the cells, but nothing gets smaller than 14 px, and they grow a little.
+    const size = Math.min(1.05, Math.max(0.74, cell / 46));
     let boss = '';
     for (const view of all) {
       const { unit, at, stand, figure } = view;
@@ -417,40 +421,42 @@ export class Hud {
       // One sign for every attack that is coming.
       const hits = unit.intents.map((intent) => attackOf(unit, intent.attack).damage).filter((damage) => damage > 0);
       const shown = coming && !coming.threat ? Math.max(0, unit.hp - coming.loss + (coming.loss > 0 ? coming.heal : 0)) : unit.hp;
+      const crew = unit.side === 'crew';
       const big = unit.size === 2;
-      const life = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`;
       // The health of a big one stands at the top of the screen, where it covers nobody.
-      if (big) boss = life;
-      // The crew in full health needs no bar: the faces below have the number, and somebody else may stand behind it.
-      const bar = big || (unit.side === 'crew' && shown === unit.maxHp) ? '' : unit.maxHp > 14
-        ? life
-        : `<span class="pips${shown === unit.maxHp ? ' full' : ''}">${pips(shown, unit.maxHp)}</span>`;
+      if (big) boss = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`;
+      // What is there for everybody has to matter in this turn. The rest is quiet until it does: for whoever is chosen or looked at, and for whom the attack in hand reaches.
+      const near = marked === unit.id || chosen === unit.id || within.has(unit.id) || (coming !== undefined && !coming.threat);
+      // Of the crew the faces below have the number.
+      const health = big || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
+      const kind = !coming?.threat ? (crew ? 'friend' : 'loss') : crew ? 'threat' : 'own';
       let news = '';
-      const kind = !coming?.threat ? (unit.side === 'crew' ? 'friend' : 'loss') : unit.side === 'foe' ? 'own' : 'threat';
-      if (coming?.leaves) news = `<b class="own" title="${t('Goes into the water by itself.')}">${ICONS.sea}</b>`;
-      else if (coming?.dies) news = `<b class="${kind === 'loss' ? 'kill' : kind}">${unit.side === 'foe' && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull}</b>`;
-      else if (coming && coming.loss > 0) news = `<b class="${kind}">−${coming.loss}</b>${coming.heal > 0 ? `<b class="heal">+${coming.heal}</b>` : ''}`;
-      else if (coming && coming.heal > 0) news = `<b class="heal">+${coming.heal}</b>`;
-      const plans = unit.side === 'foe' && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => `<b class="plan${spent.has(unit.id) ? ' spent' : ''}">${spent.has(unit.id) ? '×' : damage}</b>`).join('') : '';
-      // It matters for those that the attack can reach. At other times the creature is grey, and that says enough.
-      const half = taught || marked === unit.id || within.has(unit.id) || (coming !== undefined && !coming.threat && coming.loss > 0);
-      const dark = !coming?.dies && half && unit.side === 'foe' && !view.lit && !lit.has(unit.id) ? `<b class="dark" title="${t('Half damage in the dark.')}">½</b>` : '';
-      // A wrench in the works is worth knowing about: nobody has to step aside.
-      const stuck = unit.stuck === turn ? `<b class="stuck">${ICONS.close}</b>` : '';
-      const held = unit.held === undefined ? '' : `<b class="held" title="${t('Held!')}">${ICONS.rope}</b>`;
-      const sea = wet.has(unit.id) ? `<b class="wet">${ICONS.sea}</b>` : '';
+      if (coming?.leaves) news = mark('own', ICONS.sea);
+      else if (coming?.dies) news = mark(kind === 'loss' ? 'kill' : kind === 'threat' ? 'fall' : kind, !crew && FOES[unit.kind as FoeKind].pulls ? ICONS.sea : ICONS.skull);
+      // What a creature loses through its own side does not change what it does this turn. Of a big one nothing else is said on the board.
+      else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}`;
+      const plans = !crew && hits.length > 0 && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', damage)).join('') : '';
+      const half = !coming?.dies && !crew && (near || taught) && !view.lit && !lit.has(unit.id) ? mark('dark', '½') : '';
+      // A wrench in the works: nobody has to step aside. An eel: no walking. The sea: they go overboard.
+      const state = near ? `${unit.stuck === turn ? mark('stuck', ICONS.close) : ''}${unit.held === undefined ? '' : mark('held', ICONS.rope)}${wet.has(unit.id) ? mark('wet', ICONS.sea) : ''}` : '';
       // What happens one after the other stays together. Everything else may stand on both sides of a face.
-      const signs = coming?.late && plans ? [`${stuck}${held}${sea}`, `${plans}<i>›</i>${news}`, dark] : [`${stuck}${held}${sea}${news}`, `${plans}${dark}`];
-      const label = this.written(unit.id, unit.side, `${bar}${signs.map((some) => (some ? `<span class="signs">${some}</span>` : '')).join('')}`);
+      const late = coming?.late && plans;
+      // How hard it hits and what it has left are one thing to look at, and so are what somebody loses and what is left of that.
+      const html = late ? `${signs('all', plans, '<i>›</i>', news)}${signs('more', health, state, half)}` : `${signs('all', plans || news, health)}${signs('more', plans ? news : '', state, half)}`;
+      const label = this.written(unit.id, unit.side, html);
       // What the crew loses lies on top of everything else.
-      label.root.classList.toggle('grave', unit.side === 'crew' && news !== '');
-      label.root.classList.toggle('marked', marked === unit.id);
+      label.root.classList.toggle('grave', crew && news !== '');
+      if (label.root.classList.contains('marked') !== (marked === unit.id)) {
+        label.root.classList.toggle('marked', marked === unit.id);
+        for (const tag of label.tags) delete tag.sized;
+        label.x = NaN;
+      }
       const { x, y } = stage.toScreen(at.clone());
       const foot = stage.over(stand, 0, figure.near);
       const { gaze } = figure;
       const wide = figure.wide * cell * 1.15;
       stands.push({
-        x, y, label, on: { x: at.x, y: at.z }, across: (cell * unit.size) / 2, deep: (deep * unit.size) / 2 - 1, first: unit.side === 'crew' && news !== '', tags: label.tags,
+        x, y, label, on: { x: at.x, y: at.z }, across: (cell * unit.size) / 2, deep: (deep * unit.size) / 2 - 1, first: crew && news !== '', tags: label.tags,
         body: { left: foot.x - wide, right: foot.x + wide, top: stage.over(stand, figure.top, figure.near).y, bottom: foot.y },
         face: gaze.w > 0 ? { left: foot.x + (gaze.x - gaze.w / 2) * cell, right: foot.x + (gaze.x + gaze.w / 2) * cell, top: foot.y - (gaze.y + gaze.h / 2) * cell, bottom: foot.y - (gaze.y - gaze.h / 2) * cell } : null,
       });
@@ -462,9 +468,9 @@ export class Hud {
       const coming = forecast.get(prop.id);
       const left = coming && !coming.threat ? Math.max(0, prop.hp! - coming.loss) : prop.hp!;
       const kind = coming?.threat ? 'threat' : 'friend';
-      const news = !coming ? '' : `<span class="signs">${coming.dies ? `<b class="${kind}">${ICONS.skull}</b>` : `<b class="${kind}">−${coming.loss}</b>`}</span>`;
+      const news = !coming ? '' : coming.dies ? mark(kind === 'threat' ? 'fall' : kind, ICONS.skull) : mark(kind, `−${coming.loss}`);
       // A barrel may blow up before it can roll.
-      const label = this.written(prop.id, 'ward', goes ? `<span class="signs"><b class="threat">${ICONS.burst}</b></span>` : `<span class="pips">${pips(left, prop.maxHp!)}</span>${news}`);
+      const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, mark('hp ward', left)));
       label.root.classList.toggle('grave', news !== '');
       const { x, y } = stage.toScreen(new Vector3(prop.x, 0, prop.y));
       const { y: top } = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
@@ -491,12 +497,21 @@ export class Hud {
       this.hasty = walks && !other;
       this.cell = cell;
       for (const [i, { on, label }] of stands.entries()) if (needs[i] || !this.hasty) Object.assign(label, { x: on.x, y: on.y });
-      for (const { label: { tags } } of stands) for (const tag of tags) Object.assign(tag, { w: tag.element.offsetWidth * size, h: tag.element.offsetHeight * size });
+      for (const { label: { tags } } of stands) for (const tag of tags) {
+        if (tag.sized === size) continue;
+        tag.sized = size;
+        const parts = [...tag.element.children].map((one) => ({ w: (one as HTMLElement).offsetWidth * size, h: (one as HTMLElement).offsetHeight * size }));
+        const [w, h] = [parts.map((one) => one.w), parts.map((one) => one.h)];
+        const [sum, most] = [(all: number[]) => all.reduce((one, two) => one + two, 0), (all: number[]) => Math.max(...all)];
+        // Two of them can stand one above the other. What happens one after the other is read from the left to the right.
+        tag.ways = parts.length === 2 ? [{ w: sum(w), h: most(h) }, { w: most(w), h: sum(h) }] : [{ w: sum(w), h: most(h) }];
+      }
       arrange(stands, stage.size.w, this.hasty ? (i) => !needs[i] : undefined);
     }
     for (const { x, y, label } of stands) {
       label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)})`;
       for (const tag of label.tags) {
+        if (tag.way !== tag.stood) tag.element.classList.toggle('stood', (tag.stood = tag.way) === 1);
         // Somebody who walks by does not make it jump.
         const { x: from, y: on } = tag.now ?? tag;
         tag.now = Math.abs(tag.x - from) + Math.abs(tag.y - on) < 0.3 ? { x: tag.x, y: tag.y } : { x: from + (tag.x - from) * 0.3, y: on + (tag.y - on) * 0.3 };

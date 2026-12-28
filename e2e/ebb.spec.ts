@@ -130,27 +130,26 @@ test('the chart and the camp say who goes, and a talk goes on wherever it is tap
   expect(errors).toEqual([]);
 });
 
-test('three in a column each keep their label in their own cell', async ({ page }) => {
+test('three in a column each keep their signs in their own cell', async ({ page }) => {
   await open(page, ashore(1));
   await go(page, "The Ships' Graveyard");
-  // A creature right behind Rook, a friend right in front, and all of them hurt.
+  // Three creatures right behind each other.
   await page.evaluate(() => {
     const play = window.app.play!;
     const { units } = play.battle;
     const rook = units.find(({ kind }) => kind === 'rook')!;
     const shuck = units.find(({ kind }) => kind === 'shuck')!;
-    const friend = units.find(({ kind, side }) => side === 'crew' && kind !== 'rook')!;
-    play.battle = { ...play.battle, marks: [], units: [{ ...shuck, hp: 1, y: rook.y - 1 }, { ...rook, hp: 3 }, { ...friend, hp: 3, y: rook.y + 1 }].map((one) => ({ ...one, x: rook.x })) };
+    play.battle = { ...play.battle, marks: [], units: [...[-1, 0, 1].map((down) => ({ ...shuck, id: 900 + down, hp: 2 + down, x: rook.x, y: rook.y + down })), { ...rook, x: rook.x === 0 ? 6 : 0 }] };
     play.view.show(play.battle);
     play.refresh();
   });
-  /** How far the lower edge of every bar is from the feet of its owner, in cells, and whether two of them touch. */
+  /** How far the lower edge of every heart is from the feet of its owner, in cells, whether it is theirs, and whether two of them touch. */
   const labels = () => page.evaluate(() => {
     const play = window.app.play!;
     const [one, next] = [0, 1].map((x) => play.view.screen({ x, y: 4 }));
-    const boxes = [...document.querySelectorAll('.label .pips')].map((bar) => bar.getBoundingClientRect()).sort((a, b) => a.bottom - b.bottom);
-    const feet = play.battle.units.map((unit) => play.view.screen(unit).y);
-    return boxes.length === 3 && boxes.every((box, i) => Math.abs(box.bottom - feet[i]!) < (next!.x - one!.x) * 0.6 && (i === 0 || box.top >= boxes[i - 1]!.bottom - 3));
+    const boxes = [...document.querySelectorAll('.label.foe .hp')].map((heart) => ({ text: heart.textContent, ...heart.getBoundingClientRect().toJSON() as DOMRect })).sort((a, b) => a.bottom - b.bottom);
+    const feet = play.battle.units.map((unit) => play.view.screen(unit).y).slice(0, 3);
+    return boxes.length === 3 && boxes.every((box, i) => box.text === String(i + 1) && Math.abs(box.bottom - feet[i]!) < (next!.x - one!.x) * 0.6 && (i === 0 || box.top >= boxes[i - 1]!.bottom - 3));
   });
   await expect.poll(labels).toBe(true);
 });

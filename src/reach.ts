@@ -1,0 +1,117 @@
+import { same, step, towards, walk } from './core/grid';
+import { gender, t } from './core/lang';
+import type { AttackId } from './game/attacks';
+import { allowed, run } from './game/battle';
+import { attackOf, blockAt, cellsOf, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
+import type { Battle, Command, Prop, Unit } from './game/state';
+
+/** Which attack a tap on a creature means, and what is said when there is none that gets there. */
+
+type Strike = Extract<Command, { do: 'attack' }>;
+
+const ward = (kind: WardKind): string => t('{name} is in the way.', { name: WARDS[kind].name });
+/** What is said of a thing that stands in the way of an attack. Every kind has to be here; over chests and what heals one reaches. */
+const IN_THE_WAY: Record<Prop['kind'], string | null> = {
+  lamp: t('A lamp is in the way.'),
+  barrel: t('A barrel is in the way.'),
+  pump: t('The pump is in the way.'),
+  bell: ward('bell'),
+  engine: ward('engine'),
+  stove: ward('stove'),
+  crate: null,
+  medicine: null,
+  basket: null,
+  teapot: null,
+};
+
+/** The attacks somebody can hurt with now. */
+const blows = (unit: Unit): AttackId[] => unit.attacks.filter((id) => attackOf(unit, id).damage > 0 && unit.charges[id] !== 0);
+
+/** One attack on one creature from here: what it costs, and whom. Nothing if it does not get there. */
+const strike = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): { command: Strike; loss: number; kills: boolean; harm: boolean; free: boolean } | null => {
+  const place = targets(b, unit, attack).find((cell) => unitAt(b, cell)?.id === foe.id && allowed(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }));
+  if (!place) return null;
+  const command = { do: 'attack', id: unit.id, attack, at: { x: place.x, y: place.y } } as const;
+  const { battle: after } = run(b, command);
+  const left = unitById(after, foe.id)?.hp ?? 0;
+  const harm = b.units.some(({ id, hp, side }) => side === 'crew' && (unitById(after, id)?.hp ?? 0) < hp) || (wardOf(after)?.hp ?? 0) < (wardOf(b)?.hp ?? 0);
+  return { command, loss: foe.hp - left, kills: left === 0, harm, free: attackOf(unit, attack).charges === undefined };
+};
+
+/**
+ * The best way to hit a creature from here: the one that kills it, or else the one that costs it most. A use is not spent where a free
+ * attack does the same. What hurts friends is only offered if nothing else reaches.
+ */
+export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null =>
+  blows(unit).flatMap((attack) => strike(b, unit, attack, foe) ?? []).filter(({ loss }) => loss > 0)
+    .sort((one, two) => Number(one.harm) - Number(two.harm) || Number(two.kills) - Number(one.kills) || two.loss - one.loss || Number(two.free) - Number(one.free))[0]?.command ?? null;
+
+/** Another attack that would kill the creature which this one leaves standing. Nothing if somebody dies anyway, or if it is not clear who is meant. */
+export const wouldKill = (b: Battle, { id, attack, at }: Strike): AttackId | null => {
+  const [unit, foe] = [unitById(b, id), unitAt(b, at)];
+  if (!unit || foe?.side !== 'foe') return null;
+  const { battle: after } = run(b, { do: 'attack', id, attack, at });
+  const hurt = b.units.filter((one) => one.side === 'foe' && (unitById(after, one.id)?.hp ?? 0) < one.hp);
+  if (hurt.some((one) => !unitById(after, one.id)) || (hurt.length > 1 && ['around', 'ring'].includes(attackOf(unit, attack).shape))) return null;
+  const best = bestStrike(b, { ...unit, attacks: unit.attacks.filter((one) => one !== attack) }, foe);
+  const other = best && strike(b, unit, best.attack, foe);
+  return other?.kills && !other.harm ? best!.attack : null;
+};
+export const wouldKillText = (name: string): string => {
+  const kind = gender(name);
+  return kind === 'she' ? t('{name} would kill it.|she', { name }) : kind === 'it' ? t('{name} would kill it.|it', { name }) : t('{name} would kill it.', { name });
+};
+
+/** What is said of an attack that is not for creatures at all. */
+const unfit = (unit: Unit, id: AttackId, target: Unit): string => {
+  const { name, lamp, keg, heal } = attackOf(unit, id);
+  if (heal) return t('{name} is only for friends.', { name });
+  return (lamp || keg) && cellsOf(target).some((cell) => walk(unit, cell) === 1) ? t('{name} needs an empty cell.', { name }) : '';
+};
+
+/** An attack was in hand that does not get there, so another one takes its place. */
+export const insteadText = (unit: Unit, from: AttackId, now: AttackId, target: Unit): string => {
+  const [{ name }, { name: other }] = [attackOf(unit, from), attackOf(unit, now)];
+  return `${unfit(unit, from, target) || t('{name} does not reach here.', { name })} ${gender(name) === 'she' ? t('{name} instead|she', { name: other }) : t('{name} instead', { name: other })}`;
+};
+
+/** Why one attack does not get to somebody. */
+export const why = (b: Battle, unit: Unit, id: AttackId, target: Unit): string => {
+  const { name, shape, range } = attackOf(unit, id);
+  const cells = cellsOf(target);
+  const other = unfit(unit, id, target);
+  if (other) return other;
+  const far = Math.min(...cells.map((cell) => walk(unit, cell)));
+  const inLine = cells.find((cell) => cell.x === unit.x || cell.y === unit.y);
+  if (shape === 'touch' || shape === 'around') return t('{name} only hits the next cell.', { name });
+  if (shape === 'lob') return t('{name} flies {n} cells.', { name, n: range });
+  if (!inLine) return t('{name} flies in a straight line only.', { name });
+  if (far > range) return t('{name} reaches {n} cells.', { name, n: range });
+  const dir = towards(unit, inLine);
+  for (let cell = step(unit, dir); !cells.some((one) => same(one, cell)); cell = step(cell, dir)) {
+    const who = unitAt(b, cell);
+    if (who) return t('{name} is in the way.', { name: who.side === 'crew' ? CREW[who.kind as CrewKind].name : FOES[who.kind as FoeKind].name });
+    const thing = blockAt(b, cell);
+    const said = thing && IN_THE_WAY[thing.kind];
+    if (said) return said;
+    if (terrain(b, cell) === 'wall') return t('There is a wall in the way.');
+  }
+  return t('{name} cannot hit {foe} from here.', { name, foe: FOES[target.kind as FoeKind].name });
+};
+
+/** Why nothing somebody has gets to this creature: they are done, or the attack that comes closest does not. Nothing if one does get there. */
+export const whyNot = (b: Battle, unit: Unit, foe: Unit): string => {
+  const { name } = CREW[unit.kind as CrewKind];
+  if (unit.acted) return t('{name} has already acted this turn.', { name });
+  const all = blows(unit);
+  if (all.length === 0) return t('{name} has nothing left to strike with.', { name });
+  if (bestStrike(b, unit, foe)) return '';
+  /** How many steps are missing. A line has to be straight as well. */
+  const missing = (id: AttackId): number => {
+    const { shape, range } = attackOf(unit, id);
+    const straight = !['lob', 'around', 'ring'].includes(shape);
+    return Math.min(...cellsOf(foe).map((cell) => Math.max(straight ? Math.min(Math.abs(cell.x - unit.x), Math.abs(cell.y - unit.y)) : 0, walk(unit, cell) - range)));
+  };
+  return `${t('Out of reach.')} ${why(b, unit, all.reduce((best, id) => (missing(id) < missing(best) ? id : best)), foe)}`;
+};

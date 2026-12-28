@@ -10,6 +10,7 @@ import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
 import { helped, helpsIn, helpsThere, tipsAfter } from './game/helps';
 import { endingOf, hindsight, seaWon } from './game/hindsight';
+import { adviceOn, type Advice } from './game/advice';
 import { attackOf, wardOf } from './game/board';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -50,6 +51,7 @@ interface Fight {
   /** Nobody has won this before. */
   first?: boolean;
   opening?: { who: CrewKind; text: string } | null;
+  advice?: Advice | null;
   again: () => void;
   onDecided: (battle: Battle) => void;
   onEnd: (battle: Battle) => void;
@@ -444,7 +446,8 @@ export class App {
   /** What is said before a mission. Whoever has begun it once knows that, and finds it in the notebook. */
   private brief(mission: Mission, dare?: string): void {
     if (isBegun(this.campaign!, mission)) {
-      this.start(mission, dare);
+      // Whoever has won here knows how.
+      this.start(mission, dare, { again: this.campaign!.stars[mission.id] === undefined });
       return;
     }
     const begin = (met = false): void => {
@@ -463,7 +466,7 @@ export class App {
     if (film) this.screens.film(film, () => talk(before.filter(([who]) => who !== null)), () => this.chart());
     else talk(before);
     // On a slow phone the board takes half a second. That is long after a tap, but not for somebody who reads.
-    this.ahead = { board: () => this.start(mission, dare, false), timer: window.setTimeout(() => this.build(), 150) };
+    this.ahead = { board: () => this.start(mission, dare, { begin: false }), timer: window.setTimeout(() => this.build(), 150) };
   }
 
   /** Builds the board that is waiting behind a talk, if it is not there yet. */
@@ -481,11 +484,12 @@ export class App {
     this.play?.begin(met);
   }
 
-  start(mission: Mission, dareId?: string, begin = true): void {
+  /** `again` is for whoever has tried before and not got through. */
+  start(mission: Mission, dareId?: string, { begin = true, again = false } = {}): void {
     const campaign = this.campaign!;
     const dare = dareById(dareId);
     const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty === 'grim');
-    this.enter(mission, dare ? { ...battle, dare: taken(dare) } : battle);
+    this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(again ? { again } : {}) });
     if (begin) this.begin();
   }
 
@@ -493,12 +497,14 @@ export class App {
     let reward: Reward | null = null;
     const first = this.campaign!.stars[mission.id] === undefined;
     // Whoever tries again is still dared to do the same.
-    const again = (): void => this.start(mission, battle.dare?.id);
+    const again = (): void => this.start(mission, battle.dare?.id, { again: true });
     // What was learned here the last time counts for more than what has been brought: that is on the panel as well.
     const [help] = helpsThere(battle);
-    const opening = hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
+    const advice = adviceOn(mission, battle);
+    // One voice at a time, and what works in this very place counts for more than what hurt the last time.
+    const opening = advice ? null : hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
     this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle) }, {
-      kind: 'mission', mission: mission.id, kept, first, again, opening,
+      kind: 'mission', mission: mission.id, kept, first, again, opening, advice,
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;
@@ -528,7 +534,7 @@ export class App {
   /** The page after a defeat. The campaign from before it comes back with the turn. */
   private lost(mission: Mission, after: Battle, before: Campaign): void {
     const ward = wardOf(after);
-    const again = (): void => this.start(mission, after.dare?.id);
+    const again = (): void => this.start(mission, after.dare?.id, { again: true });
     // Asked of the campaign from before, so the page says the same when it comes back.
     const way = wayTo(before, mission, after.dare);
     const there = wereThere(after);
@@ -644,7 +650,7 @@ export class App {
     }
   }
 
-  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns, undos } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, again, onDecided, onEnd }: Fight): void {
+  private fight(battle: Battle, place: Pick<Mission, 'theme' | 'goalText' | 'tips' | 'weather' | 'par'>, { kind, mission, kept: { rewinds, turns, undos } = { rewinds: REWINDS[this.campaign!.difficulty] }, riddle, first = false, opening = null, advice = null, again, onDecided, onEnd }: Fight): void {
     this.play?.dispose();
     this.stage.dawn = false;
     this.paused = false;
@@ -655,7 +661,7 @@ export class App {
     let rest: [number, readonly Battle[], readonly Battle[]] = [rewinds, turns ?? [], undos ?? []];
     this.play = new Play(this.stage, this.root, {
       battle, theme: place.theme, weather: place.weather, goalText: place.goalText, par: place.par, rewinds, turns, undos, sound: this.noise, tips: place.tips,
-      riddle, first, opening,
+      riddle, first, opening, advice,
       onPlayed: (before, command, events, after) => {
         // A riddle is made for tricks.
         if (kind === 'riddle') return [];

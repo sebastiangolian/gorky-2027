@@ -38,7 +38,10 @@ export interface HudState {
   battle: Battle;
   selected: Unit | null;
   attack: AttackId | null;
-  hint: { title: string; text: string; picture?: string } | null;
+  /** `closes` is for what can be put away with a cross. */
+  hint: { title: string; text: string; picture?: string; closes?: true } | null;
+  /** How many of the lamps that are the goal burn, as far as it has been shown. */
+  lit: number;
   confirm: string | null;
   busy: boolean;
   /** What is about to be done hurts friends, or what they guard. */
@@ -169,12 +172,11 @@ export const standing = (dare: Dared, b: Standing, risk: Risk): string => {
 };
 
 /** How far the goal is. */
-const goalText = (b: Battle): string => {
+const goalText = (b: Battle, lit: number): string => {
   const { goal, props, units } = b;
   if (goal.kind === 'gather') return ` · ${t('chests: {n}', { n: props.filter(({ kind }) => kind === 'crate').length })}`;
   if (goal.kind === 'lamps') {
-    const lamps = goalLamps(b);
-    return ` · ${t('{some} of {all} lit', { some: lamps.filter(({ lit }) => lit).length, all: lamps.length })}`;
+    return ` · ${t('{some} of {all} lit', { some: lit, all: goalLamps(b).length })}`;
   }
   if (goal.kind === 'exit') {
     const crew = units.filter(({ side }) => side === 'crew');
@@ -196,6 +198,8 @@ const goalText = (b: Battle): string => {
 const TOAST = 3400;
 /** Everybody has to stand for this long before the board counts as resting. */
 const REST = 150;
+/** For how many milliseconds the number of lamps stands out after it has changed. */
+const SWING = 1500;
 
 export class Hud {
   readonly root: HTMLElement;
@@ -225,6 +229,12 @@ export class Hud {
   private readonly panel: HTMLElement;
   private readonly top: HTMLElement;
   private old = '';
+  /** How many lamps burned in the last picture, and when that changed. */
+  private lit: number | null = null;
+  private swing: { way: 'up' | 'down'; at: number } | null = null;
+  /** The line about what has just happened to the lamps. */
+  private line: HTMLElement | null = null;
+  private lineTimer = 0;
 
   constructor(parent: HTMLElement, actions: HudActions) {
     this.root = make('div', 'hud', parent);
@@ -282,7 +292,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways, state.dare, state.risk]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, confirm, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
@@ -290,10 +300,17 @@ export class Hud {
     const { goal } = battle;
     const { dare } = state;
     const turn = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : t('Turn {turn}', { turn: battle.turn });
-    const words = goal.kind === 'survive' ? turn : goal.kind === 'riddle' ? goalText(battle).slice(3) : `${turn}${tideText(battle)}${goalText(battle)}`;
+    const words = goal.kind === 'survive' ? turn : goal.kind === 'riddle' ? goalText(battle, state.lit).slice(3) : `${turn}${tideText(battle)}${goalText(battle, state.lit)}`;
     const star = state.par && battle.turn <= state.par ? ` · ${t('★ until {n}', { n: state.par })}` : '';
     // A line ends between two things, not in the middle of one.
-    this.turn.innerHTML = `${words}${star}`.split(' · ').map((part) => `<span>${part}</span>`).join(' · ');
+    if (goal.kind === 'lamps') {
+      if (this.lit !== null && this.lit !== state.lit) this.swing = { way: state.lit > this.lit ? 'up' : 'down', at: performance.now() };
+      this.lit = state.lit;
+    }
+    // The line is written again for every tap. That must not cut short what shows that the number has changed, nor begin it again.
+    const since = this.swing ? performance.now() - this.swing.at : SWING;
+    const count = goal.kind === 'lamps' && since < SWING ? goalText(battle, state.lit).slice(3) : null;
+    this.turn.innerHTML = `${words}${star}`.split(' · ').map((part) => (part === count ? `<span class="${this.swing!.way}" style="animation-delay:-${Math.round(since)}ms">${part}</span>` : `<span>${part}</span>`)).join(' · ');
 
     const ship = tilt(battle, state.sideways);
     this.tilt.hidden = ship === null;
@@ -319,7 +336,7 @@ export class Hud {
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.classList.toggle('blank', !hint || (!hint.title && !hint.text));
     this.hint.innerHTML = hint
-      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : state.vain ? `aria-label="${t('{name}, hits nobody', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : ''}`
+      ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${hint.closes ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Close')}">${ICONS.close}</button>` : ''}${confirm ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button><button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : state.vain ? `aria-label="${t('{name}, hits nobody', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : ''}`
       : '';
     this.attacks.innerHTML = selected
       ? selected.attacks.map((id) => {
@@ -519,6 +536,27 @@ export class Hud {
     this.refused.textContent = this.refused.textContent === why ? `${why}\u00a0` : why;
   }
 
+  /** One line under the head line about what the creatures have done to the lamps. It goes by itself when its time is over, so no hint can hide it. */
+  tell(text: string, stays?: number): void {
+    window.clearTimeout(this.lineTimer);
+    if (!text) {
+      this.line?.remove();
+      this.line = null;
+      return;
+    }
+    if (!this.line) {
+      this.line = make('p', 'lampline', this.root);
+      this.line.setAttribute('role', 'status');
+      this.line.style.top = `${Math.round(own(this.top.getBoundingClientRect().bottom)) - 2}px`;
+      this.line.innerHTML = `${ICONS.lamp}<span></span>`;
+      // "They move" stands in the same place and has been read by now.
+      if (this.banner.classList.contains('foes')) this.banner.className = 'banner';
+    }
+    const words = this.line.lastElementChild!;
+    if (words.textContent !== text) words.textContent = text;
+    if (stays !== undefined) this.lineTimer = window.setTimeout(() => this.tell(''), stays);
+  }
+
   hush(): void {
     this.root.querySelector('.bark')?.remove();
   }
@@ -601,6 +639,7 @@ export class Hud {
   }
 
   dispose(): void {
+    window.clearTimeout(this.lineTimer);
     this.root.remove();
   }
 }

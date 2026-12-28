@@ -91,7 +91,7 @@ export const veiled = (one: Outline, all: { values: () => Iterable<{ readonly ou
 /** What the view tells the rest of the game while events play: sounds, numbers, vibration. */
 export interface Signals {
   sound: (name: string) => void;
-  float: (at: Vector3, text: string, kind: 'hurt' | 'weak' | 'heal' | 'good') => void;
+  float: (at: Vector3, text: string, kind: 'hurt' | 'weak' | 'heal' | 'good' | 'out') => void;
 }
 
 const FACING = [Math.PI, Math.PI / 2, 0, -Math.PI / 2] as const;
@@ -659,7 +659,12 @@ export class BattleView {
           effects.spray({ at, color: 0xd9b27a, count: event.prop.hp === 0 ? 26 : 10, size: 0.14, speed: 1.6, up: 1.6 });
           signals.float(at, `−${had - event.prop.hp}`, 'hurt');
         } else if (event.prop.kind === 'pump') effects.splash(new Vector3(event.prop.x + 0.2, 0.1, event.prop.y + 0.1), 0.8);
-        else if (event.prop.kind === 'lamp') effects.spray({ at, color: 0x53626a, count: 9, size: 0.12, speed: 0.4, up: 1, gravity: -0.5 });
+        else if (event.prop.kind === 'lamp') {
+          // Seen from the corner of an eye as well: this is what loses missions.
+          effects.puff(at, 5, 0.36, 0x7c8a90);
+          effects.ring(at.clone().setY(0.05), 0xff8f78, 0.9, 0.9);
+          signals.float(at, t('Out!'), 'out');
+        }
         this.battle = { ...this.battle, props: [...this.battle.props.filter(({ id }) => id !== event.prop.id), event.prop] };
         this.relight(this.battle);
         await this.wait(0.22);

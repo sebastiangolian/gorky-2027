@@ -1,4 +1,4 @@
-import { language, listed, many, small, t, type Phrase } from './core/lang';
+import { language, listed, many, plural, small, t, type Phrase } from './core/lang';
 import { same, step, spread, DIRS, type Cell } from './core/grid';
 import { ATTACKS, type Attack } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
@@ -274,4 +274,53 @@ export const about = (b: Battle, cell: Cell): { title: string; text: string } | 
     wall: { title: t('Wall.'), text: t('Blocks the way, shots and light. Whoever is pushed into it loses 1 health.') },
   };
   return ground[terrain(b, cell)] ?? null;
+};
+
+/** A lamp that has gone out in the creatures' turn: after which event, and through what. */
+export interface Snuffed {
+  at: number;
+  /** The creature that did it. */
+  by?: Unit;
+  what: 'creature' | 'explosion' | 'blow' | 'sea';
+}
+
+/** The lamps that go out among these events. Not every one is hit: some stand beside a barrel, or in the way of somebody who is thrown. */
+export const snuffed = (before: Battle, events: readonly Event[]): Snuffed[] => {
+  const known = new Map(before.units.map((unit) => [unit.id, unit]));
+  const lit = new Set(before.props.filter((prop) => prop.kind === 'lamp' && prop.lit).map(({ id }) => id));
+  const found: Snuffed[] = [];
+  let attack: Extract<Event, { t: 'attack' }> | null = null;
+  /** Explosions since the last attack began. */
+  let booms: Cell[] = [];
+  /** A great creature in whose pain every lamp goes out. */
+  let hurt: Unit | undefined;
+  for (const [at, event] of events.entries()) {
+    if (event.t === 'emerge') known.set(event.unit.id, event.unit);
+    if (event.t === 'attack') [attack, booms, hurt] = [event, [], undefined];
+    else if (event.t === 'heel' || event.t === 'marks') [attack, booms, hurt] = [null, [], undefined];
+    else if (event.t === 'boom') booms.push(event.at);
+    else if (event.t === 'hurt') hurt = known.get(event.id);
+    // Only what the sea takes is gone. Everything else leaves a lamp where it was.
+    else if (event.t === 'gone' && lit.delete(event.id)) found.push({ at, what: 'sea' });
+    if (event.t !== 'prop' || event.prop.kind !== 'lamp') continue;
+    const { prop } = event;
+    if (prop.lit) lit.add(prop.id);
+    else if (lit.delete(prop.id)) {
+      const by = attack?.hits.some((cell) => same(cell, prop)) ? known.get(attack.id) : booms.some((cell) => spread(cell, prop) <= 2) ? undefined : hurt && FOES[hurt.kind as FoeKind]?.douses ? hurt : undefined;
+      found.push({ at, ...(by ? { by, what: 'creature' } : { what: booms.some((cell) => spread(cell, prop) <= 2) ? 'explosion' : 'blow' }) });
+    }
+  }
+  return found;
+};
+
+/** The same in one line, however many there were. */
+export const lampNews = (out: readonly Snuffed[]): string => {
+  const n = out.length;
+  if (n === 0) return '';
+  const names = [...new Set(out.map(({ by, what }) => (by ? FOES[by.kind as FoeKind].name : what === 'explosion' ? t('An explosion') : what === 'sea' ? t('The sea') : t('A blow'))))];
+  const beasts = new Set(out.map(({ by }) => by && FOES[by.kind as FoeKind].name));
+  if (names.length > 1) return many(n, '', '{n} lamps go out: {names}.', { names: listed(names.map((name) => (beasts.has(name) ? name : small(name)))) });
+  const [name] = names as [string];
+  if (out[0]!.what === 'sea') return many(n, 'The sea takes a lamp.', 'The sea takes {n} lamps.');
+  return new Set(out.map(({ by }) => by?.id)).size > 1 ? many(n, '', '{name}s put out {n} lamps.', { name: plural(name) }) : many(n, '{name} puts out a lamp.', '{name} puts out {n} lamps.', { name });
 };

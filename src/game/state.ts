@@ -123,6 +123,8 @@ export interface Battle {
   dare?: Dared;
   /** What is on this board because the crew was somewhere else before, by id. */
   helps?: readonly string[];
+  /** The mission was begun before without being won, so somebody says what works here. Gone when that has been closed. */
+  again?: true;
   /** What people did for each other so far. The rules do not look at it. */
   deeds?: Deeds;
   /** How everybody in `fallen` fell. Battles from older versions do not know it. */

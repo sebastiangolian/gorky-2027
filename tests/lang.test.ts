@@ -7,6 +7,7 @@ import { UPGRADES } from '../src/game/campaign';
 import { FEATS } from '../src/game/feats';
 import { TALKS } from '../src/game/fireside';
 import { GIFTS } from '../src/game/gifts';
+import { ADVICE } from '../src/game/advice';
 import { HELPS } from '../src/game/helps';
 import { HINDSIGHT } from '../src/game/hindsight';
 import { THINGS } from '../src/game/home';
@@ -35,6 +36,7 @@ const TABLES: Record<string, string[]> = {
   home: THINGS.flatMap(({ name, says }) => [name, says]),
   fireside: TALKS.flatMap(({ name, lines }) => [name, ...lines.map(([, text]) => text)]),
   helps: HELPS.flatMap(({ name, text, says, way }) => [name, text, says, ...(way ? [way] : [])]),
+  advice: Object.values(ADVICE).map(({ text }) => text),
   hindsight: Object.values(HINDSIGHT).map(([, text]) => text),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };

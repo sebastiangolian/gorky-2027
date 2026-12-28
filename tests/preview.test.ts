@@ -10,6 +10,7 @@ import { createBattle, recruit } from '../src/game/setup';
 import { Play } from '../src/play';
 import type { Marks, Pushed } from '../src/render/board';
 import { helped, HELPS } from '../src/game/helps';
+import { ADVICE } from '../src/game/advice';
 import { LESSONS } from '../src/lessons';
 import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
@@ -31,7 +32,7 @@ const table = (battle: Battle, who: Kind, riddle = false): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], riddle: riddle ? { hint: '', failed: 0, fail: () => {} } : undefined }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 },
     stage: { sideways: false }, picked: false, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: (marks: Marks) => { play.marks = marks; }, update: () => {}, units: new Map() },
@@ -331,7 +332,7 @@ describe('one text at a time', () => {
       options: { ...play.options, said: new Set(), onChange: () => {}, onPlayed: () => [] },
       view: { mark: () => {}, show: () => {}, wait: async () => {}, play: async () => { await null; play.during?.(); play.during = undefined; } },
     });
-    Object.assign(play.hud, { hush: () => {}, announce: () => {} });
+    Object.assign(play.hud, { hush: () => {}, announce: () => {}, tell: () => {} });
     play.explain();
     return play;
   };
@@ -511,4 +512,76 @@ it('news of the watch waits while somebody would fall', () => {
   find(play.battle, 'mara').hp = 1;
   play.refresh();
   expect(play.shown.hint!.text).not.toBe('Stronger ones come up.');
+});
+
+describe('what stands on the panel', () => {
+  type Panel = Inside & { tip: string | null; counsel: unknown; reading: { text: string; since: number } };
+  const tip = 'All four lamps have to burn at the same time.';
+  const panel = (): Panel => {
+    const play = table(scene(['MR...', '..o..', '.....']), 'mara') as Panel;
+    play.options.learned.push(...LESSONS.map(({ id }) => id).filter((id) => id !== 'barrel'));
+    return play;
+  };
+  const text = (play: Panel): string => { play.refresh(); return `${play.shown.hint!.title} ${play.shown.hint!.text}`; };
+  const later = (play: Panel): void => void (play.reading.since -= 20_000);
+
+  it('gives way to whoever is picked, and does not come back once it has been read', () => {
+    const play = panel();
+    play.explain();
+    expect(text(play)).toContain('Red barrels blow up');
+    later(play);
+    play.select(find(play.battle, 'rook').id);
+    expect(text(play)).toContain('Rook.');
+    play.explain(false);
+    expect(text(play)).toContain('Rook.');
+  });
+
+  it('comes back if nobody can have read it', () => {
+    const play = panel();
+    play.explain();
+    text(play);
+    play.select(find(play.battle, 'rook').id);
+    expect(text(play)).toContain('Rook.');
+    play.explain(false);
+    expect(text(play)).toContain('Red barrels blow up');
+  });
+
+  it('is the same for the tip of a mission', () => {
+    for (const read of [true, false]) {
+      const play = panel();
+      play.options.learned.push('barrel');
+      play.tip = tip;
+      expect(text(play)).toContain(tip);
+      if (read) later(play);
+      play.select(find(play.battle, 'rook').id);
+      expect(text(play)).toContain('Rook.');
+      expect(play.tip).toBe(read ? null : tip);
+    }
+  });
+
+  it('stays if it cannot wait', () => {
+    const play = panel();
+    play.battle.units.push({ ...find(scene(['s']), 'shuck'), id: 900, x: 0, y: 1, intents: [{ attack: 'pinch', aim: { dir: 0 } }] });
+    play.options.learned.splice(play.options.learned.indexOf('red'), 1);
+    play.explain();
+    expect(text(play)).toContain('Red cells are hit');
+    later(play);
+    play.select(find(play.battle, 'rook').id);
+    expect(text(play)).toContain('Red cells are hit');
+  });
+
+  it('says what works here before anything else, with a frame around what it is about, until it is closed', () => {
+    const play = panel() as Panel & { cancel: () => void; options: { onChange: () => void } };
+    play.battle.units.push({ ...find(scene(['k']), 'wickeater'), id: 900, x: 4, y: 2 });
+    play.options.onChange = () => {};
+    play.battle.again = true;
+    play.counsel = ADVICE.boilers;
+    play.explain();
+    expect(text(play)).toBe('Juno: First the Wick-eaters, then the other creatures, and the lamps last.');
+    expect([...(play.marks.here ?? [])]).toEqual([14]);
+    play.cancel();
+    expect(text(play)).toContain('Mara.');
+    expect(play.marks.here).toBeUndefined();
+    expect(play.battle.again).toBeUndefined();
+  });
 });

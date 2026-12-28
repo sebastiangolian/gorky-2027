@@ -18,6 +18,10 @@ export interface Player {
   leaves?: boolean;
   /** Has not been told about the dare. What it wins all the same is not much of a dare. */
   blind?: boolean;
+  /** Runs for the goal and hardly looks at creatures that are not part of it, as people do the first time: beating them is worth this share of what it is. */
+  rush?: number;
+  /** Something else that counts, such as an advice that it follows. */
+  heeds?: (b: Battle) => number;
   /** Everything it does is written down here. */
   log?: Command[];
 }
@@ -55,6 +59,8 @@ const value = (b: Battle, player: Player, caution: number): number => {
   if (b.result === 'won') return b.dare?.state === 'failed' && !player.blind ? -1000 : 10_000;
   if (b.result === 'lost') return -10_000;
   const people = b.units.filter((unit) => unit.side === 'crew');
+  const { rush = 1 } = player;
+  const hurry = (kind: Unit['kind']): number => (b.goal.kind === 'clear' || (b.goal.kind === 'hunt' && b.goal.foe === kind) ? 1 : rush);
   let score = b.salvage * 5 - b.fallen.length * 60 + (player.blind ? 0 : daring(b));
   // Those that are still needed for the dare are not beaten first.
   const spares = !player.blind && b.dare !== undefined && counts(b.dare) && !isMet(b.dare);
@@ -65,7 +71,7 @@ const value = (b: Battle, player: Player, caution: number): number => {
       const wanted = b.goal.kind === 'hunt' && b.goal.foe === unit.kind ? 2.5 : b.goal.kind === 'exit' ? 0.35 : b.goal.kind === 'hunt' ? 0.6 : 1;
       // What is still inside counts too, or nobody would ever finish off a brood.
       const inside = info.splits ? info.splits.count * (FOES[info.splits.kind].hp * 4 + 7) : 0;
-      score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted * (spares ? 0.4 : 1);
+      score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted * (spares ? 0.4 : 1) * hurry(unit.kind);
       if (b.goal.kind !== 'exit') score -= Math.min(...people.map((one) => walk(one, unit))) * 0.35 * wanted;
     }
   }
@@ -96,7 +102,8 @@ const value = (b: Battle, player: Player, caution: number): number => {
     if (floodIn(b) <= 1 && floodRow(b) === one.y && terrain(b, one) !== 'exit') score -= 4;
   }
   score -= ((wardOf(b)?.hp ?? 0) - (wardOf(after)?.hp ?? 0)) * 6 * caution;
-  score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp, 0) * 0.5 * caution;
+  score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp * hurry(unit.kind), 0) * 0.5 * caution;
+  score += player.heeds?.(b) ?? 0;
   return score + player.random.range(0, 0.01);
 };
 

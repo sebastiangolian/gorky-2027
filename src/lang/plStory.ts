@@ -590,7 +590,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Is everybody here? Count.': 'Są wszyscy? Odliczyć.',
   'All of us. I counted twice.': 'Wszyscy. Liczyłam dwa razy.',
   'I can see my lamp from here. I had no idea it was so small.': 'Widzę stąd swoją lampę. Nie wiedziałem, że jest taka mała.',
-  'The row marked with waves goes under at the end of every turn. The sea throws people up the deck for 2 health, 3 if over something. Edda can pull somebody who is slow.': 'Rząd oznaczony falami znika pod wodą na koniec każdej tury. Fala zabiera ludziom 2 zdrowia, a 3, gdy rzuca kogoś nad przeszkodą. Edda może wciągnąć kogoś, kto nie nadąża.',
+  'The row with waves sinks after every turn. The sea takes 2 health, 3 if it throws over something. Edda can pull somebody in.': 'Rząd z falami tonie po każdej turze. Fala zabiera 2 zdrowia, a 3, gdy rzuca nad przeszkodą. Edda może kogoś wciągnąć.',
   'Stop Number Nine': 'Zatrzymajcie Dziewiątkę',
   'There she is. I put in the first eight, you know. Twenty years ago. I was proud of them.': 'Oto i ona. Wiecie, tamte osiem montowałem ja. Dwadzieścia lat temu. Byłem z nich dumny.',
   'You never said.': 'Nigdy nie mówiłeś.',

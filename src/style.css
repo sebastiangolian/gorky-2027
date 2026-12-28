@@ -252,13 +252,15 @@ svg { width: 24px; height: 24px; flex: none; }
   .hint { max-height: none; align-items: flex-end; flex-wrap: wrap; justify-content: flex-end; align-content: flex-end; }
   .hint img { display: none; }
   .hint p { flex: 1 0 60%; }
-  /* Four faces in a narrow panel: the orders beside them give way, and a face is shown whole, above its health. */
+  /* Four faces in a narrow panel: the orders beside them give way, and the row is taller, so that a face is shown whole:
+     under what can still be done, and above the health. */
   .row { gap: 4px; }
   .row .crew { gap: 3px; }
   .row .undo { width: 44px; }
   .row .end { width: 52px; }
-  .row .crew img { object-fit: contain; object-position: 50% 30%; }
-  .toast { left: 18px; }
+  .row .crew button, .row .undo, .row .end { height: 88px; }
+  .row .crew img { object-fit: contain; object-position: 50% 15px; }
+  .toast { left: 18px; bottom: calc(104px + env(safe-area-inset-bottom)); }
 }
 /* A short phone: the orders take less, the board gets more. */
 @media (orientation: portrait) and (max-height: 640px) {
@@ -376,7 +378,9 @@ button[hidden] { display: none !important; }
 .spot.chosen span { outline: 3px solid #fff; outline-offset: 2px; }
 /* A watch that waits: a lamp in a corner of the chart where no mission lies. */
 .lantern { position: absolute; left: -4px; top: -4px; z-index: 1; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); border: 1.5px solid var(--amber); color: var(--amber); }
-.lantern svg { width: 24px; height: 24px; }
+/* The drawing of the chart has its own rules for every picture on it: this one is not part of it. */
+.isle .lantern svg { position: static; width: 24px; height: 24px; clip-path: none; }
+.isle .lantern svg path { stroke: currentColor; stroke-width: 1.8; }
 .leaf { position: absolute; right: -4px; bottom: 0; min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); border: 1.5px solid var(--amber); color: var(--ink); font: 600 15px system-ui; }
 .isle svg .sand { fill: #b39b6c; stroke-width: 2.4; }
 .isle svg .ripple { fill: none; stroke: #8f7a52; stroke-width: 1.8; }
@@ -849,6 +853,9 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 .about > div { position: relative; }
 .parcels { width: 100%; min-height: 44px; margin: 5px 0; padding: 4px 10px; display: flex; align-items: center; gap: 8px; border-radius: 12px; border: 1px solid var(--line); background: #12303a; text-align: left; font: 600 14px/1.2 system-ui; color: var(--dim); }
 .parcels span { min-width: 0; }
+/* Leads elsewhere. The sign stands in the padding, so the words break as they did without it. */
+.parcels[data-go=visit] { position: relative; }
+.parcels[data-go=visit]::after { content: '›'; position: absolute; right: 2px; top: 50%; translate: 0 -52%; font-size: 17px; line-height: 1; }
 .parcels.back { color: var(--ink); border-color: var(--amber); }
 .parcels.back i { flex: none; font-style: normal; font-size: 22px; line-height: 1; }
 /* Who stays and who comes, above everything else about the next mission. */

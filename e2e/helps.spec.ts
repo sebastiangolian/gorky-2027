@@ -12,7 +12,7 @@ test('what waits from another mission is on the card, on the board and in what s
   // Before: what can be had, and where.
   // The line names the other place, and one tap leads there.
   const link = page.getByRole('button', { name: 'Would be of use here: bandages (The Lamp Store). Show on the chart' });
-  await expect(link).toContainText('›');
+  expect(await link.evaluate((one) => getComputedStyle(one, '::after').content)).toBe('"›"');
   await link.tap();
   // Another mission is on the card now: it says why, and leads back.
   await expect(page.locator('.about')).toContainText('The Lamp Store');

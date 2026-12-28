@@ -129,7 +129,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'Then let us not stand in the door. Up! And nobody laughs at my knees!', 'glad'],
     ],
     after: [['mara', 'Is everybody here? Count.', 'surprised'], ['edda', 'All of us. I counted twice.', 'glad'], ['hessel', 'I can see my lamp from here. I had no idea it was so small.', 'glad']],
-    tips: { 1: 'The row marked with waves goes under at the end of every turn. The sea throws people up the deck for 2 health, 3 if over something. Edda can pull somebody who is slow.' },
+    tips: { 1: 'The row with waves sinks after every turn. The sea takes 2 health, 3 if it throws over something. Edda can pull somebody in.' },
   },
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },

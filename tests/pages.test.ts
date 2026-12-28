@@ -15,7 +15,11 @@ const written = (name: 'leaveWatch' | 'watched' | 'won', ...args: unknown[]): st
 describe('the page before a watch is left', () => {
   it('asks while the watch can still wait, and says that it is over after midnight', () => {
     expect(written('leaveWatch', 3, 'tonight', {})).toContain('<h2>Leave the watch?</h2>');
-    expect(written('leaveWatch', 3, 'over', {})).toContain('<h2>The watch is over</h2>');
+    const over = written('leaveWatch', 3, 'over', {});
+    expect(over).toContain('<h2>The watch is over</h2>');
+    // Nothing is "so far" any more.
+    expect(over).toContain('Turns held: <b>3</b>.');
+    expect(over).not.toContain('So far');
     expect(PL['The watch is over']).toBe('Koniec warty');
   });
 });
@@ -43,8 +47,8 @@ describe('what a hint says is what the rules do', () => {
   const tips = EBB_MISSIONS.flatMap(({ tips }) => Object.values(tips ?? {}) as string[]);
 
   it('gives both prices of the sea, in both languages', () => {
-    const sea = tips.find((tip) => tip.includes('throws people'))!;
-    expect(sea).toContain('for 2 health, 3 if over something');
+    const sea = tips.find((tip) => tip.includes('The sea takes'))!;
+    expect(sea).toContain('2 health, 3 if it throws over something');
     expect(TOLD_PL[sea]).toContain('2 zdrowia, a 3');
   });
 
@@ -56,7 +60,7 @@ describe('what a hint says is what the rules do', () => {
 
   it('is said the way people talk', () => {
     expect(PL['The hint for this turn is used. The next one comes next turn.']).toBe('W tej turze rada już była. Następna w kolejnej.');
-    expect(PL['Extra: up to {n} salvage']).toBe('Misja dodatkowa: nawet {n} złomu');
+    expect(PL['Extra: up to {n} salvage']).toBe('Poboczna: do {n} złomu');
     expect(PL['Half damage in the dark for {name}.']).toBe('W ciemności o połowę słabiej: {name}.');
     expect(MANY_PL['{n} creatures fall'][2]).toBe('padnie {n} stworów');
     expect(MANY_PL['So far: {n} turns held.'][2]).toBe('Za wami na razie {n} tur.');

@@ -298,8 +298,10 @@ export class App {
 
   /** The way of a game from one device to another. */
   private luggage(): Moving {
+    const battles = { mission: loadBattle('mission') ?? loadDefeat(), watch: loadBattle('watch'), sea: loadBattle('sea'), daily: this.tonight() };
     return {
-      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles, today: this.today, battles: { mission: loadBattle('mission') ?? loadDefeat(), watch: loadBattle('watch'), sea: loadBattle('sea'), daily: this.tonight() } }),
+      code: this.campaign && pack({ campaign: this.campaign, daily: this.daily, feats: this.feats, riddles: this.riddles, today: this.today, battles }),
+      fighting: Object.values(battles).some(Boolean),
       copy: (code) => navigator.clipboard?.writeText(code).then(() => true, () => false) ?? Promise.resolve(false),
       use: (text) => {
         const found = unpack(text);

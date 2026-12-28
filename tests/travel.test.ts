@@ -44,7 +44,7 @@ describe('a game as a line of text', () => {
 
   it('is refused when a part is missing or it is something else', () => {
     const code = pack({ campaign, daily, feats, riddles, today: daily });
-    for (const bad of ['', 'hello', 'SALT1-', code.slice(0, -30), code.slice(6), code.replace('SALT1-', 'SALT1-xx'), `SALT1-${btoa('{"campaign":{}}')}`]) expect(unpack(bad), bad.slice(0, 20)).toBeNull();
+    for (const bad of ['', 'hello', 'SALT1-', code.slice(0, -30), code.slice(6), code.replace('SALT2-', 'SALT2-xx'), code.replace('SALT2-', 'SALT1-'), `SALT1-${btoa('{"campaign":{}}')}`]) expect(unpack(bad), bad.slice(0, 20)).toBeNull();
   });
 });
 
@@ -59,46 +59,53 @@ const KINDS: readonly BattleKind[] = ['mission', 'watch', 'sea', 'daily'];
 describe('the battles that wait', () => {
   it('come along with the game, each as it was', () => {
     const battles = { mission: fought, watch: waits(night(4), null), daily: waits(night(2), '2026-12-28') };
-    const found = unpack(` ${pack({ ...rest, battles }).replace(/.{60}/g, '$&\n')} thanks`)!;
+    const found = unpack(` ${pack({ ...rest, battles }).replace(/.{60}/g, '$&\n')}`)!;
     expect(found.broken).toBeUndefined();
     expect(Object.keys(found.battles!).sort()).toEqual(['daily', 'mission', 'watch']);
     for (const [kind, sent] of Object.entries(battles)) {
       const came = found.battles![kind as BattleKind]!;
-      expect([came.mission, came.theme, came.battle.turn, came.rewinds, came.turns?.length]).toEqual([sent.mission, sent.theme, sent.battle.turn, 2, 1]);
+      expect([came.mission, came.theme, came.battle.turn, came.rewinds]).toEqual([sent.mission, sent.theme, sent.battle.turn, 2]);
+      // What it takes to go back stays behind.
+      expect([came.turns, came.undos]).toEqual([undefined, undefined]);
       expect(came.battle.units).toEqual(sent.battle.units);
     }
   });
 
   it('come along also when a mission is lost but a turn can still be taken back', () => {
     const lost: Defeat = { ...fought, mission: mission.id, battle: { ...fought.battle, result: 'lost' }, turns: [fought.battle], before: campaign };
-    expect(unpack(pack({ ...rest, battles: { mission: lost } }))!.battles!.mission).toMatchObject({ mission: mission.id, before: { salvage: 7 } });
+    const came = unpack(pack({ ...rest, battles: { mission: { ...lost, turns: [fought.battle, fought.battle] } } }))!.battles!.mission;
+    expect(came).toMatchObject({ mission: mission.id, before: { salvage: 7 } });
+    expect(came!.turns).toHaveLength(1);
   });
 
-  it('take little room, also a long watch with all its turns', () => {
+  it('take little room: four long battles at once fit in two messages', () => {
     const big = createWatch(9 * 7919, ['mara', 'rook', 'juno', 'hessel'], true);
     let battle = createBattle(big, createDaily('2026-12-28').crew, 9);
     const turns = [battle];
     for (let i = 0; i < 9 && run(battle, { do: 'end' }).battle.result === 'playing'; i++) turns.push((battle = run(battle, { do: 'end' }).battle));
-    const sent = { ...waits(battle, null, big.theme), turns: turns.slice(-5), undos: turns.slice(-5) };
-    expect(JSON.stringify(sent).length).toBeGreaterThan(20_000);
-    const code = pack({ ...rest, battles: { sea: sent } });
-    expect(code.length).toBeLessThan(6000);
-    expect(unpack(code)!.battles!.sea!.turns).toHaveLength(sent.turns.length);
-    expect(sent.turns.length).toBeGreaterThan(3);
+    const long = { ...waits(battle, null, big.theme), turns: turns.slice(-5), undos: turns.slice(-5) };
+    expect(pack({ ...rest, battles: { sea: long } }).length).toBeLessThan(4096);
+    const all = { mission: { ...long, mission: mission.id }, watch: long, sea: long, daily: { ...long, mission: '2026-12-28' } };
+    expect(pack({ ...rest, battles: all }).length).toBeLessThan(8000);
+    expect(Object.keys(unpack(pack({ ...rest, battles: all }))!.battles!)).toHaveLength(4);
   });
 
-  it('leave the rest of the game to come through when they are broken or unknown', () => {
-    const code = pack({ ...rest, battles: { watch: waits(night(4), null) } });
-    const [first, tail] = code.split('.') as [string, string];
+  it('are refused whole when the code was cut off anywhere', () => {
+    const code = pack({ ...rest, battles: { watch: waits(night(4), null), mission: fought } });
+    for (let length = 0; length < code.length; length++) if (unpack(code.slice(0, length))) expect.fail(`${length} of ${code.length} letters were taken`);
+    expect(unpack(code)!.battles!.watch).toBeDefined();
+  });
+
+  it('leave the rest of the game to come through when one is unknown or damaged', () => {
     const unknown = pack({ ...rest, battles: { watch: { ...waits(night(4), null), version: 99 } } });
+    const damaged = pack({ ...rest, battles: { watch: { ...waits(night(4), null), battle: {} as Battle } } });
     const nowhere = pack({ ...rest, battles: { mission: { ...fought, mission: 'not-yet-made' } } });
-    for (const bad of [first, `${first}.`, `${first}.${tail.slice(0, 40)}`, `${first}.${'A'.repeat(tail.length)}`, unknown, nowhere]) {
+    for (const bad of [unknown, damaged, nowhere]) {
       const found = unpack(bad)!;
-      expect(found.campaign, bad.slice(-30)).toMatchObject({ salvage: 7 });
-      expect([found.battles, found.broken], bad.slice(-30)).toEqual([undefined, true]);
+      expect(found.campaign).toMatchObject({ salvage: 7 });
+      expect([found.battles, found.broken]).toEqual([undefined, true]);
     }
-    // A code from before battles were sent along has nothing missing.
-    expect(unpack(first.replace(/.*/, pack(rest)))!.broken).toBeUndefined();
+    expect(unpack(pack(rest))!.broken).toBeUndefined();
   });
 
   it('are squeezed and come back letter by letter', () => {

@@ -13,7 +13,8 @@ import { loadBattle, loadDefeat, readCampaign, readDaily, readFeats, readRiddles
  * somewhere safe. Nothing goes through a server.
  */
 
-const MARK = 'SALT1-';
+/** A code of today is squeezed. One from before, `SALT1-`, is the same text as it stands, and never had a battle in it. */
+const MARK = 'SALT2-';
 const KINDS: readonly BattleKind[] = ['mission', 'watch', 'sea', 'daily'];
 
 /** Battles that wait: a mission in the middle, or one that is lost but not for good, and watches that were left. */
@@ -39,15 +40,15 @@ const spell = (bytes: Uint8Array): string => {
 const bytesOf = (code: string): Uint8Array => Uint8Array.from(atob(code.replaceAll('-', '+').replaceAll('_', '/')), (letter) => letter.charCodeAt(0));
 
 /**
- * The battles go after the rest, behind a dot and squeezed: they are large, and a game comes through without them.
- * The first part says how long the second one is.
+ * A code is sent as a message, and messengers cut long ones. So a battle goes without the turns that can be taken back and
+ * the steps that can be undone. A lost mission keeps the last turn: without it there would be nothing to go on with.
  */
+const light = ({ turns, undos: _, ...battle }: Interrupted | Defeat): object => (battle.battle.result === 'lost' ? { ...battle, turns: turns?.slice(-1) } : battle);
+
 export const pack = ({ battles = {}, ...luggage }: Omit<Luggage, 'broken'>): string => {
   const { campaign } = luggage;
-  const sent = Object.fromEntries(Object.entries(battles).filter(([, battle]) => battle));
-  const tail = Object.keys(sent).length > 0 ? spell(squeeze(JSON.stringify(sent))) : '';
-  const rest = { ...luggage, campaign: campaign.fire ? { ...campaign, fire: packed(campaign.fire) } : campaign, ...(tail ? { waits: tail.length } : {}) };
-  return MARK + spell(new TextEncoder().encode(JSON.stringify(rest))) + (tail ? `.${tail}` : '');
+  const sent = Object.entries(battles).flatMap(([kind, battle]) => (battle ? [[kind, light(battle)] as const] : []));
+  return MARK + spell(squeeze(JSON.stringify({ ...luggage, campaign: campaign.fire ? { ...campaign, fire: packed(campaign.fire) } : campaign, ...(sent.length > 0 ? { battles: Object.fromEntries(sent) } : {}) })));
 };
 
 /** One battle of a code, looked at as closely as one that was saved here. Null when this game cannot go on with it. */
@@ -62,27 +63,21 @@ const readBattle = (kind: BattleKind, value: unknown): Interrupted | Defeat | nu
 
 /** Messengers break long lines and people copy a word too much, so the code is looked for in the text. Null when it is not whole. */
 export const unpack = (text: string): Luggage | null => {
-  const [, code, tail = ''] = text.replace(/\s+/g, '').match(/SALT1-([\w-]+)(?:\.([\w-]*))?/) ?? [];
+  const [, made, code] = text.replace(/\s+/g, '').match(/SALT([12])-([\w-]+)/) ?? [];
   if (!code) return null;
   try {
-    const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(code))) as Partial<Record<keyof Luggage | 'waits', unknown>>;
+    const written = made === '2' ? unsqueeze(bytesOf(code)) : new TextDecoder('utf-8', { fatal: true }).decode(bytesOf(code));
+    const value = JSON.parse(written) as Partial<Record<keyof Luggage, unknown>>;
     const campaign = readCampaign(value.campaign);
     if (!campaign) return null;
-    const luggage: Luggage = { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats), riddles: readRiddles(value.riddles), today: readDaily(value.today) };
-    if (typeof value.waits !== 'number') return luggage;
-    let sent: Partial<Record<string, unknown>> = {};
-    try {
-      sent = JSON.parse(unsqueeze(bytesOf(tail.slice(0, value.waits)))) as typeof sent;
-    } catch {
-      // The game comes through without them, and says so.
-    }
+    const sent = (value.battles ?? {}) as Partial<Record<string, unknown>>;
     const battles: Waiting = {};
     for (const kind of KINDS) {
       const battle = readBattle(kind, sent[kind]);
       if (battle) battles[kind] = battle;
     }
-    const whole = Object.keys(sent).length > 0 && Object.keys(sent).every((kind) => Object.hasOwn(battles, kind));
-    return { ...luggage, ...(Object.keys(battles).length > 0 ? { battles } : {}), ...(whole ? {} : { broken: true as const }) };
+    const whole = Object.keys(sent).every((kind) => Object.hasOwn(battles, kind));
+    return { campaign, daily: readDaily(value.daily), feats: readFeats(value.feats), riddles: readRiddles(value.riddles), today: readDaily(value.today), ...(Object.keys(battles).length > 0 ? { battles } : {}), ...(whole ? {} : { broken: true as const }) };
   } catch {
     return null;
   }

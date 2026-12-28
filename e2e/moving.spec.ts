@@ -12,6 +12,7 @@ test('a waiting watch goes to another device with the game, and what came is sai
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('button', { name: /^Move the game/ }).tap();
+  await expect(page.locator('.move')).toContainText('turns already played cannot be taken back there');
   await page.getByRole('button', { name: /^Copy the code/ }).tap();
   await expect(page.getByRole('button', { name: /^Copy the code/ })).toContainText('Copied', slow);
   const code = await page.evaluate(() => (window as unknown as { copied: string }).copied);
@@ -21,6 +22,11 @@ test('a waiting watch goes to another device with the game, and what came is sai
   await other.goto(page.url());
   await other.getByRole('button', { name: 'Settings' }).tap();
   await other.getByRole('button', { name: /^Move the game/ }).tap();
+  // A code that was cut off says so, and changes nothing.
+  await other.getByLabel('A code from another device').fill(code.slice(0, -20));
+  await other.getByRole('button', { name: /^Use this code/ }).tap();
+  await expect(other.getByRole('alert')).toContainText('not a whole code');
+  expect(await other.evaluate(() => localStorage.getItem('saltlight-watch'))).toBeNull();
   await other.getByLabel('A code from another device').fill(code);
   await other.getByRole('button', { name: /^Use this code/ }).tap();
   await expect(other.getByRole('status')).toHaveText('Game moved here: mission 12, 22 stars. A night watch is waiting.', slow);
@@ -44,8 +50,12 @@ test('while a watch waits, a lamp on the chart leads to it, and is in the way of
   await page.evaluate(() => window.app.chart());
   for (let sheet = 0; sheet < 3; sheet++) {
     await expect(lamp).toBeVisible();
-    const [sign, ...others] = await page.locator('.lantern, .spot, .leaf').evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    const boxes = (which: string) => page.locator(which).evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+    const [[sign], others] = [await boxes('.lantern'), await boxes('.spot, .leaf')];
     expect(Math.min(sign!.width, sign!.height)).toBeGreaterThanOrEqual(44);
+    // The rules for the drawing of the chart do not reach the picture on the sign.
+    expect((await boxes('.lantern svg'))[0]!.width).toBe(24);
+    expect(await page.locator('.lantern path').first().evaluate((one) => getComputedStyle(one).stroke)).not.toBe('rgb(12, 19, 24)');
     expect(others.filter((one) => one.left < sign!.right && one.right > sign!.left && one.top < sign!.bottom && one.bottom > sign!.top)).toEqual([]);
     await page.locator('.leaf').tap();
   }
@@ -72,10 +82,17 @@ test('on a phone on its side the faces of the crew are whole', async ({ page }) 
   await open(page, veteran());
   await page.evaluate(() => window.app.watch(3));
   await settled(page);
-  const faces = await page.locator('.row .crew img').evaluateAll((all) => all.map((one) => ({ fit: getComputedStyle(one).objectFit, width: one.getBoundingClientRect().width })));
+  const faces = await page.locator('.row .crew button').evaluateAll((all) => all.map((one) => {
+    const [face, count] = [one.querySelector('img')!, one.querySelector(':scope > b')!];
+    const { width } = face.getBoundingClientRect();
+    // The face is a square as wide as its place, as far down as it is told to stand. The number begins about where it ends.
+    const ends = face.getBoundingClientRect().top + parseFloat(getComputedStyle(face).objectPosition.split(' ')[1]!) + width;
+    return { fit: getComputedStyle(face).objectFit, width, under: ends - count.getBoundingClientRect().top };
+  }));
   expect(faces).toHaveLength(4);
-  for (const { fit, width } of faces) {
+  for (const { fit, width, under } of faces) {
     expect(fit).toBe('contain');
+    expect(under).toBeLessThanOrEqual(6);
     expect(width).toBeGreaterThanOrEqual(36);
   }
 });

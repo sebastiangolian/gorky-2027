@@ -38,6 +38,8 @@ import type { Fate } from '../lessons';
 export interface Moving {
   /** The game of this device, or null when there is none yet. */
   code: string | null;
+  /** A battle is under way, and goes along. */
+  fighting?: boolean;
   copy: (code: string) => Promise<boolean>;
   /** Says whether the code was good. */
   use: (text: string) => boolean;
@@ -395,7 +397,7 @@ export class Screens {
     const over = how === 'over';
     this.show('choice menu', `
       <h2>${over ? t('The watch is over') : t('Leave the watch?')}</h2>
-      <p class="lead">${many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${over ? t('Midnight has passed, so this watch is over.') : how === 'tonight' ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
+      <p class="lead">${over ? t('Turns held: {b}{n}{/b}.', { ...BOLD, n: turns }) : many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${over ? t('Midnight has passed, so this watch is over.') : how === 'tonight' ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
       <div class="stack">${over ? '' : `<button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button>`}<button type="button" ${over ? 'class="big" data-first ' : ''}data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
 
@@ -454,6 +456,9 @@ export class Screens {
   chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: (who?: CrewKind) => void; notes: () => void; back: () => void; /** Only while a night watch waits. */ watch?: { turn: number; go: () => void } }, turned?: number): void {
     this.cover(campaign);
     const { watch } = actions;
+    // Only for this drawing of the chart: whoever leaves it and comes back reads the usual line.
+    let came = this.came;
+    this.came = null;
     /** The card that is shown. */
     let shown: string | undefined;
     const talk = waiting(campaign);
@@ -505,28 +510,21 @@ export class Screens {
       ...actions,
       watch: () => watch!.go(),
       // Without a face, whatever else the button hands over.
-      camp: () => {
-        this.came = null;
-        actions.camp();
-      },
+      camp: () => actions.camp(),
       meet: (who: string) => actions.camp(who as CrewKind),
       leaf: () => {
         this.picked = null;
-        this.came = null;
         this.chart(campaign, actions, after);
       },
       pick: (id: string) => {
         this.picked = id;
-        if (this.came?.to !== id) this.came = null;
+        if (came?.to !== id) came = null;
         // From the list of dares back to the card, also for whoever plays with the keyboard.
         const [back, helped] = ['.dares', '.helps'].map((side) => about.querySelector(side)?.contains(document.activeElement));
         describe(missionById(id)!);
         if (back) about.querySelector<HTMLElement>(helped ? '.parcels' : '.dared')?.focus({ preventScroll: true });
       },
-      play: (id: string) => {
-        this.came = null;
-        actions.play(missionById(id)!, this.dared ?? undefined);
-      },
+      play: (id: string) => actions.play(missionById(id)!, this.dared ?? undefined),
       // The card turns over, and shows what the crew can be dared to do there.
       dares: (id: string) => {
         const mission = missionById(id)!;
@@ -563,7 +561,6 @@ export class Screens {
         this.chart(campaign, actions);
       },
       return: (id: string) => {
-        this.came = null;
         this.picked = id;
         this.chart(campaign, actions);
       },
@@ -591,7 +588,7 @@ export class Screens {
     /** One line on the card, and the rest on its back: what waits there counts for more than what can still be had, and that for more than what is of use later. */
     const parcels = (mission: Mission, dare?: Dare): string => {
       // Whoever has just been led here reads why, and can go back.
-      const from = this.came?.to === mission.id ? missionById(this.came.from) : undefined;
+      const from = came?.to === mission.id ? missionById(came.from) : undefined;
       const found = from ? HELPS.filter((one) => one.from === mission.id && one.to === from.id) : [];
       if (found.length > 0) {
         const words = t('Back to “{name}”. Here: {things}', { name: from!.name, things: listed(found.map(({ name }) => small(name))) });
@@ -610,7 +607,7 @@ export class Screens {
       const to = gone.length + there.length + later.length === 0 ? leadsTo(campaign, open) : null;
       // There is nothing on the back when it is only about what stays away.
       if (there.length + open.length + later.length === 0) return `<div class="parcels">${ICONS.parcel}<span>${line}</span></div>`;
-      return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="${to ? 'visit' : 'helps'}" data-value="${to ?? mission.id}" aria-label="${line}${to ? `. ${t('Show on the chart')}` : ''}">${ICONS.parcel}<span>${line}${to ? '\u00a0›' : ''}</span></button>`;
+      return `<button type="button" class="parcels${there.length > 0 ? ' here' : ''}" data-go="${to ? 'visit' : 'helps'}" data-value="${to ?? mission.id}" aria-label="${line}${to ? `. ${t('Show on the chart')}` : ''}">${ICONS.parcel}<span>${line}</span></button>`;
     };
     const describe = (mission: Mission): void => {
       shown = mission.id;
@@ -965,10 +962,11 @@ export class Screens {
   }
 
   /** The whole game as a line of text, out and in. */
-  private move({ code, use, copy }: Moving, back: () => void): void {
+  private move({ code, fighting, use, copy }: Moving, back: () => void): void {
     const page = this.show('choice move', `
       <h2>${t('Move the game')}</h2>
       <p class="lead">${t('The game is kept in this browser and nowhere else. Its code can be sent to another device, or kept somewhere safe.')}</p>
+      ${fighting ? `<p>${t('A battle under way comes along, but turns already played cannot be taken back there.')}</p>` : ''}
       ${byHand() ? `<p class="warn">${t('Safari forgets games that were not opened for a week. Put this one on the home screen, or keep its code.')}</p>` : ''}
       <div class="stack">${code ? `<button type="button" class="big" data-go="copy" data-first>${t('Copy the code')}<small role="status"></small></button>` : ''}
       <label class="card">${t('A code from another device')}<textarea rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label>
@@ -983,7 +981,7 @@ export class Screens {
         if (use(page.querySelector('textarea')!.value)) return;
         const wrong = page.querySelector<HTMLElement>('[role=alert]')!;
         wrong.hidden = false;
-        wrong.textContent = t('This is not a whole code. It begins with SALT1 and is one long word.');
+        wrong.textContent = t('This is not a whole code. It begins with SALT and is one long word.');
       },
     });
   }

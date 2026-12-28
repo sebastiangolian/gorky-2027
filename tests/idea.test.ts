@@ -369,7 +369,7 @@ describe('the button of the light bulb', () => {
   it('says of the second step that it is the second, and lets what has waited come after a no to it', async () => {
     const play = table(twoSteps(), 'mara');
     play.ask();
-    expect(play.shown.hint!.title).toBe('Mara:');
+    expect(play.shown.hint!.title).toBe('1/2 · Mara:');
     play.posed.at -= 1000;
     await play.confirm();
     expect(play.pending).toMatchObject({ do: 'attack' });

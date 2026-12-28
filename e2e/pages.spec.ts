@@ -709,6 +709,7 @@ test('a bought upgrade shows that it can be tapped', async ({ page }) => {
 
 test('opening the rules that have not come up takes the keyboard to them', async ({ page }) => {
   await open(page, veteran({ stars: { landfall: 3 } }));
+  await page.getByRole('button', { name: 'Settings' }).tap();
   await page.getByRole('button', { name: 'How to play' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'What has not come up yet' }).focus();

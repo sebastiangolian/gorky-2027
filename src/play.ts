@@ -667,7 +667,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', showing: this.showing, confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -798,8 +798,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const { kind } = this.unit!;
     const picture = portrait(kind);
     const said = saying(this.battle, this.does);
-    // So that the second yes does not look like the first one once more.
-    const step = this.second ? '2/2 · ' : '';
+    // Where there are two steps, so that the second yes does not look like the first one once more.
+    const step = this.second ? '2/2 · ' : this.does.length > 1 ? '1/2 · ' : '';
     if (command.do === 'move' || command.do === 'end') return { title: `${step}${CREW[kind as CrewKind].name}:`, text: said, picture };
     const { title, text } = this.describe(command);
     return { title: `${step}${title}`, text: `${text}${said ? ` ${said}` : ''}`, picture };
@@ -1084,7 +1084,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   }
 
   async confirm(): Promise<void> {
-    // The button for yes comes up where the light bulb was. Two taps there are one.
+    // What has only just come up has not been read: a tap or Enter that was meant for something else is no yes.
     if (this.showing && this.hasty) return;
     if (this.asking) {
       this.asking = false;

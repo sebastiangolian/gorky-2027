@@ -2,8 +2,10 @@ import { table } from '../core/lang';
 import { same } from '../core/grid';
 import { run } from './battle';
 import { unitById } from './board';
+import { isBegun, type Campaign } from './campaign';
 import { byTheirOwn } from './dares';
 import { FOES, type FoeKind } from './kinds';
+import { ALL_MISSIONS, type Mission } from './missions';
 import type { Battle, Command, Event, Unit } from './state';
 
 /** Tricks worth telling about. They change nothing in the game, and once done they stay done. */
@@ -25,6 +27,32 @@ const TRICKS = {
 export type FeatId = keyof typeof TRICKS;
 export const FEATS = table<FeatId, { name: string; text: string }>(TRICKS, 'name', 'text');
 export const FEAT_IDS = Object.keys(FEATS) as FeatId[];
+
+/**
+ * Has the thing a trick is about come up in this game? Nothing is written down for it: the maps of the missions that have been begun,
+ * the creatures that were met and the people who came along say enough.
+ */
+const CAME_UP: Record<FeatId, (campaign: Campaign, begun: readonly Mission[]) => boolean> = {
+  drown: (_, begun) => begun.some(({ map }) => map.some((row) => row.includes('~'))),
+  own: (_, begun) => begun.length > 0,
+  chain: (_, begun) => begun.some(({ map }) => map.some((row) => row.includes('o'))),
+  crowd: (_, begun) => begun.some(({ map }) => map.some((row) => row.includes('o'))),
+  // Every battle is at night: whoever stands away from a light is in the dark.
+  dark: (_, begun) => begun.length > 0,
+  lamps: (_, begun) => begun.some(({ map }) => map.join('').split('l').length > 3),
+  rings: (_, begun) => begun.some(({ waves }) => waves !== undefined),
+  rope: ({ crew }) => crew.edda !== undefined,
+  boss: ({ met }, begun) => met.some((kind) => FOES[kind].boss) || begun.some(({ goal }) => goal.kind === 'hunt' && FOES[goal.foe].boss),
+  unhurt: (_, begun) => begun.length > 0,
+  alone: (_, begun) => begun.length > 0,
+  watch: ({ stars }) => stars.toll !== undefined,
+};
+
+/** The tricks that can be shown without telling of things nobody has met. Whatever was done is always among them. */
+export const shownFeats = (campaign: Campaign, done: readonly FeatId[]): FeatId[] => {
+  const begun = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
+  return FEAT_IDS.filter((id) => done.includes(id) || CAME_UP[id](campaign, begun));
+};
 
 /** What has to be remembered from one command to the next. It is kept in the battle: a break forgets nothing, and a turn that is taken back never happened. */
 export interface Tally {

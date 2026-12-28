@@ -800,3 +800,21 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
 
   ...FIRESIDE_PL,
 };
+
+/** Creatures when there are several of them, by their Polish name. */
+export const PLURALS_PL: Record<string, string> = {
+  Szczypak: 'Szczypaki',
+  Świszcz: 'Świszcze',
+  Mozół: 'Mozoły',
+  Knotojad: 'Knotojady',
+  Wabik: 'Wabiki',
+  Oścień: 'Ościenie',
+  Rzep: 'Rzepy',
+  Kadłubiec: 'Kadłubce',
+  Narośl: 'Narośle',
+  Mrocznik: 'Mroczniki',
+  Wylęg: 'Wylęgi',
+  Piastun: 'Piastuny',
+  Węgorz: 'Węgorze',
+  Balast: 'Balasty',
+};

@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, wayTo, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, changeLevelAmidBattle, crewFor, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, wayTo, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, keepDaily, streakOn, type DailyRecord } from './game/daily';
 import { dareById, sent, taken, tipsWith } from './game/dares';
@@ -259,7 +259,7 @@ export class App {
   private options(): void {
     const { campaign } = this;
     this.screens.settings(this.settings, {
-      change: (settings) => this.change(settings), back: () => this.title(), language: () => this.translate(), luggage: this.luggage(), install: () => this.install(() => this.options()),
+      change: (settings) => this.change(settings), back: () => this.title(), language: () => this.translate(), luggage: this.luggage(), install: () => this.install(() => this.options()), known: campaign,
       ...(campaign ? { level: { now: campaign.difficulty, open: () => this.level(() => this.options()) } } : {}),
     });
   }
@@ -688,6 +688,15 @@ export class App {
   private pause(again: () => void): void {
     this.paused = true;
     this.screens.pause(this.settings, {
+      known: this.campaign,
+      // Riddles and night watches have no use for it: one is the same for everybody, the other is under way for good.
+      ...(this.fighting === 'mission' ? { level: { now: this.campaign!.difficulty, open: () => this.screens.level(this.campaign!, {
+        pick: (difficulty) => {
+          this.keep(changeLevelAmidBattle(this.campaign!, difficulty));
+          this.pause(again);
+        },
+        back: () => this.pause(again),
+      }, true) } } : {}),
       go: () => {
         this.paused = false;
         this.screens.close();

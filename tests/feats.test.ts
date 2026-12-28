@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { FEAT_IDS, feats, remember, tallyOf, type FeatId, type Tally } from '../src/game/feats';
+import { newCampaign } from '../src/game/campaign';
+import { FEAT_IDS, feats, remember, shownFeats, tallyOf, type FeatId, type Tally } from '../src/game/feats';
 import type { Battle, Command } from '../src/game/state';
+import { metRules } from '../src/game/met';
 import { readFeats } from '../src/store';
 import { declare, find, scene } from './helpers';
 
@@ -78,5 +80,37 @@ describe('feats', () => {
     expect(readFeats(['dark', 'dark', 'nonsense', 4])).toEqual(['dark']);
     expect(readFeats(null)).toEqual([]);
     expect(FEAT_IDS).toHaveLength(12);
+  });
+});
+
+describe('the rules on the page of how to play', () => {
+  const after = (ids: string[]) => ({ ...newCampaign('steady'), stars: Object.fromEntries(ids.map((id) => [id, 3])) });
+
+  it('that have not come up wait behind a button', () => {
+    expect([...metRules(null)]).toEqual([]);
+    expect([...metRules(after(['landfall']))].sort()).toEqual(['chest', 'light', 'ring', 'star']);
+  });
+
+  it('come to the front as the game goes, also in a save that wrote nothing down about them', () => {
+    const late = after(['landfall', 'road', 'infirmary', 'boilers', 'toll', 'raking', 'engine', 'cottage', 'choir', 'cisterns', 'causeway']);
+    expect([...metRules({ ...late, met: ['gaff'] })].sort()).toEqual(['brine', 'chest', 'cross', 'dare', 'guard', 'light', 'ring', 'star', 'watch']);
+  });
+});
+
+describe('the tricks on the page of notes', () => {
+  const after = (ids: string[]) => ({ ...newCampaign('steady'), stars: Object.fromEntries(ids.map((id) => [id, 3])) });
+
+  it('tell of nothing that has not come up: a handful after the first mission', () => {
+    expect(shownFeats(after(['landfall']), [])).toEqual(['drown', 'own', 'dark', 'rings', 'unhurt', 'alone']);
+  });
+
+  it('are all there once everything has come up', () => {
+    const late = after(['landfall', 'road', 'infirmary', 'boilers', 'toll', 'raking', 'engine', 'cottage', 'choir', 'cisterns', 'causeway']);
+    expect(shownFeats(late, [])).toEqual(FEAT_IDS.filter((id) => id !== 'rope'));
+    expect(shownFeats({ ...late, crew: { ...late.crew, edda: { hp: 6, upgrades: [] } } }, [])).toEqual(FEAT_IDS);
+  });
+
+  it('keep whatever was done', () => {
+    expect(shownFeats(after([]), ['rope'])).toEqual(['rope']);
   });
 });

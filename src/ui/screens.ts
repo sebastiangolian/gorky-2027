@@ -23,7 +23,8 @@ import { seabed } from './seabed';
 import { listed, LOCALE, many, OTHER, small, t, told } from '../core/lang';
 import { isKnown, riddleBattle, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
 import { GIFTS, type GiftId } from '../game/gifts';
-import { FEAT_IDS, FEATS, type FeatId } from '../game/feats';
+import { FEAT_IDS, FEATS, shownFeats, type FeatId } from '../game/feats';
+import { metRules } from '../game/met';
 import { away, HELPS, helpsIn, type Help } from '../game/helps';
 import { heard, listen, speakers, waiting, type Talk } from '../game/fireside';
 import { byHand, canInstall } from '../install';
@@ -150,6 +151,13 @@ export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
   grim: { name: t('Grim'), text: t('Tougher creatures, and more of them. Whoever has acted can only walk 1 more cell. No turn can be taken back.') },
 };
 
+/** The row that leads to the level, where it can be chosen. */
+interface LevelRow {
+  now: Difficulty;
+  open: () => void;
+}
+const levelRow = (row?: LevelRow): string => (row ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[row.now].name}</small></button>` : '');
+
 const faces = (talk: Talk): string => speakers(talk).map((kind) => `<img src="${portrait(kind)}" alt="">`).join('');
 const chatting = (talk: Talk): string => t('{names} are talking', { names: listed(speakers(talk).map((kind) => CREW[kind].name)) });
 /** The boat house, where the crew lives. */
@@ -176,17 +184,19 @@ interface Offer {
   to: Difficulty | null;
   pick: (level: Difficulty) => void;
 }
-const EASIER: Partial<Record<Difficulty, readonly [string, string]>> = {
-  calm: [t('Calm from now on'), t('More health, and three turns to take back.')],
-  steady: [t('Steady from now on'), t('Fewer creatures, and one turn to take back.')],
+/** A button says what it does, so that nobody takes an offer for news. */
+const SWITCH: Record<Difficulty, string> = { calm: t('Switch to Calm'), steady: t('Switch to Steady'), grim: t('Switch to Grim') };
+const EASIER: Partial<Record<Difficulty, string>> = {
+  calm: t('Too hard? More health, and three turns to take back.'),
+  steady: t('Too hard? Fewer creatures, and one turn to take back.'),
 };
-const HARDER: Partial<Record<Difficulty, readonly [string, string]>> = {
-  steady: [t('Steady from now on'), t('Three clean wins in a row. Ready for tougher creatures?')],
-  grim: [t('Grim from now on'), t('Three clean wins in a row. Ready for tougher creatures?')],
+const HARDER: Partial<Record<Difficulty, string>> = {
+  steady: t('Three clean wins in a row. Do you want tougher creatures?'),
+  grim: t('Three clean wins in a row. Do you want tougher creatures?'),
 };
 const offer = (to: Difficulty | null | undefined, names: typeof EASIER): string => {
-  const words = to && names[to];
-  return words ? `<button type="button" class="offer" data-go="level">${words[0]}<small>${words[1]}</small></button>` : '';
+  const why = to && names[to];
+  return why ? `<button type="button" class="offer" data-go="level">${SWITCH[to]}<small>${why}</small></button>` : '';
 };
 
 export class Screens {
@@ -392,10 +402,11 @@ export class Screens {
   }
 
   /** The same choice in the middle of a game. */
-  level(campaign: Campaign, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
+  level(campaign: Campaign, actions: { pick: (difficulty: Difficulty) => void; back: () => void }, inBattle = false): void {
     this.show('choice levels', `
       <h2>${t('How dark is the night?')}</h2>
-      <p>${t('From the next mission on. Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.')}</p>
+      ${inBattle ? `<p class="warn">${t('This battle goes on as it is. Start the mission again, and the new night is there at once.')}</p>` : ''}
+      <p>${inBattle ? '' : `${t('From the next mission on.')} `}${t('Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.')}</p>
       <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" aria-pressed="${id === campaign.difficulty}" ${id === campaign.difficulty ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
       <button type="button" data-go="back">${t('Back')}</button></div>`, { pick: (value: string) => actions.pick(value as Difficulty), back: actions.back });
   }
@@ -745,6 +756,7 @@ export class Screens {
     const dares = ALL_MISSIONS.flatMap(({ id, name }) => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).map((dare) => ({ name, dare })));
     const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
     const evenings = heard(campaign);
+    const shown = shownFeats(campaign, feats);
     /** The way back to the place on the page where one was. */
     const returning = (): (() => void) => {
       const far = page.scrollTop;
@@ -758,7 +770,8 @@ export class Screens {
       <div class="paper"><h3>${t('What comes up at night')}</h3>
       ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : `<p>${t('Nothing yet. That will change.')}</p>`}
       ${known.length < FOE_KINDS.length ? `<p class="blank">${many(FOE_KINDS.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
-      <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${FEAT_IDS.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
+      <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${shown.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
+      ${shown.length < FEAT_IDS.length ? `<p class="blank">${many(FEAT_IDS.length - shown.length, '{n} more trick is still to be found out about.', '{n} more tricks are still to be found out about.')}</p>` : ''}
       ${dares.length > 0 ? `<h3>${t('Dares')}</h3><p class="blank">${t('{some} of {all} won', { some: dares.length, all: DARE_COUNT })}</p><ul class="tricks">${dares.map(({ name, dare }) => `<li class="has">${ICONS.flag}<div><b>${name}</b><small>${taskOf(dare)}</small></div></li>`).join('')}</ul>` : ''}
       ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}
       ${evenings.length > 0 ? `<h3>${t('What was said by the fire')}</h3><div class="told">${evenings.map((talk) => `<button type="button" data-go="evening" data-value="${talk.id}">${talk.name}<small>${speakers(talk).map((kind) => CREW[kind].name).join(', ')}</small></button>`).join('')}</div>` : ''}</div>`, {
@@ -858,20 +871,20 @@ export class Screens {
     }, null);
   }
 
-  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void }, riddle = false): void {
+  pause(settings: Settings, actions: { go: () => void; again: () => void; leave: () => void; change: (settings: Settings) => void; known: Campaign | null; level?: LevelRow }, riddle = false): void {
     this.show('choice menu', `
       <h2>${t('Paused')}</h2>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${t('Continue')}</button>${this.switches(settings)}
-      <button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="again">${riddle ? t('Start this riddle again') : t('Start this mission again')}</button><button type="button" data-go="leave">${t('Leave')}</button></div>`, {
-      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions, riddle)), help: () => this.help(() => this.pause(settings, actions, riddle)),
+      ${levelRow(actions.level)}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="again">${riddle ? t('Start this riddle again') : t('Start this mission again')}</button><button type="button" data-go="leave">${t('Leave')}</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.pause(changed, actions, riddle)), help: () => this.help(() => this.pause(settings, actions, riddle), actions.known), level: () => actions.level!.open(),
     }, actions.go);
   }
 
-  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; language: () => void; install: () => void; luggage: Moving; level?: { now: Difficulty; open: () => void } }): void {
+  settings(settings: Settings, actions: { change: (settings: Settings) => void; back: () => void; language: () => void; install: () => void; luggage: Moving; known: Campaign | null; level?: LevelRow }): void {
     this.show('choice menu', `
       <h2>${t('Settings')}</h2>
-      <div class="stack">${this.switches(settings)}<button type="button" data-go="language">${t('Language')}<small>${t('English')}</small></button>${actions.level ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[actions.level.now].name}</small></button>` : ''}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="install" ${canInstall() ? '' : 'hidden'}>${t('Install the game')}<small>${t('On the home screen')}</small></button><button type="button" data-go="move">${t('Move the game')}<small>${t('To another device')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, {
-      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), level: actions.level?.open, move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions)),
+      <div class="stack">${this.switches(settings)}<button type="button" data-go="language">${t('Language')}<small>${t('English')}</small></button>${levelRow(actions.level)}<button type="button" data-go="help">${t('How to play')}</button><button type="button" data-go="install" ${canInstall() ? '' : 'hidden'}>${t('Install the game')}<small>${t('On the home screen')}</small></button><button type="button" data-go="move">${t('Move the game')}<small>${t('To another device')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, {
+      ...actions, ...this.toggles(settings, actions.change, (changed) => this.settings(changed, actions)), level: actions.level?.open, move: () => this.move(actions.luggage, () => this.settings(settings, actions)), help: () => this.help(() => this.settings(settings, actions), actions.known),
     });
   }
 
@@ -928,28 +941,40 @@ export class Screens {
     return { sound: set({ sound: !settings.sound }), music: set({ music: !settings.music }), quality: set({ quality: levels[(levels.indexOf(settings.quality) + 1) % 3]! }) };
   }
 
-  help(back: () => void): void {
-    this.show('choice help', `
+  /** What the player has met comes first. The rest is behind one button, on the same page. */
+  help(back: () => void, campaign: Campaign | null): void {
+    const met = metRules(campaign);
+    const rules: [boolean, string][] = [
+      [true, `<div><dt>${sign('turn')}${t('Each turn')}</dt><dd>${t('Everyone can move once and act once, in any order. Then the creatures do what they showed.')}</dd></div>`],
+      [true, `<div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey cross will hit nobody. Move away, or push the creature.', MARKS)}</dd></div>`],
+      [met.has('cross'), `<div><dt>${sign('cross')}${t('Red crosses')}</dt><dd>${t('A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.')}</dd></div>`],
+      [met.has('guard'), `<div><dt>${sign('guard')}${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd></div>`],
+      [true, `<div><dt>${sign('face')}${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd></div>`],
+      [true, `<div><dt>${sign('back')}${t('Taking back')}</dt><dd>${t('The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.')}</dd></div>`],
+      [met.has('light'), `<div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>`],
+      [true, `<div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people, 3 if it throws them over something, and leaves them where the arrow points.')}</dd></div>`],
+      [met.has('brine'), `<div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>`],
+      [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],
+      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach to read about it and to see how far it can walk.')}</dd></div>`],
+      [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.')}</dd></div>`],
+      [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
+      [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],
+      [met.has('dare'), `<div><dt>${sign('dare')}${t('Dares')}</dt><dd>${t('From the fifth mission on, or when you play one again, the chart offers a harder way to win, for more salvage. The flag at the top of the board says how it stands: tap it to read more. A dare that fails costs nothing.')}</dd></div>`],
+      [true, `<div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? How dark is the night, on the pause page or in Settings. It counts from the next mission on, or once you start this one again. Nothing is lost.')}</dd></div>`],
+      [met.has('watch'), `<div><dt>${sign('watch')}${t('Night watch')}</dt><dd>${t('It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.')}</dd></div>`],
+    ];
+    const list = (now: boolean): string => rules.filter(([met]) => met === now).map(([, rule]) => rule).join('');
+    const more = list(false);
+    const page = this.show('choice help', `
       <h2>${t('How to play')}</h2>
-      <dl>
-        <div><dt>${sign('turn')}${t('Each turn')}</dt><dd>${t('Everyone can move once and act once, in any order. Then the creatures do what they showed.')}</dd></div>
-        <div><dt>${sign('red')}${t('Red, hatched cells')}</dt><dd>${t('These will be hit. {red} above a creature is how hard it hits, {white} above a person what they would lose, {green} a creature hit by its own side. A grey cross will hit nobody. Move away, or push the creature.', MARKS)}</dd></div>
-        <div><dt>${sign('cross')}${t('Red crosses')}</dt><dd>${t('A Gaff goes after one person. On the blue cells with a cross it still hits them. Get far enough away, or behind something.')}</dd></div>
-        <div><dt>${sign('guard')}${t('Something to guard')}</dt><dd>${t('A bell, an engine or a stove cannot step aside, and when it breaks the mission is lost. Push, drag or strike whoever aims at it. Your own attacks do it no harm, explosions do.')}</dd></div>
-        <div><dt>${sign('face')}${t('Portraits')}</dt><dd>${t('The blue dot: can still walk. The yellow square: can still act. The number on a skill: uses left in this mission.')}</dd></div>
-        <div><dt>${sign('back')}${t('Taking back')}</dt><dd>${t('The arrow undoes steps. The clock takes back a whole turn, as often as its number says. After a defeat you choose which turn.')}</dd></div>
-        <div><dt>${sign('light')}${t('Light')}</dt><dd>${t('In the dark creatures have a hard crust {half} and take half damage. Lamps, flares, fire and your own lanterns break it. Stand next to a dark lamp and tap it to light it. An attack on its cell can put it out.', MARKS)}</dd></div>
-        <div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people, 3 if it throws them over something, and leaves them where the arrow points.')}</dd></div>
-        <div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>
-        <div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>
-        <div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('Tap one that is out of reach to read about it and to see how far it can walk.')}</dd></div>
-        <div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes.')}</dd></div>
-        <div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>
-        <div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>
-        <div><dt>${sign('dare')}${t('Dares')}</dt><dd>${t('From the fifth mission on, or when you play one again, the chart offers a harder way to win, for more salvage. The flag at the top of the board says how it stands: tap it to read more. A dare that fails costs nothing.')}</dd></div>
-        <div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? Settings, How dark is the night. It counts from the next mission on, and nothing is lost.')}</dd></div>
-        <div><dt>${sign('watch')}${t('Night watch')}</dt><dd>${t('It never ends well, but it can end late. After every fifth turn nothing comes up, and you choose one of three things.')}</dd></div>
-      </dl>
-      <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Got it')}</button></div>`, { back });
+      <dl>${list(true)}</dl>
+      ${more ? `<button type="button" class="wide more" data-go="more">${campaign ? t('What has not come up yet') : t('The rest of the rules')}</button><dl class="rest-of" hidden>${more}</dl>` : ''}
+      <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Got it')}</button></div>`, {
+      back,
+      more: () => {
+        page.querySelector('[data-go=more]')!.remove();
+        page.querySelector<HTMLElement>('.rest-of')!.hidden = false;
+      },
+    });
   }
 }

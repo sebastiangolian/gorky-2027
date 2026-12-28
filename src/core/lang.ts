@@ -1,4 +1,5 @@
 import { MANY_PL, PL, TOLD_PL } from '../lang/pl';
+import { PLURALS_PL } from '../lang/plStory';
 
 /**
  * The game is written in English, and the English sentence is the key to its translation. So the code reads
@@ -37,6 +38,9 @@ export const many = (n: number, one: string, more: keyof typeof MANY_PL, parts: 
 
 /** What comes out of a table: the story, names, rules. A test sees to it that all of it is translated. */
 export const told = (text: string): string => (language === 'pl' ? bound(TOLD_PL[text] ?? text) : text);
+
+/** The name of a creature when there are several of them. English says "Shuck ×3", Polish "Szczypaki ×3". */
+export const plural = (name: string): string => (language === 'pl' ? (PLURALS_PL[name] ?? name) : name);
 
 /** A name in the middle of a sentence. */
 export const small = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);

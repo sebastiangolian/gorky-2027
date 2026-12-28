@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buy, changeLevel, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
+import { buy, changeLevel, changeLevelAmidBattle, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
 import { CREW } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -315,6 +315,20 @@ describe('another level in the middle of a game', () => {
     expect(readCampaign({ ...won(false), grim: undefined })!.grim).toEqual([]);
     expect(readCampaign(JSON.parse(JSON.stringify(changeLevel(won(false), 'grim'))))!.grim).toEqual([]);
     expect(readCampaign({ ...won(true), grim: ['landfall', 'toll', 7] })!.grim).toEqual(['landfall']);
+  });
+});
+
+describe('another level from the pause page', () => {
+  const first = ALL_MISSIONS[0]!;
+
+  it('leaves the battle under way its lists, and pays for Grim only by how that battle was set up', () => {
+    const before = newCampaign('steady');
+    const battle = createBattle(first, crewFor(before, first), 1, false);
+    const after = changeLevelAmidBattle(before, 'grim');
+    expect(after.difficulty).toBe('grim');
+    expect([after.met === before.met, after.learned === before.learned]).toEqual([true, true]);
+    expect(changeLevelAmidBattle(after, 'grim')).toBe(after);
+    expect(finish(after, first, { ...battle, result: 'won' }).campaign.grim).toEqual([]);
   });
 });
 

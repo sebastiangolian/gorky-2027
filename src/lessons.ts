@@ -1,4 +1,4 @@
-import { many, t, type Phrase } from './core/lang';
+import { language, listed, many, small, t, type Phrase } from './core/lang';
 import { same, step, spread, DIRS, type Cell } from './core/grid';
 import { ATTACKS, type Attack } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
@@ -169,10 +169,14 @@ export const parting = (b: Battle, events: readonly Event[], after: Battle): str
 };
 
 /** The sum of what is about to happen to somebody, in words. Nothing if the number on the board says it all. */
-export const sumUp = ({ loss, heal, dies }: { loss: number; heal: number; dies: boolean }, what: string): string => [
-  !what.includes(',') ? '' : dies ? t('Will fall: {what}.', { what }) : t('Would lose {n}: {what}.', { n: loss, what }),
-  heal > 0 && loss > 0 ? t('Then gets {n} back.', { n: heal }) : '',
-].filter(Boolean).join(' ');
+export const sumUp = ({ loss, heal, dies }: { loss: number; heal: number; dies: boolean }, what: string): string => {
+  // Polish reads it as a sentence: "łupnięcie 3 i splunięcie 1".
+  const all = language === 'pl' ? listed(what.split(', ').map(small)) : what;
+  return [
+    !what.includes(',') ? '' : dies ? t('Will fall: {what}.', { what: all }) : t('Would lose {n}: {what}.', { n: loss, what: all }),
+    heal > 0 && loss > 0 ? t('Then gets {n} back.', { n: heal }) : '',
+  ].filter(Boolean).join(' ');
+};
 
 /** How somebody fell, for the page after a lost battle. */
 export interface Fate {

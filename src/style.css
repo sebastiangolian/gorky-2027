@@ -405,12 +405,15 @@ button[hidden] { display: none !important; }
 .list .giveback { background: none; border: 2px solid var(--amber); color: var(--amber); }
 .list .yes svg, .health .yes svg { width: 18px; height: 18px; color: inherit; }
 .owned { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.owned li { border-radius: 12px; background: rgb(8 24 31 / 82%); color: #cfdedd; font-size: 14px; }
+.owned li { border-radius: 14px 11px 15px 10px; border: 2.5px solid var(--pen); background: var(--plank); font-size: 14px; }
 .owned li:has([open]) { flex-basis: 100%; }
-.owned summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 12px 5px 9px; cursor: pointer; }
+.owned summary { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 3px 11px 3px 9px; cursor: pointer; font-weight: 600; }
 .owned summary::-webkit-details-marker { display: none; }
+/* There is more behind it: it can be tapped. */
+.owned summary::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 4px; border: solid var(--amber); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 .owned [open] { padding: 0 12px 10px; }
 .owned [open] summary { padding-inline: 0; color: var(--amber); }
+.owned [open] summary::after { margin-top: 3px; transform: rotate(225deg); }
 .owned svg { width: 18px; height: 18px; }
 
 .pair { display: flex; gap: 10px; }
@@ -499,6 +502,10 @@ button[hidden] { display: none !important; }
 .result .stack.two > button { justify-content: center; text-align: center; padding-inline: 10px; }
 .result .stack.two > .offer { grid-column: 1 / -1; }
 .stack .offer { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; }
+/* Another level is a choice of its own: it stands apart from the way on, and looks like something that may be left alone. */
+.stack .offer:not(.way) { margin-top: 14px; border: 2px dashed var(--amber); }
+/* On a small phone the faces make room, so that the offer is not cut off. */
+@media (orientation: portrait) and (max-height: 640px) { .won .page:has(.offer) .cast { display: none; } }
 /* One more button than there is room for. */
 .result .stack.three { display: grid; grid-template-columns: 1.4fr 1fr; }
 .result .stack.three > :is(.offer, .turns, .spent) { grid-column: 1 / -1; }
@@ -507,6 +514,7 @@ button[hidden] { display: none !important; }
 /* The page is longer than a phone. The way out stays in sight, and the text fades behind it. */
 .help .stack { position: sticky; bottom: 0; margin-top: auto; padding: 22px 0 calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #07131a 22px); }
 dl { margin: 0; }
+.help .more { flex: none; margin-top: 16px; justify-content: center; }
 dt { font: 600 17px/1.2 var(--serif); color: var(--amber); margin-top: 10px; }
 dd { margin: 2px 0 0; color: #d5e2e0; }
 /* A small drawing beside every rule. */
@@ -566,6 +574,13 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .result .stack { display: grid; grid-template-columns: 1fr 1fr; }
   .result .stack.three { grid-template-columns: 1fr auto 1.5fr; }
   .result .stack.three > .offer { grid-column: auto; }
+  /* Side by side there is no room under the way on: the gap is beside it. */
+  .result.won .stack:has(.offer) { grid-template-columns: 1fr 2fr; column-gap: 22px; }
+  .won .slip:has(.offer) { gap: 5px; padding: 10px 16px; }
+  .won .slip:has(.offer) h2 { font-size: 22px; }
+  .won .slip:has(.offer) .rest { margin: 0; font-size: 14px; line-height: 1.3; }
+  .won .stack > .offer { padding-block: 5px; }
+  .result .stack .offer:not(.way) { margin-top: 0; }
   .result .stack .turns, .result .stack .spent, .result .stack > .big:only-child { grid-column: 1 / -1; }
   .result .page { max-width: 820px; display: grid; grid-template-columns: 4fr 7fr; gap: 0 16px; align-items: safe end; }
   .slip { gap: 8px; padding: 12px 14px; }

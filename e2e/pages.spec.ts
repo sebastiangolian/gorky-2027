@@ -466,9 +466,9 @@ test('another level is offered after a second defeat, and after three clean wins
     await play.send({ do: 'end' });
   });
   // The page may be closed here.
-  await expect(page.getByRole('button', { name: /^Calm from now on/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Switch to Calm/ })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.lost)).toBe('boilers');
-  await page.getByRole('button', { name: /^Calm from now on/ }).tap();
+  await page.getByRole('button', { name: /^Switch to Calm/ }).tap();
   await settled(page);
   expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('saltlight')!).campaign.difficulty, window.app.play!.battle.turn])).toEqual(['calm', 1]);
 
@@ -481,7 +481,15 @@ test('another level is offered after a second defeat, and after three clean wins
     play.battle = { ...play.battle, crates: 9, turn: 1, units: play.battle.units.filter(({ side }) => side === 'crew').map((one, i) => ({ ...one, ...play.battle.terrain.flatMap((kind, at) => (kind === 'exit' ? [{ x: at % play.battle.w, y: Math.floor(at / play.battle.w) }] : []))[i]! })) };
     await play.send({ do: 'end' });
   });
-  await page.getByRole('button', { name: /^Grim from now on/ }).tap();
+  // It asks, and stands apart from the button that goes on.
+  const offer = page.getByRole('button', { name: /^Switch to Grim/ });
+  await expect(offer).toContainText('Do you want tougher creatures?');
+  const way = page.getByRole('button', { name: 'Go on' });
+  await expect.poll(async () => {
+    const [one, other] = [(await way.boundingBox())!, (await offer.boundingBox())!];
+    return other.y - one.y - one.height;
+  }).toBeGreaterThanOrEqual(16);
+  await offer.tap();
   const { difficulty, learned } = await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign);
   expect([difficulty, learned.includes('level-grim')]).toEqual(['grim', true]);
 });
@@ -617,4 +625,67 @@ test('sea legs are only offered to a crew that is about to sail', async ({ page 
   await expect(page.locator('.list')).not.toContainText('Sea legs');
   await page.evaluate(() => { const app = window.app as unknown as { campaign: { stars: Record<string, number> }; camp: () => void }; app.campaign.stars.nine = 1; app.camp(); });
   await expect(page.locator('.list')).toContainText('Sea legs');
+});
+
+test('the notes tell only of tricks whose things have come up', async ({ page }) => {
+  const { crew } = veteran();
+  await open(page, veteran({ stars: { landfall: 3 }, crew: { mara: crew.mara!, rook: crew.rook! } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  await expect(page.locator('.tricks li')).toHaveCount(6);
+  await expect(page.locator('.tricks')).not.toContainText(/barrels|Life line|night watch/);
+  await expect(page.locator('.paper')).toContainText('6 more tricks are still to be found out about.');
+});
+
+test('how to play begins with what has been met, and the rest is one button away', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await open(page);
+  await page.getByRole('button', { name: 'Settings' }).tap();
+  await page.getByRole('button', { name: 'How to play' }).tap();
+  const titles = page.locator('.help dt:visible');
+  await expect(titles).toHaveText([/Each turn$/, /Red, hatched cells$/, /Portraits$/, /Taking back$/, /Push and pull$/, /Creatures$/, /Level$/]);
+  await page.getByRole('button', { name: 'The rest of the rules' }).tap();
+  await expect(page.locator('.help dt')).toHaveCount(17);
+  await expect(page.getByText('Night watch', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'The rest of the rules' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the level can be changed from the pause page of a mission, and of nothing else', async ({ page }) => {
+  const { crew } = veteran();
+  await open(page, veteran({ stars: { landfall: 3 }, crew: { mara: crew.mara!, rook: crew.rook! } }));
+  await go(page, 'The Salt Road');
+  const state = () => page.evaluate(() => {
+    const { difficulty, learned } = JSON.parse(localStorage.getItem('saltlight')!).campaign;
+    const play = window.app.play!;
+    return { difficulty, begun: learned.includes('begun-road'), turn: play.battle.turn, health: play.battle.units.find(({ kind }) => kind === 'mara')!.maxHp };
+  });
+  const before = await state();
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  // What has come up in this mission is on the first page of the rules.
+  await page.getByRole('button', { name: 'How to play' }).tap();
+  await expect(page.locator('.help dt:visible').filter({ hasText: 'Chests' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'What has not come up yet' }).tap();
+  await page.getByRole('button', { name: 'Got it' }).tap();
+  await page.getByRole('button', { name: /^How dark is the night/ }).tap();
+  await expect(page.locator('.levels')).toContainText('This battle goes on as it is.');
+  await expect(page.locator('.levels')).toContainText('From the next mission on.');
+  await page.getByRole('button', { name: /^Calm/ }).tap();
+  await expect(page.getByRole('button', { name: /^How dark is the night/ })).toContainText('Calm');
+  await page.getByRole('button', { name: 'Continue' }).tap();
+  expect(await state()).toEqual({ ...before, difficulty: 'calm' });
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await page.getByRole('button', { name: 'Start this mission again' }).tap();
+  await settled(page);
+  expect((await state()).health).toBe(before.health + 3);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.addInitScript((saved) => localStorage.setItem('saltlight', JSON.stringify({ campaign: saved, settings: {} })), veteran());
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Riddles/ }).tap();
+  await page.getByRole('button', { name: /One for the sea/ }).tap();
+  await settled(page);
+  await page.getByRole('button', { name: 'Pause' }).tap();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^How dark is the night/ })).toHaveCount(0);
 });

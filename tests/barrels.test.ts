@@ -3,7 +3,7 @@ import { Random } from '../src/core/random';
 import { doomed, lotOf, lotText, type Lot } from '../src/barrels';
 import { foretell } from '../src/foretell';
 import { createFoe, heelIn, puller, run } from '../src/game/battle';
-import { cellsOf, targets, unitById } from '../src/game/board';
+import { blockAt, cellOf, cellsOf, targets, terrain, unitAt, unitById } from '../src/game/board';
 import { crewFor } from '../src/game/campaign';
 import { missionById } from '../src/game/missions';
 import { createBattle } from '../src/game/setup';
@@ -150,5 +150,113 @@ describe('what is said about a barrel in the last battle', () => {
     const b = scene(['M.o']);
     b.units.push({ ...createFoe(b, 'shuck', { x: 1, y: 0 }), intents: [{ attack: 'pinch', aim: { dir: 1 } }] });
     expect(lotOf(b, b.props[0]!.id)).toBeNull();
+  });
+});
+
+describe('what is said about a barrel where Number Nine drills', () => {
+  /** What the rules make of the end of this turn: is the drill jammed, what is left of it, and when does this barrel go off? */
+  const ends = (b: Battle, id?: number) => {
+    const nine = find(b, 'auger');
+    const { battle, events } = run(b, END);
+    const left = unitById(battle, nine.id)?.hp ?? 0;
+    const runs = events.findIndex((event) => event.t === 'attack' && event.id === nine.id && event.attack === 'bore');
+    const off = events.findIndex((event, i) => event.t === 'gone' && event.id === id && events[i + 1]?.t === 'boom');
+    return { left, runs, off, events, jammed: events.some((event) => event.t === 'stuck' && event.id === nine.id) };
+  };
+  const without = (b: Battle, id: number): Battle => ({ ...b, props: b.props.filter((prop) => prop.id !== id) });
+
+  it.each(['calm', 'steady', 'grim'] as const)('is what the rules make of it, over many boards (%s)', (level) => {
+    const mission = missionById('nine')!;
+    const found = new Map<string, number>();
+    let boards = 0;
+    for (let seed = 0; seed < 8; seed++) {
+      const random = new Random(seed);
+      let b = createBattle(mission, crewFor(typical(mission, level), mission), seed + 1, level);
+      while (b.result === 'playing' && b.turn < 14) {
+        const after = playTurn(b, { care: seed % 2 === 0 ? 0.3 : 0.7, random });
+        for (const now of [b, after]) {
+          if (now.result !== 'playing') continue;
+          // Those that lie there, and one more in some places where one could be: beside Edda, and anywhere else.
+          const edda = now.units.find(({ kind }) => kind === 'edda');
+          const free = now.terrain.map((_, i) => cellOf(now, i)).filter((cell) => ['floor', 'brine'].includes(terrain(now, cell)) && !unitAt(now, cell) && !blockAt(now, cell));
+          const places = [...(edda ? targets(now, { ...edda, attacks: ['keg'] }, 'keg') : []), ...[0, 1, 2, 3].map(() => random.pick(free))];
+          for (const board of [now, ...places.map(({ x, y }): Battle => ({ ...now, nextId: now.nextId + 1, props: [...now.props, { id: now.nextId, kind: 'barrel', x, y, lit: false }] }))]) {
+            boards += 1;
+            for (const { id, kind } of board === now ? board.props : board.props.slice(-1)) {
+              if (kind !== 'barrel') continue;
+              const lot = lotOf(board, id)!;
+              const said = lot.what === 'jams' && lot.spare ? 'spare' : lot.what;
+              found.set(said, (found.get(said) ?? 0) + 1);
+              const told = JSON.stringify([level, seed, board.turn, lot, board.props.find((prop) => prop.id === id), ends(board, id), ends(without(board, id))]);
+              const [real, other] = [ends(board, id), ends(without(board, id))];
+              const early = real.off >= 0 && real.off < real.runs;
+              // Without this one the drill would have gone on: then it is said, with what it costs.
+              if (real.jammed && !other.jammed && !early) expect(said, told).toBe('jams');
+              // One with next to no health left dies of it instead.
+              if (said === 'jams') expect((real.jammed || real.left === 0) && real.off > real.runs && real.runs >= 0, told).toBe(true);
+              // It is never kept back that the explosion is the end of it. A fire it leaves behind for a walk that ends there is another matter.
+              const last = real.events.filter((event) => event.t === 'hurt' && event.id === find(board, 'auger').id).at(-1);
+              if (real.left === 0 && other.left > 0 && real.off >= 0 && last?.t === 'hurt' && last.cause === 'explosion') expect(['jams', 'spare', 'near'], told).toContain(said);
+              if (said === 'aside') expect(real.jammed && !other.jammed, told).toBe(false);
+              if (said === 'spare') expect(real.jammed && other.jammed, told).toBe(true);
+              if ((lot.what === 'jams' || lot.what === 'near') && other.left > real.left) expect(lot.loss, told).toBe(other.left - real.left);
+              if (lot.what === 'struck' || lot.what === 'drowned') {
+                expect(early, told).toBe(true);
+                const by = lot.what === 'struck' ? lot.by.id : find(board, 'auger').id;
+                expect(real.events.slice(0, real.off).filter((event) => event.t === 'attack').at(-1), told).toMatchObject({ id: by });
+              }
+              if (early) expect(['struck', 'drowned', 'near', 'aside'], told).toContain(said);
+            }
+          }
+        }
+        if (after.result !== 'playing') break;
+        b = run(after, END).battle;
+      }
+    }
+    expect(boards).toBeGreaterThan(300);
+    for (const what of ['jams', 'near', 'aside', 'drowned']) expect(found.get(what) ?? 0, what).toBeGreaterThan(0);
+  }, 120_000);
+
+  /** It stands at the top and drills down. */
+  const rig = (row: string, change: (b: Battle) => void = () => {}): Battle => {
+    const b = declare(scene(['.......', '..A....', '.......', '.......', row, '.......', 'M.....J']), 'auger', 'bore', { dir: 2 });
+    change(b);
+    return b;
+  };
+  const says = (b: Battle): string => lotText(lotOf(b, b.props.filter(({ kind }) => kind === 'barrel').at(-1)!.id)!);
+
+  it('says that the drill jams on it, and what that costs', () => {
+    const b = rig('..o....');
+    expect(says(b)).toBe(`When this turn ends, the drill jams on it: −${44 - find(run(b, END).battle, 'auger').hp}`);
+    expect(find(run(b, END).battle, 'auger').stuck).toBe(2);
+    // The second one goes off as well, but it is not what jams it.
+    expect(says(rig('..oo...'))).toMatch(/^The drill jams without it as well\. This one adds −\d$/);
+  });
+
+  it('names whose blow comes first, and only where the drill would get to it otherwise', () => {
+    const pinched = (row: string) => rig(row, (b) => { declare(b, 'shuck', 'pinch', { dir: 3 }); b.units.sort((one) => (one.kind === 'shuck' ? -1 : 1)); });
+    expect(says(pinched('..os...'))).toBe('Shuck sets it off first. Stop that blow');
+    expect(says(pinched('....os.'))).toBe('The drill does not get to it this turn');
+    const own = rig('..o....', (b) => { find(b, 'auger').intents.unshift({ attack: 'spoil', aim: { dx: 0, dy: 3 } }); });
+    expect(says(own)).toBe('Number Nine sets it off first, with its brine');
+  });
+
+  it('says that it is not in the way: beside the lane, behind somebody, or when nothing drills this turn', () => {
+    for (const b of [rig('.....o.'), rig('..o....', (one) => { find(one, 'mara').x = 2; find(one, 'mara').y = 3; }), rig('..o....', (one) => { find(one, 'auger').intents = []; })]) expect(says(b)).toBe('The drill does not get to it this turn');
+  });
+
+  it('is said before it is put down, and when one that stands there is tapped', () => {
+    const b = rig('...D...');
+    const preview = foretell(b, { do: 'attack', id: find(b, 'edda').id, attack: 'keg', at: { x: 4, y: 4 } });
+    expect(preview.text).toBe('the drill does not get to it this turn');
+    const there = rig('..o....');
+    expect(about(there, { x: 2, y: 4 })!.text).toMatch(/^Blows up when it is hit: 2 damage all around, and fire\. When this turn ends, the drill jams on it: −\d\. It stops shots\.$/);
+  });
+
+  it('is nothing where it is not on the board', () => {
+    expect(lotOf(scene(['M.o', '..s']), 1)).toBeNull();
+    const b = rig('..o....');
+    b.units = b.units.filter(({ kind }) => kind !== 'auger');
+    expect(about(b, { x: 2, y: 4 })!.text).toBe('Blows up when it is hit: 2 damage all around, and fire. It stops shots.');
   });
 });

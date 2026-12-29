@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { go, open, settled, tapCell, veteran } from './helpers';
+import { cellAt, go, open, settled, tapCell, veteran } from './helpers';
 
 const slow = { timeout: 60_000 };
 
@@ -288,4 +288,45 @@ test('a chest is seen behind the creature on it, and says what it gave and to wh
   await expect.poll(beside, slow).toBeGreaterThan(0.4);
   await tapCell(page, 3, 7);
   await expect(page.locator('.lampline')).toHaveText('Mara opens a chest: Harpoon +1.', slow);
+});
+
+test('the red cross on a burning cell is seen as well as on any other', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start(page, 412, 865);
+  const [plain, burning] = [{ x: 2, y: 4 }, { x: 4, y: 4 }];
+  // A Gaff goes after Mara, and nothing on the board is any shelter from it.
+  const light = (cells: readonly { x: number; y: number }[]) => page.evaluate((fires) => {
+    const play = window.app.play!;
+    const { battle } = play;
+    const [mara, foe] = [battle.units.find(({ kind }) => kind === 'mara')!, battle.units.find(({ side }) => side === 'foe')!];
+    const gaff = { ...foe, id: 901, kind: 'gaff' as const, x: 3, y: 2, hp: 3, maxHp: 3, attacks: ['quill' as const], intents: [{ attack: 'quill' as const, aim: { who: mara.id } }] };
+    play.battle = {
+      ...battle, goal: { kind: 'clear' }, marks: [], glows: [], waves: { 9: ['shuck'] }, terrain: battle.terrain.map(() => 'floor' as const), props: [],
+      fire: battle.fire.map((_, i) => (fires.some(({ x, y }) => i === y * battle.w + x) ? 2 : 0)), units: [{ ...mara, x: 3, y: 5, moved: false, acted: false }, gaff],
+    };
+    play.view.show(play.battle);
+    play.select(mara.id);
+  }, cells);
+  /** How many pixels in the middle of a cell have the pale red of the cross. No flame has it: those are orange, with far less blue. */
+  const red = async ({ x, y }: { x: number; y: number }): Promise<number> => {
+    const at = await cellAt(page, x, y);
+    const picture = (await page.screenshot({ clip: { x: at.x - 14, y: at.y - 14, width: 28, height: 28 } })).toString('base64');
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const pen = canvas.getContext('2d')!;
+      pen.drawImage(image, 0, 0);
+      const { data: all } = pen.getImageData(0, 0, image.width, image.height);
+      let sum = 0;
+      for (let i = 0; i < all.length; i += 4) if (all[i]! > 215 && all[i + 1]! > 110 && all[i + 1]! < 190 && all[i + 2]! > 100 && all[i + 2]! < 185) sum += 1;
+      return sum;
+    }, picture);
+  };
+  await light([]);
+  await expect.poll(() => red(plain), slow).toBeGreaterThan(40);
+  const whole = await red(burning);
+  expect(whole).toBeGreaterThan(40);
+  await light([burning]);
+  await expect.poll(() => red(plain), slow).toBeGreaterThan(40);
+  await expect.poll(() => red(burning), slow).toBeGreaterThan(whole * 0.75);
 });

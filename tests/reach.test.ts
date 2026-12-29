@@ -4,7 +4,7 @@ import { attackOf, unitById } from '../src/game/board';
 import { run } from '../src/game/battle';
 import type { Kind } from '../src/game/kinds';
 import type { Battle, Unit } from '../src/game/state';
-import { bestStrike, sparedText, why, whyNot, wouldKill } from '../src/reach';
+import { bestPlace, bestStrike, sparedText, throughBrine, why, whyNot, wouldKill } from '../src/reach';
 import { find, scene } from './helpers';
 import { dareById, taken } from '../src/game/dares';
 
@@ -68,6 +68,59 @@ describe('the attack that a tap on a creature means', () => {
     burr.hp = 5;
     expect(bestStrike(b, juno, burr)?.attack).toBe('knife');
     expect(sparedText(b, juno, burr)).toBe('');
+  });
+});
+
+describe('a blow that runs through brine', () => {
+  /** Everything drawn as a comma is brine. */
+  const pool = (map: string[], brine: string[]): Battle => {
+    const b = scene(map);
+    b.terrain = b.terrain.map((kind, i) => (brine[Math.floor(i / b.w)]![i % b.w] === ',' ? 'brine' : kind));
+    return b;
+  };
+  const aim = (b: Battle, attack: AttackId = 'arc') => bestPlace(b, find(b, 'rook'), attack, find(b, 'shuck'))?.at;
+
+  it('is aimed at the pool when somebody means a creature that stands in it', () => {
+    const b = pool(['R...s'], ['.,,,,']);
+    expect(aim(b)).toEqual({ x: 1, y: 0 });
+    const blow = { do: 'attack', id: find(b, 'rook').id, attack: 'arc', at: { x: 1, y: 0 } } as const;
+    expect(find(run(b, blow).battle, 'shuck').hp).toBeLessThan(3);
+    expect([...throughBrine(b, find(b, 'rook'), 'arc').keys()]).toEqual([find(b, 'shuck').id]);
+    // Without another attack that gets there it is also what a tap means, and nobody says that it is out of reach.
+    find(b, 'rook').attacks = ['arc'];
+    expect(bestStrike(b, find(b, 'rook'), find(b, 'shuck'))).toEqual(blow);
+    expect(whyNot(b, find(b, 'rook'), find(b, 'shuck'))).toBe('');
+  });
+
+  it('does not get to another pool, to dry ground or without a charge, and no other attack runs through brine', () => {
+    for (const brine of ['.,.,,', '.,,,.', '..,,,']) expect(aim(pool(['R...s'], [brine])), brine).toBeUndefined();
+    const empty = pool(['R...s'], ['.,,,,']);
+    find(empty, 'rook').charges.arc = 0;
+    expect(aim(empty)).toBeUndefined();
+    expect(throughBrine(empty, find(empty, 'rook'), 'arc').size).toBe(0);
+    expect(aim(pool(['.....', 'R....', '....s'], ['.....', ',,,,,', '....,']), 'rivet')).toBeUndefined();
+  });
+
+  it('is not aimed at a barrel to get at a creature that stands beside that', () => {
+    const b = pool(['Ro.....', '.s.....'], ['.,.....', '.......']);
+    expect(aim(b)).toBeUndefined();
+    expect(throughBrine(b, find(b, 'rook'), 'arc').size).toBe(0);
+  });
+
+  it('is aimed at the creature itself where that costs it as much', () => {
+    const b = pool(['.....', 'Rs...', '.....'], [',,...', ',,...', ',,...']);
+    expect(aim(b)).toEqual({ x: 1, y: 1 });
+    expect(throughBrine(b, find(b, 'rook'), 'arc').size).toBe(0);
+  });
+
+  it('is what kills where the free one does not, and is passed over where it hurts a friend', () => {
+    const b = pool(['R...s'], ['.,,,,']);
+    b.glows.push({ x: 4, y: 0, turns: 9 });
+    expect(bestStrike(b, find(b, 'rook'), find(b, 'shuck'))?.attack).toBe('arc');
+    const shared = pool(['R...s', '...M.'], ['.,,,,', '...,.']);
+    shared.glows.push({ x: 4, y: 0, turns: 9 });
+    expect(bestStrike(shared, find(shared, 'rook'), find(shared, 'shuck'))?.attack).toBe('rivet');
+    expect(aim(shared)).toEqual({ x: 1, y: 0 });
   });
 });
 

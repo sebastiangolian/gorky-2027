@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { foretell } from '../src/foretell';
 import { at } from '../src/game/board';
+import { HELPS } from '../src/game/helps';
+import { FOE_KINDS } from '../src/game/kinds';
+import type { Battle } from '../src/game/state';
 import { about, LESSONS } from '../src/lessons';
 import { Play } from '../src/play';
 import { declare, find, scene } from './helpers';
@@ -70,21 +73,22 @@ describe('a bandage that does not get there', () => {
   });
 });
 
+/** The same table, but orders are carried out. */
+const walking = (b: Battle): Inside => {
+  const play = table(b, 'mara');
+  Object.assign(play, {
+    send: (Play.prototype as unknown as Inside).send, turns: [b], quiet: 99, later: null,
+    options: { ...play.options, learned: LESSONS.map(({ id }) => id), met: FOE_KINDS, said: new Set(), onChange: () => {}, onPlayed: () => [] },
+    view: { mark: () => {}, show: () => {}, wait: async () => {}, play: async () => {} },
+  });
+  Object.assign(play.hud, { hush: () => {}, announce: () => {}, tell: () => {} });
+  return play;
+};
+const walk = (play: Inside, who: 'mara' | 'rook', x: number, y: number): Promise<void> => play.send({ do: 'move', id: find(play.battle, who).id, to: { x, y } });
+
 describe('a walk that puts a blow on somebody else', () => {
   /** A Wheeze spits along the row: Mara is in front of Rook. */
-  const row = () => {
-    const b = scene(['.......', 'wM.R...', '.......']);
-    declare(b, 'wheeze', 'spit', { dir: 1 });
-    const play = table(b, 'mara');
-    Object.assign(play, {
-      send: (Play.prototype as unknown as Inside).send, turns: [b], quiet: 99, later: null,
-      options: { ...play.options, learned: LESSONS.map(({ id }) => id), met: ['wheeze'], said: new Set(), onChange: () => {}, onPlayed: () => [] },
-      view: { mark: () => {}, show: () => {}, wait: async () => {}, play: async () => {} },
-    });
-    Object.assign(play.hud, { hush: () => {}, announce: () => {}, tell: () => {} });
-    return play;
-  };
-  const walk = (play: Inside, who: 'mara' | 'rook', x: number, y: number): Promise<void> => play.send({ do: 'move', id: find(play.battle, who).id, to: { x, y } });
+  const row = () => walking(declare(scene(['.......', 'wM.R...', '.......']), 'wheeze', 'spit', { dir: 1 }));
 
   it('is said in the hint line, and taken back with the walk', async () => {
     const play = row();
@@ -98,6 +102,93 @@ describe('a walk that puts a blow on somebody else', () => {
     const play = row();
     await walk(play, 'rook', 3, 2);
     expect(play.shown.hint?.text).not.toContain('Now the blow');
+  });
+});
+
+describe('a walk onto a pot of tea', () => {
+  const [{ cells: [place], text }] = HELPS.filter(({ kind }) => kind === 'teapot') as [(typeof HELPS)[number]];
+  const tea = (hurt: boolean): Inside => {
+    const { x, y } = place!;
+    const row = '.'.repeat(7);
+    const b = scene([...Array<string>(y).fill(row), [...row].map((_, i) => (i === x ? 'z' : i === x - 1 ? 'M' : '.')).join(''), `s${row.slice(1)}`]);
+    b.helps = HELPS.filter(({ kind }) => kind === 'teapot').map(({ id }) => id);
+    if (hurt) find(b, 'mara').hp -= 1;
+    return walking(b);
+  };
+
+  it('says to whoever is well that it is only for those who are hurt', async () => {
+    const play = tea(false);
+    await walk(play, 'mara', place!.x, place!.y);
+    expect(play.shown.hint).toMatchObject({ title: 'A pot of tea.', text });
+    expect(text).toContain('Whoever is well leaves it for the others.');
+    play.undo();
+    expect(play.shown.hint?.text).not.toBe(text);
+  });
+
+  it('says nothing to whoever drinks it', async () => {
+    const play = tea(true);
+    await walk(play, 'mara', place!.x, place!.y);
+    expect(find(play.battle, 'mara').hp).toBe(find(play.battle, 'mara').maxHp);
+    expect(play.shown.hint?.text).not.toBe(text);
+  });
+});
+
+describe('a creature that stands in the same brine as a cell beside Rook', () => {
+  const pool = (map = ['R...s..', '.......']): Battle => {
+    const b = scene(map);
+    b.terrain = b.terrain.map((kind, i) => (i > 0 && i < 5 ? 'brine' : kind));
+    return b;
+  };
+  const aimed = { do: 'attack', attack: 'arc', at: { x: 1, y: 0 } };
+
+  it('is hit by the welder in hand: one tap looks, the next one strikes', () => {
+    const b = pool();
+    const play = table(b, 'rook');
+    play.choose('arc');
+    expect(play.marks.prey).toEqual([4]);
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    expect(play.pending).toMatchObject(aimed);
+    expect(play.forecast.get(find(b, 'shuck').id)?.loss).toBeGreaterThan(0);
+    expect(play.shown.hint?.title).toBe('Arc welder:');
+    expect(play.shown.hint?.text).toContain('Shuck');
+    // The panel is about the creature, so there is more to read about it.
+    expect(play.shown.more).not.toBeNull();
+    expect(play.log).toEqual([]);
+    play.posed.at = -9999;
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    expect(play.log).toEqual(['attack']);
+  });
+
+  it('is hit without anything in hand as well, if that is the best there is', () => {
+    const b = pool();
+    find(b, 'rook').attacks = ['arc'];
+    const play = table(b, 'rook');
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    expect(play.pending).toMatchObject(aimed);
+    play.posed.at = -9999;
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    expect(play.log).toEqual(['attack']);
+  });
+
+  it('is only hit with the button where a friend stands in the pool', () => {
+    const b = pool(['R.M.s..', '.......']);
+    const play = table(b, 'rook');
+    play.choose('arc');
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    expect(play.shown.hint?.text).toContain('Mara');
+    play.posed.at = -9999;
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    expect(play.log).toEqual(['refused: harm']);
+  });
+
+  it('is out of reach where the brine ends between them', () => {
+    const b = pool();
+    b.terrain[2] = 'floor';
+    const play = table(b, 'rook');
+    play.choose('arc');
+    play.point({ x: 4, y: 0 }, find(b, 'shuck'));
+    // The rivet gun takes its place.
+    expect(play.pending).toMatchObject({ attack: 'rivet' });
   });
 });
 

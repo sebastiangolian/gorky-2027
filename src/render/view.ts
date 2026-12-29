@@ -3,7 +3,7 @@ import { Group, Vector3, type Object3D } from 'three';
 import { step, type Cell } from '../core/grid';
 import type { AttackId } from '../game/attacks';
 import { heelIn } from '../game/battle';
-import { attackOf, cellsOf, goalLamps, isLit, lightOf, shining, swims, terrain, wardOf } from '../game/board';
+import { attackOf, cellOf, cellsOf, goalLamps, isLit, lightOf, shining, swims, terrain, wardOf } from '../game/board';
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
@@ -323,6 +323,8 @@ export class BattleView {
   mark(marks: Marks): void {
     this.arrows.set(marks.pushed ?? []);
     this.frames.set(this.battle, [...(marks.here ?? []), ...(marks.prey ?? [])]);
+    // A flame in the middle of the cell would hide the red cross, and most of what is hatched in red.
+    this.flames.duck([...new Set([...(marks.hunted ?? []), ...(marks.danger ?? [])])].map((i) => cellOf(this.battle, i)));
     const { goal, terrain, props } = this.battle;
     // Where one has to get to: a gate, the chests, or the lamps that are still dark.
     const wanted = goal.kind === 'gather' ? props.filter(({ kind }) => kind === 'crate') : goal.kind === 'lamps' ? goalLamps(this.battle).filter(({ lit }) => !lit) : [];
@@ -1121,7 +1123,7 @@ export class BattleView {
       const chest = this.battle.props.find((prop) => prop.id === id && prop.kind === 'crate');
       if (chest) this.peep(chest, root, dt);
     }
-    this.flames.update(this.still ? 1 : time, front);
+    this.flames.update(this.still ? 1 : time, front, this.still ? 1 : Math.min(1, dt * 14));
     this.effects.burn(this.fires, dt * Math.min(1, this.speed));
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
     // Whoever hurries sees them sooner over, or the smoke of one blast would hide the next. Not three times as fast: nobody could see them.

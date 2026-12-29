@@ -504,6 +504,8 @@ button[hidden] { display: none !important; }
 .pair .wide:has(.two) small { line-height: 1.15; text-align: right; min-width: 0; }
 @media (max-width: 350px) { .people button { padding-inline: 2px; } .people b { font-size: 13px; letter-spacing: -0.01em; } }
 @media (max-width: 350px), (orientation: landscape) and (max-height: 620px) { .pair:has(.two) .wide { padding-inline: 10px; } .pair .wide:has(.two) { flex: 2.6; gap: 7px; } .two img { width: 27px; height: 27px; } }
+/* Three short lines beside the faces, and the button no higher for it: once the story is over somebody waits by the fire on every phone. */
+@media (max-width: 350px) { .pair .wide:has(.two) { padding-block: 3px; } .pair .wide:has(.two) small { font-size: 12px; line-height: 1.1; } }
 /* The way into the boat house stays in sight, however long the list is. */
 .camp header { position: sticky; top: 0; z-index: 1; padding: 6px 0 5px; margin-block: -6px -5px; }
 .camp header::before { content: ''; position: absolute; z-index: -1; inset: -40px 0 0; background: #0c1a20; box-shadow: -20px 0 0 #0c1a20, 20px 0 0 #0c1a20; }

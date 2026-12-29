@@ -282,8 +282,16 @@ export const isMarked = (b: Battle, cell: Cell): boolean => ['brine', 'spikes'].
 /** The row that is drawn with waves: the sea takes it when this turn ends, or the next one. Whoever has worked the pump has the whole turn for it: no waves where nothing happens. */
 export const waves = (b: Battle): number | null => (floodIn(b) <= (b.props.some(({ worked }) => worked === b.turn) ? 0 : 1) ? floodRow(b) : null);
 
-/** What a tap on something that cannot be used right now says about it. */
+/** What a tap on something that cannot be used right now says about it. What looks like cover also says whether it is. */
 export const about = (b: Battle, cell: Cell, paid = true): { title: string; text: string } | null => {
+  const said = described(b, cell, paid);
+  if (!said) return null;
+  // Lobs and beams go past everything. This is about what is shot along a line.
+  const block = blockAt(b, cell)?.kind;
+  const cover = block === 'lamp' || block === 'barrel' || block === 'pump' ? t('It stops shots.') : !block && terrain(b, cell) === 'rubble' ? t('Shots go over it.') : '';
+  return cover ? { title: said.title, text: `${said.text} ${cover}` } : said;
+};
+const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text: string } | null => {
   const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
   if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
   if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };

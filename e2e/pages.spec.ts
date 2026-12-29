@@ -322,6 +322,8 @@ test('a blow that hurts friends waits for the red button, and the board only off
   await expect(page.locator('.hint')).toContainText('Boat hook:');
   await page.getByRole('button', { name: /^Anchor/ }).tap();
   await expect(page.locator('.yes.harm')).toBeVisible();
+  // The first tap on the board after the button only looks.
+  await tapCell(page, 1, 4);
   await tapCell(page, 1, 4);
   await expect(page.locator('.yes.nudge')).toBeVisible();
   expect(await state()).toEqual({ acted: false, busy: false });

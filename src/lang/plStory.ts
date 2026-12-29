@@ -315,7 +315,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'New skill: pushes everything around him 2 cells': 'Nowa umiejętność: odrzuca wszystko dookoła o 2 pola',
   'Good oil': 'Dobry olej',
   'Lamp oil: 2 damage': 'Olej do lamp: 2 obrażenia',
-  'Third barrel': 'Trzecia beczka',
+  'More oil': 'Zapas oleju',
   'Lamp oil: 4 uses': 'Olej do lamp: 4 użycia',
   'Silvered glass': 'Posrebrzane szkło',
   'Mirror pushes 1': 'Lustro odrzuca o 1 pole',

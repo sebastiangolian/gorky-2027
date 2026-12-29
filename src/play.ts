@@ -199,6 +199,12 @@ export class Play {
   /** A command that waits for the second tap, and since when it has been on the screen. */
   private pending: Command | null = null;
   private posed: { what: Command | null; at: number } = { what: null, at: 0 };
+  /** A preview that came with the button of an attack all around: no tap on the board has chosen it yet. */
+  private unaimed: Command | null = null;
+  /** The friend who has just been said to be too far for the bandage. */
+  private far: number | null = null;
+  /** After a walk that puts a blow on somebody else: on which board that is so, and what is said. */
+  private turned: { battle: Battle; text: string } | null = null;
   private looked: number | null = null;
   /** It was tapped once more: the reason has been read, and now it is about the creature itself. */
   private more = false;
@@ -688,7 +694,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       if (loss > 0 || heal > 0) this.forecast.set(unit.id, { loss, heal, dies: !later, threat: false });
     }
     this.watch(this.forecast, after, false);
-    this.outlast(after, then?.coming);
+    this.outlast(after, then?.coming, command.do === 'attack');
     if (command.do === 'move') marks.chosen = [at(battle, command.to)];
     else {
       // What gets light from it, and who loses the crust.
@@ -719,13 +725,20 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /**
    * Which creatures will not outlive the turn, as the board will be after what is being aimed: those that it does nothing to keep their
-   * sign, and of those that it hits one sees that something will finish them.
+   * sign, and of those that it hits one sees that something will finish them. After a blow, also who of the crew is still to be hurt.
    */
-  private outlast(after: Battle, known?: Map<number, Forecast>): void {
+  private outlast(after: Battle, known?: Map<number, Forecast>, attacked = false): void {
     if (after.result !== 'playing') return;
     for (const [id, coming] of known ?? this.outlook(after).coming) {
-      if (!(coming.dies || coming.leaves) || unitById(this.battle, id)?.side !== 'foe') continue;
       const now = this.forecast.get(id);
+      // Of the crew, and of what they guard, one sees what they will still lose after this blow. Its own number stays in front.
+      if (unitById(this.battle, id)?.side !== 'foe') {
+        if (!attacked || coming.loss === 0) continue;
+        if (!now) this.forecast.set(id, coming);
+        else if (!now.threat && !now.dies) this.forecast.set(id, { ...now, then: coming.loss });
+        continue;
+      }
+      if (!(coming.dies || coming.leaves)) continue;
       if (!now) this.forecast.set(id, coming);
       else if (!now.threat && !now.dies) this.forecast.set(id, { ...now, ...(coming.leaves ? { leaves: true } : { soon: true }) });
     }
@@ -746,10 +759,10 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   private feelings(): Record<number, Feeling> {
     return Object.fromEntries(this.crew().map((unit): [number, Feeling] => {
       const coming = this.forecast.get(unit.id);
-      if (this.battle.result === 'won' || (coming && coming.heal > 0 && coming.loss === 0)) return [unit.id, 'glad'];
+      if (this.battle.result === 'won' || (coming && coming.heal > 0 && coming.loss === 0 && !coming.then)) return [unit.id, 'glad'];
       // While an order that saves them is waiting for its yes, they are only worried.
       if (coming?.dies && this.falls.has(unit.id)) return [unit.id, 'surprised'];
-      if ((coming && coming.loss > 0) || unit.hp <= unit.maxHp / 3) return [unit.id, 'worried'];
+      if ((coming && (coming.loss > 0 || coming.then)) || unit.hp <= unit.maxHp / 3) return [unit.id, 'worried'];
       return [unit.id, this.attack && unit.id === this.unit?.id ? 'stern' : 'calm'];
     }));
   }
@@ -808,6 +821,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     else if (unit && this.attack) hint = { title: `${safe(attackOf(unit, this.attack).name)}.`, text: `${safe(told(attackOf(unit, this.attack).text))}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
     else if (this.parting) hint = { title: '', text: this.parting };
     else if (this.lesson) hint = { title: '', text: this.lesson };
+    else if (this.turned?.battle === battle) hint = { title: '', text: this.turned.text };
     else if (this.counsel && !this.aside) hint = { title: `${CREW[this.counsel.who].name}:`, text: this.counsel.text, picture: portrait(this.counsel.who), closes: true };
     else if (this.news.length > 0 && !this.aside) hint = { title: '', text: this.news.map((one) => `${missionById(one.from)!.name}: ${small(one.name)}.${this.news.length > 1 ? '' : ` ${one.text}`}`).join(' ') };
     // The text of a riddle stays until there is nothing left to do.
@@ -1020,7 +1034,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       // An attack without a choice of direction goes straight to the preview.
       const shape = attackOf(unit, attack).shape;
       const first = targets(this.battle, unit, attack)[0];
-      if ((shape === 'around' || shape === 'ring') && first) this.pending = { do: 'attack', id: unit.id, attack, at: { x: first.x, y: first.y } };
+      if ((shape === 'around' || shape === 'ring') && first) this.pending = this.unaimed = { do: 'attack', id: unit.id, attack, at: { x: first.x, y: first.y } };
     }
     this.refresh();
   }
@@ -1507,8 +1521,9 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.fresh !== null || this.attack) this.looked = null;
     this.fresh = null;
     this.behind = null;
-    const { quick: chosen } = this;
+    const { quick: chosen, far } = this;
     this.quick = null;
+    this.far = null;
     this.read = null;
     if (this.asking) {
       this.asking = false;
@@ -1518,6 +1533,17 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const friend = this.pending?.do === 'attack' || (this.attack && !this.pending) ? this.meansFriend(cell && unit ? this.command(unit, this.pending?.do === 'attack' ? this.pending.attack : this.attack!, cell, under) : null, cell) : null;
     if (friend) {
       this.select(friend.id);
+      return;
+    }
+    // A bandage that does not get there says so, as a blow does. A second tap chooses them.
+    const sore = unit && this.attack && !this.showing && attackOf(unit, this.attack).heal && cell ? unitAt(battle, cell) ?? (under ? unitById(battle, under.id) : undefined) : undefined;
+    if (sore?.side === 'crew' && sore.id !== far && !this.command(unit!, this.attack!, cell!, under)) {
+      this.options.sound('tap');
+      this.pending = null;
+      this.looked = null;
+      this.far = sore.id;
+      this.read = { title: `${CREW[sore.kind as CrewKind].name}.`, text: t('Too far for the bandage.') };
+      this.refresh();
       return;
     }
     /** The attack that was being aimed at somebody else. */
@@ -1532,7 +1558,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       // The second tap in the same direction confirms.
       const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : (this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell))) || (this.pending.do === 'pump' && battle.props.some((prop) => prop.kind === 'pump' && same(prop, cell))) || (this.pending.do === 'move' && same(this.pending.to, cell)) ? this.pending : null;
       if (again && this.alike(again, this.pending)) {
-        this.again();
+        // The first tap on the board is a look at it, here as with every other attack.
+        if (this.pending === this.unaimed) {
+          this.unaimed = null;
+          this.options.sound('tap');
+          this.refresh();
+        } else this.again();
         return;
       }
       if (again) {
@@ -1676,6 +1707,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (command.do === 'move' || this.options.riddle) this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;
+    this.turned = command.do === 'move' && battle.result === 'playing' ? this.redirected(before, battle, command.id) : null;
     if (command.do === 'end' && battle.result === 'playing') {
       this.turns.push(battle);
       if (this.turns.length > KEPT) this.turns.shift();
@@ -1831,6 +1863,13 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (words && command.do !== 'end' && this.looked !== null) this.options.said.delete(words.text);
     else if (words && command.do !== 'end') void this.afterwards(words, events.some(({ t }) => t === 'pickup') ? 0.8 : 0.2, events.some((event) => event.t === 'die' && unitById(before, event.id)?.side === 'crew'));
     if (command.do === 'end') this.offer();
+  }
+
+  /** Whom of the others a blow will now cost more than before this walk. */
+  private redirected(before: Battle, battle: Battle, walker: number): { battle: Battle; text: string } | null {
+    const [was, will] = [this.outlook(before).coming, this.outlook(battle).coming];
+    const names = this.crew().filter(({ id }) => id !== walker && (will.get(id)?.loss ?? 0) > (was.get(id)?.loss ?? 0)).map(({ kind }) => CREW[kind as CrewKind].name);
+    return names.length === 0 ? null : { battle, text: t('Now the blow hits {names}.', { names: listed(names) }) };
   }
 
   /** The place with all its lamps lit, before a page covers it. A tap or a key is enough. */

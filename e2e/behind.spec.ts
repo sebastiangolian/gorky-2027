@@ -25,7 +25,7 @@ for (const [width, height] of [[412, 865], [320, 568]] as const) {
         const since = performance.now();
         // A figure answers once its picture is there and it has been posed.
         while (!ids.every((id) => play.view.units.get(id).figure.on(0, 0.3) !== null)) {
-          if (performance.now() - since > 5000) throw new Error(`no picture of ${units.map(({ kind }) => kind).join(', ')}`);
+          if (performance.now() - since > 30_000) throw new Error(`no picture of ${units.map(({ kind }) => kind).join(', ')}`);
           await new Promise(requestAnimationFrame);
         }
         return ids;

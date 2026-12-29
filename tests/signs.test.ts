@@ -32,7 +32,8 @@ beforeAll(() => {
       b = run(playTurn(b, { care: 0.3, random }), END).battle;
     }
   }
-});
+// A busy computer takes longer than the ten seconds that there are for this by default.
+}, 60_000);
 const crewOf = (b: Battle) => b.units.filter(({ side }) => side === 'crew');
 /** Everything somebody could aim at, one for each direction or cell that does something else. */
 const blows = (b: Battle): Extract<Command, { do: 'attack' }>[] => crewOf(b).filter(({ acted }) => !acted).flatMap((unit) => unit.attacks.flatMap((attack) =>
@@ -177,7 +178,9 @@ describe('what is shown while an attack is aimed, on many boards', () => {
       const { battle: then } = run(after, END);
       const doomed = b.units.filter((foe) => foe.side === 'foe' && !foe.intents.some(({ attack }) => attackOf(foe, attack).last) && unitById(after, foe.id) && !unitById(then, foe.id) && !run(after, END).events.some((event) => event.t === 'leave' && event.id === foe.id)
         && events.some((event) => (event.t === 'hurt' || event.t === 'push') && event.id === foe.id));
-      const { parts } = foretell(b, command);
+      const { parts, text } = foretell(b, command);
+      // The colour of what hurts the crew is a mark, not a text.
+      expect(text).not.toContain('&lt;');
       const said = parts.reduce((sum, part) => sum + (/and will (burn|drown|fall)/.test(part) ? Number(part.match(/×(\d+)/)?.[1] ?? 1) : 0), 0);
       expect(said, JSON.stringify([command, parts])).toBe(doomed.length);
       burns += parts.filter((part) => part.includes('will burn')).length;

@@ -105,7 +105,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'I am all right, dear. Let us get it done.', 'worried'],
     ],
     after: [['edda', 'It was not unkind, you know. It only had the wrong patients.', 'worried'], ['mara', 'Up the ladder, everybody. Listen. That is the sea.', 'surprised']],
-    tips: { 1: 'Tenders mend 2 health of every creature around them each turn. The green numbers show who. Go for them first.', 3: 'Listen! Water. The row marked with waves goes under at the end of every turn from now on. Do not stay behind.' },
+    tips: { 1: 'Tenders mend 2 health of every creature around them each turn. Go for them first. A green number shows that somebody is being mended.', 3: 'Listen! Water. The row marked with waves goes under at the end of every turn from now on. Do not stay behind.' },
   },
   {
     id: 'tide', name: 'The Tide Turns', theme: 'rig', weather: 'rain', goalText: 'Climb before the sea is back', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 28],
@@ -129,7 +129,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'Then let us not stand in the door. Up! And nobody laughs at my knees!', 'glad'],
     ],
     after: [['mara', 'Is everybody here? Count.', 'surprised'], ['edda', 'All of us. I counted twice.', 'glad'], ['hessel', 'I can see my lamp from here. I had no idea it was so small.', 'glad']],
-    tips: { 1: 'The row marked with waves goes under at the end of every turn. It throws people up the deck, also over walls, but that costs 3 health. Edda can pull somebody who is slow.' },
+    tips: { 1: 'The row with waves sinks after every turn. The sea takes 2 health, 3 if it throws over something. Edda can pull somebody in.' },
   },
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },

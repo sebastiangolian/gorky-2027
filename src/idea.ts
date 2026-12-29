@@ -1,3 +1,4 @@
+import { html } from './core/html';
 import { same, walk, type Cell } from './core/grid';
 import { listed, t } from './core/lang';
 import { foretell } from './foretell';
@@ -124,5 +125,5 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   if (second?.do === 'kindle') return `${t('I walk over and light the lamp.')}${cost(b, [first, second])}${wins}`;
   if (second?.do === 'pump') return `${t('I walk over and work the pump.')}${cost(b, [first, second])}${wins}`;
   if (second?.do !== 'attack') return `${reason(b, first)}${wins}`;
-  return `${t('I stand here, then {attack}: {what}.', { attack: attackOf(unitById(there, second.id)!, second.attack).name, what: foretell(there, second).parts.slice(0, 2).join(', ') })}${cost(b, [first, second])}${wins}`;
+  return `${t('I stand here, then {attack}: {what}.', { attack: attackOf(unitById(there, second.id)!, second.attack).name, what: html(foretell(there, second).parts.slice(0, 2).join(', ')) })}${cost(b, [first, second])}${wins}`;
 };

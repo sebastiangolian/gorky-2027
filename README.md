@@ -32,7 +32,7 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 - **A Gaff** goes after one person and not after a cell. A red cross marks the cells on which it would still hit them: hide behind something, a creature will do.
 - **Something to guard**, such as a bell or a stove, cannot step aside. In three missions most creatures come for it.
 - **Brine** carries the arc welder to everyone in the pool. Barrels explode in chains.
-- **Where the sea rises** it takes a row at the end of a turn. Creatures drown, people are thrown up the board for 2 health, or 3 over a wall.
+- **Where the sea rises** it takes a row at the end of a turn. Creatures drown, people are thrown up the board for 2 health, or 3 over a wall or a thing.
 - **Creatures that never strike** go into the water by themselves once there is nobody left for them to look after.
 - **On a ship the deck tilts** every few turns. Everybody slides one cell, and whatever is round rolls on. Where the rail is missing, the sea is open.
 - **An Eel** holds on to whoever it bites. They cannot walk until it is dead or pushed away.

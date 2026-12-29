@@ -11,7 +11,18 @@ test('what waits from another mission is on the card, on the board and in what s
   await page.getByRole('button', { name: /^Continue/ }).tap();
   // Before: what can be had, and where.
   // The line names the other place, and one tap leads there.
-  await page.getByRole('button', { name: 'Would be of use here: bandages (The Lamp Store)' }).tap();
+  const link = page.getByRole('button', { name: 'Would be of use here: bandages (The Lamp Store). Show on the chart' });
+  expect(await link.evaluate((one) => getComputedStyle(one, '::after').content)).toBe('"›"');
+  await link.tap();
+  // Another mission is on the card now: it says why, and leads back.
+  await expect(page.locator('.about')).toContainText('The Lamp Store');
+  await page.getByRole('button', { name: 'Back to “The Drowned Chapel”. Here: bandages' }).tap();
+  await expect(page.locator('.about > div > b')).toHaveText('The Drowned Chapel');
+  await link.tap();
+  // Somebody who looks elsewhere and comes back reads the usual line.
+  await page.getByRole('button', { name: /^5\. The Drowned Chapel/ }).tap();
+  await page.getByRole('button', { name: /^On the way: The Lamp Store/ }).tap();
+  await expect(page.locator('.parcels.back')).toHaveCount(0);
   // What it does is said there, before it has been won.
   await page.locator('.parcels').tap();
   await expect(page.locator('.helps')).toContainText('Whoever walks there hurt gets 3 health back.');

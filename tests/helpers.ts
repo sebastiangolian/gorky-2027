@@ -6,6 +6,13 @@ import type { FoeKind, Kind } from '../src/game/kinds';
 import { createBattle, FOE_LETTERS, recruit, type Fighter, type MissionMap } from '../src/game/setup';
 import { CREW, PEOPLE } from '../src/game/kinds';
 import type { Aim, Battle, Command, Event, Unit } from '../src/game/state';
+import { unpack, type Luggage } from '../src/travel';
+
+/** The game in a code, or null when it was refused. */
+export const game = (text: string): Luggage | null => {
+  const found = unpack(text);
+  return typeof found === 'string' ? null : found.luggage;
+};
 
 /** Everyone with every attack. */
 export const veterans = (): Fighter[] => PEOPLE.map((kind) => ({ ...recruit(kind), attacks: [...CREW[kind].attacks] }));

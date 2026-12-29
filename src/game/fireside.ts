@@ -1,3 +1,4 @@
+import { isName } from '../core/read';
 import { told } from '../core/lang';
 import type { AttackId } from './attacks';
 import type { Campaign } from './campaign';
@@ -444,10 +445,10 @@ export const readFire = (value: unknown): Fireside | undefined => {
   const known = (id: unknown): id is string => typeof id === 'string' && talkById(id) !== undefined;
   const ids = typeof told === 'string' ? (told.match(/../g) ?? []).map((two) => TALKS.find(({ id }) => letters(id) === two)?.id) : Array.isArray(told) ? told : [];
   const list = [...new Set(ids.filter(known))];
-  const nights = (bond: unknown): Bond | undefined => (Number.isInteger(bond) && (bond as number) > 0 ? Math.min(NIGHTS, bond as number) : Array.isArray(bond) ? bond.filter((id) => typeof id === 'string').slice(0, NIGHTS) : undefined);
+  const nights = (bond: unknown): Bond | undefined => (Number.isInteger(bond) && (bond as number) > 0 ? Math.min(NIGHTS, bond as number) : Array.isArray(bond) ? bond.filter(isName).slice(0, NIGHTS) : undefined);
   return {
-    ...(known(waits) && !list.includes(waits) ? { waits, ...(typeof of === 'string' ? { of } : {}) } : {}), heard: list, ...(rests === true ? { rests } : {}),
-    ...(Array.isArray(lost) ? { lost: [...new Set(lost.filter((id): id is string => typeof id === 'string'))].slice(0, 200) } : {}),
-    bonds: Object.fromEntries(Object.entries(typeof bonds === 'object' && bonds !== null ? bonds : {}).flatMap(([pair, bond]) => { const good = nights(bond); return good === undefined ? [] : [[pair, good]]; })),
+    ...(known(waits) && !list.includes(waits) ? { waits, ...(isName(of) ? { of } : {}) } : {}), heard: list, ...(rests === true ? { rests } : {}),
+    ...(Array.isArray(lost) ? { lost: [...new Set(lost.filter(isName))].slice(0, 200) } : {}),
+    bonds: Object.fromEntries(Object.entries(typeof bonds === 'object' && bonds !== null ? bonds : {}).flatMap(([pair, bond]) => { const good = nights(bond); return good === undefined || !isName(pair) ? [] : [[pair, good]]; })),
   };
 };

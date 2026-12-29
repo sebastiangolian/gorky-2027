@@ -1,5 +1,6 @@
 import { table } from '../core/lang';
 import { same } from '../core/grid';
+import { isCount } from '../core/read';
 import { run } from './battle';
 import { unitById } from './board';
 import { isBegun, type Campaign } from './campaign';
@@ -70,7 +71,7 @@ export const tallyOf = ({ tally, deeds, turn, units }: Battle): Tally =>
 /** Out of a saved battle, which can be damaged. */
 export const readTally = (value: unknown): Tally | undefined => {
   const { drowned, lamps, rings, hurt } = (value ?? {}) as Partial<Record<keyof Tally, unknown>>;
-  return typeof drowned === 'number' && typeof lamps === 'number' && typeof rings === 'number' && typeof hurt === 'boolean' ? { drowned, lamps, rings, hurt } : undefined;
+  return isCount(drowned) && isCount(lamps) && isCount(rings) && typeof hurt === 'boolean' ? { drowned, lamps, rings, hurt } : undefined;
 };
 
 /** The tally with one more command. The creatures' turn belongs to the turn before it. */

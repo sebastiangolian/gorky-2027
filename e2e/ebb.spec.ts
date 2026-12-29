@@ -12,7 +12,7 @@ const ashore = (done = 0): Campaign => veteran({
 test('the sea bed opens when the lamp burns, and the island stays a tap away', async ({ page }) => {
   const errors = watch(page);
   await open(page, ashore());
-  await expect(page.locator('.lead')).toHaveText('The light is burning. The sea has gone out.');
+  await expect(page.locator('p.lead')).toHaveText('The light is burning. The sea has gone out.');
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.getByRole('heading', { name: 'Sea bed' })).toBeVisible();
   await expect(page.locator('.about')).toContainText('The Long Ebb');
@@ -71,7 +71,7 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.tell')).toContainText('The drill stopped');
   await skip(page);
-  await expect(page.locator('.lead')).toHaveText('The light is burning. The Petrel is on her way home.');
+  await expect(page.locator('p.lead')).toHaveText('The light is burning. The Petrel is on her way home.');
   // The third chapter has a chart of its own, and the others are still there.
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await expect(page.getByRole('heading', { name: 'Homeward' })).toBeVisible();

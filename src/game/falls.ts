@@ -1,7 +1,8 @@
 import { unitById } from './board';
-import type { AttackId } from './attacks';
-import { PEOPLE, type CrewKind, type Kind } from './kinds';
+import { ATTACKS, type AttackId } from './attacks';
+import { FOES, PEOPLE, type CrewKind, type Kind } from './kinds';
 import type { Battle, Cause, Event } from './state';
+import { isCount, isRecord } from '../core/read';
 
 /** Something that cost somebody health: an attack and whose it was, or anything else. */
 export interface Blow {
@@ -21,14 +22,19 @@ export interface Fall {
   sea: boolean;
 }
 
-const isBlow = (value: unknown): value is Blow => {
+const CAUSES: Record<Cause, true> = { fire: true, ring: true, explosion: true, water: true, sea: true, spikes: true, crystal: true, crash: true, roll: true };
+const knownIn = (table: object, id: unknown): boolean => id === undefined || (typeof id === 'string' && Object.hasOwn(table, id));
+const readBlow = (value: unknown): Blow | null => {
   const { amount, by, with: attack, cause } = (value ?? {}) as Partial<Record<keyof Blow, unknown>>;
-  return typeof amount === 'number' && [by, attack, cause].every((one) => one === undefined || typeof one === 'string');
+  const good = isCount(amount) && (knownIn(FOES, by) || PEOPLE.includes(by as CrewKind)) && knownIn(ATTACKS, attack) && knownIn(CAUSES, cause);
+  return good ? { amount, ...(by === undefined ? {} : { by: by as Kind }), ...(attack === undefined ? {} : { with: attack as AttackId }), ...(cause === undefined ? {} : { cause: cause as Cause }) } : null;
 };
 /** Out of a saved battle, which can be damaged. Whoever is missing here has fallen to nobody knows what. */
-export const readFalls = (value: unknown): Fall[] => (!Array.isArray(value) ? [] : value.filter((one): one is Fall => {
-  const { kind, turn, blows } = (one ?? {}) as Partial<Record<keyof Fall, unknown>>;
-  return PEOPLE.includes(kind as CrewKind) && typeof turn === 'number' && Array.isArray(blows) && blows.every(isBlow);
+export const readFalls = (value: unknown): Fall[] => (!Array.isArray(value) ? [] : value.flatMap((one): Fall[] => {
+  const { kind, turn, blows, sea } = (one ?? {}) as Partial<Record<keyof Fall, unknown>>;
+  if (!PEOPLE.includes(kind as CrewKind) || !isCount(turn) || !Array.isArray(blows)) return [];
+  const read = blows.map(readBlow);
+  return read.every((blow) => blow !== null) ? [{ kind: kind as CrewKind, turn, blows: read, sea: sea === true }] : [];
 }));
 
 /** Everything that costs somebody health, one after the other. */
@@ -54,6 +60,7 @@ export const fallsIn = (b: Battle, events: readonly Event[]): Fall[] => events.f
 
 /** What has cost the crew health so far, and how much: attacks by their name, and everything else by its cause. */
 export type Harm = Partial<Record<AttackId | Cause | 'deck', number>>;
+export const isHarm = (value: unknown): value is Harm => isRecord(value) && Object.entries(value).every(([what, amount]) => isCount(amount) && (what === 'deck' || knownIn(ATTACKS, what) || knownIn(CAUSES, what)));
 
 /**
  * What these events add to it. An attack pays for the wall, the water or the spikes it throws somebody into, and the tilting deck for

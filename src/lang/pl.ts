@@ -705,7 +705,7 @@ export const MANY_PL = {
   'Best: {n} turns': ['Rekord: {n} tura', 'Rekord: {n} tury', 'Rekord: {n} tur'],
   'Let the sea have {n} creatures': ['Utopcie {n} stwora', 'Utopcie {n} stwory', 'Utopcie {n} stworów'],
   'Together you lose {n} health at most': ['Nie straćcie razem więcej niż {n} zdrowia', 'Nie straćcie razem więcej niż {n} zdrowia', 'Nie straćcie razem więcej niż {n} zdrowia'],
-  'The creatures fell {n} of their own': ['Niech {n} stwór zginie od swoich', 'Niech {n} stwory zginą od swoich', 'Niech {n} stworów zginie od swoich'],
+  'The creatures fell {n} of their own': ['Niech stwory zabiją {n} swojego', 'Niech stwory zabiją {n} swoich', 'Niech stwory zabiją {n} swoich'],
   'Fell {n} creatures with one blow': ['Pokonajcie {n} stwora jednym ciosem', 'Pokonajcie {n} stwory jednym ciosem', 'Pokonajcie {n} stworów jednym ciosem'],
   'The crew fetched {n} of them after the fight.': ['Załoga przyniosła ją po walce.', 'Załoga przyniosła {n} po walce.', 'Załoga przyniosła {n} po walce.'],
   '{n} missions': ['jedna misja', '{n} misje', '{n} misji'],

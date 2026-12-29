@@ -86,7 +86,7 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },
   undertow: {
-    name: 'The Undertow', text: 'It put the light out. Up to two attacks each turn. At half health it puts out every lamp, and then it can strike three times.', hp: 34, move: 0,
+    name: 'The Undertow', text: 'The light went out because of it. Up to two attacks each turn. At half health it puts out every lamp, and then it can strike three times.', hp: 34, move: 0,
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, fury: true, douses: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {

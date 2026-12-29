@@ -102,6 +102,8 @@ export interface Campaign {
   fire?: Fireside;
   /** What could be had when the camp was last visited. */
   seen?: string[];
+  /** The day of the last visit, as `recap.ts` counts days. */
+  visited?: number;
 }
 
 const CALM_HP = 3;
@@ -157,6 +159,8 @@ export const nextFor = (campaign: Campaign, kind: CrewKind, ahead?: Mission): Mi
   STORY.find((mission) => mission !== ahead && campaign.stars[mission.id] === undefined && mission.crew.includes(kind) && isCharted(campaign, mission));
 /** Between the first chapter and the night in which it comes home there is only sand around the island. */
 export const seaIsOut = ({ stars }: Campaign): boolean => stars.lamp !== undefined && stars.tide === undefined;
+/** On the way home the camp is aboard the Petrel. */
+export const atSea = ({ stars }: Pick<Campaign, 'stars'>): boolean => stars.nine !== undefined && stars.wake === undefined;
 /** The first chapter is over. From here on it is light on the island. */
 export const lampBurns = (campaign: Campaign | null): boolean => campaign?.stars.lamp !== undefined;
 
@@ -348,10 +352,11 @@ export const crewChange = (campaign: Campaign): { next: Mission; stays: CrewKind
 };
 
 /** The same in words. */
-export const changeLine = ({ stays, comes }: { stays: readonly CrewKind[]; comes: readonly CrewKind[] }): string => {
+export const changeLine = ({ next, stays, comes }: { next: Pick<Mission, 'id'>; stays: readonly CrewKind[]; comes: readonly CrewKind[] }): string => {
   const names = (crew: readonly CrewKind[]): string => listed(crew.map((kind) => CREW[kind].name));
   return [
-    stays.length === 0 ? '' : stays.length === 1 ? t('{names} stays in the camp.', { names: names(stays) }) : t('{names} stay in the camp.', { names: names(stays) }),
+    // Out at sea there is nobody to leave at home: somebody has to steer.
+    stays.length === 0 ? '' : stays.length === 1 && WAY_MISSIONS.some(({ id }) => id === next.id) ? t('{names} stays at the wheel.', { names: names(stays) }) : stays.length === 1 ? t('{names} stays in the camp.', { names: names(stays) }) : t('{names} stay in the camp.', { names: names(stays) }),
     comes.length === 0 ? '' : comes.length === 1 ? t('{names} comes with you.', { names: names(comes) }) : t('{names} come with you.', { names: names(comes) }),
   ].filter(Boolean).join(' ');
 };

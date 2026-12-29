@@ -14,6 +14,7 @@ import { THINGS } from '../src/game/home';
 import { CREW, FOES, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS } from '../src/game/missions';
 import { NOTES } from '../src/game/notes';
+import { RECAPS } from '../src/game/recap';
 import { RIDDLES } from '../src/game/riddles';
 import { MANY_PL, PL, TOLD_PL } from '../src/lang/pl';
 import { film, type FilmId } from '../src/ui/film';
@@ -38,6 +39,7 @@ const TABLES: Record<string, string[]> = {
   helps: HELPS.flatMap(({ name, text, says, way }) => [name, text, says, ...(way ? [way] : [])]),
   advice: Object.values(ADVICE).map(({ text }) => text),
   hindsight: Object.values(HINDSIGHT).map(([, text]) => text),
+  recap: RECAPS.flat(),
   remarks: Object.values(LINES).flatMap((moments) => Object.values(moments).flat()),
 };
 const holes = (text: string): string[] => [...text.matchAll(/\{[\w/]+\}/g)].map(([hole]) => hole).sort();
@@ -68,6 +70,13 @@ describe('the game in Polish', () => {
     expect(same(PL)).toEqual([]);
     expect(same(TOLD_PL)).toEqual([]);
     for (const text of [...Object.values(PL), ...Object.values(TOLD_PL), ...Object.values(MANY_PL).flat()]) expect(text.replace(/\{[\w/]+\}/g, '')).not.toMatch(/\b(the|and|you|with|turns?|health)\b/i);
+  });
+
+  it('writes you small, as a game does that speaks to several', () => {
+    const texts = [...Object.values(PL), ...Object.values(TOLD_PL), ...Object.values(MANY_PL).flat()];
+    // Capital letters only where a sentence, a quotation or a part after a colon begins.
+    const capital = /(?<![.!?…:]["”]? |[„"(] ?|^)(?<!\p{L})(Wy|Was|Wam|Wami|Wasz\p{Ll}*|Ty|Ciebie|Cię|Ci|Tobie|Tobą|Twój|Twoj\p{Ll}+)(?!\p{L})/u;
+    expect(texts.filter((text) => capital.test(text))).toEqual([]);
   });
 
   it('counts as one does in Polish', () => {

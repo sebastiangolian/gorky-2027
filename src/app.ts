@@ -4,6 +4,7 @@ import { Sound } from './audio/sound';
 import { changeLevel, changeLevelAmidBattle, crewFor, see, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, wayTo, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, streakOn, type DailyRecord } from './game/daily';
+import { awayLong, dayNumber } from './game/recap';
 import { held, joinDaily, reckonDaily, reckonWatch, toBeat } from './game/records';
 import { dareById, sent, taken, tipsWith } from './game/dares';
 import { witness } from './game/deeds';
@@ -16,7 +17,7 @@ import { attackOf, wardOf } from './game/board';
 import { faded } from './game/met';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
-import { ALL_MISSIONS, EBB_ASIDE, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
+import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
 import { nextRiddle, riddleBattle, riddleCrew, type Riddle } from './game/riddles';
 import { hasToday, isSolved, joinToday, keepToday, riddleOf, trusted } from './game/today';
 import { createBattle } from './game/setup';
@@ -211,6 +212,8 @@ export class App {
 
   private keep(campaign = this.campaign): void {
     this.campaign = campaign;
+    // Whoever has been away for long keeps the old day until they have read where the story stands.
+    if (campaign && !awayLong(campaign)) campaign.visited = dayNumber();
     save({ campaign, settings: this.settings });
   }
 
@@ -219,6 +222,17 @@ export class App {
     this.settings = settings;
     this.audio.set(settings.sound, settings.music);
     this.keep();
+  }
+
+  /** After a long time away, what happened so far is told once, before anything else of the story. */
+  private recall(then: () => void): void {
+    const campaign = this.campaign;
+    if (!campaign || !awayLong(campaign)) return then();
+    this.screens.recap(campaign, { go: () => {
+      campaign.visited = dayNumber();
+      this.keep();
+      then();
+    }, back: () => this.title() });
   }
 
   /** Leaves the battle. What lies behind the menus is drawn. */
@@ -238,11 +252,12 @@ export class App {
     // Nothing is going on here: the moment for a new version, if everything is saved.
     if (!came && outdated() && allSaved()) return location.reload();
     this.ashore();
+    if (this.campaign && this.campaign.visited !== dayNumber() && !awayLong(this.campaign)) this.keep();
     this.screens.title(this.campaign, { mission: loadBattle('mission') ?? loadDefeat(), watch: this.tonight() ?? loadBattle('watch') ?? loadBattle('sea'), today: this.daily?.day === dayOf(new Date()) ? this.daily.best : null, riddles: this.riddles.length, waits: this.daysOpen && !isSolved(this.today, dayOf(new Date())) }, {
       riddles: () => this.riddling(),
-      go: () => {
+      go: () => this.recall(() => {
         if (!this.resume('mission') && !this.defeated()) this.chart();
-      },
+      }),
       fresh: () => this.screens.difficulty(this.campaign, {
         pick: (difficulty) => {
           saveBattle('mission', null);
@@ -485,6 +500,7 @@ export class App {
 
   chart(): void {
     this.ashore();
+    if (awayLong(this.campaign!)) return this.recall(() => this.chart());
     // As on the title: there are none before that mission.
     const waiting = this.campaign!.stars.toll === undefined ? null : this.tonight() ?? loadBattle('watch') ?? loadBattle('sea');
     this.screens.chart(this.campaign!, { play: (mission, dare) => this.brief(mission, dare), camp: (who) => this.camp(who), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title(), ...(waiting ? { watch: { turn: waiting.battle.turn, go: () => this.watches(() => this.chart()) } } : {}) });
@@ -625,8 +641,9 @@ export class App {
     if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });
     this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, this.play && !this.play.alone ? this.play.fetched : 0, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
       if (ending) this.ashore();
-      story(() => (!ending ? this.chart() : mission === STORY.at(-1) ? this.left() : this.title()));
-      // The end of a chapter has a page of its own, and only this one way leads to it. The dare waits on the chart.
+      // The second chapter ends on the way home, so it leads on to the chart of that voyage.
+      story(() => (mission === STORY.at(-1) && ending ? this.left() : ending && mission !== EBB_MISSIONS.at(-1) ? this.title() : this.chart()));
+      // The end of a chapter has its own way on, and only this one. The dare waits on the chart.
     }, ...(again && !ending ? { again: () => story(again) } : {}) }, where);
   }
 

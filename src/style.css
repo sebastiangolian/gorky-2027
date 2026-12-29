@@ -529,6 +529,10 @@ button[hidden] { display: none !important; }
 .paper .tricks .has { color: inherit; }
 .paper .tricks .has svg { color: #c07a12; }
 .told { display: flex; flex-wrap: wrap; gap: 8px; }
+/* What happened so far: a page out of the log, over the cover. */
+.log { background: #efe4c9; color: #2a2119; border-radius: 6px 14px 14px 6px; padding: 14px 18px; border-left: 7px solid #7a3b2c; box-shadow: 0 10px 30px rgb(0 0 0 / 45%); font: 18px/1.4 var(--serif); text-align: left; }
+.log p { margin: 0 0 10px; }
+.log small { display: block; color: #5d4c39; font-size: 14px; font-style: italic; }
 .told button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1.5px solid #8a6f4c; background: #f8f0da; color: #2a2119; font: 15px var(--serif); }
 .told small { font: 13px system-ui; }
 

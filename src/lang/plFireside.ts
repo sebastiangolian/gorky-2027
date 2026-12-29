@@ -242,4 +242,9 @@ export const FIRESIDE_PL: Readonly<Record<string, string>> = {
   'It has had more practice.': 'Ma więcej wprawy.',
   'And next time?': 'A następnym razem?',
   'Next time we do not wait for it.': 'Następnym razem nie będziemy na nie czekać.',
+  'A letter': 'List',
+  'A letter from the company. They have shut the salt works and opened them again under a new name.': 'List ze spółki. Zamknęli warzelnię i otworzyli ją pod nową nazwą.',
+  'And the eleven ships?': 'A jedenaście statków?',
+  'Bad weather, they say. I have sent the ledger to the court. The court says to wait until spring.': 'Piszą, że zła pogoda. Wysłałam księgę do sądu. Sąd każe czekać do wiosny.',
+  'Then in spring we go and sit there.': 'To wiosną pójdziemy tam i będziemy siedzieć.',
 };

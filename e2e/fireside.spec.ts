@@ -142,7 +142,7 @@ test('after a defeat the page still knows everybody who fell before the game was
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await settled(page);
   await fall(['rook', 'juno']);
-  await expect(page.locator('.lead')).toHaveText('Nobody is left standing.');
+  await expect(page.locator('p.lead')).toHaveText('Nobody is left standing.');
   await expect(page.locator('.fell li')).toHaveText(['Mara, turn 1: ring, 1 damage', 'Rook, turn 2: ring, 1 damage', 'Juno, turn 2: ring, 1 damage']);
   await page.getByRole('button', { name: 'Leave' }).tap();
   await page.getByRole('button', { name: /^Camp/ }).tap();

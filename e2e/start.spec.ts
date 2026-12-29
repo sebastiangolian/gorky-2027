@@ -98,7 +98,7 @@ test('a new game asks before it replaces one with stars', async ({ page }) => {
   const stars = () => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('saltlight')!).campaign.stars).length);
   await page.getByRole('button', { name: 'New game' }).tap();
   await page.getByRole('button', { name: /^Calm/ }).tap();
-  await expect(page.locator('.lead')).toContainText('11 missions, 22 stars');
+  await expect(page.locator('p.lead')).toContainText('11 missions, 22 stars');
   await page.getByRole('button', { name: 'Keep my game' }).tap();
   expect(await stars()).toBe(11);
   await page.getByRole('button', { name: 'New game' }).tap();
@@ -305,7 +305,7 @@ test('the story ends with the lamp burning', async ({ page }) => {
   await page.locator('.tell').tap();
   await expect(page.locator('.say')).toContainText('Count it');
   await page.getByRole('button', { name: 'Skip' }).tap();
-  await expect(page.locator('.lead')).toHaveText('The light is burning. The sea has gone out.');
+  await expect(page.locator('p.lead')).toHaveText('The light is burning. The sea has gone out.');
   expect(errors).toEqual([]);
 });
 
@@ -335,7 +335,7 @@ test('a browser that cannot draw says so', async ({ page }) => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
   await page.goto('/');
-  await expect(page.locator('.lead')).toContainText('needs WebGL 2');
+  await expect(page.locator('p.lead')).toContainText('needs WebGL 2');
 });
 
 /** One blow from winning Landfall. */
@@ -656,7 +656,7 @@ test('an arrow in front of everything points at the creature an explanation is a
 test('a win because nobody was left says so, and a first watch says what it is about', async ({ page }) => {
   await open(page, veteran());
   await page.getByRole('button', { name: /^Night watch/ }).tap();
-  await expect(page.locator('.lead')).toHaveText('Creatures keep coming, all night. How many turns can you hold?');
+  await expect(page.locator('p.lead')).toHaveText('Creatures keep coming, all night. How many turns can you hold?');
   await page.getByRole('button', { name: 'Back', exact: true }).tap();
   await go(page, 'The Salt Road');
   await page.evaluate(() => {
@@ -1140,7 +1140,7 @@ test('a lost battle says who fell to what, and goes on from the turn one chooses
   });
   await expect(page.getByRole('heading', { name: 'The dark closes in' })).toBeVisible();
   // Rings were the end of it, but the water had taken most before.
-  await expect(page.locator('.lead')).toHaveText('The sea was faster.');
+  await expect(page.locator('p.lead')).toHaveText('The sea was faster.');
   await expect(page.locator('.fell li').first()).toContainText(/turn \d/);
   const turns = page.getByRole('group', { name: 'Take back' }).getByRole('button');
   await expect(turns).toHaveText(['1', '2', '3']);

@@ -554,7 +554,7 @@ test('a riddle can be tried as often as one likes, and stays solved', async ({ p
   }
   await give({ who: 'mara', do: 'attack', attack: 'hook', at: { x: 3, y: 1 } });
   await give({ who: 'rook', do: 'attack', attack: 'rivet', at: { x: 2, y: 3 } });
-  await expect(page.locator('.lead')).toHaveText('Solved. 1 of 24.');
+  await expect(page.locator('p.lead')).toHaveText('Solved. 1 of 24.');
   await page.getByRole('button', { name: 'All riddles' }).tap();
   await expect(page.locator('.riddles .has')).toHaveCount(1);
   await page.reload();
@@ -594,7 +594,7 @@ test('the riddle in which a friend has to be pushed can be solved with a finger'
   await strike(/^Arc welder/, 3, 2);
   await walk('Edda', 6, 1);
   await strike(/^Life line/, 2, 1);
-  await expect(page.locator('.lead')).toContainText('Solved');
+  await expect(page.locator('p.lead')).toContainText('Solved');
   expect(errors).toEqual([]);
 });
 
@@ -633,7 +633,7 @@ test('the riddle of the day counts tries and days, and can be told about', async
   }, riddleOf(day).way.split('; '));
   await seen(page);
   await solve;
-  await expect(page.locator('.lead')).toHaveText('Solved after 3 tries. 5 days in a row.');
+  await expect(page.locator('p.lead')).toHaveText('Solved after 3 tries. 5 days in a row.');
   await expect(page.getByRole('button', { name: 'Tell somebody' })).toBeVisible();
   await page.getByRole('button', { name: 'All riddles' }).tap();
   await expect(page.locator('.today em')).toBeVisible();

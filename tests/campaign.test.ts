@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Screens } from '../src/ui/screens';
-import { buy, changeLevel, changeLevelAmidBattle, crewFor, easier, fighter, finish, giveBack, harder, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
+import { buy, changeLevel, changeLevelAmidBattle, crewFor, easier, DARKER, fighter, finish, giveBack, harder, smooth, isBegun, isOpen, lampBurns, lose, unlose, maxHp, newCampaign, nextFor, nextMission, treat, UPGRADES, type Campaign } from '../src/game/campaign';
 import { CREW, WARDS } from '../src/game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, SIDE_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { beside } from '../src/ui/screens';
 import { distances, terrain, wardOf } from '../src/game/board';
 import { DEFAULTS, load, loadBattle, loadDefeat, moveOldWatch, readCampaign, save, saveBattle } from '../src/store';
+import { pack } from '../src/travel';
+import { game } from './helpers';
 
 describe.each(ALL_MISSIONS.map((mission) => [mission.name, mission] as const))('%s', (_, mission) => {
   const battle = createBattle(mission, mission.crew.map(recruit), 1);
@@ -284,6 +286,35 @@ describe('another level in the middle of a game', () => {
     expect(harder({ ...three, difficulty: 'calm' })).toBe('steady');
     expect(harder({ ...three, difficulty: 'grim' })).toBeNull();
     expect(harder(changeLevel({ ...three, difficulty: 'calm' }, 'steady'))).toBeNull();
+  });
+
+  it('says once that a darker night exists, to whoever wins three missions in a row on Steady from the ninth on', () => {
+    const win = (campaign: Campaign, i: number, fallen: 'mara'[] = []): Campaign => {
+      const mission = STORY[i]!;
+      return finish(campaign, mission, { ...createBattle(mission, mission.crew.map(recruit), 1), result: 'won', crates: 9, turn: 1, fallen }).campaign;
+    };
+    const said = (campaign: Campaign, i: number): boolean => smooth(campaign, STORY[i]!);
+    const before: Campaign = { ...newCampaign('steady'), stars: Object.fromEntries(STORY.slice(0, 8).map(({ id }) => [id, 3])), clean: 8 };
+    const two = win(win(before, 8), 9);
+    // The eighth mission is one of the last three.
+    expect(said(two, 9)).toBe(false);
+    const three = win(two, 10);
+    expect(STORY[8]!.name).toBe('The Choir');
+    expect(said(three, 10)).toBe(true);
+    // Only after the win of the latest one, not of one played again or beside the story.
+    expect(said(three, 9)).toBe(false);
+    expect(smooth(three, SIDE_MISSIONS[0]!)).toBe(false);
+    expect(said({ ...three, difficulty: 'calm' }, 10)).toBe(false);
+    expect(said({ ...three, difficulty: 'grim' }, 10)).toBe(false);
+    // A defeat on the way, somebody who fell.
+    expect(said(win(lose(two, STORY[10]!), 10), 10)).toBe(false);
+    expect(said(win(two, 10, ['mara']), 10)).toBe(false);
+    // Once, also after the game has moved to another device.
+    const seen = { ...three, learned: [...three.learned, DARKER] };
+    expect(said(seen, 10)).toBe(false);
+    const moved = game(pack({ campaign: seen, daily: null, feats: [], riddles: [], today: null }))!.campaign;
+    expect(moved.learned).toContain(DARKER);
+    expect(said(moved, 10)).toBe(false);
   });
 
   it('offers a calmer night to whoever loses the same mission twice in a row', () => {

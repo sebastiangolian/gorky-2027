@@ -908,7 +908,7 @@ export class Screens {
     });
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fetched: number, fallen: readonly CrewKind[], actions: { go: () => void; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer }, where?: Where): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fetched: number, fallen: readonly CrewKind[], actions: { go: () => void; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer; /** It goes smoothly: to where the night can be made darker. */ darker?: () => void }, where?: Where): void {
     this.set(where);
     this.picked = beside(campaign, mission);
     const line = (good: boolean, text: string, why = ''): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}${why ? `<small>${why}</small>` : ''}</span></li>`;
@@ -921,7 +921,7 @@ export class Screens {
       <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
       ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ')) })}</span></p>`}
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
-      <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, again: actions.again, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
+      <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}${actions.darker ? `<button type="button" class="offer" data-go="darker">${t('How dark is the night?')}<small>${t('This is going smoothly, so you can make the night darker.')}</small></button>` : ''}</div></div>`, { go: actions.go, again: actions.again, darker: actions.darker, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
   lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; level?: Offer; /** Where something waits that would help here, and who says so. */ way?: Help & { go: () => void } }, where?: Where): void {

@@ -749,3 +749,36 @@ test('opening the rules that have not come up takes the keyboard to them', async
   await page.keyboard.press('Enter');
   await expect(page.locator('.rest-of')).toBeFocused();
 });
+
+test('after three clean wins from the ninth mission on, a darker night is spoken of once, and nothing changes by itself', async ({ page }) => {
+  const stars = Object.fromEntries(['landfall', 'road', 'infirmary', 'boilers', 'toll', 'raking', 'engine', 'cottage', 'choir', 'cisterns'].map((id) => [id, 3]));
+  await open(page, veteran({ clean: 2, stars }));
+  await go(page, 'The Causeway');
+  await page.evaluate(async () => {
+    const play = window.app.play!;
+    play.battle = { ...play.battle, crates: 9, turn: 1, waves: {}, marks: [], units: play.battle.units.filter(({ side }) => side === 'crew') };
+    await play.send({ do: 'end' });
+  });
+  const offer = page.getByRole('button', { name: /^How dark is the night\?/ });
+  await expect(offer).toContainText('This is going smoothly, so you can make the night darker.', { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: /^Switch to/ })).toHaveCount(0);
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign);
+  expect((await saved()).learned).toContain('darker-night');
+  // To where the level is changed, and back again with nothing changed.
+  await offer.tap();
+  await page.getByRole('button', { name: 'Back', exact: true }).tap();
+  expect((await saved()).difficulty).toBe('steady');
+  await offer.tap();
+  await page.getByRole('button', { name: /^Grim/ }).tap();
+  await expect(page.getByRole('button', { name: 'Go on' })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  expect((await saved()).difficulty).toBe('grim');
+});
+
+test('everybody keeps their place among the portraits', async ({ page }) => {
+  await open(page, veteran());
+  await go(page, "The Keeper's Cottage");
+  // Hessel begins furthest up on this map, and is still the fourth.
+  const names = await page.locator('.crew button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')!.split(',')[0]));
+  expect(names).toEqual(['Mara', 'Rook', 'Juno', 'Hessel']);
+});

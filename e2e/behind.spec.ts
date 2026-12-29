@@ -63,3 +63,76 @@ for (const [width, height] of [[412, 865], [320, 568]] as const) {
     }
   });
 }
+
+test('what is marked behind a creature is walked to, and the creature itself is still aimed at', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 865 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, veteran({ met: ['shuck', 'drudge'] }));
+  await go(page, 'The Cisterns');
+  const found = await page.evaluate(async () => {
+    const play = window.app.play! as any;
+    const foe = play.battle.units.find(({ side }: any) => side === 'foe')!;
+    const mara = play.battle.units.find(({ kind }: any) => kind === 'mara')!;
+    const sent: string[] = [];
+    play.send = async (command: any) => { sent.push(command.do === 'move' ? `move ${command.to.x},${command.to.y}` : command.do); };
+    const { w, h } = play.battle;
+    let next = 3000;
+    const result: Record<string, string[]> = {};
+    for (const what of ['exit', 'chest', 'lamp', 'floor', 'moved'] as const) {
+      // The creature stands one row below what is marked and, being tall, hides much of it.
+      const ids = [next++, next++];
+      const [x, y] = [3, 3];
+      play.battle = {
+        ...play.battle, goal: what === 'exit' || what === 'moved' ? { kind: 'exit' } : play.battle.goal, flood: null, marks: [], fire: play.battle.fire.map(() => 0),
+        terrain: play.battle.terrain.map((_: unknown, i: number) => ((what === 'exit' || what === 'moved') && i === y * w + x ? 'exit' : 'floor')),
+        props: what === 'chest' ? [{ id: 900, kind: 'crate', x, y, lit: false }] : what === 'lamp' ? [{ id: 901, kind: 'lamp', x, y, lit: false }] : [],
+        units: [
+          { ...mara, id: ids[0], x: what === 'lamp' ? 2 : 1, y, move: 6, moved: what === 'moved', acted: false },
+          { ...foe, id: ids[1], kind: 'drudge', size: 1, hp: 3, maxHp: 3, x, y: y + 1, intents: [], attacks: [] },
+        ],
+      };
+      play.view.show(play.battle);
+      const since = performance.now();
+      while (!ids.every((id) => play.view.units.get(id).figure.on(0, 0.3) !== null)) {
+        if (performance.now() - since > 30_000) throw new Error('no picture');
+        await new Promise(requestAnimationFrame);
+      }
+      // A point of the marked cell where it is the creature that is drawn.
+      const middle = play.screen({ x, y });
+      const wide = Math.abs(play.screen({ x: 4, y }).x - middle.x);
+      let spot: [number, number] | null = null;
+      for (let dy = 0.45; dy >= -0.45 && !spot; dy -= 0.05) for (const dx of [0, -0.1, 0.1]) {
+        const [px, py] = [middle.x + dx * wide, middle.y + dy * wide];
+        const at = play.stage.pick(px, py);
+        if (at?.x === x && at.y === y && play.view.drawnAt(px, py, 0)?.id === ids[1]) { spot = [px, py]; break; }
+      }
+      if (!spot) throw new Error(`the creature hides nothing of the cell (${what}, ${w}x${h})`);
+      const tap = (px: number, py: number): void => {
+        sent.length = 0;
+        play.settle();
+        play.select(ids[0]);
+        play.tap(px, py);
+      };
+      // A creature that is meant is aimed at, or read about where nothing reaches it.
+      const said = (): string[] => [...sent, ...(play.pending ? [`asks ${play.pending.do}`] : []), ...(play.looked === ids[1] || play.pending?.do === 'attack' ? ['the creature'] : [])];
+      tap(...spot);
+      result[what] = said();
+      if (what === 'lamp') {
+        // The same finger once more is a yes, and not a blow at the creature.
+        await new Promise((done) => setTimeout(done, 600));
+        play.tap(...spot);
+        result['lamp, again'] = [...sent];
+      }
+      const own = play.screen({ x, y: y + 1 });
+      tap(own.x, own.y);
+      result[`${what}, on the creature`] = said();
+    }
+    return result;
+  });
+  expect(found).toMatchObject({
+    exit: ['move 3,3'], chest: ['move 3,3'], lamp: ['asks kindle'], 'lamp, again': ['kindle'],
+    // Where nothing is marked, or nobody can go there now, the drawing is what is meant.
+    floor: expect.arrayContaining(['the creature']), moved: expect.arrayContaining(['the creature']),
+    'exit, on the creature': expect.arrayContaining(['the creature']), 'chest, on the creature': expect.arrayContaining(['the creature']), 'lamp, on the creature': expect.arrayContaining(['the creature']),
+  });
+});

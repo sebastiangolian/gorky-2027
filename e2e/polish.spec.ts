@@ -147,14 +147,28 @@ test('the Polish chart fits on a small phone with every mission', async ({ page 
   await page.setViewportSize({ width: 320, height: 568 });
   await wide(page);
   const story = 'landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake'.split(' ');
-  await open(page, veteran({ difficulty: 'grim', stars: Object.fromEntries(story.map((id) => [id, 3])) }));
+  await open(page, veteran({ difficulty: 'grim', salvage: 140, stars: Object.fromEntries(story.map((id) => [id, 3])) }));
   await tap(page, /^Graj dalej/);
   for (const chart of ['Dno morza', 'Do domu', 'Wyspa']) {
     for (const spot of await page.locator('.spot:not([disabled])').all()) {
       await spot.dispatchEvent('click');
       const name = await page.locator('.about b').first().textContent();
       expect(await page.evaluate(() => { const one = document.querySelector('.page')!; return [one.scrollHeight - one.clientHeight, one.scrollWidth - one.clientWidth]; }), name!).toEqual([0, 0]);
+      // Neither the mission nor the place ends in three dots.
+      expect(await page.evaluate(() => [...document.querySelectorAll('.chart header h2, .about > div > b')].filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent)), name!).toEqual([]);
     }
     await tap(page, chart);
   }
+});
+
+test('the words about health in the camp have room to stand in lines on a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await wide(page);
+  await open(page, veteran({ salvage: 3 }));
+  await tap(page, /^Graj dalej/);
+  await tap(page, /^Obóz/);
+  // The button to treat somebody stands below them, not beside them.
+  const [words, button] = await Promise.all([page.locator('.health > div').boundingBox(), page.locator('.health > .yes').boundingBox()]);
+  expect(words!.width).toBeGreaterThan(180);
+  expect(button!.y).toBeGreaterThanOrEqual(words!.y + words!.height - 1);
 });

@@ -15,6 +15,7 @@ export const awayLong = ({ visited }: Pick<Campaign, 'visited'>, today = dayNumb
 const LOG: readonly (readonly [after: string | null, lines: readonly string[]])[] = ([
   [null, ['The light on Varn Skerry went out, and nobody answered the radio.', 'We took the Petrel to look. The town is white with salt, and some of the salt walks.']],
   ['infirmary', ['Juno, who dives for the salt works, is with us now. The company drilled under the sea bed and let the old brine out.', 'The road to the lighthouse goes through the boiler house. We are on it.']],
+  ['boilers', ['Juno, who dives for the salt works, is with us now. The company drilled under the sea bed and let the old brine out.', 'We are through the boiler house. The lighthouse is still ahead.']],
   ['cottage', ["Keeper Hessel put the light out himself: the company's cheap oil was feeding something under the rock.", 'He hid three barrels of clean oil. They have to go up to the great lamp.']],
   ['lamp', ['The great lamp burns again, and the town has woken with a headache and questions.', 'That should have been the end of it. Then the sea went out.']],
   ['ebb', ["The company's ninth pump is still running, out where the sea was.", 'Edda, who kept the store, has it written down. We are walking out to turn it off.']],

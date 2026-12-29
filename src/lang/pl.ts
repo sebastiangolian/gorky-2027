@@ -285,6 +285,7 @@ export const PL = {
   '{name} sets it off first. Stop that blow': '{name} najpierw ją wysadzi. Powstrzymajcie ten cios',
   'Fire burns on its way: it blows up before it gets to The Wake': 'Po drodze płonie ogień: wybuchnie przed Kilwaterem',
   'Another explosion sets it off before it gets to The Wake': 'Inny wybuch wysadzi ją przed Kilwaterem',
+  'An explosion sets it off before the deck tilts': 'Wybuch wysadzi ją jeszcze przed przechyłem',
   'In its way to The Wake: {name}': 'Po drodze do Kilwatera stoi {name}',
   'A lamp|in the way': 'lampa',
   'Another barrel|in the way': 'inna beczka',

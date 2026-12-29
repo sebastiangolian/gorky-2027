@@ -393,6 +393,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'We took the Petrel to look. The town is white with salt, and some of the salt walks.': 'Popłynęliśmy „Petrelem” sprawdzić. Miasto jest białe od soli, a część tej soli chodzi.',
   'Juno, who dives for the salt works, is with us now. The company drilled under the sea bed and let the old brine out.': 'Jest z nami Juno, nurek z warzelni. Spółka wierciła pod dnem morza i wypuściła starą solankę.',
   'The road to the lighthouse goes through the boiler house. We are on it.': 'Droga do latarni prowadzi przez kotłownię. Idziemy.',
+  'We are through the boiler house. The lighthouse is still ahead.': 'Kotłownię mamy za sobą. Do latarni jeszcze kawałek.',
   "Keeper Hessel put the light out himself: the company's cheap oil was feeding something under the rock.": 'Latarnik Hessel sam zgasił światło: tani olej spółki karmił coś pod skałą.',
   'He hid three barrels of clean oil. They have to go up to the great lamp.': 'Schował trzy beczki czystego oleju. Trzeba je wnieść do wielkiej lampy.',
   'The great lamp burns again, and the town has woken with a headache and questions.': 'Wielka lampa znów się pali, a miasto obudziło się z bólem głowy i masą pytań.',

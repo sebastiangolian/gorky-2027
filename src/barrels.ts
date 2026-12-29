@@ -18,10 +18,19 @@ export type Lot =
   | { what: 'burns' }
   /** Something else that blows up on the tilting deck takes it along. */
   | { what: 'blast' }
+  /** It goes off before the deck tilts, and by nobody's blow: a Burr that dies of a fire takes it along. */
+  | { what: 'early' }
   | { what: 'stopped'; by: Stop };
 
 /** Where a barrel goes off among these events. One that the sea takes, or that rolls over the side, is gone as well, but does not blow up. */
 const goesOff = (events: readonly Event[], id: number): number => events.findIndex((event, i) => event.t === 'gone' && event.id === id && events[i + 1]?.t === 'boom');
+
+/** Whose blow is under way when this event happens. It is over when they are done, and what a fire, a ring, the sea or the deck does is nobody's. */
+const striker = (events: readonly Event[]): number | null =>
+  events.reduce<number | null>((by, event) => {
+    if (event.t === 'attack') return event.id;
+    return event.t === 'intents' || event.t === 'heel' || (event.t === 'hurt' && event.cause !== undefined && ['fire', 'ring', 'sea', 'roll'].includes(event.cause)) ? null : by;
+  }, null);
 
 /** Barrels on a ship that somebody sets off before they can roll, if these events end the turn. */
 export const doomed = (b: Battle, events: readonly Event[]): Set<number> => {
@@ -39,9 +48,9 @@ export const lotOf = (b: Battle, id: number): Lot | null => {
   for (let turn = 0; turn <= turns; turn++) {
     const { battle, events, stops } = nightfall(now);
     if (doomed(now, events).has(id)) {
-      const blow = events.slice(0, goesOff(events, id)).reverse().find((event): event is Extract<Event, { t: 'attack' }> => event.t === 'attack');
-      const by = blow && unitById(now, blow.id);
-      return by ? { what: 'struck', by } : null;
+      const blow = striker(events.slice(0, goesOff(events, id)));
+      const by = blow === null ? undefined : unitById(now, blow);
+      return by ? { what: 'struck', by } : { what: 'early' };
     }
     if (turn < turns) {
       if (battle.result !== 'playing' || !battle.props.some((prop) => prop.id === id)) return null;
@@ -89,6 +98,7 @@ export const lotText = (lot: Lot, after = false): string => {
   const said = lot.what === 'hits' ? (lot.waits ? t('Next turn it costs The Wake {n}, unless you draw a blow to these rows', { n: lot.loss }) : t('When this turn ends, it rolls into The Wake: −{n}', { n: lot.loss }))
     : lot.what === 'burns' ? t('Fire burns on its way: it blows up before it gets to The Wake')
     : lot.what === 'blast' ? t('Another explosion sets it off before it gets to The Wake')
+    : lot.what === 'early' ? t('An explosion sets it off before the deck tilts')
     : t('In its way to The Wake: {name}', { name: named(lot.by) });
   return after ? small(said) : said;
 };

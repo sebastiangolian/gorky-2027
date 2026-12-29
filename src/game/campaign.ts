@@ -319,6 +319,20 @@ export const harder = ({ clean = 0, difficulty, learned }: Campaign): Difficulty
   return clean < CLEAN || difficulty === 'grim' || learned.includes(`level-${next}`) ? null : next;
 };
 
+/** From this place in the story on, the ninth mission, the middle setting is harder. */
+const HARDER_FROM = 8;
+/** What is written among the lessons once a darker night has been spoken of. */
+export const DARKER = 'darker-night';
+/**
+ * Should somebody on Steady hear, after this win, that the night can be made darker? Yes if it was the latest mission of the story, the
+ * last three of those, all from the ninth on, have three stars, and the last three first wins were clean: no defeat in between.
+ */
+export const smooth = ({ clean = 0, difficulty, learned, stars }: Campaign, { id }: Pick<Mission, 'id'>): boolean => {
+  const last = STORY.filter((mission) => stars[mission.id] !== undefined).slice(-CLEAN);
+  return difficulty === 'steady' && clean >= CLEAN && !learned.includes(DARKER) && last.length === CLEAN && last.at(-1)!.id === id
+    && last.every((mission) => STORY.indexOf(mission) >= HARDER_FROM && stars[mission.id] === 3);
+};
+
 export const TREAT_COST = 1;
 export const treat = (campaign: Campaign, kind: CrewKind): Campaign => {
   const one = campaign.crew[kind];

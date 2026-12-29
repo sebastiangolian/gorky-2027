@@ -1,7 +1,7 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, changeLevelAmidBattle, crewFor, see, easier, fighter, finish, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, wayTo, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, changeLevelAmidBattle, crewFor, see, easier, fighter, finish, DARKER, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, smooth, wayTo, type Campaign, type Reward } from './game/campaign';
 import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, streakOn, type DailyRecord } from './game/daily';
 import { awayLong, dayNumber } from './game/recap';
@@ -631,7 +631,9 @@ export class App {
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && endsChapter(mission);
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
-    const more = ending ? null : harder(this.campaign!);
+    // Said instead of the other offer, and it says the same, so that one is not made afterwards.
+    const darker = !ending && smooth(this.campaign!, mission);
+    const more = ending || darker ? null : harder(this.campaign!);
     // Whoever has won here for the first time hears what comes of it, wherever they go from here.
     const story = (on: () => void): void => {
       const film = first ? mission.films?.after : undefined;
@@ -639,12 +641,17 @@ export class App {
       else this.screens.talk(first ? mission.after : [], on, undefined, where);
     };
     if (more) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, `level-${more}`] });
-    this.screens.won(this.campaign!, mission, reward, this.play?.alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, this.play && !this.play.alone ? this.play.fetched : 0, fallen, { level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
+    if (darker) this.keep({ ...this.campaign!, learned: [...this.campaign!.learned, DARKER, 'level-grim'] });
+    const alone = this.play?.alone;
+    const fetched = this.play && !alone ? this.play.fetched : 0;
+    // The page is there again after a look at the levels, with the offer only if nothing was chosen.
+    const page = (offered: boolean): void => this.screens.won(this.campaign!, mission, reward, alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fetched, fallen, { ...(offered ? { darker: () => this.level(() => page(true), () => page(false)) } : {}), level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
       if (ending) this.ashore();
       // The second chapter ends on the way home, so it leads on to the chart of that voyage.
       story(() => (mission === STORY.at(-1) && ending ? this.left() : ending && mission !== EBB_MISSIONS.at(-1) ? this.title() : this.chart()));
       // The end of a chapter has its own way on, and only this one. The dare waits on the chart.
     }, ...(again && !ending ? { again: () => story(again) } : {}) }, where);
+    page(darker);
   }
 
   /** What the button on the page of a lost battle does, if a turn can still be taken back. */

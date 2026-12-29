@@ -8,7 +8,7 @@ import { own } from '../size';
 import { counts, isMet, taskOf, type Dared } from '../game/dares';
 import { attackOf, goalLamps, terrain } from '../game/board';
 import { FEATS, type FeatId } from '../game/feats';
-import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from '../game/kinds';
+import { CREW, FOES, PEOPLE, WARDS, type CrewKind, type FoeKind, type WardKind } from '../game/kinds';
 import type { Feeling } from '../game/missions';
 import type { Battle, Mark, Prop, Unit } from '../game/state';
 import { portrait } from '../render/portraits';
@@ -405,7 +405,8 @@ export class Hud {
           ${attackIcon(id)}<span><b>${safe(info.name)}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${safe(left)}</em>`}</button>`;
       }).join('')
       : '';
-    const people = battle.units.filter((unit) => unit.side === 'crew');
+    // Everybody keeps their place among the others, wherever on the map they begin.
+    const people = battle.units.filter((unit) => unit.side === 'crew').sort((one, two) => PEOPLE.indexOf(one.kind as CrewKind) - PEOPLE.indexOf(two.kind as CrewKind));
     this.crew.innerHTML = people.map((unit) => {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;

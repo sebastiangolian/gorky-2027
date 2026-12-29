@@ -107,3 +107,18 @@ it('has one Polish word for one thing: what Number Nine throws is brine, and one
   expect(all.filter((text) => /(Odpędźcie|do|na|przed|poza) Kilwater(?!\p{L})/u.test(text))).toEqual([]);
   expect(TOLD_PL['Drive The Wake off']).toBe('Odpędźcie Kilwatera');
 });
+
+describe('what a player found stiff', () => {
+  it('says who can still do something in a sentence of its own, for one and for several', () => {
+    for (const key of ['Done. {names} can still act.', 'Done. {names} can still walk, or end the turn.'] as const) {
+      expect(PL[key]).toMatch(/^Gotowe\. \{names\} może /);
+      expect(PL[`${key}|several`]).toMatch(/^Gotowe\. \{names\} mogą /);
+    }
+  });
+
+  it('asks for the creatures to do it, and tells what will happen as something still to come', () => {
+    for (const line of MANY_PL['The creatures fell {n} of their own']) expect(line).toMatch(/^Niech stwory pokonają \{n\} swo/);
+    expect(PL['{name} is dragged all the way']).toBe('{name} wyląduje obok');
+    expect(PL['and dragged all the way']).toBe('i wyląduje obok');
+  });
+});

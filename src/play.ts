@@ -921,12 +921,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (!unit.acted) return lamp ? t('Choose an attack, or tap the lamp to light it.') : t('Choose an attack, or tap a creature in reach.');
     if (this.walkers().some(({ id }) => id === unit.id)) return this.battle.grim ? t('Can still walk 1 cell.') : t('Can still walk.');
     const waiting = this.crew().filter((one) => !one.acted).map(({ kind }) => CREW[kind as CrewKind].name);
-    if (waiting.length > 0) return t('Done. {names} can still act.', { names: listed(waiting) });
+    if (waiting.length > 0) return t(waiting.length > 1 ? 'Done. {names} can still act.|several' : 'Done. {names} can still act.', { names: listed(waiting) });
     const walkers = this.walkers();
     if (walkers.length === 0) return t('Everybody is done. End the turn.');
     const hit = walkers.filter(({ id }) => this.threatened(id));
     const names = (hit.length > 0 ? hit : walkers).map(({ kind }) => CREW[kind as CrewKind].name);
-    return hit.length > 0 ? t(names.length > 1 ? 'Done. {names} can still walk out of the way.|several' : 'Done. {names} can still walk out of the way.', { names: listed(names) }) : t('Done. {names} can still walk, or end the turn.', { names: listed(names) });
+    return hit.length > 0 ? t(names.length > 1 ? 'Done. {names} can still walk out of the way.|several' : 'Done. {names} can still walk out of the way.', { names: listed(names) }) : t(names.length > 1 ? 'Done. {names} can still walk, or end the turn.|several' : 'Done. {names} can still walk, or end the turn.', { names: listed(names) });
   }
 
   /** The order to work the pump beside somebody, if there is one and it is of use. */
@@ -1377,7 +1377,9 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const thing = near && !blue && !exact && this.battle.props.some((prop) => same(prop, picked!));
     const drawn = thing ? null : exact ?? this.view.drawnAt(x, y);
     const hidden = blue && !this.view.fair(picked!);
-    const body = this.pointed(picked, near, blue, drawn ?? (thing || (blue && !hidden) ? null : this.view.outlined(x, y)), drawn !== null);
+    // What is marked and can be gone to now is meant, whoever's body stands in front of it from the cell below.
+    const goal = picked !== null && !this.attack && this.pending?.do !== 'attack' && this.marked(picked);
+    const body = goal ? null : this.pointed(picked, near, blue, drawn ?? (thing || (blue && !hidden) ? null : this.view.outlined(x, y)), drawn !== null);
     // Behind a creature there may be a cell that nobody can point at.
     this.behind = body?.side === 'foe' && hidden ? picked : null;
     const { behind } = this;
@@ -1393,6 +1395,15 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     // A lamp that can be lit is as tall as a person, and its head stands in front of the next cell.
     const lamp = this.unit && !this.unit.acted && !(blue && near) ? lampsBy(this.battle, this.unit).find((one) => this.view.onLamp(one, x, y, blue)) : undefined;
     this.point(lamp ? { x: lamp.x, y: lamp.y } : picked, this.view.unitUnder(x, y));
+  }
+
+  /** A way out or a chest that whoever is chosen can walk to now, or a lamp that they can light. */
+  private marked(cell: Cell): boolean {
+    const { battle, unit } = this;
+    if (!unit || unitAt(battle, cell)) return false;
+    if (!unit.acted && lampsBy(battle, unit).some((lamp) => same(lamp, cell))) return true;
+    const goal = (battle.goal.kind === 'exit' && terrain(battle, cell) === 'exit') || battle.props.some((prop) => same(prop, cell));
+    return goal && allowed(battle, { do: 'move', id: unit.id, to: cell });
   }
 
   /** The finger is on somebody, or so near that they could be meant. Is it them, if their head stands in front of another cell? */

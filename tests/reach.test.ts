@@ -6,6 +6,7 @@ import type { Kind } from '../src/game/kinds';
 import type { Battle, Unit } from '../src/game/state';
 import { bestStrike, sparedText, why, whyNot, wouldKill } from '../src/reach';
 import { find, scene } from './helpers';
+import { dareById, taken } from '../src/game/dares';
 
 /** Somebody with these attacks, with a lamp in the corner for the board and full light on the creature. */
 const board = (map: string[], change: (b: Battle) => void = () => {}): Battle => {
@@ -96,6 +97,46 @@ describe('what would kill', () => {
     expect(instead(b, 'mara', 'anchor')).toBeNull();
     b.units.pop();
     expect(instead(b, 'mara', 'anchor')).toBe('hook');
+  });
+});
+
+describe('what would put out a lamp or lose the dare', () => {
+  /** A Burr that the rivet gun kills: it blows up, and the lamp beside it goes out. The flare only burns it. */
+  const lampside = (): Battle => {
+    const b = scene(['...L', 'R..b', '....']);
+    b.glows.push({ x: 3, y: 1, turns: 9 });
+    return b;
+  };
+
+  it('is not advised where the kill puts out a lamp', () => {
+    const b = lampside();
+    const [rook, burr] = [find(b, 'rook'), find(b, 'burr')];
+    rook.attacks = ['flare', 'rivet'];
+    rook.charges = { flare: 3 };
+    const at = { x: burr.x, y: burr.y };
+    expect(run(b, { do: 'attack', id: rook.id, attack: 'rivet', at }).battle.props.find(({ kind }) => kind === 'lamp')!.lit).toBe(false);
+    expect(wouldKill(b, { do: 'attack', id: rook.id, attack: 'flare', at })).toBeNull();
+    // A tap still means the one that kills: a lamp can be lit again, and the creature may be about to fell somebody.
+    expect(bestStrike(b, rook, burr)?.attack).toBe('rivet');
+    // Where the lamps are what one has come for, it means the one that leaves them burning.
+    b.goal = { kind: 'lamps' };
+    expect(bestStrike(b, rook, burr)?.attack).toBe('flare');
+    b.goal = { kind: 'clear' };
+    // Without the lamp it is the one that kills, and that is said.
+    b.props = [];
+    expect(bestStrike(b, rook, burr)?.attack).toBe('rivet');
+    expect(wouldKill(b, { do: 'attack', id: rook.id, attack: 'flare', at })).toBe('rivet');
+  });
+
+  it('is not advised where the kill loses the dare', () => {
+    // The last creature: whoever kills it wins, and it is Mara who has to.
+    const b = board(['Rs'], (b) => { b.goal = { kind: 'clear' }; });
+    const at = { x: 1, y: 0 };
+    const rivet = { do: 'attack', id: find(b, 'rook').id, attack: 'rivet', at } as const;
+    expect(wouldKill(b, rivet)).toBe('arc');
+    b.dare = taken(dareById('cottage-last')!);
+    expect(wouldKill(b, rivet)).toBeNull();
+    expect(bestStrike(b, find(b, 'rook'), find(b, 'shuck'))?.attack).toBe('rivet');
   });
 });
 

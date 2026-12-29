@@ -64,11 +64,12 @@ const person = (kind: unknown): CrewKind => one(kind, PEOPLE);
 
 const NUMBERS = ['range', 'damage', 'charges', 'push', 'light', 'fire', 'heal'] as const;
 const SWITCHES = ['pull', 'splash', 'shock', 'breaks', 'brine', 'snuff', 'lamp', 'keg', 'blunt', 'hold', 'last'] as const;
-const TEXTS = UPGRADES.flatMap(({ mod }) => mod?.[1].text ?? []);
+/** One that has been worded differently since is left out: then the words of the attack itself stand there. */
+const TEXTS: readonly unknown[] = UPGRADES.flatMap(({ mod }) => mod?.[1].text ?? []);
 const change = (value: unknown): Partial<Attack> => {
   const now = fields(value);
   need(Object.keys(now).every((key) => key === 'text' || [...NUMBERS, ...SWITCHES].some((known) => known === key)));
-  return Object.assign({}, ...NUMBERS.map((key) => maybe(now, key, (n) => whole(n, 99))), ...SWITCHES.map((key) => maybe(now, key, yes)), maybe(now, 'text', (text) => one(text, TEXTS)));
+  return Object.assign({}, ...NUMBERS.map((key) => maybe(now, key, (n) => whole(n, 99))), ...SWITCHES.map((key) => maybe(now, key, yes)), TEXTS.includes(now.text) ? { text: now.text } : {});
 };
 
 const aimed = (value: unknown): Aim => {

@@ -121,6 +121,13 @@ describe('a battle that is saved, or moved to another device', () => {
     expect(refused).toBeGreaterThan(200);
   });
 
+  it('is not lost because an upgrade has been worded differently since', () => {
+    const place = createWatch(9, CREW_KINDS.slice(0, 4));
+    const battle = structuredClone(createBattle(place, people().slice(0, 4), 9));
+    battle.units.find(({ kind }) => kind === 'rook')!.mods = { rivet: { fire: 1, text: 'As it was called last year.' } };
+    expect(readInterrupted('watch', { version: 1, mission: null, theme: place.theme, rewinds: 0, battle })?.battle.units.find(({ kind }) => kind === 'rook')!.mods).toEqual({ rivet: { fire: 1 } });
+  });
+
   it('is refused when two stand in one place, or somebody stands in a wall or half off the board', () => {
     const place = createWatch(9, CREW_KINDS.slice(0, 4));
     const battle = createBattle(place, people().slice(0, 4), 9);

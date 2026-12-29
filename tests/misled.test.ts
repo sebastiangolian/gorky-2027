@@ -19,7 +19,7 @@ describe('a creature that is done for', () => {
   };
 
   it('is said to strike before it burns, if that still hurts somebody', () => {
-    expect(burning(true)).toBe('Shuck −2 strikes first, then burns');
+    expect(burning(true)).toBe('Shuck −2, strikes first, then burns');
     expect(burning(false)).toBe('Shuck −2 and will burn');
   });
 });

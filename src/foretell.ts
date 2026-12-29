@@ -170,11 +170,13 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     const wet = of.some((event) => event.t === 'splash');
     const how = spikes ?? (met ? t('in the crash') : hard || wet || pushed.length === 0 ? '' : !pushed[0]!.drag ? t('and pushed') : beside(id) ? t('and dragged all the way') : t('and dragged'));
     const end = doom.get(id);
-    const next = end ? (still.has(id) ? FIRST : DOOMS)[end] : id === shown && loss > 0 ? t('and in the light') : '';
+    // What it still does before that is a sentence of its own.
+    const first = end !== undefined && end !== 'gone' && still.has(id);
+    const next = end ? (first ? FIRST : DOOMS)[end] : id === shown && loss > 0 ? t('and in the light') : '';
     if (next && id === shown) shown = null;
     // Where it is pushed to is shown by an arrow. What comes of it is not.
     const reason = next && !spikes && !met ? '' : how;
-    const change = (reason: string): string => [`${loss > 0 ? `−${loss}` : `+${heal}`}`, loss > 0 ? reason : '', loss > 0 && heal > 0 ? `+${heal}` : '', next].filter(Boolean).join(' ');
+    const change = (reason: string): string => [`${loss > 0 ? `−${loss}` : `+${heal}`}`, loss > 0 ? reason : '', loss > 0 && heal > 0 ? `+${heal}` : '', first ? '' : next].filter(Boolean).join(' ') + (first ? `, ${next}` : '');
     const what = change(reason);
     // Against something that does not mind.
     const part: Part = wet && !spikes && !met && loss > 0

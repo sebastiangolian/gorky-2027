@@ -5,13 +5,14 @@ import { pumpBy, unitById, wardOf } from '../src/game/board';
 import type { AttackId } from '../src/game/attacks';
 import type { Kind } from '../src/game/kinds';
 import type { Battle, Command, Event } from '../src/game/state';
-import { missionById } from '../src/game/missions';
+import { ALL_MISSIONS, missionById, STORY } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { Play } from '../src/play';
 import type { Pushed } from '../src/render/board';
 import { helped, HELPS } from '../src/game/helps';
 import { ADVICE } from '../src/game/advice';
-import { LESSONS } from '../src/lessons';
+import { faded } from '../src/game/met';
+import { about, LESSONS, waves } from '../src/lessons';
 import { foretell } from '../src/foretell';
 import { Hud, type HudState } from '../src/ui/hud';
 import { playTurn } from './bot';
@@ -122,14 +123,15 @@ describe('a barrel that is put down', () => {
     expect(find(after, 'wake').hp - find(run(after, { do: 'end' }).battle, 'wake').hp).toBe(16);
   });
 
-  it('goes by where people stand when the deck tilts, and a turn before by where they stand now', () => {
+  it('goes by where people stand when the deck tilts, also when a blow throws them there the turn before', () => {
     // Mara is thrown in front of the barrel.
     const thrown = (b: Battle): void => {
       Object.assign(find(b, 'mara'), { x: 3, y: 2 });
       Object.assign(find(b, 'shuck'), { x: 3, y: 3, intents: [{ attack: 'pinch', aim: { dir: 0 } }], mods: { pinch: { push: 1 } } });
     };
     expect(says('M.s.', 2, thrown)).toContain('in its way to The Wake');
-    expect(says('M.s.', 1, thrown)).toContain('rolls into The Wake: −8');
+    expect(says('M.s.', 1, thrown)).toContain('in its way to The Wake: Mara');
+    expect(says('....', 1)).toContain('next turn it costs The Wake 8, unless you draw a blow');
     expect(says('M...', 1)).toContain('in its way to The Wake');
   });
 });
@@ -936,5 +938,182 @@ describe('a creature that goes into the water by itself after the blow that is a
     expect(play.forecast.get(tender.id)).toMatchObject({ leaves: true });
     expect(play.forecast.get(tender.id)!.soon ?? false).toBe(false);
     expect(foretell(b, command).text).toContain('and will leave');
+  });
+});
+
+describe('the rising sea', () => {
+  it('explains its waves in the turn in which they are first drawn, wherever it rises', () => {
+    for (const mission of ALL_MISSIONS.filter(({ flood }) => flood !== undefined)) {
+      let b = createBattle(mission, mission.crew.map(recruit), 1);
+      while (waves(b) === null) b = { ...b, turn: b.turn + 1 };
+      expect(mission.tips?.[b.turn], mission.id).toMatch(/waves|goes under/);
+    }
+  });
+
+  it('says what a row with waves is to whoever taps it, and when it goes under', () => {
+    const b = (turn: number): Battle => ({ ...scene(['M....', '.....', '.....'], { flood: 3 }), turn });
+    expect(about(b(1), { x: 4, y: 2 })).toBeNull();
+    expect(about(b(2), { x: 4, y: 2 })).toMatchObject({ title: 'Waves.', text: expect.stringContaining('when the next turn ends') });
+    expect(about(b(3), { x: 4, y: 2 })).toMatchObject({ title: 'Waves.', text: expect.stringContaining('when this turn ends') });
+    expect(about(b(3), { x: 4, y: 1 })).toBeNull();
+    const play = table(b(2), 'mara');
+    find(play.battle, 'mara').moved = true;
+    play.point({ x: 4, y: 2 }, null);
+    expect(play.shown.hint?.title).toBe('Waves.');
+  });
+
+  it('has arrows of its own, which begin where the blow before it has thrown somebody', () => {
+    const b = { ...scene(['.....', '.....', '.....', 'M....'], { flood: 1 }), turn: 1 };
+    const [plain] = table(b, 'mara').marks.pushed!;
+    expect(plain).toMatchObject({ from: { x: 0, y: 3 }, swept: true });
+    b.units.push({ ...find(scene(['s']), 'shuck'), id: 900, x: 0, y: 3, mods: { pinch: { push: 1, damage: 1 } }, intents: [{ attack: 'pinch', aim: { dir: 1 } }] });
+    Object.assign(find(b, 'mara'), { x: 1, y: 3 });
+    const two = table(b, 'mara').marks.pushed!;
+    expect(two).toHaveLength(2);
+    expect(two[0]).toMatchObject({ from: { x: 1, y: 3 }, to: { x: 2, y: 3 } });
+    expect(two[0]!.swept).toBeUndefined();
+    expect(two[1]).toMatchObject({ from: { x: 2, y: 3 }, swept: true });
+  });
+});
+
+describe('a creature of two by two cells', () => {
+  /** Rook stands under its left foot. */
+  const by = (map: string[]): Inside => { const play = table(scene(map), 'rook'); play.choose('arc'); return play; };
+
+  it('is aimed at wherever it is tapped, as soon as the chosen attack gets to any part of it', () => {
+    for (const [x, y] of [[1, 0], [2, 0], [1, 1], [2, 1]] as const) {
+      const play = by(['.A..', '....', '.R..', '....']);
+      play.point({ x, y }, find(play.battle, 'auger'));
+      expect(play.pending, `${x},${y}`).toMatchObject({ do: 'attack', attack: 'arc', at: { x: 1, y: 1 } });
+      expect(play.shown.hint!.title).toBe('Arc welder:');
+      // The second tap, on any part of it, is the yes.
+      read(play);
+      play.point({ x: 2, y: 0 }, find(play.battle, 'auger'));
+      expect(play.log).toEqual(['attack']);
+    }
+  });
+
+  it('is not when it does not, and then something else is taken as before', () => {
+    const play = by(['.A..', '....', '....', '.R..']);
+    play.point({ x: 2, y: 0 }, find(play.battle, 'auger'));
+    expect(play.pending).toMatchObject({ attack: 'rivet' });
+    expect(play.shown.hint!.title).toContain('does not reach here');
+  });
+
+  it('is hit where that hurts no friend, if there is such a place, and a cell in reach that was tapped is the one', () => {
+    const play = table(scene(['..M...', '..A...', '......', '......', '..H...', '......']), 'hessel');
+    play.choose('oil');
+    // He gets to three of its cells. The first of them would burn Mara, and the one that is tapped is too far away.
+    play.point({ x: 3, y: 1 }, find(play.battle, 'auger'));
+    const command = play.pending as Extract<Command, { do: 'attack' }>;
+    expect(command).toMatchObject({ attack: 'oil', at: { y: 2 } });
+    const after = run(play.battle, command).battle;
+    expect(find(after, 'mara').hp).toBe(find(play.battle, 'mara').hp);
+    expect(find(after, 'auger').hp).toBeLessThan(find(play.battle, 'auger').hp);
+    play.cancel();
+    play.choose('oil');
+    play.choose('oil');
+    play.point({ x: 2, y: 1 }, find(play.battle, 'auger'));
+    expect(play.pending).toMatchObject({ at: { x: 2, y: 1 } });
+  });
+});
+
+describe('a creature that has not been seen for some missions', () => {
+  const won = (n: number, met: string[]) => ({ stars: Object.fromEntries(STORY.slice(0, n).map(({ id }) => [id, 3])), met, difficulty: 'steady' as const });
+
+  it('is known from what is won: the Gaff at the lightship, and none at the beginning', () => {
+    const at = (id: string): string[] => [...faded(won(STORY.findIndex((mission) => mission.id === id), ['shuck', 'gaff', 'eel', 'brood', 'nobody']) as never)];
+    expect(at('lightship')).toEqual(['gaff', 'brood']);
+    expect(at('road')).toEqual([]);
+    // It has only just been there.
+    expect(at('nine')).not.toContain('gaff');
+    // One that nobody has met is new, and introduced as such.
+    expect([...faded(won(20, ['shuck']) as never)]).toEqual([]);
+  });
+
+  const meets = (): Inside => {
+    const play = table(scene(['Mg...', '.....', '....g']), 'mara');
+    Object.assign(play.options, { met: ['gaff'], faded: new Set(['gaff']) });
+    return play;
+  };
+  const does = 'icks one person and hits them wherever they go';
+
+  it('says what it does at the first tap, together with the blow, without a button in gold, and only once', () => {
+    const play = meets();
+    const [near, far] = play.battle.units.filter(({ kind }) => kind === 'gaff');
+    play.point({ x: 1, y: 0 }, near!);
+    expect(play.pending).toMatchObject({ do: 'attack' });
+    expect(play.shown.hint!.text).toMatch(/^Gaff −2.*Gaff: picks one person/);
+    expect(play.shown.more).toBe('known');
+    play.point({ x: 4, y: 2 }, far!);
+    expect(play.shown.hint!.text).not.toContain(does);
+    play.point({ x: 1, y: 0 }, near!);
+    expect(play.shown.hint!.text).not.toContain(does);
+  });
+
+  it('says it on the card of one that is out of reach as well', () => {
+    const play = meets();
+    play.point({ x: 4, y: 2 }, play.battle.units.at(-1)!);
+    expect(play.shown.hint).toMatchObject({ title: 'Gaff.', text: expect.stringMatching(new RegExp(`^Out of reach.*${does}`)) });
+    expect(play.shown.more).toBe('known');
+  });
+});
+
+describe('the last battle', () => {
+  const begun = (hurt = false) => {
+    const mission = helped(missionById('wake')!, HELPS.filter(({ to }) => to === 'wake'));
+    const battle = createBattle(mission, mission.crew.map(recruit), 1);
+    if (hurt) find(battle, 'juno').hp -= 1;
+    const play = table(battle, 'mara') as Inside & { news: { id: string }[]; put: unknown[]; tip: string | null; begin: (met: boolean) => void; bring: () => void; greet: () => Promise<void> };
+    Object.assign(play, { busy: true, applaud: () => {}, offer: () => {}, praise: [], hud: { ...play.hud, iris: () => {} }, stage: { ...play.stage, toScreen: () => ({ x: 0, y: 0 }) }, selected: null, greet: async () => {} });
+    Object.assign(play.options, { tips: mission.tips, met: ['wake'], learned: LESSONS.map(({ id }) => id), onChange: () => {} });
+    play.begin(true);
+    play.refresh();
+    return play;
+  };
+
+  it('speaks first of the Wake, its rows and the barrels, and of the tea in the second turn', () => {
+    const play = begun();
+    expect(play.shown.hint!.text).toMatch(/barrels in the two rows of the Wake roll into it.*Do not end a turn there/);
+    play.bring();
+    expect(play.news).toEqual([]);
+    play.battle.turn = 2;
+    play.bring();
+    expect(play.news.map(({ id }) => id)).toEqual(['lightship-wake']);
+  });
+
+  it('speaks of the tea after the first order when somebody is hurt', () => {
+    const play = begun(true);
+    expect(play.shown.hint!.text).toContain('two rows of the Wake');
+    play.bring();
+    expect(play.news).toHaveLength(1);
+  });
+});
+
+describe('the last lamp', () => {
+  /** Mara lights the only lamp. How long a wait of the view takes is counted here. */
+  const lights = async (still: boolean, during: (play: Inside) => void = () => {}): Promise<number> => {
+    const b = { ...scene(['Ml...', '.....', '....s']), goal: { kind: 'lamps' } as const };
+    const play = table(b, 'mara');
+    // A tap on a battle that was lost and taken back has nothing to do with this one.
+    Object.assign(play, { hurried: true });
+    let waited = 0;
+    let ended = false;
+    Object.assign(play, {
+      send: Play.prototype.send, words: () => null, applaud: () => {}, praise: [], battle: b, turns: [b], view: { ...play.view, still, speed: 1, show: () => {}, play: async () => {}, cheer: async () => during(play), wait: (seconds: number) => { waited += seconds; return seconds > 1 ? new Promise((done) => setTimeout(done, 40)) : Promise.resolve(); } },
+      hud: { ...play.hud, hush: () => {}, announce: () => {}, tell: () => {} },
+    });
+    Object.assign(play.options, { onChange: () => {}, onPlayed: () => [], onDecided: () => {}, onEnd: () => { ended = true; } });
+    await play.send({ do: 'kindle', id: find(b, 'mara').id, lamp: b.props[0]!.id });
+    expect(play.battle.result).toBe('won');
+    expect(ended).toBe(true);
+    return waited;
+  };
+
+  it('is seen burning for a second and a half more before the page covers it, unless somebody taps or wants no movement', async () => {
+    const plain = await lights(true);
+    expect(await lights(false)).toBeCloseTo(plain + 1.5);
+    expect(await lights(false, (play) => play.tap(10, 10))).toBeCloseTo(plain);
+    expect(await lights(false, (play) => play.key('Enter'))).toBeCloseTo(plain);
   });
 });

@@ -1,7 +1,8 @@
-import { same, spread, walk, type Cell } from './core/grid';
+import { spread, walk, type Cell } from './core/grid';
 import { html, safe } from './core/html';
 import { listed, many, plural, t } from './core/lang';
-import { heelIn, nightfall, puller, run } from './game/battle';
+import { lotAt } from './barrels';
+import { nightfall, run } from './game/battle';
 import type { AttackId } from './game/attacks';
 import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
@@ -12,20 +13,6 @@ import { inVain, toll } from './lessons';
 
 /** Lamps that go out among these events. */
 export const darkened = (events: readonly Event[]): Cell[] => events.flatMap((event) => (event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit ? [event.prop] : []));
-
-/** Does this barrel get to what tilts the ship? Before the last turn: would it, as everybody stands now? */
-const arrives = (b: Battle, id: number): boolean => {
-  const { turns } = heelIn(b);
-  const due = turns === 0 ? b : { ...b, turn: b.turn + turns, units: b.units.map((unit) => ({ ...unit, intents: [] })) };
-  return run(due, { do: 'end' }).events.some((event) => event.t === 'lodge' && event.id === id);
-};
-
-/** Barrels on a ship that somebody sets off before they can roll, if these events end the turn. */
-export const doomed = (b: Battle, events: readonly Event[]): Set<number> => {
-  if (!b.heel) return new Set();
-  const tilt = events.findIndex(({ t }) => t === 'heel');
-  return new Set(events.slice(0, tilt < 0 ? undefined : tilt).flatMap((event) => (event.t === 'gone' && b.props.some(({ id, kind }) => id === event.id && kind === 'barrel') ? [event.id] : [])));
-};
 
 /** What everybody loses or gets back, and the thing that is guarded, and which creatures come into the light. */
 const tolls = (b: Battle, after: Battle, events: readonly Event[]): { hits: Map<number, { loss: number; heal: number; dies: boolean }>; lit: Set<number> } => {
@@ -98,13 +85,7 @@ const crash = (events: readonly Event[]): readonly [number, number] | null => {
 const NAMED = 2;
 
 /** What becomes of a barrel that is put down here. */
-const kegText = (after: Battle, cell: Cell): string => {
-  const barrel = after.props.find((prop) => prop.kind === 'barrel' && same(prop, cell));
-  if (barrel && doomed(after, run(after, { do: 'end' }).events).has(barrel.id)) return t('a barrel here. An attack sets it off before the deck tilts');
-  const weight = puller(after);
-  if (barrel && weight && cellsOf(weight).some(({ y }) => y === cell.y)) return arrives(after, barrel.id) ? t('a barrel here. When the deck tilts, it rolls into The Wake: −8') : t('a barrel here. Somebody or something is in its way to The Wake');
-  return t('a barrel here. When it is hit: 2 damage all around, and fire');
-};
+const kegText = (after: Battle, cell: Cell): string => lotAt(after, cell, true) || t('a barrel here. When it is hit: 2 damage all around, and fire');
 
 const nameOf = (unit: Unit): string => (unit.side === 'crew' ? CREW[unit.kind as CrewKind] : FOES[unit.kind as FoeKind]).name;
 const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends'), gone: t('and will leave') };

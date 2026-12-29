@@ -339,6 +339,8 @@ export interface Pushed {
   crash: boolean;
   /** The deck does this, not an attack: one cell, or a long way for what is round. */
   slides?: 'slides' | 'rolls';
+  /** The rising sea does it, and nobody's blow. */
+  swept?: boolean;
   /** Known already, and about somebody else than the one who is being thought about. */
   faint?: boolean;
 }

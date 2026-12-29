@@ -19,6 +19,9 @@ export const SEA_DAMAGE = 2;
 const JAM_DAMAGE = 6;
 const FOE_LIMIT = 9;
 
+/** What a barrel has come to rest against on a tilting deck: somebody, a thing, or the ground itself. */
+export type Stop = { unit: Unit } | { prop: Prop } | { ground: 'wall' | 'rubble' };
+
 const copyUnit = (unit: Unit): Unit => ({ ...unit, charges: { ...unit.charges }, intents: [...unit.intents] });
 
 /** A copy that can be played on. Whatever the rules never change in place is shared with the original. */
@@ -29,6 +32,8 @@ const copy = (b: Battle): Battle => ({
 /** Runs commands on a copy of the battle and writes down what happened, for the screen to show. */
 class Turn {
   readonly events: Event[] = [];
+  /** Barrels that stopped before they got anywhere, and at what. It is no event: nobody has to see it, but whoever asks can be told. */
+  readonly stops = new Map<number, Stop>();
   private light: number[];
   private crystals: readonly number[];
   /** Was there anybody to beat when this began? */
@@ -582,7 +587,12 @@ class Turn {
         return;
       }
       // A chest stops it too, or nobody could open that.
-      if (['wall', 'rubble'].includes(terrain(b, to)) || other || b.props.some((prop) => same(prop, to))) return;
+      const ground = terrain(b, to);
+      const prop = b.props.find((one) => same(one, to));
+      if (other || prop || ground === 'wall' || ground === 'rubble') {
+        this.stops.set(barrel.id, other ? { unit: copyUnit(other) } : prop ? { prop: { ...prop } } : { ground: ground as 'wall' | 'rubble' });
+        return;
+      }
       barrel.x = to.x;
       barrel.y = to.y;
       this.say({ t: 'roll', id: barrel.id, to: { x: to.x, y: to.y } });
@@ -929,13 +939,13 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
  */
 export const dusk = (before: Battle): Battle => nightfall(before).battle;
 
-/** The same with everything that happens until then. */
-export const nightfall = (before: Battle): { battle: Battle; events: readonly Event[] } => {
+/** The same with everything that happens until then, and with what has stopped the barrels that rolled. */
+export const nightfall = (before: Battle): { battle: Battle; events: readonly Event[]; stops: ReadonlyMap<number, Stop> } => {
   const battle = copy(before);
   const turn = new Turn(battle);
   turn.end(true);
   if (before.dare) battle.dare = judge(before.dare, before, { do: 'end' }, turn.events, battle);
-  return { battle, events: turn.events };
+  return { battle, events: turn.events, stops: turn.stops };
 };
 
 /** Lets the creatures declare their first attacks. */

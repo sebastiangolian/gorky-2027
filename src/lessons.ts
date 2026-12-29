@@ -4,6 +4,7 @@ import { ATTACKS, type Attack } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, floods, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
+import { lotAt } from './barrels';
 import { floodIn, floodRow, growth, heelIn, isMeek, nightfall, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
 import { helpAt } from './game/helps';
@@ -278,6 +279,9 @@ export const forgotten = (b: Battle): Unit | null => {
 /** Ground that is not like the rest: brine, fire, spikes, or a ring. */
 export const isMarked = (b: Battle, cell: Cell): boolean => ['brine', 'spikes'].includes(terrain(b, cell)) || b.fire[at(b, cell)]! > 0 || b.marks.some((mark) => same(mark, cell));
 
+/** The row that is drawn with waves: the sea takes it when this turn ends, or the next one. Whoever has worked the pump has the whole turn for it: no waves where nothing happens. */
+export const waves = (b: Battle): number | null => (floodIn(b) <= (b.props.some(({ worked }) => worked === b.turn) ? 0 : 1) ? floodRow(b) : null);
+
 /** What a tap on something that cannot be used right now says about it. */
 export const about = (b: Battle, cell: Cell, paid = true): { title: string; text: string } | null => {
   const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
@@ -289,7 +293,7 @@ export const about = (b: Battle, cell: Cell, paid = true): { title: string; text
   if (brought) return { title: `${brought.name}.`, text: brought.text };
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
   if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : paid ? t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') : t('Walk onto it to open it: one spent use back for every skill.') };
-  if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: t('Blows up when it is hit: 2 damage all around, and fire.') };
+  if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: [t('Blows up when it is hit: 2 damage all around, and fire.'), lotAt(b, cell)].filter(Boolean).join(' ').replace(/([^.])$/, '$1.') };
   if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: t('Lamp.'), text: t('It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.') };
   if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it, not diagonally, and tap it to light it.') };
   if (b.fire[at(b, cell)]! > 0) return { title: t('Fire.'), text: t('Whoever is in it when the turn ends loses 1 health, unless they fly.') };
@@ -302,7 +306,8 @@ export const about = (b: Battle, cell: Cell, paid = true): { title: string; text
     rubble: { title: b.heel ? t('Cargo.') : t('Rubble.'), text: t('Blocks the way, not the light. Whoever is pushed into it loses 1 health.') },
     wall: { title: t('Wall.'), text: t('Blocks the way, shots and light. Whoever is pushed into it loses 1 health.') },
   };
-  return ground[terrain(b, cell)] ?? null;
+  const wet = waves(b) === cell.y && !['wall', 'water'].includes(terrain(b, cell));
+  return ground[terrain(b, cell)] ?? (wet ? { title: t('Waves.'), text: floodIn(b) === 0 ? t('This row goes under water when this turn ends. Creatures drown, unless they fly or swim. People lose 2 or 3 health.') : t('This row goes under water when the next turn ends. Creatures drown, unless they fly or swim. People lose 2 or 3 health.') } : null);
 };
 
 /** What somebody found in the chests they opened, and who it was. Nothing if nobody opened any. */

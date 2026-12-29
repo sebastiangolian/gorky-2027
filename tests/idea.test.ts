@@ -335,7 +335,7 @@ const table = (battle: Battle, who: Kind): Inside => {
   const log: string[] = [];
   Object.assign(play, {
     log, battle, options: { sound: () => {}, met: [], learned: [], said: new Set(), riddle: undefined, shows: { soon: false }, onChange: () => {}, onPlayed: () => [] }, selected: find(battle, who).id,
-    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, praise: [], more: false, unread: false, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 }, warned: -Infinity, quiet: 99, later: null,
+    busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], put: [], recalls: null, recalled: new Set(), counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, praise: [], more: false, unread: false, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 }, warned: -Infinity, quiet: 99, later: null,
     stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
     view: { mark: () => {}, update: () => {}, show: () => {}, wait: async () => {}, play: async () => {}, units: new Map() },

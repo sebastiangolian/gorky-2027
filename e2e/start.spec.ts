@@ -385,8 +385,7 @@ test('a deadly end of turn asks also while an attack is being aimed', async ({ p
   });
   const mara = await unit(page, 'mara');
   await tapCell(page, mara.x, mara.y - 1);
-  // Not the boat hook: it would knock the creature into the lamp behind it.
-  await expect(page.locator('.hint')).toContainText('Harpoon:');
+  await expect(page.locator('.hint')).toContainText('Boat hook:');
   await page.getByRole('button', { name: 'End turn' }).tap();
   await expect(page.locator('.hint')).toContainText('Mara will fall.');
 });

@@ -116,8 +116,12 @@ describe('what would put out a lamp or lose the dare', () => {
     const at = { x: burr.x, y: burr.y };
     expect(run(b, { do: 'attack', id: rook.id, attack: 'rivet', at }).battle.props.find(({ kind }) => kind === 'lamp')!.lit).toBe(false);
     expect(wouldKill(b, { do: 'attack', id: rook.id, attack: 'flare', at })).toBeNull();
-    // A tap means the one that leaves the lamp burning, although it does not kill.
+    // A tap still means the one that kills: a lamp can be lit again, and the creature may be about to fell somebody.
+    expect(bestStrike(b, rook, burr)?.attack).toBe('rivet');
+    // Where the lamps are what one has come for, it means the one that leaves them burning.
+    b.goal = { kind: 'lamps' };
     expect(bestStrike(b, rook, burr)?.attack).toBe('flare');
+    b.goal = { kind: 'clear' };
     // Without the lamp it is the one that kills, and that is said.
     b.props = [];
     expect(bestStrike(b, rook, burr)?.attack).toBe('rivet');

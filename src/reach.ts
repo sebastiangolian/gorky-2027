@@ -29,12 +29,12 @@ const IN_THE_WAY: Record<Prop['kind'], string | null> = {
 /** The attacks somebody can hurt with now. */
 const blows = (unit: Unit): AttackId[] => unit.attacks.filter((id) => attackOf(unit, id).damage > 0 && unit.charges[id] !== 0);
 
-/** `spoils`: it puts out a lamp or loses the dare. */
-interface Blow { command: Strike; loss: number; kills: boolean; harm: boolean; spoils: boolean; free: boolean }
+/** `spoils`: it loses the dare, or puts out a lamp that has to burn here. `dims`: it puts out any lamp. */
+interface Blow { command: Strike; loss: number; kills: boolean; harm: boolean; spoils: boolean; dims: boolean; free: boolean }
 /** One attack on one creature from here: what it costs, and whom. Nothing if it does not get there. Of a big one it takes the cell where it costs most, and rather one where nothing is harmed or spoilt. */
 const strike = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): Blow | null => {
   const places = targets(b, unit, attack).filter((cell) => unitAt(b, cell)?.id === foe.id && allowed(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }));
-  const [best] = places.map((place) => landing(b, unit, attack, foe, place)).sort((one, two) => Number(one.harm) - Number(two.harm) || Number(one.spoils) - Number(two.spoils) || two.loss - one.loss);
+  const [best] = places.map((place) => landing(b, unit, attack, foe, place)).sort((one, two) => Number(one.harm) - Number(two.harm) || Number(one.spoils) - Number(two.spoils) || Number(two.kills) - Number(one.kills) || Number(one.dims) - Number(two.dims) || two.loss - one.loss);
   return best ?? null;
 };
 const landing = (b: Battle, unit: Unit, attack: AttackId, foe: Unit, place: Cell): Blow => {
@@ -42,20 +42,21 @@ const landing = (b: Battle, unit: Unit, attack: AttackId, foe: Unit, place: Cell
   const { battle: after, events } = run(b, command);
   const left = unitById(after, foe.id)?.hp ?? 0;
   const harm = b.units.some(({ id, hp, side }) => side === 'crew' && (unitById(after, id)?.hp ?? 0) < hp) || (wardOf(after)?.hp ?? 0) < (wardOf(b)?.hp ?? 0);
-  const spoils = darkened(events).length > 0 || (b.dare?.state === 'open' && after.dare?.state === 'failed');
-  return { command, loss: foe.hp - left, kills: left === 0, harm, spoils, free: attackOf(unit, attack).charges === undefined };
+  const dims = darkened(events).length > 0;
+  const spoils = (dims && b.goal.kind === 'lamps') || (b.dare?.state === 'open' && after.dare?.state === 'failed');
+  return { command, loss: foe.hp - left, kills: left === 0, harm, spoils, dims, free: attackOf(unit, attack).charges === undefined };
 };
 
 /** How soon one takes it: a kill for nothing, a kill that spends a use, what else costs nothing, and only then what else spends a use. */
 const rank = ({ kills, free }: { kills: boolean; free: boolean }): number => (kills ? 0 : 2) + (free ? 0 : 1);
-/** All that hurts it from here, the best first. What puts out a lamp or loses the dare comes after what does not, and what hurts friends last. */
+/** All that hurts it from here, the best first. What spoils something comes after what does not, and what hurts friends last. A lamp is worth less than a kill: that may be what saves somebody. */
 const strikes = (b: Battle, unit: Unit, foe: Unit) =>
   blows(unit).flatMap((attack) => strike(b, unit, attack, foe) ?? []).filter(({ loss }) => loss > 0)
-    .sort((one, two) => Number(one.harm) - Number(two.harm) || Number(one.spoils) - Number(two.spoils) || rank(one) - rank(two) || two.loss - one.loss);
+    .sort((one, two) => Number(one.harm) - Number(two.harm) || Number(one.spoils) - Number(two.spoils) || Number(two.kills) - Number(one.kills) || Number(one.dims) - Number(two.dims) || rank(one) - rank(two) || two.loss - one.loss);
 
 /**
  * The best way to hit a creature from here: one that kills it, or else the one that costs it most. A use is only spent to kill, or
- * where nothing free does anything. What hurts friends, puts out a lamp or loses the dare is only offered if nothing else reaches.
+ * where nothing free does anything. What hurts friends or loses the dare is only offered if nothing else reaches.
  */
 export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null => strikes(b, unit, foe)[0]?.command ?? null;
 
@@ -83,7 +84,7 @@ export const wouldKill = (b: Battle, { id, attack, at }: Strike): AttackId | nul
   if ((end && end !== 'gone') || hurt.some((one) => !unitById(after, one.id)) || (hurt.length > 1 && ['around', 'ring'].includes(attackOf(unit, attack).shape))) return null;
   const best = bestStrike(b, { ...unit, attacks: unit.attacks.filter((one) => one !== attack) }, foe);
   const other = best && strike(b, unit, best.attack, foe);
-  return other?.kills && !other.harm && !other.spoils ? best!.attack : null;
+  return other?.kills && !other.harm && !other.spoils && !other.dims ? best!.attack : null;
 };
 export const wouldKillText = (name: string): string => {
   const kind = gender(name);

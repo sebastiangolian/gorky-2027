@@ -75,6 +75,29 @@ export const onLevel = <M extends MissionMap>(mission: M, level: Difficulty): M 
 };
 
 /**
+ * How much more health than usual a kind has on this setting, where it has the same on every board that it comes up on. Where some
+ * have more and some do not, the usual number holds.
+ */
+export const thicker = (missions: readonly MissionMap[], kind: FoeKind, level: Difficulty): number => {
+  const found = new Set<number>();
+  for (const mission of missions) {
+    const { map, waves = {} } = onLevel(mission, level);
+    const { cells = [], crust = {} } = (level === 'steady' && mission.steady) || {};
+    map.forEach((row, y) => [...row].forEach((letter, x) => {
+      const there = FOE_LETTERS[letter];
+      if (there === kind) found.add(cells.find((cell) => cell[0] === x && cell[1] === y)?.[3] ?? 0);
+      if (there && FOES[there].splits?.kind === kind) found.add(0);
+    }));
+    for (const [turn, wave] of Object.entries(waves)) {
+      if (wave.includes(kind)) found.add(crust[Number(turn)] ?? 0);
+      if (wave.some((one) => FOES[one].splits?.kind === kind)) found.add(0);
+    }
+  }
+  const [more = 0] = found;
+  return found.size === 1 ? more : 0;
+};
+
+/**
  * How much more than usual what is guarded can take. On Calm it is sturdier, as people are. On the hardest setting every blow is
  * heavier, and there are more of them.
  */

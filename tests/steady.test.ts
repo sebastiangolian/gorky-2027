@@ -5,7 +5,7 @@ import { GRIM, run } from '../src/game/battle';
 import { HELPS } from '../src/game/helps';
 import { FOES, type FoeKind } from '../src/game/kinds';
 import { ALL_MISSIONS, STORY, type Mission } from '../src/game/missions';
-import { createBattle, FOE_LETTERS, onLevel, recruit } from '../src/game/setup';
+import { createBattle, FOE_LETTERS, onLevel, recruit, thicker } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
 
 const LEVELS: readonly Difficulty[] = ['calm', 'steady', 'grim'];
@@ -92,4 +92,13 @@ describe('the middle setting is harder from the ninth mission on', () => {
     const all = (battle: Battle): number => battle.units.filter(({ side }) => side === 'foe').length + Object.values(battle.waves).reduce((sum, wave) => sum + wave.length + Number(battle.grim), 0);
     for (const mission of ALL_MISSIONS.filter(later)) expect(all(begin(mission, 'grim')), mission.id).toBeGreaterThan(all(begin(mission, 'steady')));
   });
+});
+
+it('a kind has more health everywhere only where every one of it on every board has the same more', () => {
+  const tougher = (level: Difficulty): [FoeKind, number][] => (Object.keys(FOES) as FoeKind[]).flatMap((kind) => {
+    const more = thicker(ALL_MISSIONS, kind, level);
+    return more ? [[kind, more]] : [];
+  });
+  expect(tougher('steady')).toEqual([['choir', 2]]);
+  expect([...tougher('calm'), ...tougher('grim')]).toEqual([]);
 });

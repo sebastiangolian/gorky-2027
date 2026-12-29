@@ -87,7 +87,9 @@ test('what is marked behind a creature is walked to, and the creature itself is 
         terrain: play.battle.terrain.map((_: unknown, i: number) => ((what === 'exit' || what === 'moved') && i === y * w + x ? 'exit' : 'floor')),
         props: what === 'chest' ? [{ id: 900, kind: 'crate', x, y, lit: false }] : what === 'lamp' ? [{ id: 901, kind: 'lamp', x, y, lit: false }] : [],
         units: [
-          { ...mara, id: ids[0], x: what === 'lamp' ? 2 : 1, y, move: 6, moved: what === 'moved', acted: false },
+          { ...mara, id: ids[0], x: what === 'lamp' ? 2 : 1, y, move: 6, moved: what === 'moved', acted: false,
+            // Beside the lamp she stands cornerwise to the creature. With the swing spent she cannot strike it, and the lamp is meant.
+            ...(what === 'lamp' ? { charges: { ...mara.charges, anchor: 0 } } : {}) },
           { ...foe, id: ids[1], kind: 'drudge', size: 1, hp: 3, maxHp: 3, x, y: y + 1, intents: [], attacks: [] },
         ],
       };
@@ -135,4 +137,80 @@ test('what is marked behind a creature is walked to, and the creature itself is 
     floor: expect.arrayContaining(['the creature']), moved: expect.arrayContaining(['the creature']),
     'exit, on the creature': expect.arrayContaining(['the creature']), 'chest, on the creature': expect.arrayContaining(['the creature']), 'lamp, on the creature': expect.arrayContaining(['the creature']),
   });
+});
+
+test('a tap on the face of a creature that can be struck from here aims at it, whatever is marked behind it', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 865 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, veteran({ met: ['shuck', 'drudge', 'gaff'] }));
+  await go(page, 'The Cisterns');
+  for (const [kind, what, struck] of [['drudge', 'exit', false], ['drudge', 'chest', false], ['gaff', 'exit', false], ['gaff', 'chest', false], ['gaff', 'exit', true]] as const) {
+    const where = `${kind} in front of the ${what}${struck ? ', after the blow of this turn' : ''}`;
+    const face = await page.evaluate(async ({ kind, what, struck }) => {
+      const play = window.app.play! as any;
+      const kept = ((window as any).kept ??= { battle: play.battle, sent: [] as string[], next: 3000 });
+      const base = kept.battle;
+      play.send = async (command: any) => { kept.sent.push(command.do === 'move' ? `move ${command.to.x},${command.to.y}` : command.do); };
+      const foe = base.units.find(({ side }: any) => side === 'foe');
+      const mara = base.units.find((unit: any) => unit.kind === 'mara');
+      const [x, y] = [3, 2];
+      // The view keeps a figure as long as its number stays, so everybody gets a new one.
+      const ids = [kept.next++, kept.next++];
+      play.battle = {
+        ...base, goal: what === 'exit' ? { kind: 'exit' } : base.goal, flood: null, marks: [], fire: base.fire.map(() => 0),
+        terrain: base.terrain.map((_: unknown, i: number) => (what === 'exit' && i === y * base.w + x ? 'exit' : 'floor')),
+        props: what === 'chest' ? [{ id: 900, kind: 'crate', x, y, lit: false }] : [],
+        units: [
+          { ...mara, id: ids[0], x: x + 1, y: y + 1, move: 3, moved: false, acted: struck },
+          { ...foe, id: ids[1], kind, size: 1, hp: 3, maxHp: 3, x, y: y + 1, intents: [], attacks: [] },
+        ],
+      };
+      play.view.show(play.battle);
+      play.settle();
+      const since = performance.now();
+      while (!ids.every((id) => play.view.units.get(id).figure.on(0, 0.3) !== null)) {
+        if (performance.now() - since > 30_000) throw new Error('no picture');
+        await new Promise(requestAnimationFrame);
+      }
+      play.select(ids[0]);
+      kept.sent.length = 0;
+      const view = play.view.units.get(ids[1]);
+      const cell = Math.abs(play.screen({ x: x + 1, y }).x - play.screen({ x, y }).x);
+      const foot = play.stage.over(view.stand, 0, view.figure.near);
+      const spot = { x: foot.x + view.figure.gaze.x * cell, y: foot.y - view.figure.gaze.y * cell };
+      // Or this would prove nothing: the face stands in front of the marked cell.
+      const at = play.stage.pick(spot.x, spot.y);
+      if (at?.x !== x || at.y !== y) throw new Error(`the face of the ${kind} is in front of ${at?.x},${at?.y}`);
+      // A point of the marked cell beside everybody, far enough that no finger there means the creature.
+      let beside: { x: number; y: number } | null = null;
+      for (let dy = -0.45; dy <= 0.45 && !beside; dy += 0.05) for (let dx = -0.45; dx <= 0.45 && !beside; dx += 0.05) {
+        const point = { x: play.screen({ x, y }).x + dx * cell, y: play.screen({ x, y }).y + dy * cell };
+        const there = play.stage.pick(point.x, point.y);
+        if (there?.x === x && there.y === y && !play.view.drawnAt(point.x, point.y)) beside = point;
+      }
+      return { ...spot, beside, creature: ids[1] };
+    }, { kind, what, struck });
+    const state = () => page.evaluate((creature) => {
+      const play = window.app.play! as any;
+      return { sent: (window as any).kept.sent as string[], aimed: play.looked === creature || play.pending?.do === 'attack' };
+    }, face.creature);
+    await page.touchscreen.tap(face.x, face.y);
+    if (struck) {
+      // There is nothing left to strike with.
+      expect((await state()).sent, where).toEqual(['move 3,2']);
+      continue;
+    }
+    expect(await state(), where).toEqual({ sent: [], aimed: true });
+    // The cell behind it is still to be had: by the button, or where it is to be seen beside the creature.
+    const behind = page.locator('.hint .behind');
+    if (await behind.count() > 0) await behind.tap();
+    else {
+      expect(face.beside, where).not.toBeNull();
+      for (let taps = 0; taps < 2 && (await state()).sent.length === 0; taps++) {
+        await page.waitForTimeout(600);
+        await page.touchscreen.tap(face.beside!.x, face.beside!.y);
+      }
+    }
+    expect((await state()).sent, where).toEqual(['move 3,2']);
+  }
 });

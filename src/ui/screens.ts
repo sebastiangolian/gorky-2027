@@ -5,6 +5,7 @@ import { DARE_COUNT, DARES, sent, taskOf, type Dare } from '../game/dares';
 import { CREW, CREW_KINDS, FOES, FOE_KINDS, type CrewKind, type FoeKind } from '../game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, SIDE_MISSIONS, STORY, WAY_MISSIONS, missionById, type Feeling, type Line, type Mission } from '../game/missions';
 import { NOTES } from '../game/notes';
+import { thicker } from '../game/setup';
 import { viewFor } from '../render/landmarks';
 import { portrait, standing } from '../render/portraits';
 import { drawn } from './drawn';
@@ -828,11 +829,11 @@ export class Screens {
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
     const card = (kind: FoeKind): string => {
       const { name, text, hp, move, attacks, boss } = FOES[kind];
-      // On Grim they are stronger, and these pages have to agree with the board.
+      // On Grim they are stronger, on Steady some are tougher, and these pages have to agree with the board.
       const [more, harder] = campaign.difficulty === 'grim' ? [boss ? GRIM.boss : GRIM.hp, GRIM.damage] : [0, 0];
       const [who, note] = NOTES[kind];
       const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage + harder}`).join(', ');
-      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}</p>${campaign.crew[who] ? `<q>${told(note)}</q> <cite>${CREW[who].name}</cite>` : ''}</div></li>`;
+      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more + thicker(ALL_MISSIONS, kind, campaign.difficulty) })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}</p>${campaign.crew[who] ? `<q>${told(note)}</q> <cite>${CREW[who].name}</cite>` : ''}</div></li>`;
     };
     const dares = ALL_MISSIONS.flatMap(({ id, name }) => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).map((dare) => ({ name, dare })));
     const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { daresOf, finish, hasDared, newCampaign, UPGRADES, type Campaign } from '../src/game/campaign';
-import { DARE_COUNT, dareById, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
+import { DARE_COUNT, dareById, dareNow, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
 import { witness } from '../src/game/deeds';
 import { remember } from '../src/game/feats';
 import { THINGS } from '../src/game/home';
@@ -288,6 +288,16 @@ describe('what is kept', () => {
       expect(again.reward.parts.map(([name]) => name), now).not.toContain('dare');
       expect(hasDared(readCampaign(JSON.parse(JSON.stringify(again.campaign)))!, dareById(now)!), now).toBe(true);
     }
+  });
+
+  it('one that has given way to another is that other one for whoever begins once more', () => {
+    for (const [old, now] of [['ebb-drown', 'ebb-lamps'], ['legs-drown', 'legs-lamps'], ['castoff-drown', 'castoff-own'], ['rope-many', 'rope-last']] as const) {
+      expect(dareNow(old), old).toEqual(dareById(now));
+      expect(dareNow(now), now).toEqual(dareById(now));
+    }
+    expect(dareNow('toll-few')).toEqual(dareById('toll-few'));
+    expect(dareNow('causeway-few')).toBeUndefined();
+    expect(dareNow(undefined)).toBeUndefined();
   });
 
   it('damaged deeds, falls and tallies stop no battle', () => {

@@ -105,6 +105,8 @@ const INSTEAD: Readonly<Record<string, string>> = { 'ebb-lamps': 'ebb-drown', 'l
 export const isDone = (won: readonly string[], { id }: Pick<Dare, 'id'>): boolean => won.includes(id) || (INSTEAD[id] !== undefined && won.includes(INSTEAD[id]));
 export const DARE_COUNT = Object.values(DARES).flat().length;
 export const dareById = (id: string | undefined): Dare | undefined => Object.values(DARES).flat().find((dare) => dare.id === id);
+/** For whoever begins once more: the dare of that name, or the one that is there now in its place. */
+export const dareNow = (id: string | undefined): Dare | undefined => dareById(id) ?? dareById(Object.keys(INSTEAD).find((now) => INSTEAD[now] === id));
 
 /** What has to be reached. It can be done long before the mission is won, and then nothing takes it away. */
 const REACHED: ReadonlySet<DareKind> = new Set(['drown', 'own', 'each', 'many']);

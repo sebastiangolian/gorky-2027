@@ -1377,8 +1377,10 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const thing = near && !blue && !exact && this.battle.props.some((prop) => same(prop, picked!));
     const drawn = thing ? null : exact ?? this.view.drawnAt(x, y);
     const hidden = blue && !this.view.fair(picked!);
-    // What is marked and can be gone to now is meant, whoever's body stands in front of it from the cell below.
-    const goal = picked !== null && !this.attack && this.pending?.do !== 'attack' && this.marked(picked);
+    // What is marked and can be gone to now is meant, whoever's body stands in front of it from the cell below. But a finger on the
+    // drawing of a creature that can be struck from here means the creature.
+    const prey = exact?.side === 'foe' && this.reached.has(exact.id);
+    const goal = picked !== null && !prey && !this.attack && this.pending?.do !== 'attack' && this.marked(picked);
     const body = goal ? null : this.pointed(picked, near, blue, drawn ?? (thing || (blue && !hidden) ? null : this.view.outlined(x, y)), drawn !== null);
     // Behind a creature there may be a cell that nobody can point at.
     this.behind = body?.side === 'foe' && hidden ? picked : null;

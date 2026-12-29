@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Campaign } from '../src/game/campaign';
-import { open, seen, settled, tapCell, veteran, watch } from './helpers';
+import { open, seen, settled, skip, tapCell, veteran, watch } from './helpers';
 
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign as Campaign);
 const flag = (page: Page) => page.locator('.pennon');
@@ -298,4 +298,33 @@ test.describe('in Polish', () => {
     expect(await line('Do domu', /^23\./, /Każdy pokonuje/)).toBeLessThanOrEqual(most);
     expect(await line('Dno morza', /^17\./, /Utopcie/)).toBeLessThanOrEqual(most);
   });
+});
+
+test('whoever begins again a battle with a dare that is gone gets the one that is there now', async ({ page }) => {
+  // Far enough that the chart opens on the Long Ebb.
+  await open(page, veteran({ crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } }, stars: { ...veteran().stars, lamp: 3 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.about b').first()).toContainText('Long Ebb');
+  await page.locator('.chart .yes').tap();
+  await page.waitForFunction(() => document.querySelector('.screens .skip') || (window.app.play && !document.querySelector('.screens.open')));
+  if ((await page.locator('.screens .skip').count()) > 0) await skip(page);
+  await settled(page);
+  // As a battle lies there that was begun before the dare was replaced.
+  await page.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem('saltlight-battle')!);
+    kept.battle.dare = { id: 'ebb-drown', kind: 'drown', n: 3, pays: 2, count: 0, state: 'open' };
+    kept.turns = [kept.battle];
+    localStorage.setItem('saltlight-battle', JSON.stringify(kept));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  const dare = () => page.evaluate(() => window.app.play!.battle.dare?.id);
+  // It goes on as it began.
+  expect(await dare()).toBe('ebb-drown');
+  await page.evaluate(() => (window.app.play as any).options.onPause());
+  await page.locator('.screens.open [data-go=again]').tap();
+  // It asks once more.
+  if ((await page.locator('.screens.open [data-go=again]').count()) > 0) await page.locator('.screens.open [data-go=again]').tap();
+  await expect.poll(dare, { timeout: 60_000 }).toBe('ebb-lamps');
 });

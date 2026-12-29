@@ -113,6 +113,14 @@ test('nobody writes into the notebook, or is counted in the plural, before it is
   await expect(page.locator('.paper cite')).toHaveText(['Rook']);
 });
 
+test('the notebook gives a kind that is tougher wherever it comes up the health it has there', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'choir'] }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await page.getByRole('button', { name: 'Notes' }).tap();
+  // Some Shucks are tougher and some are not, so for them the usual number stands.
+  await expect(page.locator('.paper ul:not(.tricks) li small')).toHaveText([/^3 health/, /^11 health/]);
+});
+
 test('the notebook knows the creatures that were met, and what was said', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 360 });
   await open(page, veteran({ met: ['shuck', 'toll'] }));

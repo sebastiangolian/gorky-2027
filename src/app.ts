@@ -6,7 +6,7 @@ import { OTHER, t } from './core/lang';
 import { createDaily, dayOf, streakOn, type DailyRecord } from './game/daily';
 import { awayLong, dayNumber } from './game/recap';
 import { held, joinDaily, reckonDaily, reckonWatch, toBeat } from './game/records';
-import { dareById, sent, taken, tipsWith } from './game/dares';
+import { dareNow, sent, taken, tipsWith } from './game/dares';
 import { witness } from './game/deeds';
 import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
@@ -559,7 +559,7 @@ export class App {
   /** `again` is for whoever begins once more. It counts only for those who have not got through. */
   start(mission: Mission, dareId?: string, { begin = true, again = false } = {}): void {
     const campaign = this.campaign!;
-    const dare = dareById(dareId);
+    const dare = dareNow(dareId);
     const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty);
     this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(again && campaign.stars[mission.id] === undefined ? { again } : {}) });
     if (begin) this.begin();

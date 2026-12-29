@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Difficulty } from '../src/game/campaign';
+import { GRIM, run } from '../src/game/battle';
 import { HELPS } from '../src/game/helps';
-import type { FoeKind } from '../src/game/kinds';
+import { FOES, type FoeKind } from '../src/game/kinds';
 import { ALL_MISSIONS, STORY, type Mission } from '../src/game/missions';
 import { createBattle, FOE_LETTERS, onLevel, recruit } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
@@ -57,6 +58,33 @@ describe('the middle setting is harder from the ninth mission on', () => {
     for (const kind of kinds(mission)) expect(kinds(onLevel(mission, 'steady')), kind).toContain(kind);
     // A wave of nobody would keep the mission from being over.
     expect(Object.values(steady.waves).every((wave) => wave.length > 0)).toBe(true);
+  });
+
+  it('whoever has more health there has it from the first turn on, and shows it', () => {
+    for (const mission of ALL_MISSIONS.filter(later)) for (const [x, y, letter, more = 0] of mission.steady!.cells ?? []) {
+      if (letter === '.') continue;
+      const kind = FOE_LETTERS[letter]!;
+      const one = begin(mission, 'steady').units.find((unit) => unit.x === x && unit.y === y)!;
+      expect([one.kind, one.hp, one.maxHp], `${mission.id} ${x},${y}`).toEqual([kind, FOES[kind].hp + more, FOES[kind].hp + more]);
+      // What is great has no more than on Grim, and the others no more than one good blow.
+      expect(more, `${mission.id} ${x},${y}`).toBeLessThanOrEqual(FOES[kind].boss ? GRIM.boss : 2);
+    }
+  });
+
+  it('what comes up in some turns has a thicker crust, and only there', () => {
+    const map = ['M....', '.....', '....*'];
+    const crust = { 2: 1 };
+    const up = (level: Difficulty, turns: number): number[] => {
+      let b = createBattle({ map, goal: { kind: 'survive', turns: 9 }, waves: { 1: ['shuck'], 2: ['shuck'] }, steady: { crust } }, [{ ...recruit('mara'), hp: 99, maxHp: 99 }], 1, level);
+      for (let i = 0; i < turns; i++) b = run(b, { do: 'end' }).battle;
+      return b.units.filter(({ kind }) => kind === 'shuck').map(({ maxHp }) => maxHp);
+    };
+    expect(up('steady', 2)).toEqual([3, 4]);
+    expect(up('calm', 2)).toEqual([3, 3]);
+  });
+
+  it('no more than eight creatures stand there at first', () => {
+    for (const mission of ALL_MISSIONS.filter(later)) expect(begin(mission, 'steady').units.filter(({ side }) => side === 'foe').length, mission.id).toBeLessThanOrEqual(8);
   });
 
   it('nobody has it easier on Grim: more come there', () => {

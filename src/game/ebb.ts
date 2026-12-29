@@ -5,7 +5,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'ebb', name: 'The Long Ebb', theme: 'ebb', goalText: 'Get everyone to the wreck', crew: ['mara', 'rook', 'juno', 'edda'], joins: 'edda', spot: [32, 83], films: { before: 'ebb' },
     goal: { kind: 'exit' }, waves: { 1: ['shuck', 'wheeze'], 2: ['burr', 'shuck'], 3: ['shuck', 'wheeze', 'burr'], 4: ['drudge', 'shuck'], 5: ['shuck', 'shuck'] }, grimmer: { 5: ['gaff'] },
-    steady: { cells: [[3, 1, 'h'], [5, 1, 'g']] },
+    steady: { cells: [[3, 1, 'h'], [5, 1, 'g', 2], [1, 2, '.'], [2, 1, 'm', 2], [5, 2, 's', 1]], waves: { 2: ['burr', 'gaff'] }, crust: { 2: 1 } },
     map: [
       '##EEEE#',
       '*.....*',
@@ -34,7 +34,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'wrecks', name: "The Ships' Graveyard", theme: 'ebb', goalText: 'Clear the wrecks', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [70, 69],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['brood'], 3: ['gaff'], 4: ['shuck', 'burr'] }, grimmer: { 2: ['wheeze'], 5: ['gaff'] },
-    steady: { waves: { 1: ['brood'], 2: ['brood', 'gaff'], 3: ['angler'] } },
+    steady: { cells: [[1, 6, 's', 1], [5, 6, 's', 1]], waves: { 1: ['brood'], 2: ['brood', 'gaff'], 3: ['angler'] }, crust: { 2: 1 } },
     map: [
       '#..*..#',
       '.r.%.r.',
@@ -62,7 +62,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'channel', name: 'The Channel Lights', theme: 'ebb', scene: 'channel', goalText: 'Light all four channel lamps', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [30, 55],
     goal: { kind: 'lamps' }, waves: { 1: ['shuck', 'burr'], 2: ['wickeater', 'shuck'], 3: ['shuck', 'angler'], 4: ['wickeater', 'gaff'], 6: ['drudge', 'wickeater'] }, grimmer: { 8: ['gaff', 'shuck'] },
-    steady: { cells: [[3, 5, 'a']], waves: { 3: ['shuck', 'gaff'], 4: ['wickeater', 'drudge'], 6: [] } },
+    steady: { cells: [[3, 5, 'a', 1]], waves: { 2: ['wickeater', 'gaff'], 3: ['shuck', 'burr', 'gaff'], 4: ['wickeater', 'drudge'], 6: [] }, crust: { 2: 2, 3: 1 } },
     map: [
       '#l...l#',
       '...*...',
@@ -87,7 +87,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'legs', name: 'The Landing Stage', theme: 'stage', goalText: 'Clear the landing stage', crew: ['mara', 'rook', 'juno', 'edda'], spot: [66, 42],
     goal: { kind: 'clear' }, flood: 3, waves: { 1: ['shuck', 'wheeze'], 2: ['shuck', 'burr'], 3: ['tender', 'gaff'], 4: ['drudge'] },
-    steady: { cells: [[3, 0, '.'], [3, 2, 't']], waves: { 2: ['shuck', 'burr', 'gaff'], 3: ['tender', 'gaff'] } },
+    steady: { cells: [[3, 0, '.'], [3, 2, 't'], [1, 5, 'g', 2], [5, 5, 'a', 1], [2, 2, 'd', 1]], waves: { 1: ['shuck', 'gaff'], 2: ['shuck', 'burr', 'wheeze'], 3: ['tender', 'gaff'] }, crust: { 1: 1, 2: 1, 3: 2 } },
     map: [
       't#.t.#t',
       '.%...%.',
@@ -114,7 +114,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'tide', name: 'The Tide Turns', theme: 'rig', weather: 'rain', goalText: 'Climb before the sea is back', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 28],
     goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck', 'wheeze'], 2: ['burr'], 3: ['shuck', 'drudge'], 5: ['shuck', 'wheeze'] },
-    steady: { cells: [[5, 3, 'h']], waves: { 4: ['shuck', 'wheeze'], 5: [] } },
+    steady: { cells: [[5, 3, 'h'], [1, 5, 's', 1], [2, 9, 's', 1], [1, 8, 'a', 1]], waves: { 2: ['burr', 'gaff'], 4: ['shuck', 'wheeze'], 5: [] }, crust: { 2: 1 } },
     map: [
       '~~EEEE#',
       '~~..EE#',
@@ -139,7 +139,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },
     goal: { kind: 'hunt', foe: 'auger' }, waves: { 1: ['shuck'], 2: ['burr'], 3: ['shuck', 'wheeze'], 5: ['drudge', 'gaff'], 7: ['shuck', 'burr'] },
-    steady: { cells: [[3, 0, 't']], waves: { 3: ['shuck', 'gaff'], 5: ['drudge', 'wheeze'] } },
+    steady: { cells: [[3, 0, 't']], waves: { 2: ['burr'], 3: ['shuck'], 4: ['wheeze'], 5: ['gaff'], 7: ['drudge'] }, fierce: true },
     map: [
       '#.....#',
       '*.A...*',
@@ -206,7 +206,7 @@ export const EBB_ASIDE: readonly Mission[] = [
   {
     id: 'constance', name: 'The Constance', theme: 'ebb', scene: 'wreck', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [13, 69], opens: 'channel', par: 8,
     goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wickeater'], 3: ['murk'], 5: ['shuck', 'brood'] }, grimmer: { 1: ['wheeze'], 3: ['gaff'], 4: ['burr', 'shuck'] },
-    steady: { waves: { 1: ['shuck', 'burr'], 2: ['murk', 'wheeze'], 3: ['brood', 'wickeater'], 5: ['shuck'] } },
+    steady: { cells: [[2, 7, 'g', 1], [4, 7, 's', 1], [3, 6, 'a', 1]], waves: { 1: ['shuck', 'burr'], 2: ['murk', 'gaff'], 3: ['brood', 'wickeater'], 5: ['shuck'] }, crust: { 1: 1, 2: 2 } },
     map: [
       '#$...$#',
       '..%.%..',
@@ -234,7 +234,7 @@ export const EBB_ASIDE: readonly Mission[] = [
   {
     id: 'shift', name: 'The Night Shift', theme: 'rig', scene: 'mess', goalText: 'Keep the stove burning', ward: 'stove', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [83, 57], opens: 'tide',
     goal: { kind: 'survive', turns: 6 }, waves: { 1: ['shuck', 'shuck'], 2: ['brood', 'shuck'], 3: ['burr', 'burr', 'shuck'], 4: ['drudge', 'brood', 'shuck'], 5: ['hullback', 'shuck', 'shuck', 'burr'] },
-    steady: { waves: { 1: ['shuck', 'shuck', 'wheeze'], 2: ['brood', 'shuck', 'angler'] } },
+    steady: { cells: [[3, 1, 'r', 1]], waves: { 1: ['shuck', 'shuck', 'wheeze'], 2: ['brood', 'shuck', 'angler'] }, crust: { 1: 1, 2: 1 } },
     map: [
       '#*...*#',
       '.%.r.%.',

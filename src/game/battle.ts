@@ -4,7 +4,7 @@ import { ATTACKS, type AttackId } from './attacks';
 import { AID, at, attackOf, blockAt, cellOf, cellsOf, covered, CRYSTAL_REACH, distances, flies, goalLamps, heavy, type Hit, inside, isAid, isLit, lampsBy, lightOf, lights, pumpBy, reachable, sharp, shining, struck, swims, targets, terrain, unitAt, unitById, walkable, wardOf } from './board';
 import { judge } from './dares';
 import { fallsIn } from './falls';
-import { plan } from './foes';
+import { encore, plan } from './foes';
 import { isQuiet, offer, receive, type GiftId } from './gifts';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
 import { TIDE, waveFor } from './watch';
@@ -521,11 +521,25 @@ class Turn {
     }
     if (b.goal.kind === 'watch') b.gifts = isQuiet(b.turn - 1) ? offer(b) : [];
     this.call();
+    for (const foe of b.units.filter(({ fierce, stuck, intents }) => fierce && stuck !== b.turn && intents.length > 0)) {
+      const more = encore(b, foe, (cell) => this.holds(cell), (then) => unhurt(then, dusk(then)));
+      if (!more) continue;
+      // Before the others: one that runs strikes last.
+      foe.intents = [more, ...foe.intents];
+      this.say({ t: 'intents', id: foe.id, intents: foe.intents });
+    }
     for (const unit of b.units) {
       unit.moved = unit.held !== undefined;
       unit.acted = false;
     }
     this.say({ t: 'phase', side: 'crew', turn: b.turn });
+  }
+
+  /** Whoever ends the turn here is neither burned nor carried away by the sea or the tilting deck. */
+  private holds(cell: Cell): boolean {
+    const { b } = this;
+    const { turns, dir } = heelIn(b);
+    return b.fire[at(b, cell)]! === 0 && !(floodIn(b) === 0 && floodRow(b) === cell.y) && !(turns === 0 && terrain(b, step(cell, dir)) === 'water');
   }
 
   private burn(): void {
@@ -705,7 +719,7 @@ class Turn {
         continue;
       }
       if (blockAt(b, mark) || !['floor', 'brine', 'exit', ...(FOES[mark.foe].swims ? ['water'] : [])].includes(terrain(b, mark))) continue;
-      const unit = createFoe(b, mark.foe, mark);
+      const unit = createFoe(b, mark.foe, mark, b.crust?.[b.turn]);
       b.units.push(unit);
       this.say({ t: 'emerge', unit });
     }
@@ -861,10 +875,10 @@ export const growth = ({ goal, turn }: Pick<Battle, 'goal' | 'turn'>): { hp: num
   return { hp: step, damage: Math.max(0, step - 1) };
 };
 
-export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell): Unit => {
+export const createFoe = (b: Battle, kind: FoeKind, { x, y }: Cell, thicker = 0): Unit => {
   const info = FOES[kind];
   const more = growth(b);
-  const hp = info.hp + (b.grim ? (info.boss ? GRIM.boss : GRIM.hp) : 0) + more.hp;
+  const hp = info.hp + (b.grim ? (info.boss ? GRIM.boss : GRIM.hp) : 0) + more.hp + thicker;
   const mods: Unit['mods'] = {};
   const harder = more.damage + (b.grim ? GRIM.damage : 0);
   if (harder > 0) for (const id of info.attacks) mods[id] = { damage: ATTACKS[id].damage + harder };
@@ -938,6 +952,9 @@ export const run = (before: Battle, command: Command): { battle: Battle; events:
  * nobody can know yet. That is also the quicker half.
  */
 export const dusk = (before: Battle): Battle => nightfall(before).battle;
+
+/** Everybody of the crew is as well as before. */
+const unhurt = ({ units }: Battle, after: Battle): boolean => units.every(({ side, id, hp }) => side === 'foe' || (unitById(after, id)?.hp ?? 0) >= hp);
 
 /** The same with everything that happens until then, and with what has stopped the barrels that rolled. */
 export const nightfall = (before: Battle): { battle: Battle; events: readonly Event[]; stops: ReadonlyMap<number, Stop> } => {

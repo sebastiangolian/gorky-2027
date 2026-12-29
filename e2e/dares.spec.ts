@@ -183,12 +183,12 @@ test('a dare that is met jumps once, turns gold, and nothing takes it away', asy
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: 'Island' }).tap();
   await page.getByRole('button', { name: 'Sea bed' }).tap();
-  await page.getByRole('button', { name: /^13\./ }).tap();
+  await page.getByRole('button', { name: /^14\./ }).tap();
   await page.getByRole('button', { name: 'Dare', exact: true }).tap();
-  await page.getByRole('button', { name: /Let the sea have 3 creatures/ }).tap();
+  await page.getByRole('button', { name: /Let the sea have 4 creatures/ }).tap();
   await page.getByRole('button', { name: 'Again' }).tap();
   await settled(page);
-  await expect(flag(page)).toContainText('0/3');
+  await expect(flag(page)).toContainText('0/4');
   await page.evaluate(() => {
     const play = window.app.play!;
     const { terrain, w, units, dare } = play.battle;
@@ -197,7 +197,7 @@ test('a dare that is met jumps once, turns gold, and nothing takes it away', asy
     const land = [...terrain];
     land[5 * w + 1] = land[5 * w + 2] = 'floor';
     land[5 * w + 3] = 'water';
-    play.battle = { ...play.battle, terrain: land, marks: [], dare: { ...dare!, count: 2 }, units: [{ ...mara, x: 1, y: 5 }, { ...units.find(({ kind }) => kind === 'rook')!, x: 1, y: 8 }, { ...shuck, x: 2, y: 5, intents: [] }, { ...shuck, id: 950, x: 5, y: 1, intents: [] }] };
+    play.battle = { ...play.battle, terrain: land, marks: [], dare: { ...dare!, count: 3 }, units: [{ ...mara, x: 1, y: 5 }, { ...units.find(({ kind }) => kind === 'rook')!, x: 1, y: 8 }, { ...shuck, x: 2, y: 5, intents: [] }, { ...shuck, id: 950, x: 5, y: 1, intents: [] }] };
     play.view.show(play.battle);
     play.refresh();
     void play.send({ do: 'attack', id: mara.id, attack: 'hook', at: { x: 2, y: 5 } });
@@ -296,6 +296,6 @@ test.describe('in Polish', () => {
     expect(await line('Do domu', /^22\./, /Straćcie razem/)).toBeLessThanOrEqual(most);
     // Four faces.
     expect(await line('Do domu', /^23\./, /Każdy pokonuje/)).toBeLessThanOrEqual(most);
-    expect(await line('Dno morza', /^16\./, /Utopcie/)).toBeLessThanOrEqual(most);
+    expect(await line('Dno morza', /^17\./, /Utopcie/)).toBeLessThanOrEqual(most);
   });
 });

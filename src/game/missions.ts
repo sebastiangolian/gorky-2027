@@ -246,7 +246,7 @@ export const MISSIONS: readonly Mission[] = ([
   {
     id: 'choir', name: 'The Choir', theme: 'chapel', goalText: 'Silence the three voices', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [18, 34], films: { after: 'voices' },
     goal: { kind: 'hunt', foe: 'choir' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 3: ['angler'], 4: ['wickeater', 'burr'], 5: ['drudge'], 6: ['shuck', 'gaff'] },
-    steady: { cells: [[0, 5, 's'], [6, 5, 's']], waves: { 1: ['shuck', 'gaff'], 2: ['wickeater', 'burr'], 4: ['shuck', 'wickeater'], 6: ['shuck'] } },
+    steady: { cells: [[0, 5, 's'], [6, 5, 's'], [3, 0, 'C', 2], [1, 3, 'C', 2], [5, 3, 'C', 2]], waves: { 1: ['shuck', 'gaff'], 2: ['wickeater', 'gaff'], 3: ['burr', 'angler'], 4: ['shuck', 'wickeater'], 6: ['shuck'] }, crust: { 1: 2, 2: 2, 3: 1 } },
     map: [
       '#..C..#',
       '.*...*.',
@@ -270,7 +270,7 @@ export const MISSIONS: readonly Mission[] = ([
   {
     id: 'cisterns', name: 'The Cisterns', theme: 'mine', scene: 'cistern', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
     goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['drudge', 'shuck'], 4: ['shuck', 'shuck', 'wheeze'], 5: ['burr', 'shuck'] },
-    steady: { cells: [[1, 2, 'g'], [5, 2, 'w'], [1, 7, 's']], waves: { 2: ['shuck', 'burr', 'wheeze'] } },
+    steady: { cells: [[1, 2, 'g', 2], [5, 2, 'w'], [1, 7, 's']], waves: { 2: ['shuck', 'burr', 'wheeze'] } },
     map: [
       '#EEEEE#',
       '#.EEE.#',
@@ -295,7 +295,7 @@ export const MISSIONS: readonly Mission[] = ([
   {
     id: 'causeway', name: 'The Causeway', theme: 'pier', scene: 'causeway', weather: 'storm', goalText: 'Leave nothing alive', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
-    steady: { cells: [[3, 4, 'a'], [1, 4, 's']], waves: { 3: ['hullback', 'shuck'], 4: ['drudge', 'gaff'] } },
+    steady: { cells: [[3, 4, 'a', 1], [1, 4, 'g', 2], [5, 4, 's', 1]], waves: { 2: ['angler', 'burr', 'gaff'], 3: ['hullback', 'shuck'], 4: ['drudge', 'shuck'] }, crust: { 2: 1, 3: 1 } },
     map: [
       '~~.*.~~',
       '~h...h~',
@@ -319,7 +319,7 @@ export const MISSIONS: readonly Mission[] = ([
   {
     id: 'lamp', name: 'The Great Lamp', theme: 'tower', scene: 'top', weather: 'storm', goalText: 'Drive The Undertow off', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [76, 8], films: { after: 'dawn' },
     goal: { kind: 'hunt', foe: 'undertow' }, waves: { 3: ['wheeze'], 5: ['shuck'], 7: ['wickeater'], 9: ['drudge'], 11: ['gaff'] },
-    steady: { waves: { 2: ['wickeater'] } },
+    steady: { waves: { 2: ['wickeater'], 3: ['gaff'], 5: [], 7: [], 8: ['shuck'], 9: [], 11: [], 12: ['wheeze'], 16: ['drudge'] }, fierce: true },
     map: [
       '~~~~~~~',
       '~~U..~~',
@@ -419,7 +419,7 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
   {
     id: 'rope', name: 'The Bell Rope', theme: 'chapel', scene: 'belfry', goalText: 'Keep the bell whole', ward: 'bell', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [16, 49], opens: 'choir',
     goal: { kind: 'survive', turns: 7 }, waves: { 1: ['shuck', 'shuck'], 2: ['drudge', 'shuck'], 3: ['burr', 'shuck', 'shuck'], 4: ['angler', 'wheeze', 'shuck'], 5: ['hullback', 'shuck'], 6: ['shuck', 'shuck', 'drudge'] },
-    steady: { waves: { 2: ['drudge', 'burr'], 3: ['burr', 'burr', 'shuck'], 4: ['hullback', 'shuck'], 5: ['angler', 'wheeze', 'shuck'] } },
+    steady: { waves: { 1: ['shuck', 'gaff'], 2: ['drudge', 'burr'], 3: ['burr', 'shuck', 'shuck'], 4: ['hullback', 'shuck'], 5: ['angler', 'wheeze', 'gaff'] }, crust: { 1: 2, 5: 1 } },
     map: [
       '*.#.#.*',
       '..s.s..',

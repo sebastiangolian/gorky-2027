@@ -5,7 +5,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
   {
     id: 'castoff', name: 'Casting Off', theme: 'deck', goalText: 'Clear the deck', crew: ['mara', 'rook', 'juno', 'edda'], spot: [22, 86], films: { before: 'sail' },
     goal: { kind: 'clear' }, heel: { every: 3, to: 1 }, waves: { 1: ['shuck', 'eel'], 2: ['eel', 'burr'], 3: ['drudge', 'wheeze'], 4: ['eel', 'shuck', 'shuck'] }, grimmer: { 3: ['gaff'] },
-    steady: { cells: [[3, 3, 'a'], [5, 3, 'b']] },
+    steady: { cells: [[3, 3, 'a', 1], [5, 3, 'b'], [1, 4, 's', 1], [4, 1, 'g', 1]] },
     map: [
       '.##*##.',
       '..s.w..',
@@ -34,7 +34,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
   {
     id: 'cargo', name: 'Loose Cargo', theme: 'deck', weather: 'rain', goalText: 'Open all four chests', crew: ['mara', 'rook', 'hessel', 'edda'], spot: [58, 74], par: 7,
     goal: { kind: 'gather' }, heel: { every: 2, to: 1 }, waves: { 1: ['shuck', 'eel'], 2: ['wheeze', 'shuck'], 3: ['ballast', 'eel'], 4: ['drudge', 'shuck'], 5: ['eel', 'brood'] }, grimmer: { 4: ['gaff'] },
-    steady: { waves: { 1: ['shuck', 'eel', 'gaff'], 2: ['ballast', 'shuck'], 3: ['wheeze', 'eel'], 4: ['brood', 'shuck'], 5: ['eel', 'drudge'] } },
+    steady: { waves: { 1: ['shuck', 'eel', 'gaff'], 2: ['ballast', 'shuck'], 3: ['wheeze', 'eel'], 4: ['brood', 'shuck'], 5: ['eel', 'drudge'] }, crust: { 1: 1, 2: 1, 3: 1 } },
     map: [
       '.##.##.',
       '$..s..$',
@@ -65,7 +65,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
   {
     id: 'lightship', name: 'The Lightship', theme: 'lightship', weather: 'rain', goalText: 'Light all the lamps', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [30, 52],
     goal: { kind: 'lamps' }, heel: { every: 3, to: 3 }, waves: { 1: ['eel', 'wickeater'], 2: ['eel', 'shuck'], 3: ['wickeater', 'murk'], 4: ['eel', 'gaff'], 5: ['wickeater', 'drudge'], 7: ['eel', 'wickeater'] },
-    steady: { waves: { 1: ['eel', 'wickeater', 'tender'], 2: ['murk', 'shuck'], 3: ['wickeater', 'eel'], 6: ['eel', 'wickeater'], 7: [] } },
+    steady: { cells: [[5, 6, 's', 1], [3, 1, 'k', 1]], waves: { 1: ['eel', 'wickeater', 'gaff'], 2: ['murk', 'gaff'], 3: ['wickeater', 'eel'], 4: ['eel', 'shuck'], 6: ['eel', 'wickeater'], 7: [] }, crust: { 1: 2, 2: 2 } },
     map: [
       '#l.*.l#',
       '...k...',
@@ -95,7 +95,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
   {
     id: 'patience', name: 'Good Night, Patience', theme: 'lightship', scene: 'sinking', weather: 'storm', goalText: 'Get everyone back to the Petrel', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [66, 38],
     goal: { kind: 'exit' }, flood: 1, heel: { every: 2, to: 3 }, waves: { 1: ['shuck', 'eel'], 2: ['angler', 'eel'], 3: ['drudge', 'shuck'], 4: ['wheeze', 'shuck'] }, grimmer: { 2: ['wheeze'] },
-    steady: { cells: [[3, 1, 'h']], waves: { 1: ['shuck', 'eel', 'eel'], 3: ['eel', 'drudge', 'shuck'] } },
+    steady: { cells: [[3, 1, 'h']], waves: { 1: ['shuck', 'eel', 'eel'], 2: ['gaff', 'eel'], 3: ['angler', 'drudge', 'shuck'] }, crust: { 2: 2 } },
     map: [
       '#EEEEE#',
       '*.....*',
@@ -125,7 +125,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
   {
     id: 'wake', name: 'The Wake', theme: 'deck', weather: 'storm', goalText: 'Drive The Wake off', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 22], films: { after: 'harbour' }, lends: { who: 'edda', skill: 'keg', uses: 4 },
     goal: { kind: 'hunt', foe: 'wake' }, heel: { every: 2, to: 3 }, waves: { 1: ['shuck'], 2: ['eel'], 4: ['shuck', 'wheeze'], 6: ['drudge', 'burr'] }, grimmer: { 3: ['burr'] },
-    steady: { waves: { 2: ['eel', 'shuck'], 4: ['shuck', 'wheeze', 'eel'] } },
+    steady: { cells: [[2, 1, 's', 1]], waves: { 1: ['burr'], 2: ['eel', 'gaff'], 3: ['wheeze'], 4: ['shuck', 'eel'], 6: ['drudge'] }, fierce: true },
     map: [
       '.##*##.',
       '*.....*',

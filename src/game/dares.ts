@@ -63,6 +63,9 @@ const dares = (all: Record<string, readonly (readonly [kind: DareKind, what: Wha
  * and to let the sea have four or more is never worth only 1: people find that far harder than the bot does.
  * `tests/dares.test.ts` wins every one of them with the crew one has by then. An id stays what it is, also when the number changes:
  * players have it in their games.
+ *
+ * One that counts has to be within reach before the mission is won: where somebody who tries for it with the light bulb gets it less than one
+ * time in three, another one has taken its place, for the same pay. See `INSTEAD`.
  */
 export const DARES = dares({
   road: [['own', 2, 1]],
@@ -73,16 +76,16 @@ export const DARES = dares({
   engine: [['many', 3, 1]],
   cottage: [['last', 'mara', 1], ['own', 2, 1]],
   choir: [['dark', null, 1], ['last', 'hessel', 1]],
-  cisterns: [['drown', 6, 2], ['many', 3, 2]],
+  cisterns: [['drown', 4, 2], ['many', 3, 2]],
   causeway: [['drown', 3, 3], ['own', 2, 3]],
   lamp: [['last', 'hessel', 2], ['each', 4, 2]],
-  ebb: [['drown', 3, 2]],
+  ebb: [['lamps', null, 2]],
   wrecks: [['last', 'mara', 1], ['drown', 4, 2]],
   channel: [['lamps', null, 2]],
-  legs: [['drown', 5, 2], ['last', 'edda', 1]],
+  legs: [['lamps', null, 2], ['last', 'edda', 1]],
   tide: [['drown', 4, 2]],
   nine: [['last', 'rook', 1], ['each', 4, 1]],
-  castoff: [['last', 'juno', 1], ['drown', 3, 2]],
+  castoff: [['last', 'juno', 1], ['own', 2, 2]],
   cargo: [['drown', 3, 1]],
   lightship: [['own', 2, 2], ['swift', 6, 2]],
   patience: [['hurt', 1, 2]],
@@ -91,11 +94,15 @@ export const DARES = dares({
   store: [['many', 3, 1], ['few', 'mara', 1]],
   office: [['many', 2, 3]],
   gallery: [['lamps', null, 2], ['many', 3, 2]],
-  rope: [['many', 3, 3]],
+  rope: [['last', 'juno', 3]],
   boy: [['hurt', 0, 1]],
   constance: [['hurt', 0, 1]],
   shift: [['ward', 'stove', 1]],
 });
+/** What has taken the place of a dare that nobody can take any more. Whoever has won the old one keeps the flag for it, and is not paid twice. */
+const INSTEAD: Readonly<Record<string, string>> = { 'ebb-lamps': 'ebb-drown', 'legs-lamps': 'legs-drown', 'castoff-own': 'castoff-drown', 'rope-last': 'rope-many' };
+/** Has it been won, or the one that was there before it? */
+export const isDone = (won: readonly string[], { id }: Pick<Dare, 'id'>): boolean => won.includes(id) || (INSTEAD[id] !== undefined && won.includes(INSTEAD[id]));
 export const DARE_COUNT = Object.values(DARES).flat().length;
 export const dareById = (id: string | undefined): Dare | undefined => Object.values(DARES).flat().find((dare) => dare.id === id);
 

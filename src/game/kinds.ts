@@ -36,6 +36,8 @@ export interface FoeInfo {
   strikes?: number;
   /** One more attack each turn from half of its health down. */
   fury?: boolean;
+  /** What it does once more from half health down, where it is fierce. */
+  encore?: AttackId;
   /** Puts out every lamp when it has lost half of its health. */
   douses?: boolean;
   size?: 2;
@@ -86,16 +88,16 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },
   undertow: {
-    name: 'The Undertow', text: 'The light went out because of it. Up to two attacks each turn. At half health it puts out every lamp, and then it can strike three times.', hp: 34, move: 0,
-    attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, fury: true, douses: true, calls: { every: 2, kind: 'shuck', most: 5 },
+    name: 'The Undertow', text: 'The light went out because of it. Up to two attacks each turn. At half health it puts out every lamp, and from then on it strikes more often.', hp: 34, move: 0,
+    attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, fury: true, encore: 'wave', douses: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {
-    name: 'Number Nine', text: 'Bores in a straight line, or floods nine cells with brine, lamps too. A barrel in its way jams it for a turn. From half health down it does both.', hp: 44, move: 2,
-    attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, calls: { every: 4, kind: 'tender', most: 4 },
+    name: 'Number Nine', text: 'Bores in a straight line, or floods nine cells with brine, lamps too. A barrel in its way jams it for a turn. From half health down it strikes more often.', hp: 44, move: 2,
+    attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, encore: 'spoil', calls: { every: 4, kind: 'tender', most: 4 },
   },
   wake: {
-    name: 'The Wake', text: 'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side. From half health down it attacks twice.', hp: 44, move: 0,
-    attacks: ['surge', 'crush'], size: 2, heavy: true, swims: true, boss: true, fury: true, pulls: true, calls: { every: 3, kind: 'eel', most: 4 },
+    name: 'The Wake', text: 'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side. From half health down it strikes more often.', hp: 44, move: 0,
+    attacks: ['surge', 'crush'], size: 2, heavy: true, swims: true, boss: true, fury: true, encore: 'wave', pulls: true, calls: { every: 3, kind: 'eel', most: 4 },
   },
 }, 'name', 'text');
 /** Things to guard. They cannot step aside, and when one breaks the mission is lost. */

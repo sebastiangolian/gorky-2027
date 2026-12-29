@@ -82,6 +82,17 @@ describe('a battle that is saved, or moved to another device', () => {
     expect(moved).toBeGreaterThan(ALL_MISSIONS.length);
   });
 
+  it('plays on in every mission of the middle setting, where some creatures are thicker and the great ones strike more often', () => {
+    let fierce = 0;
+    ALL_MISSIONS.filter(({ steady }) => steady).forEach((mission, n) => {
+      const battle = createBattle(mission, people(), n, 'steady');
+      // The great ones are in their second half from the start.
+      for (const unit of battle.units) if (unit.fierce) [unit.hp, fierce] = [Math.floor(unit.maxHp / 2), fierce + 1];
+      travels('mission', mission.id, mission.theme, battle, n + 40, `${mission.id} steady`);
+    });
+    expect(fierce).toBe(3);
+  });
+
   it('plays on in a night watch, on land and on the Petrel', () => {
     for (let seed = 1; seed <= 6; seed++) for (const sea of [false, true]) {
       const place = createWatch(seed, CREW_KINDS.slice(0, 4), sea);

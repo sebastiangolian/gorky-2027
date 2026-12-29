@@ -252,9 +252,9 @@ it('on Grim more of them come, and later, but only there', () => {
   const ebb = ALL_MISSIONS.filter(({ grimmer }) => grimmer);
   expect(ebb.length).toBeGreaterThan(3);
   for (const mission of ebb) {
-    const [steady, grim] = (['steady', 'grim'] as const).map((level) => Object.values(createBattle(mission, mission.crew.map(recruit), 1, level).waves).flat().length);
-    expect(grim! - steady!, mission.name).toBe(Object.values(mission.grimmer!).flat().length);
-    expect(steady).toBe(Object.values(mission.waves!).flat().length);
+    const [calm, grim] = (['calm', 'grim'] as const).map((level) => Object.values(createBattle(mission, mission.crew.map(recruit), 1, level).waves).flat().length);
+    expect(grim! - calm!, mission.name).toBe(Object.values(mission.grimmer!).flat().length);
+    expect(calm).toBe(Object.values(mission.waves!).flat().length);
   }
 });
 

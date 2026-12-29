@@ -49,7 +49,8 @@ it('what waits from another mission is framed and named before any creature is i
 it.each(['causeway', 'cisterns', 'raking'])('with what was brought to %s the board foretells exactly what the turn does, over many battles', (id) => {
   const mission = missionById(id)!;
   const [sunk, pumped] = [new Set<number>(), new Set<number>()];
-  for (let seed = 0; seed < 8; seed++) {
+  // Few of them come to the pump.
+  for (let seed = 0; seed < (id === 'cisterns' ? 20 : 8); seed++) {
     const random = new Random(seed);
     let b = createBattle(helped(mission, HELPS.filter(({ to }) => to === id)), mission.crew.map(recruit), seed + 1, seed % 2 === 0 ? 'grim' : 'steady');
     while (b.result === 'playing' && b.turn < 14) {
@@ -1019,11 +1020,13 @@ describe('a creature of two by two cells', () => {
 });
 
 describe('a creature that has not been seen for some missions', () => {
-  const won = (n: number, met: string[]) => ({ stars: Object.fromEntries(STORY.slice(0, n).map(({ id }) => [id, 3])), met, difficulty: 'steady' as const });
+  const won = (n: number, met: string[], difficulty: 'calm' | 'steady' = 'calm') => ({ stars: Object.fromEntries(STORY.slice(0, n).map(({ id }) => [id, 3])), met, difficulty });
 
   it('is known from what is won: the Gaff at the lightship, and none at the beginning', () => {
     const at = (id: string): string[] => [...faded(won(STORY.findIndex((mission) => mission.id === id), ['shuck', 'gaff', 'eel', 'brood', 'nobody']) as never)];
     expect(at('lightship')).toEqual(['gaff', 'brood']);
+    // On the middle setting both have been there again since, and early enough to be seen.
+    expect([...faded(won(STORY.findIndex(({ id }) => id === 'lightship'), ['shuck', 'gaff', 'eel', 'brood'], 'steady') as never)]).toEqual([]);
     expect(at('road')).toEqual([]);
     // It has only just been there.
     expect(at('nine')).not.toContain('gaff');

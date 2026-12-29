@@ -105,7 +105,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'I am all right, dear. Let us get it done.', 'worried'],
     ],
     after: [['edda', 'It was not unkind, you know. It only had the wrong patients.', 'worried'], ['mara', 'Up the ladder, everybody. Listen. That is the sea.', 'surprised']],
-    tips: { 1: 'Tenders mend 2 health of every creature around them each turn. Go for them first. A green number shows that somebody is being mended.', 3: 'Listen! Water. The row marked with waves goes under at the end of every turn from now on. Do not stay behind.' },
+    tips: { 1: 'Tenders mend 2 health of every creature around them each turn. Go for them first. A green number shows that somebody is being mended.', 2: 'Listen! Water. The row marked with waves goes under when the next turn ends, and from then on one more in every turn. Do not stay behind.' },
   },
   {
     id: 'tide', name: 'The Tide Turns', theme: 'rig', weather: 'rain', goalText: 'Climb before the sea is back', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 28],

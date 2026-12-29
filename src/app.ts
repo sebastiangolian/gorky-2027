@@ -13,6 +13,7 @@ import { helped, helpsIn, helpsThere, tipsAfter } from './game/helps';
 import { endingOf, hindsight, seaWon } from './game/hindsight';
 import { adviceOn, meaning, type Advice } from './game/advice';
 import { attackOf, wardOf } from './game/board';
+import { faded } from './game/met';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
@@ -742,7 +743,7 @@ export class App {
         }
         return fresh;
       },
-      said: this.said, met: kind === 'riddle' ? [...FOE_KINDS] : this.campaign!.met, learned: kind === 'riddle' ? LESSONS.map(({ id }) => id) : this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
+      said: this.said, met: kind === 'riddle' ? [...FOE_KINDS] : this.campaign!.met, faded: kind === 'mission' ? faded(this.campaign!) : undefined, learned: kind === 'riddle' ? LESSONS.map(({ id }) => id) : this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
       onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map((unit) => ({ kind: unit.kind as CrewKind, hp: unit.hp, most: unit.maxHp, uses: unit.attacks.flatMap((attack) => { const most = attackOf(unit, attack).charges; return most === undefined ? [] : [{ attack, left: unit.charges[attack] ?? 0, most }]; }) })), { take: (gift) => {
         this.screens.close();
         this.audio.play('buy');

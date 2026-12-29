@@ -1,4 +1,4 @@
-import { same, step, towards, walk } from './core/grid';
+import { same, step, towards, walk, type Cell } from './core/grid';
 import { gender, t } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, run } from './game/battle';
@@ -29,10 +29,14 @@ const IN_THE_WAY: Record<Prop['kind'], string | null> = {
 /** The attacks somebody can hurt with now. */
 const blows = (unit: Unit): AttackId[] => unit.attacks.filter((id) => attackOf(unit, id).damage > 0 && unit.charges[id] !== 0);
 
-/** One attack on one creature from here: what it costs, and whom. Nothing if it does not get there. */
-const strike = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): { command: Strike; loss: number; kills: boolean; harm: boolean; free: boolean } | null => {
-  const place = targets(b, unit, attack).find((cell) => unitAt(b, cell)?.id === foe.id && allowed(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }));
-  if (!place) return null;
+interface Blow { command: Strike; loss: number; kills: boolean; harm: boolean; free: boolean }
+/** One attack on one creature from here: what it costs, and whom. Nothing if it does not get there. Of a big one it takes the cell where it costs most, and rather one where no friend is hurt. */
+const strike = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): Blow | null => {
+  const places = targets(b, unit, attack).filter((cell) => unitAt(b, cell)?.id === foe.id && allowed(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }));
+  const [best] = places.map((place) => landing(b, unit, attack, foe, place)).sort((one, two) => Number(one.harm) - Number(two.harm) || two.loss - one.loss);
+  return best ?? null;
+};
+const landing = (b: Battle, unit: Unit, attack: AttackId, foe: Unit, place: Cell): Blow => {
   const command = { do: 'attack', id: unit.id, attack, at: { x: place.x, y: place.y } } as const;
   const { battle: after } = run(b, command);
   const left = unitById(after, foe.id)?.hp ?? 0;
@@ -52,6 +56,9 @@ const strikes = (b: Battle, unit: Unit, foe: Unit) =>
  * where nothing free does anything. What hurts friends is only offered if nothing else reaches.
  */
 export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null => strikes(b, unit, foe)[0]?.command ?? null;
+
+/** Where this attack hits a creature best, wherever on it somebody points. Nothing if it gets to no part of it. */
+export const bestPlace = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): Strike | null => strike(b, unit, attack, foe)?.command ?? null;
 
 /** The free attack that was passed over for this one because it would hurt friends as well: without a word it would look like a mistake. */
 export const sparedText = (b: Battle, unit: Unit, foe: Unit): string => {

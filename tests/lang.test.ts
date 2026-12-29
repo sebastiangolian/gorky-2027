@@ -89,3 +89,12 @@ describe('older phones', () => {
     expect(files.filter((name) => /\(\?<[=!]/.test(readFileSync(`src/${name}`, 'utf8')))).toEqual([]);
   });
 });
+
+it('has one Polish word for one thing: what Number Nine throws is brine, and one drives off the Wake as one drives off anybody', () => {
+  const all = [...Object.values(PL), ...Object.values(TOLD_PL)];
+  expect(all.filter((text) => /urob/i.test(text))).toEqual([]);
+  expect(TOLD_PL.Spoil).toBe(PL['Brine.'].replace('.', ''));
+  // The Wake is somebody: only our own wake, behind the ship, is a thing.
+  expect(all.filter((text) => /(Odpędźcie|do|na|przed|poza) Kilwater(?!\p{L})/u.test(text))).toEqual([]);
+  expect(TOLD_PL['Drive The Wake off']).toBe('Odpędźcie Kilwatera');
+});

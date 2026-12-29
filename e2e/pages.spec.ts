@@ -354,7 +354,7 @@ test('a barrel says before it is put down that it will roll into the Wake, and w
   await expect(page.locator('.label.foe .own')).toHaveText('−8');
   await aim(true);
   await tapCell(page, cell.x, cell.y);
-  await expect(page.locator('.hint')).toContainText('An attack sets it off before the deck tilts');
+  await expect(page.locator('.hint')).toContainText('The Wake sets it off first. End your turns outside its rows');
 });
 
 test('on a lying phone nothing of a long page is out of reach above the edge', async ({ page }) => {

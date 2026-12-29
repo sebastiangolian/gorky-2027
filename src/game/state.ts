@@ -43,6 +43,8 @@ export interface Unit {
   stuck?: number;
   /** Does not slide when the deck tilts. */
   grip?: boolean;
+  /** A great creature that strikes once more from half health down. */
+  fierce?: boolean;
   /** The creatures that have got hold of this person, who cannot walk until all of them have let go. */
   held?: number[];
 }
@@ -100,6 +102,8 @@ export interface Battle {
   /** Places where a creature comes up at the end of this turn. */
   marks: Mark[];
   waves: Record<number, FoeKind[]>;
+  /** So much more health has whatever comes up in these turns. */
+  crust?: Record<number, number>;
   gates: Cell[];
   goal: Goal;
   /** The first turn after which the lowest row goes under water, one row each turn. */

@@ -130,9 +130,9 @@ describe('what a dare pays', () => {
 
   it('is 1 to 3, and more for what is hard', () => {
     for (const { id, pays } of all) expect([1, 2, 3], id).toContain(pays);
-    // Six creatures for the sea is no small thing, and what drives the bot to despair is worth the most.
+    // Four creatures for the sea is no small thing, and what is guarded to the last turn is worth the most.
     expect(dareById('cisterns-drown')!.pays).toBe(2);
-    expect(dareById('rope-many')!.pays).toBe(3);
+    expect(dareById('rope-last')!.pays).toBe(3);
     expect(dareById('toll-few')!.pays).toBe(1);
   });
 

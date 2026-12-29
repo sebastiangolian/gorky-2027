@@ -3,7 +3,7 @@ import { attackOf } from './board';
 import { createFoe, open } from './battle';
 import type { Difficulty } from './campaign';
 import { loosened } from './helps';
-import { CREW, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './kinds';
 import type { AidKind, Battle, Goal, Heel, Terrain, Unit } from './state';
 
 /** A map is drawn with one letter per cell. */
@@ -17,10 +17,14 @@ const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno'
 
 /** What is different on the middle setting, for whoever has come far enough to read the board. Turns, chests, lamps and ways stay what they are. */
 export interface Twist {
-  /** Creatures that stand there as well, or in the place of another one, by the letters of the map. */
-  cells?: readonly (readonly [x: number, y: number, letter: string])[];
+  /** Creatures that stand there as well, or in the place of another one, by the letters of the map. One can have more health than others of its kind. */
+  cells?: readonly (readonly [x: number, y: number, letter: string, more?: number])[];
   /** What comes up in these turns instead. Nothing at all is an empty list. */
   waves?: Record<number, FoeKind[]>;
+  /** Whatever comes up in these turns has so much more health. */
+  crust?: Record<number, number>;
+  /** The great creature strikes once more from half health down. */
+  fierce?: true;
 }
 
 export interface MissionMap {
@@ -79,11 +83,12 @@ const WARD_HP: Record<Difficulty, number> = { calm: 3, steady: 0, grim: 3 };
 export const createBattle = (usual: MissionMap, crew: Fighter[], seed: number, level: Difficulty = 'steady'): Battle => {
   const mission = onLevel(usual, level);
   const grim = level === 'grim';
+  const { cells = [], crust, fierce } = (level === 'steady' && mission.steady) || {};
   const h = mission.map.length;
   const w = mission.map[0]!.length;
   const battle: Battle = {
     w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: mission.waves ?? {}, gates: [],
-    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}), ...(mission.helps ? { helps: mission.helps } : {}),
+    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}), ...(mission.helps ? { helps: mission.helps } : {}), ...(crust ? { crust } : {}),
   };
   mission.map.forEach((row, y) => {
     if (row.length !== w) throw new Error(`Row ${y} is ${row.length} cells wide instead of ${w}`);
@@ -121,7 +126,9 @@ export const createBattle = (usual: MissionMap, crew: Fighter[], seed: number, l
     const foe = FOE_LETTERS[letter];
     if (!foe) return;
     const unit = createFoe(battle, foe, { x, y });
-    unit.hp -= loosened(mission.helps, unit);
+    unit.maxHp += cells.find((cell) => cell[0] === x && cell[1] === y)?.[3] ?? 0;
+    unit.hp = unit.maxHp - loosened(mission.helps, unit);
+    if (fierce && FOES[foe].boss) unit.fierce = true;
     battle.units.push(unit);
   }));
   return open(battle);

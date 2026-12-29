@@ -19,6 +19,6 @@ export const typical = (mission: Mission, level: Difficulty): Campaign => {
   return campaign;
 };
 
-/** A mission with a dare, as the game begins it on the middle level: creatures come up where they do for everybody. */
-export const dared = (mission: Mission, dare: Dare): Battle =>
-  ({ ...createBattle(mission, sent(crewFor(typical(mission, 'steady'), mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11), dare: taken(dare) });
+/** A mission with a dare, as the game begins it on the middle level: creatures come up where they do for everybody, unless there is another seed. */
+export const dared = (mission: Mission, dare: Dare, seed = 0): Battle =>
+  ({ ...createBattle(mission, sent(crewFor(typical(mission, 'steady'), mission), dare), seed || ALL_MISSIONS.indexOf(mission) * 97 + 11), dare: taken(dare) });

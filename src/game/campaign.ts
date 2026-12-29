@@ -1,6 +1,6 @@
 import { listed, small, spoken, t } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
-import { DARES, taskOf, type Dare } from './dares';
+import { DARES, isDone, taskOf, type Dare } from './dares';
 import type { Fireside } from './fireside';
 import { HELPS, HINDERS, type Help } from './helps';
 import type { Ending } from './hindsight';
@@ -172,7 +172,7 @@ export const daresOf = (campaign: Campaign, { id }: Pick<Mission, 'id'>): readon
   const early = STORY.slice(0, TAUGHT).some((mission) => mission.id === id);
   return (DARES[id] ?? []).filter(({ kind }) => won || (!early && kind !== 'few'));
 };
-export const hasDared = ({ dares = [] }: Campaign, { id }: Dare): boolean => dares.includes(id);
+export const hasDared = ({ dares = [] }: Campaign, dare: Dare): boolean => isDone(dares, dare);
 
 export type Part = 'mission' | 'chests' | 'stars' | 'great creature' | 'Grim' | 'dare';
 

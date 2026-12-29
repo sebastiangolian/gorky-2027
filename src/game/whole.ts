@@ -94,6 +94,8 @@ const heel = (value: unknown): Heel => {
 };
 const gift = (id: unknown): GiftId => one(id, GIFT_IDS);
 
+const isTurn = (turn: string): boolean => /^\d{1,4}$/.test(turn);
+
 /** An order, whether or not it can be given. */
 export const readCommand = (value: unknown): Command | null => attempt(() => {
   const now = fields(value);
@@ -134,7 +136,7 @@ export const readBoard = (value: unknown): Bare | null => attempt(() => {
       id: whole(now.id, ID), side: crew ? 'crew' : 'foe', kind: crew ? person(now.kind) : foe(now.kind), x, y, size: wide, hp: Math.min(maxHp, whole(now.hp, HEALTH, 1)), maxHp, move: whole(now.move, 99),
       attacks: list(now.attacks, attack, 20), mods: table(now.mods, isAttack, change), charges: table(now.charges, isAttack, (left) => whole(left, 99)),
       moved: yes(now.moved), acted: yes(now.acted), facing: one(now.facing, DIRS), intents: list(now.intents, intent, 20), count: whole(now.count),
-      ...maybe(now, 'stuck', (turn) => whole(turn)), ...maybe(now, 'grip', yes), ...maybe(now, 'held', (by) => list(by, (id) => whole(id, ID))),
+      ...maybe(now, 'stuck', (turn) => whole(turn)), ...maybe(now, 'grip', yes), ...maybe(now, 'fierce', yes), ...maybe(now, 'held', (by) => list(by, (id) => whole(id, ID))),
     };
   };
   const prop = (from: unknown): Prop => {
@@ -146,9 +148,9 @@ export const readBoard = (value: unknown): Bare | null => attempt(() => {
   };
   const battle: Bare = {
     w, h, terrain: list(b.terrain, (kind) => one(kind, TERRAIN)), units: list(b.units, unit), props: list(b.props, prop), glows: list(b.glows, (glow) => ({ ...cell(glow), turns: whole(fields(glow).turns, 99) }), 999),
-    fire: list(b.fire, (turns) => whole(turns, 99)), marks: list(b.marks, (mark) => ({ ...cell(mark), foe: foe(fields(mark).foe) })), waves: table(b.waves, (turn) => /^\d{1,4}$/.test(turn), (wave) => list(wave, foe)), gates: list(b.gates, cell),
+    fire: list(b.fire, (turns) => whole(turns, 99)), marks: list(b.marks, (mark) => ({ ...cell(mark), foe: foe(fields(mark).foe) })), waves: table(b.waves, isTurn, (wave) => list(wave, foe)), gates: list(b.gates, cell),
     goal: goal(b.goal), flood: b.flood === null ? null : whole(b.flood), turn: whole(b.turn, 9999, 1), result: one(b.result, ['playing', 'won', 'lost'] as const), salvage: whole(b.salvage), crates: whole(b.crates), fallen: list(b.fallen, person),
-    random: whole(b.random, 2 ** 40), nextId: whole(b.nextId, ID), grim: yes(b.grim), ...maybe(b, 'heel', heel),
+    random: whole(b.random, 2 ** 40), nextId: whole(b.nextId, ID), grim: yes(b.grim), ...maybe(b, 'heel', heel), ...maybe(b, 'crust', (all) => table(all, isTurn, (more) => whole(more, 99))),
     ...maybe(b, 'gifts', (all) => list(all, gift)), ...maybe(b, 'taken', (all) => list(all, gift, 9999)), ...maybe(b, 'beaten', (n) => whole(n, 99_999)),
   };
   need(battle.terrain.length === size && battle.fire.length === size);

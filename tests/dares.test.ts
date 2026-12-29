@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { daresOf, finish, newCampaign, UPGRADES, type Campaign } from '../src/game/campaign';
+import { daresOf, finish, hasDared, newCampaign, UPGRADES, type Campaign } from '../src/game/campaign';
 import { DARE_COUNT, dareById, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
 import { witness } from '../src/game/deeds';
 import { remember } from '../src/game/feats';
@@ -272,6 +272,22 @@ describe('what is kept', () => {
     expect(reward.dare).toMatchObject({ home: 'juno' });
     // Even without it nobody takes Juno for fallen.
     expect(finish(start, missionById('causeway')!, { ...few, dare: undefined, result: 'won' } as unknown as Battle).campaign.crew.juno!.hp).toBe(8);
+  });
+
+  it('one that has given way to another is still won, is not paid twice, and can be ended by whoever has begun it', () => {
+    for (const [mission, old, now] of [['ebb', 'ebb-drown', 'ebb-lamps'], ['legs', 'legs-drown', 'legs-lamps'], ['castoff', 'castoff-drown', 'castoff-own'], ['rope', 'rope-many', 'rope-last']] as const) {
+      expect(dareById(old), old).toBeUndefined();
+      const start = before(mission);
+      const won = (campaign: Campaign, dare: Dare): ReturnType<typeof finish> => finish(campaign, missionById(mission)!, { ...scene(['.....', '.MR..', '.....']), result: 'won', dare: { ...taken(dare), state: 'won' } } as Battle);
+      expect(hasDared(start, dareById(now)!), now).toBe(false);
+      // Taken before, and brought to an end now: it pays, and the flag stands for the one that is there today.
+      const { campaign, reward } = won(start, { id: old, kind: old === 'rope-many' ? 'many' : 'drown', n: 3, pays: 2 });
+      expect(reward.parts, old).toContainEqual(['dare', 2]);
+      expect(hasDared(campaign, dareById(now)!), now).toBe(true);
+      const again = won(campaign, dareById(now)!);
+      expect(again.reward.parts.map(([name]) => name), now).not.toContain('dare');
+      expect(hasDared(readCampaign(JSON.parse(JSON.stringify(again.campaign)))!, dareById(now)!), now).toBe(true);
+    }
   });
 
   it('damaged deeds, falls and tallies stop no battle', () => {

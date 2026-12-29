@@ -1,5 +1,6 @@
 /**
- * How hard the dares are. A bot that means it, and one that has not been told: what that one wins anyway is too easy.
+ * How hard the dares are. Somebody who tries for it with the light bulb, who knows only what the board shows; a bot that means it and knows where
+ * the creatures will walk; and one that has not been told: what that one wins anyway is too easy.
  * Where a mission has two, it also says how often whoever won this one would have won the other with the same battle: then they are not two dares.
  * Run: npx vite-node scripts/dares.ts [games] [mission,mission]
  */
@@ -8,7 +9,7 @@ import { run } from '../src/game/battle';
 import { DARES, judge, taken, type Dare } from '../src/game/dares';
 import { missionById } from '../src/game/missions';
 import type { Battle, Command } from '../src/game/state';
-import { playBattle } from '../tests/bot';
+import { obey, playBattle } from '../tests/bot';
 import { dared } from '../tests/typical';
 
 const [games = '6', only = ''] = process.argv.slice(2);
@@ -31,6 +32,9 @@ for (const [id, dares] of Object.entries(DARES)) {
     // Somebody who stays at home cannot be judged by what the others do.
     const other = dares.find((one) => one !== dare && one.kind !== 'few');
     let [won, both] = [0, 0];
+    // It always gives the same advice on the same board, so the creatures come up elsewhere in every game but the first.
+    const bulb = Array.from({ length: Number(games) }, (_, seed) => playBattle(dared(missionById(id)!, dare, seed), obey()).end.dare!.state === 'won');
+    line.push(`bulb: ${bulb.filter(Boolean).length}/${bulb.length}`);
     for (const [blind, care] of [[false, 1], [false, 0.65], [true, 1], [true, 0.65]] as const) {
       const all = Array.from({ length: Number(games) }, (_, seed) => {
         const start = dared(missionById(id)!, dare);

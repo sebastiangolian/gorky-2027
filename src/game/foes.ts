@@ -120,3 +120,90 @@ export const plan = (b: Battle, foe: Unit, steps = foe.move): { path: Cell[]; in
   }
   return { path: near.path, intents: [] };
 };
+
+/** With everything that blows up there. */
+const spreading = (b: Battle, cells: Iterable<number>): Set<number> => {
+  const found = new Set(cells);
+  let bangs = [...b.props.filter(({ kind }) => kind === 'barrel'), ...b.units.filter(({ kind, side }) => side === 'foe' && FOES[kind as FoeKind].bursts)];
+  for (let next = bangs.filter((one) => found.has(at(b, one))); next.length > 0; next = bangs.filter((one) => found.has(at(b, one)))) {
+    bangs = bangs.filter((one) => !next.includes(one));
+    b.terrain.forEach((_, i) => next.some((one) => spread(cellOf(b, i), one) <= 2) && found.add(i));
+  }
+  return found;
+};
+
+/** Every cell that is struck when the turn ends, wherever people go until then. What goes after one person has no cells of its own. */
+const danger = (b: Battle): Set<number> => {
+  const found: Cell[] = [];
+  const alone: Battle = { ...b, units: b.units.filter(({ side }) => side === 'foe') };
+  for (const foe of alone.units) for (const { attack: id, aim } of foe.intents) {
+    const attack = attackOf(foe, id);
+    if (attack.shape === 'hunt') continue;
+    // Whoever is in the way of a shot is hit, wherever that is. Nobody has to be there now.
+    const way = covered(alone, foe, attack, aim);
+    found.push(...(attack.shape === 'line' || attack.shape === 'charge' ? way : struck(attack, way)));
+  }
+  return spreading(b, found.map((cell) => at(b, cell)));
+};
+
+/** A cell for everybody out of those they can get to, and not the same one for two. */
+const seats = (ways: readonly (readonly number[])[], taken: readonly number[] = []): readonly number[] | null => {
+  if (taken.length === ways.length) return taken;
+  for (const cell of ways[taken.length]!) {
+    const found = taken.includes(cell) ? null : seats(ways, [...taken, cell]);
+    if (found) return found;
+  }
+  return null;
+};
+
+/** So many places are tried for it, the best first. */
+const TRIES = 6;
+
+/**
+ * One more blow of a great creature in its second half. It falls where it leaves the least room to stand, but everybody who can still
+ * walk keeps a cell to go to, all of them at the same time, where they lose nothing: without that the blow does not come. `holds`: neither
+ * fire nor sea takes this cell. `well`: with everybody standing there, the turn ends without harm. It comes in every second turn: in every one
+ * it costs whoever does not look at the board far more missions, and whoever does look no more health.
+ */
+export const encore = (b: Battle, foe: Unit, holds: (cell: Cell) => boolean, well: (then: Battle) => boolean): Intent | null => {
+  const { encore: attack } = FOES[foe.kind as FoeKind];
+  if (!attack || foe.hp * 2 > foe.maxHp || b.turn % 2 > 0) return null;
+  const crew = b.units.filter(({ side }) => side === 'crew');
+  const before = danger(b);
+  // What goes after one person is in the way of some cells and not of others.
+  const chased = (unit: Unit, to: Cell): boolean => {
+    const there: Battle = { ...b, units: b.units.map((one) => (one === unit ? { ...unit, x: to.x, y: to.y } : one)) };
+    return b.units.some((one) => one.intents.some(({ attack: id, aim }) => 'who' in aim && aim.who === unit.id && struck(attackOf(one, id), covered(there, one, attackOf(one, id), aim)).some((cell) => cell.x === to.x && cell.y === to.y)));
+  };
+  const ways = crew.filter(({ held }) => !held)
+    .map((unit) => ({ unit, cells: reachable(b, unit, unit.move).filter((cell) => !before.has(at(b, cell)) && holds(cell) && !b.marks.some((mark) => mark.x === cell.x && mark.y === cell.y) && !chased(unit, cell)).map((cell) => at(b, cell)) }))
+    .sort((one, two) => one.cells.length - two.cells.length);
+  const all: { score: number; intent: Intent; left: number[][] }[] = [];
+  for (let i = 0; i < b.terrain.length; i++) {
+    const cell = cellOf(b, i);
+    if (terrain(b, cell) === 'wall' || spread(cell, foe) > attackOf(foe, attack).range ** 2) continue;
+    const intent: Intent = { attack, aim: { dx: cell.x - foe.x, dy: cell.y - foe.y } };
+    const cells = spreading(b, covered(b, foe, attackOf(foe, attack), intent.aim).map((hit) => at(b, hit)));
+    // Barrels are what the crew has against it. This blow does not take them away.
+    if (b.props.some((prop) => prop.kind === 'barrel' && cells.has(at(b, prop)))) continue;
+    const score = ways.reduce((sum, way) => sum + way.cells.filter((one) => cells.has(one)).length, 0) + crew.filter((one) => cells.has(at(b, one)) && !before.has(at(b, one))).length * 3
+      // It cannot bear lamps.
+      + b.props.filter((prop) => prop.kind === 'lamp' && prop.lit && cells.has(at(b, prop)) && !before.has(at(b, prop))).length * 4;
+    if (score > 0) all.push({ score, intent, left: ways.map((way) => way.cells.filter((one) => !cells.has(one))) });
+  }
+  /** The board with these people where they would be safe from all of it. */
+  const saved = (taken: readonly number[], intent: Intent, who = ways): Battle => ({ ...b, units: [
+    ...b.units.filter(({ side }) => side === 'foe').map((one) => (one === foe ? { ...foe, intents: [intent, ...foe.intents] } : one)),
+    ...who.map((way) => ({ ...way.unit, ...cellOf(b, taken[ways.indexOf(way)]!) })),
+  ] });
+  let tried = 0;
+  for (const { intent, left } of all.sort((one, two) => two.score - one.score)) {
+    const taken = seats(left);
+    if (!taken) continue;
+    // Nobody is safe only because a friend stops something.
+    if (well(saved(taken, intent)) && ways.every((way) => well(saved(taken, intent, [way])))) return intent;
+    tried += 1;
+    if (tried === TRIES) break;
+  }
+  return null;
+};

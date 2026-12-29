@@ -1105,7 +1105,7 @@ describe('the last battle', () => {
     if (hurt) find(battle, 'juno').hp -= 1;
     const play = table(battle, 'mara') as Inside & { news: { id: string }[]; put: unknown[]; tip: string | null; begin: (met: boolean) => void; bring: () => void; greet: () => Promise<void> };
     Object.assign(play, { busy: true, applaud: () => {}, offer: () => {}, praise: [], hud: { ...play.hud, iris: () => {} }, stage: { ...play.stage, toScreen: () => ({ x: 0, y: 0 }) }, selected: null, greet: async () => {} });
-    Object.assign(play.options, { tips: mission.tips, met: ['wake'], learned: LESSONS.map(({ id }) => id), onChange: () => {} });
+    Object.assign(play.options, { tips: mission.tips, met: ['wake', 'shuck'], learned: LESSONS.map(({ id }) => id), onChange: () => {} });
     play.begin(true);
     play.refresh();
     return play;

@@ -1,4 +1,4 @@
-import { buy, changeLine, chestsIn, crewChange, leadsTo, wanting, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isCharted, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
+import { atSea, buy, changeLine, chestsIn, crewChange, leadsTo, wanting, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isCharted, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
 import { DARE_COUNT, DARES, sent, taskOf, type Dare } from '../game/dares';
@@ -19,6 +19,7 @@ import { sign } from './signs';
 import { island } from './island';
 import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
+import { recapOf } from '../game/recap';
 import { passage } from './passage';
 import { seabed } from './seabed';
 import { html, safe, type Html } from '../core/html';
@@ -173,7 +174,7 @@ const levelRow = (row?: LevelRow): string => (row ? `<button type="button" data-
 const faces = (talk: Talk): string => speakers(talk).map((kind) => `<img src="${portrait(kind)}" alt="">`).join('');
 const chatting = (talk: Talk): string => t('{names} are talking', { names: listed(speakers(talk).map((kind) => CREW[kind].name)) });
 /** The boat house, where the crew lives. */
-const inside = (campaign: Campaign, talk?: Talk): Where => ({ theme: 'camp', things: campaign.home, dry: seaIsOut(campaign), ...(talk ? { talking: speakers(talk) } : {}) });
+const inside = (campaign: Campaign, talk?: Talk): Where => ({ theme: 'camp', things: campaign.home, dry: seaIsOut(campaign), sea: atSea(campaign), ...(talk ? { talking: speakers(talk) } : {}) });
 
 /** Is the lying picture of a place the right one? Beside the shelf of the boat house a larger screen leaves a part that is about square, and the other one shows more of the room there. */
 const lies = ({ beside }: Where, w: number, h: number): boolean => w > h && !(beside && finer() > 1);
@@ -282,7 +283,7 @@ export class Screens {
   /** Puts a drawn place behind the pages that follow. */
   private set(where?: Where): void {
     const before = this.root.querySelector<HTMLElement>('.scene');
-    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.done ? 'done' : '', ...(where.crew ?? []), ...(where.things ?? []), ...(where.talking ? ['talking', ...where.talking] : []), ...(where.beside && finer() > 1 ? ['beside'] : [])].join(' ') : '';
+    const key = where ? [where.theme, where.dawn ? 'dawn' : where.weather ?? 'calm', where.dark ? 'dark' : '', where.dry ? 'dry' : '', where.sea ? 'sea' : '', where.done ? 'done' : '', ...(where.crew ?? []), ...(where.things ?? []), ...(where.talking ? ['talking', ...where.talking] : []), ...(where.beside && finer() > 1 ? ['beside'] : [])].join(' ') : '';
     this.where = where;
     if (before?.dataset.place === key) return;
     // The same room with one more thing in it does not open anew.
@@ -764,15 +765,18 @@ export class Screens {
     const wait = later && first ? STORY.indexOf(later) - STORY.indexOf(first) : 0;
     this.set(inside(campaign));
     const talk = waiting(campaign);
+    const sea = atSea(campaign);
+    // What has been bought came aboard: it is in the picture, and behind the same button.
+    const house = sea ? t('The cabin') : t('The boat house');
     // The same person again, after something was got or given back: the page stays where it was.
     const before = this.root.querySelector<HTMLElement>('.camp .page');
     const far = before?.dataset.who === who ? before.scrollTop : 0;
     const page = this.show('camp', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Camp')}</h2>${hasHome(campaign) ? `<button type="button" class="house" data-go="home" aria-label="${t('The boat house')}, ${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}">${t('The boat house')}<small>${campaign.home.length}/${THINGS.length}</small></button>` : ''}<span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${sea ? 'Petrel' : t('Camp')}</h2>${hasHome(campaign) ? `<button type="button" class="house" data-go="home" aria-label="${house}, ${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}">${house}<small>${campaign.home.length}/${THINGS.length}</small></button>` : ''}<span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
       <nav class="people">${people.map((kind) => {
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
-      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : t('stays at home next')}</span>` : ''}${later ? `<span>${wait > 1 ? many(wait, 'goes again after {n} mission: {name}', 'goes again after {n} missions: {name}', { name: later.name }) : wait === 1 ? t('goes again right after: {name}', { name: later.name }) : t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
+      <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : sea && WAY_MISSIONS.includes(ahead) ? t('stays at the wheel next') : t('stays at home next')}</span>` : ''}${later ? `<span>${wait > 1 ? many(wait, 'goes again after {n} mission: {name}', 'goes again after {n} missions: {name}', { name: later.name }) : wait === 1 ? t('goes again right after: {name}', { name: later.name }) : t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
         ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div>
       <div class="list">${campaign.crew[who] ? '' : `<p class="card">${t('There will be things to get after this mission.')}</p>`}${talk ? `<button type="button" class="card hearth" data-go="listen">${faces(talk)}<span><b>${t('By the fire')}</b><small>${chatting(talk)}</small></span></button>` : ''}${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
@@ -809,6 +813,15 @@ export class Screens {
     page.scrollTop = far;
   }
 
+  /** Where the story stands, for whoever has forgotten. */
+  recap(campaign: Campaign, actions: { go: () => void; back: () => void }, go = t('Go on')): void {
+    this.cover(campaign);
+    this.show('choice recap', `
+      <h2>${t('What happened so far')}</h2>
+      <div class="log">${recapOf(campaign).map((line) => `<p>${line}</p>`).join('')}<small>${t('From the log of the Petrel')}</small></div>
+      <div class="stack"><button type="button" class="big" data-go="go" data-first>${go}</button></div>`, actions);
+  }
+
   /** What is known about the creatures, and everything that has been said so far. */
   notes(campaign: Campaign, actions: { back: () => void }, feats: readonly FeatId[]): void {
     this.cover(campaign);
@@ -835,7 +848,7 @@ export class Screens {
     };
     const page = this.show('notes', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Notes')}</h2><span class="purse">${t('{some} of {all} creatures', { some: known.length, all: FOE_KINDS.length })}</span></header>
-      <div class="paper"><h3>${t('What comes up at night')}</h3>
+      <div class="paper"><div class="told"><button type="button" data-go="sofar">${t('What happened so far')}</button></div><h3>${t('What comes up at night')}</h3>
       ${known.length > 0 ? `<ul>${known.map(card).join('')}</ul>` : `<p>${t('Nothing yet. That will change.')}</p>`}
       ${known.length < FOE_KINDS.length ? `<p class="blank">${many(FOE_KINDS.length - known.length, '{n} more page is still empty.', '{n} more pages are still empty.')}</p>` : ''}
       <h3>${t('Tricks')}</h3><ul class="tricks" aria-label="${t('{some} of {all} done', { some: feats.length, all: FEAT_IDS.length })}">${shown.map((id) => `<li class="${feats.includes(id) ? 'has' : ''}">${ICONS.star}<div><b>${FEATS[id].name}</b><small>${FEATS[id].text}${feats.includes(id) ? ` ${t('Done.')}` : ''}</small></div></li>`).join('')}</ul>
@@ -844,6 +857,10 @@ export class Screens {
       ${seen.length > 0 ? `<h3>${t('What was said')}</h3><div class="told">${seen.map(({ id, name }) => `<button type="button" data-go="tell" data-value="${id}">${name}</button>`).join('')}</div>` : ''}
       ${evenings.length > 0 ? `<h3>${t('What was said by the fire')}</h3><div class="told">${evenings.map((talk) => `<button type="button" data-go="evening" data-value="${talk.id}">${talk.name}<small>${speakers(talk).map((kind) => CREW[kind].name).join(', ')}</small></button>`).join('')}</div>` : ''}</div>`, {
       ...actions,
+      sofar: () => {
+        const back = returning();
+        this.recap(campaign, { go: back, back }, t('Back'));
+      },
       evening: (id: string) => {
         const back = returning();
         const talk = evenings.find((one) => one.id === id)!;
@@ -874,8 +891,8 @@ export class Screens {
     this.set({ ...inside(campaign), beside: true });
     const whole = campaign.home.length === THINGS.length;
     this.show('home', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('The boat house')}</h2><span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
-      <section class="slip shelf">${last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${atSea(campaign) ? t('The cabin') : t('The boat house')}</h2><span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
+      <section class="slip shelf">${last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${atSea(campaign) && campaign.home.length > 0 ? t('Everything from the boat house came along. Edda made a list.') : whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
       <div class="things">${THINGS.map((one) => {
         const has = campaign.home.includes(one.id);
         return `<button type="button" class="${has ? 'has' : ''} ${last === one ? 'last' : ''}" data-go="${has ? 'say' : 'furnish'}" data-value="${one.id}" ${!has && campaign.salvage < one.cost ? 'disabled' : ''}>${thing(one.id, has)}<b>${one.name}</b><small>${has ? ICONS.check : `${ICONS.salvage}${one.cost}`}</small></button>`;

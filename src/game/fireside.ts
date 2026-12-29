@@ -25,6 +25,8 @@ export interface Talk {
   /** Only after this mission has been won, or only until then: nobody knows what is still to come, or worries about what is over. */
   from?: string;
   till?: string;
+  /** Waits in the camp once the story is over, whatever else there is to say. */
+  end?: true;
   /** Said by people who have been through several things together, and have sat here before. */
   close?: true;
   lines: readonly (readonly [who: CrewKind, ...Line extends readonly [unknown, ...infer Rest] ? Rest : never])[];
@@ -309,6 +311,14 @@ export const TALKS: readonly Talk[] = ([
     ['hessel', 'For forty years. It was the quiet that kept me awake.', 'tired'],
   ] },
 
+  // When the story is over
+  { id: 'letter', name: 'A letter', when: [], from: 'wake', end: true, lines: [
+    ['edda', 'A letter from the company. They have shut the salt works and opened them again under a new name.'],
+    ['mara', 'And the eleven ships?', 'stern'],
+    ['edda', 'Bad weather, they say. I have sent the ledger to the court. The court says to wait until spring.', 'tired'],
+    ['mara', 'Then in spring we go there, and we sit in the front row.', 'stern'],
+  ] },
+
   // After a defeat
   { id: 'plan', name: 'The plan', when: ['all', 'broken'], lost: true, lines: [
     ['mara', 'Whose plan was that?', 'tired'],
@@ -381,7 +391,7 @@ interface Chosen {
 const choose = (campaign: Campaign, { fallen, units }: Battle, { heard, bonds }: Fireside, told: readonly Deed[], place: string | undefined, lost: boolean): Chosen | undefined => {
   const were = (who: CrewKind): boolean => campaign.crew[who] !== undefined && (fallen.includes(who) || units.some(({ kind }) => kind === who));
   const sat = (talk: Talk): number => heard.filter((id) => pairOf(speakers(talkById(id)!)) === pairOf(speakers(talk))).length;
-  const open = TALKS.filter((talk) => (talk.lost ?? false) === lost && (!talk.at || talk.at === place) && !heard.includes(talk.id) && speakers(talk).every(were)
+  const open = TALKS.filter((talk) => !talk.end && (talk.lost ?? false) === lost && (!talk.at || talk.at === place) && !heard.includes(talk.id) && speakers(talk).every(were)
     && (!talk.from || campaign.stars[talk.from] !== undefined) && (!talk.till || campaign.stars[talk.till] === undefined)
     && (!talk.close || (sat(talk) > 0 && together(bonds[pairOf(speakers(talk))]) >= NIGHTS)));
   // Whoever carried somebody home, or sat with them, was still standing in the end.
@@ -421,12 +431,14 @@ export const mourn = (campaign: Campaign, { id }: Pick<Mission, 'id'>, battle: B
 };
 
 /** The talk that can be heard now. */
-export const waiting = ({ fire }: Campaign): Talk | undefined => talkById(fire?.waits);
+export const waiting = ({ fire, stars }: Campaign): Talk | undefined => TALKS.find(({ id, end, from }) => end && stars[from!] !== undefined && !fire?.heard.includes(id)) ?? talkById(fire?.waits);
 
 /** Somebody has sat down with them. */
 export const listen = (campaign: Campaign): Campaign => {
   const talk = waiting(campaign);
   if (!talk) return campaign;
+  // Whatever else waited still does.
+  if (talk.end) return { ...campaign, fire: { ...(campaign.fire ?? fresh()), heard: [...(campaign.fire?.heard ?? []), talk.id] } };
   const { waits: _, of: __, ...fire } = campaign.fire!;
   return { ...campaign, fire: { ...fire, heard: [...fire.heard, talk.id], rests: true } };
 };

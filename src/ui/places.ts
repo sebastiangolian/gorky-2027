@@ -62,11 +62,17 @@ export interface Look {
   crew?: readonly CrewKind[];
   /** On the cover and in the window of the boat house: the sea has gone. */
   dry?: boolean;
+  /** In the camp: it is the cabin of the Petrel, out at sea. */
+  sea?: boolean;
   /** In the boat house: what has been put into it. */
   things?: readonly string[];
   /** Who sits by the fire there and talks. */
   talking?: readonly CrewKind[];
 }
+
+/** On the Petrel the room has a porthole, and nothing but sea and the moon behind it. */
+const PORTHOLE = '<g class="porthole"><circle cx="50" cy="44" r="14" fill="#c9973f" class="ink"/><circle cx="50" cy="44" r="11" fill="#16304a"/><circle cx="45" cy="40" r="2.400" fill="#f3ead4"/><path d="M39.200 46H60.800A11 11 0 0 1 39.200 46z" fill="#17495a"/><path d="M39.200 46q2.700-1.400 5.400 0t5.400 0q2.700-1.400 5.400 0t5.400 0" class="foam"/><path d="M42 50q2-1 4 0M52 51.500q2-1 4 0" class="foam"/>'
+  + [[50, 31.5], [62.5, 44], [50, 56.5], [37.5, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="#6d4a2c"/>`).join('') + '</g>';
 
 /** The Patience, as one sees her from the Petrel: red and white, with her name on her side and the lantern on her mast. */
 const patience = (lit: boolean): string => (lit ? `<circle cx="52" cy="4" r="40" class="halo"/>${glow(52, 4, 22)}` : '')
@@ -143,9 +149,9 @@ const CHANNEL = (() => {
 
 const SCENES: Record<Exclude<Place, 'cover'>, (look: Look) => string> = {
   // The boat house: a stove, a bench with tools, and somewhere to sleep.
-  camp: ({ things = [], wide = false, dry = false, talking }) => box(-60, -20, 220, 118, '#5c4434', 'class="soft"') + `<path class="thin" style="opacity:.55" d="${Array.from({ length: 28 }, (_, i) => `M${-58 + i * 8} -20V98`).join('')}"/>` + strokes([-60, -10, 220, 104], 150, [0.3, 7], 'stroke:#2a1a12;stroke-opacity:.4;stroke-width:.4', 3)
+  camp: ({ things = [], wide = false, dry = false, sea = false, talking }) => box(-60, -20, 220, 118, '#5c4434', 'class="soft"') + `<path class="thin" style="opacity:.55" d="${Array.from({ length: 28 }, (_, i) => `M${-58 + i * 8} -20V98`).join('')}"/>` + strokes([-60, -10, 220, 104], 150, [0.3, 7], 'stroke:#2a1a12;stroke-opacity:.4;stroke-width:.4', 3)
     + box(-60, 12, 220, 5, '#7a5a3c') + [-30, 24, 78, 130].map((x) => big(`M${x} 12L${x + 14} -8H${x + 20}L${x + 5} 17z`, '#6b4c32')).join('')
-    + `<g>${box(37, 30, 26, 26, '#e8dcc0')}<rect x="39" y="32" width="22" height="22" fill="#16304a"/>${dry ? '<path d="M39 46.500q6-1.300 11-.7t11 .2v8h-22z" fill="#8c7a56"/><ellipse cx="45.500" cy="50.600" rx="3.400" ry=".9" fill="#1d6272" class="thin"/><path class="thin" d="M51 49.500q2-.8 4 0M54 52.300q2-.8 4 0"/>' : '<path d="M39 46h22v8h-22z" fill="#17495a" class="soft"/><path d="M39 46h22" class="foam"/>'}${shape('M53 46l1-8h2.400l1 8z', '#f0e9d8')}<rect x="53.800" y="35.600" width="2.800" height="2.600" fill="#ffd45e"/>${glow(55.2, 37, 5)}<path class="thin" d="M50 32v22M39 43h22"/></g>`
+    + (sea ? PORTHOLE : `<g>${box(37, 30, 26, 26, '#e8dcc0')}<rect x="39" y="32" width="22" height="22" fill="#16304a"/>${dry ? '<path d="M39 46.500q6-1.300 11-.7t11 .2v8h-22z" fill="#8c7a56"/><ellipse cx="45.500" cy="50.600" rx="3.400" ry=".9" fill="#1d6272" class="thin"/><path class="thin" d="M51 49.500q2-.8 4 0M54 52.300q2-.8 4 0"/>' : '<path d="M39 46h22v8h-22z" fill="#17495a" class="soft"/><path d="M39 46h22" class="foam"/>'}${shape('M53 46l1-8h2.400l1 8z', '#f0e9d8')}<rect x="53.800" y="35.600" width="2.800" height="2.600" fill="#ffd45e"/>${glow(55.2, 37, 5)}<path class="thin" d="M50 32v22M39 43h22"/></g>`)
     + rods('steel', 'M12 58V-20M12 58q0 6 0 8', 'stroke:#3b444c;stroke-width:4') + shape('M1 70q0-6 11-6t11 6l1 24H0z', '#454f58') + glow(12, 82, 15) + box(5, 74, 14, 11, '#1b1f24') + shape('M7 84.500q-1-6 3-7.500q1-3 3-1q4 3 4 8.500z', '#ff9a35') + shape('M10 84.500q0-4 2.200-5q2.400 2 2 5z', '#ffd45e') + box(1, 94, 3, 5, '#2b3239') + box(20, 94, 3, 5, '#2b3239') + shape('M14 64q-1-5 4-5t5 5z', '#8a9aa2') + '<path class="thin" d="M23 61l3-2M15 59q3-4 6 0"/>'
     + rods('steel', 'M62 20Q84 56 108 20', 'stroke:#d8c69c;stroke-width:1') + shape('M68 29Q84 52 102 29Q98 58 84 56Q71 56 68 29z', '#8a9f7c') + strokes([74, 40, 20, 12], 14, [4, 1], 'stroke:#0b1024;stroke-opacity:.35;stroke-width:.4', 5)
     + box(58, 76, 46, 4, '#9b7448') + box(61, 80, 4, 19, '#6d4a2c') + box(97, 80, 4, 19, '#6d4a2c') + (things.includes('gramophone') ? '' : box(66, 68, 14, 8, '#a8483a') + '<path class="thin" d="M70 68q3-4 6 0M66 72h14"/>') + (things.includes('gramophone') ? '' : rods('steel', 'M84 75l9-5M93 70l2 2.400', 'stroke:#aab6bb;stroke-width:1.300'))

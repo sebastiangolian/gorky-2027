@@ -180,7 +180,7 @@ describe('talks by the fire', () => {
   it('each can be heard after what it is about', () => {
     for (const talk of TALKS) {
       const [one, two] = speakers(talk) as [CrewKind, CrewKind];
-      if (talk.lost || talk.at) continue;
+      if (talk.lost || talk.at || talk.end) continue;
       const what = talk.when[0]!;
       const alone = ['great', 'lamp', 'chests'].includes(what);
       const by = talk.by ?? (talk.to === one ? two : one);

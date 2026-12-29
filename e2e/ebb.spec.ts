@@ -70,10 +70,11 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Number Nine' })).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Go on' }).tap();
   await expect(page.locator('.tell')).toContainText('The drill stopped');
+  await page.locator('.tell').tap();
+  await page.locator('.tell').tap();
+  await expect(page.locator('.tell')).toContainText('It hummed.');
   await skip(page);
-  await expect(page.locator('p.lead')).toHaveText('The light is burning. The Petrel is on her way home.');
-  // The third chapter has a chart of its own, and the others are still there.
-  await page.getByRole('button', { name: /^Continue/ }).tap();
+  // Not the cover, as if the game were over: the chart of the way home, with its first mission.
   await expect(page.getByRole('heading', { name: 'Homeward' })).toBeVisible();
   await expect(page.locator('.about')).toContainText('Casting Off');
   await expect(page.locator('.spot:not([disabled])')).toHaveCount(1);

@@ -391,7 +391,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   // What happened so far, from the log of the Petrel
   'The light on Varn Skerry went out, and nobody answered the radio.': 'Latarnia na Varn Skerry zgasła i nikt nie odzywał się przez radio.',
   'We took the Petrel to look. The town is white with salt, and some of the salt walks.': 'Popłynęliśmy „Petrelem” sprawdzić. Miasto jest białe od soli, a część tej soli chodzi.',
-  'Juno, who dives for the salt works, is with us now. The company drilled under the sea bed and let the old brine out.': 'Jest z nami Juno, co nurkuje dla warzelni. Spółka wierciła pod dnem morza i wypuściła starą solankę.',
+  'Juno, who dives for the salt works, is with us now. The company drilled under the sea bed and let the old brine out.': 'Jest z nami Juno, nurek z warzelni. Spółka wierciła pod dnem morza i wypuściła starą solankę.',
   'The road to the lighthouse goes through the boiler house. We are on it.': 'Droga do latarni prowadzi przez kotłownię. Idziemy.',
   "Keeper Hessel put the light out himself: the company's cheap oil was feeding something under the rock.": 'Latarnik Hessel sam zgasił światło: tani olej spółki karmił coś pod skałą.',
   'He hid three barrels of clean oil. They have to go up to the great lamp.': 'Schował trzy beczki czystego oleju. Trzeba je wnieść do wielkiej lampy.',
@@ -399,7 +399,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'That should have been the end of it. Then the sea went out.': 'To powinien być koniec. A potem morze odeszło.',
   "The company's ninth pump is still running, out where the sea was.": 'Tam, gdzie było morze, wciąż pracuje dziewiąta pompa spółki.',
   'Edda, who kept the store, has it written down. We are walking out to turn it off.': 'Edda ze składu ma ją zapisaną w księdze. Idziemy ją wyłączyć.',
-  'Number Nine is off, and the sea came home. So are we going.': 'Dziewiątka stoi, a morze wróciło do domu. My też wracamy.',
+  'Number Nine is off, and the sea came home. So are we going.': 'Dziewiątka stanęła, a morze wróciło do domu. My też wracamy.',
   'Its drill is lashed to the bow, to be sold for scrap. It hums.': 'Jej świder leży przywiązany na dziobie, na sprzedaż na złom. Buczy.',
   'Things come up out of the sea and make for the bow. For the drill.': 'Z morza wyłażą stwory i pchają się na dziób. Do świdra.',
   'Edda says it is four tons of good steel. It stays aboard, for now.': 'Edda mówi, że to cztery tony dobrej stali. Na razie zostaje na pokładzie.',

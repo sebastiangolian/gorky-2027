@@ -246,5 +246,5 @@ export const FIRESIDE_PL: Readonly<Record<string, string>> = {
   'A letter from the company. They have shut the salt works and opened them again under a new name.': 'List ze spółki. Zamknęli warzelnię i otworzyli ją pod nową nazwą.',
   'And the eleven ships?': 'A jedenaście statków?',
   'Bad weather, they say. I have sent the ledger to the court. The court says to wait until spring.': 'Piszą, że zła pogoda. Wysłałam księgę do sądu. Sąd każe czekać do wiosny.',
-  'Then in spring we go and sit there.': 'To wiosną pójdziemy tam i będziemy siedzieć.',
+  'Then in spring we go there, and we sit in the front row.': 'To wiosną pójdziemy tam i usiądziemy w pierwszym rzędzie.',
 };

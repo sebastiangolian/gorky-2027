@@ -316,7 +316,7 @@ export const TALKS: readonly Talk[] = ([
     ['edda', 'A letter from the company. They have shut the salt works and opened them again under a new name.'],
     ['mara', 'And the eleven ships?', 'stern'],
     ['edda', 'Bad weather, they say. I have sent the ledger to the court. The court says to wait until spring.', 'tired'],
-    ['mara', 'Then in spring we go and sit there.', 'stern'],
+    ['mara', 'Then in spring we go there, and we sit in the front row.', 'stern'],
   ] },
 
   // After a defeat

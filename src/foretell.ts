@@ -1,4 +1,5 @@
 import { same, spread, walk, type Cell } from './core/grid';
+import { html, safe } from './core/html';
 import { listed, many, plural, t } from './core/lang';
 import { heelIn, nightfall, puller, run } from './game/battle';
 import type { AttackId } from './game/attacks';
@@ -230,12 +231,12 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   const others = parts.filter((part) => part !== one && part !== two);
   // "Shuck −3, Mara −1, because they crash". What else happens to friends comes before that.
   const text = !one?.bare || !two?.bare ? joined(parts) : [
-    joined(others.filter((part) => part.mine)), t('{one}, {two}, because they crash', { one: one.bare, two: two.bare }), joined(others.filter((part) => !part.mine)),
+    joined(others.filter((part) => part.mine)), t('{one}, {two}, because they crash', { one: html(one.bare), two: html(two.bare) }), joined(others.filter((part) => !part.mine)),
   ].filter(Boolean).join('. ');
   // Whoever falls anyway does not care about the dark.
   const dark = [...new Set([...halvedBy(events)].filter((id) => !hits.get(id)?.dies).map((id) => FOES[unitById(b, id)!.kind as FoeKind].name))];
   return {
-    name: attack.name,
+    name: safe(attack.name),
     parts: grouped(parts).map((part) => part.text),
     text,
     dark: dark.length === 0 ? '' : [...hits.keys()].every((id) => halvedBy(events).has(id)) ? t('Half damage in the dark.') : t('Half damage in the dark for {name}.', { name: listed(dark) }),

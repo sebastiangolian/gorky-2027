@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { safe } from '../core/html';
 import { listed, many, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
@@ -163,7 +164,7 @@ const faces = (kinds: readonly (CrewKind | FoeKind)[]): string => kinds.map((kin
 /** What a dare is about, as signs. A face beside a skull is whoever has to deal the blow. A number of two parts wants to be filled up. A single one is what is left, and must not run out. */
 const signsOf = (dare: Dared, b: Standing): string => {
   const { kind, n, count, who } = dare;
-  const [whom, so] = [who ? faces([who]) : '', `${Math.min(count, n)}/${n}`];
+  const [whom, so] = [who ? faces([who]) : '', `${Math.min(count, n)}/${safe(n)}`];
   if (kind === 'swift') return `${ICONS.end}${Math.max(0, n - b.turn + 1)}`;
   if (kind === 'hurt') return `${ICONS.heart}${n > 0 ? Math.max(0, n - count) : ''}`;
   if (kind === 'dark') return ICONS.dark;
@@ -401,7 +402,7 @@ export class Hud {
         const off = locked || selected.acted || left === 0;
         const what = info.damage > 0 ? many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
-          ${attackIcon(id)}<span><b>${info.name}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${left}</em>`}</button>`;
+          ${attackIcon(id)}<span><b>${safe(info.name)}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${safe(left)}</em>`}</button>`;
       }).join('')
       : '';
     const people = battle.units.filter((unit) => unit.side === 'crew');
@@ -409,15 +410,15 @@ export class Hud {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;
       const falls = state.falls.has(unit.id);
-      return `<button type="button" data-do="select" data-value="${unit.id}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${state.fells.has(unit.id) ? t('will fall at once') : t('will fall when the turn ends')}` : ''}">
-        <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${unit.hp}</b>
+      return `<button type="button" data-do="select" data-value="${safe(unit.id)}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${state.fells.has(unit.id) ? t('will fall at once') : t('will fall when the turn ends')}` : ''}">
+        <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${safe(unit.hp)}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span>${falls ? `<span class="skull">${ICONS.skull}</span>` : ''}</button>`;
     }).join('');
     this.end.disabled = locked;
     this.end.innerHTML = `${ICONS.end}<span>${t('End turn')}</span>`;
     this.end.classList.toggle('ready', state.done && !busy);
     this.undo.disabled = busy || !state.canUndo;
-    this.rewind.innerHTML = `${ICONS.rewind}${Number.isFinite(state.rewinds) ? `<em>${state.rewinds}</em>` : ''}`;
+    this.rewind.innerHTML = `${ICONS.rewind}${Number.isFinite(state.rewinds) ? `<em>${safe(state.rewinds)}</em>` : ''}`;
     this.rewind.setAttribute('aria-label', Number.isFinite(state.rewinds) ? t('Take back a turn, {n} left', { n: state.rewinds }) : t('Start again'));
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
@@ -502,7 +503,7 @@ export class Hud {
       const crew = unit.side === 'crew';
       const big = unit.size === 2;
       // The health of a big one stands at the top of the screen, where it covers nobody.
-      if (big) boss = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${shown}</em></span>`;
+      if (big) boss = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${safe(shown)}</em></span>`;
       // What is there for everybody has to matter in this turn. The rest is quiet until it does: for whoever is chosen or looked at, and for whom the attack in hand reaches.
       const near = marked === unit.id || chosen === unit.id || within.has(unit.id) || (coming !== undefined && !coming.threat);
       // Of the crew the faces below have the number.
@@ -510,7 +511,7 @@ export class Hud {
       // One that dies by itself has nothing left, and in a corner full of signs one that does nothing says nothing.
       const heap = !crew && !near && !big && !coming?.dies && !strikes && !reached.has(unit.id) && crowded(unit);
       const quiet = heap || (!crew && !near && !big && coming?.dies === true);
-      const health = (quiet && !heap) || big || coming?.soon || (coming?.leaves && !coming.threat && coming.loss > 0) || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', shown);
+      const health = (quiet && !heap) || big || coming?.soon || (coming?.leaves && !coming.threat && coming.loss > 0) || (coming?.dies && !coming.threat) || (crew && (!near || shown === unit.maxHp)) ? '' : mark(crew ? 'hp ours' : 'hp', safe(shown));
       const kind = !coming?.threat ? (crew ? 'friend' : 'loss') : crew ? 'threat' : 'own';
       let news = '';
       if (coming?.leaves) news = `${!coming.threat && coming.loss > 0 ? `${mark('loss', `−${coming.loss}`)}<i>›</i>` : ''}${mark('own', ICONS.sea)}`;
@@ -520,7 +521,7 @@ export class Hud {
       else if (coming?.soon) news = `${coming.loss > 0 ? `${mark('loss', `−${coming.loss}`)}<i>›</i>` : ''}${mark('own', ICONS.skull)}`;
       // What a creature loses through its own side does not change what it does this turn. Of a big one nothing else is said on the board.
       else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}`;
-      const plans = !crew && hits.length > 0 && (strikes || !quiet) && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', damage)).join('') : '';
+      const plans = !crew && hits.length > 0 && (strikes || !quiet) && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', safe(damage))).join('') : '';
       const dark = !coming?.dies && half.has(unit.id) ? mark('dark', '½') : '';
       const unknown = strange.has(unit.id) ? mark('new', '?') : '';
       // A wrench in the works: nobody has to step aside. An eel: no walking. The sea: they go overboard.
@@ -557,7 +558,7 @@ export class Hud {
       const kind = coming?.threat ? 'threat' : 'friend';
       const news = !coming || coming.dies ? '' : mark(kind, `−${coming.loss}`);
       // A barrel may blow up before it can roll.
-      const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, mark('hp ward', left)));
+      const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, mark('hp ward', safe(left))));
       label.root.classList.toggle('grave', news !== '');
       const pin = falls.has(prop.id) ? pinned(prop.id, falling(null), 24) : undefined;
       const { x, y } = stage.toScreen(new Vector3(prop.x, 0, prop.y));

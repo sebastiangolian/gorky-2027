@@ -21,6 +21,7 @@ import { meeting, meetingOf } from './meetings';
 import { place, type Look, type Place } from './places';
 import { passage } from './passage';
 import { seabed } from './seabed';
+import { html, safe, type Html } from '../core/html';
 import { listed, LOCALE, many, OTHER, small, t, told } from '../core/lang';
 import { isKnown, riddleBattle, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
 import { GIFTS, type GiftId } from '../game/gifts';
@@ -41,18 +42,26 @@ export interface Moving {
   /** A battle is under way, and goes along. */
   fighting?: boolean;
   copy: (code: string) => Promise<boolean>;
-  /** Says whether the code was good. */
-  use: (text: string) => boolean;
+  /** What came of it. Nothing has changed unless it says `moved`. `partly`: this version does not know everything in it, and `anyway` takes the rest. */
+  use: (text: string, anyway: boolean) => 'moved' | 'cut' | 'newer' | 'partly' | 'full';
 }
 
 const PLACES: Record<Theme, string> = { pier: t('The old pier'), town: t('The empty street'), works: t('The salt works'), pans: t('The raking floors'), chapel: t('The chapel yard'), mine: t('The lower gallery'), tower: t('The foot of the tower'), ebb: t('The sea bed'), rig: t('The iron deck'), stage: t('The landing stage'), deck: t('The deck of the Petrel'), lightship: t('The lightship') };
 /** What salvage was paid for. */
 const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests'), stars: t('stars'), 'great creature': t('great creature'), Grim: t('Grim|paid'), dare: t('dare') };
 
+/** Why a code was not used. In each case the game that was here still is. */
+const REFUSED: Record<Exclude<ReturnType<Moving['use']>, 'moved'>, string> = {
+  cut: t('This is not a whole code. It begins with SALT and is one long word.'),
+  newer: t('This code is from a newer version of the game. Close the game here and open it again, then it is new too.'),
+  partly: t('Not everything in this code is known here. Close the game and open it again to have the newest one, or tap once more to take over the rest.'),
+  full: t('There is no room for it on this device. Nothing has changed.'),
+};
+
 /** Words in the middle of a sentence that are printed in bold. */
-const BOLD = { b: '<b>', '/b': '</b>' };
+const BOLD = { b: html('<b>'), '/b': html('</b>') };
 /** The signs on the board, as they are shown in "How to play". */
-const said = (kind: MarkKind, text: string): string => signs('said', mark(kind, text));
+const said = (kind: MarkKind, text: string): Html => html(signs('said', mark(kind, text)));
 const MARKS = { red: said('plan', '2'), spent: said('plan spent', '2'), white: said('threat', '−2'), fall: said('fall', ICONS.skull), heart: said('hp', '3'), green: said('own', ICONS.skull), half: said('dark', '½') };
 
 interface Staged {
@@ -115,7 +124,7 @@ export interface Chance {
 
 const wayBack = (chance: Chance | 'spent' | undefined): string =>
   chance === 'spent' ? `<p class="spent">${t('No turn is left to take back.')}</p>`
-  : chance ? `<div class="turns${chance.turns.length > 3 ? ' many' : ''}" role="group" aria-label="${t('Take back')}"><span>${t('Take back to turn')}<small>${many(chance.left, 'This can be done once', '{n} times left')}</small></span>${chance.turns.map((turn) => `<button type="button" data-go="rewind" data-value="${turn}" aria-label="${t('Back to the start of turn {turn}', { turn })}" ${turn === chance.best ? 'class="big" data-first' : ''}>${turn}</button>`).join('')}</div>` : '';
+  : chance ? `<div class="turns${chance.turns.length > 3 ? ' many' : ''}" role="group" aria-label="${t('Take back')}"><span>${t('Take back to turn')}<small>${many(chance.left, 'This can be done once', '{n} times left')}</small></span>${chance.turns.map((turn) => `<button type="button" data-go="rewind" data-value="${safe(turn)}" aria-label="${t('Back to the start of turn {turn}', { turn })}" ${turn === chance.best ? 'class="big" data-first' : ''}>${safe(turn)}</button>`).join('')}</div>` : '';
 
 const goBack = (chance: Chance | 'spent' | undefined) => (turn: string): void => {
   if (typeof chance === 'object') chance.to(Number(turn));
@@ -131,7 +140,7 @@ export interface Folk {
 
 /** Faces with their health under them. */
 const folk = (crew: readonly Folk[]): string =>
-  `<div class="folk">${crew.map(({ kind, hp, most, uses = [] }) => `<span role="img" aria-label="${[t('{name}: {hp} of {most} health', { name: CREW[kind].name, hp, most }), ...uses.map(({ attack, left, most: all }) => t('{name} {left} of {all}', { name: ATTACKS[attack].name, left, all }))].join(', ')}"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${hp}</em>${uses.length > 0 ? `<small>${uses.map(({ attack, left, most: all }) => `<u class="${left === 0 ? 'out' : ''}">${attackIcon(attack)}${left}/${all}</u>`).join('')}</small>` : ''}</span>`).join('')}</div>`;
+  `<div class="folk">${crew.map(({ kind, hp, most, uses = [] }) => `<span role="img" aria-label="${[t('{name}: {hp} of {most} health', { name: CREW[kind].name, hp, most }), ...uses.map(({ attack, left, most: all }) => t('{name} {left} of {all}', { name: ATTACKS[attack].name, left, all }))].join(', ')}"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${safe(hp)}</em>${uses.length > 0 ? `<small>${uses.map(({ attack, left, most: all }) => `<u class="${left === 0 ? 'out' : ''}">${attackIcon(attack)}${safe(left)}/${all}</u>`).join('')}</small>` : ''}</span>`).join('')}</div>`;
 
 /** After a side mission the chart stays where one was: another side mission next to it, if one is open. Otherwise the story decides. */
 export const beside = (campaign: Campaign, mission: Mission): string | null => {
@@ -146,7 +155,7 @@ export const beside = (campaign: Campaign, mission: Mission): string | null => {
 
 /** Who fell when, and to what. It is what one can learn from a defeat. */
 const fellTo = (fates: readonly Fate[]): string =>
-  fates.length > 0 ? `<h3 class="who-fell">${t('Who fell, and to what')}</h3><ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b>${turn === undefined ? '' : `, ${t('turn {turn}', { turn })}`}${how ? `: ${how}` : ''}</li>`).join('')}</ul>` : '';
+  fates.length > 0 ? `<h3 class="who-fell">${t('Who fell, and to what')}</h3><ul class="fell">${fates.map(({ kind, turn, how }) => `<li><b>${CREW[kind].name}</b>${turn === undefined ? '' : `, ${t('turn {turn}', { turn })}`}${how ? `: ${safe(how)}` : ''}</li>`).join('')}</ul>` : '';
 
 export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
   calm: { name: t('Calm'), text: t('More health, for what you guard too. Everyone rests between missions, three turns can be taken back.') },
@@ -225,7 +234,7 @@ export class Screens {
   /** The dare that was taken there, for as long as that mission is on the card. */
   private dared: string | null = null;
   /** A line on the chart has led from one mission to another: the card there says so. */
-  private came: { from: string; to: string } | null = null;
+  private came: { from: string; to: string; dare: string | null } | null = null;
   /** A tap is being answered right now. */
   private tapped = false;
 
@@ -489,7 +498,7 @@ export class Screens {
     const total = Object.values(campaign.stars).reduce((sum, stars) => sum + stars, 0);
     const page = this.show('chart', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Title')}">${ICONS.undo}</button><h2>${title}${campaign.difficulty === 'steady' ? '' : `<small class="${campaign.difficulty}">${LEVELS[campaign.difficulty].name}</small>`}</h2>
-      <span class="purse">${ICONS.star}${total}<span class="gap"></span>${ICONS.salvage}${campaign.salvage}</span></header>
+      <span class="purse">${ICONS.star}${safe(total)}<span class="gap"></span>${ICONS.salvage}${safe(campaign.salvage)}</span></header>
       <div class="sheet"><div class="isle">
         ${draw(campaign)}
         ${missions.map((mission) => {
@@ -556,13 +565,18 @@ export class Screens {
       },
       // It may lie on another chart.
       visit: (id: string) => {
-        this.came = shown === undefined ? null : { from: shown, to: id };
+        this.came = shown === undefined ? null : { from: shown, to: id, dare: this.dared };
         this.picked = id;
         this.chart(campaign, actions);
+        // Not on the button that begins what lies there.
+        this.root.querySelector<HTMLElement>('.about .back')?.focus({ preventScroll: true });
       },
       return: (id: string) => {
         this.picked = id;
+        // What was dared there still is.
+        this.dared = came?.dare ?? null;
         this.chart(campaign, actions);
+        this.root.querySelector<HTMLElement>('.about .parcels')?.focus({ preventScroll: true });
       },
       // A second tap takes it back.
       dare: (id: string) => {
@@ -754,7 +768,7 @@ export class Screens {
     const before = this.root.querySelector<HTMLElement>('.camp .page');
     const far = before?.dataset.who === who ? before.scrollTop : 0;
     const page = this.show('camp', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Camp')}</h2>${hasHome(campaign) ? `<button type="button" class="house" data-go="home" aria-label="${t('The boat house')}, ${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}">${t('The boat house')}<small>${campaign.home.length}/${THINGS.length}</small></button>` : ''}<span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${t('Camp')}</h2>${hasHome(campaign) ? `<button type="button" class="house" data-go="home" aria-label="${t('The boat house')}, ${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}">${t('The boat house')}<small>${campaign.home.length}/${THINGS.length}</small></button>` : ''}<span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
       <nav class="people">${people.map((kind) => {
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
@@ -860,7 +874,7 @@ export class Screens {
     this.set({ ...inside(campaign), beside: true });
     const whole = campaign.home.length === THINGS.length;
     this.show('home', `
-      <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('The boat house')}</h2><span class="purse">${ICONS.salvage}${campaign.salvage}</span></header>
+      <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${t('The boat house')}</h2><span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
       <section class="slip shelf">${last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
       <div class="things">${THINGS.map((one) => {
         const has = campaign.home.includes(one.id);
@@ -888,7 +902,7 @@ export class Screens {
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'hurt' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
-      ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ') })}</span></p>`}
+      ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ')) })}</span></p>`}
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}</div></div>`, { go: actions.go, again: actions.again, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
@@ -963,6 +977,8 @@ export class Screens {
 
   /** The whole game as a line of text, out and in. */
   private move({ code, fighting, use, copy }: Moving, back: () => void): void {
+    /** The text that has been said not to be known in full. */
+    let warned: string | null = null;
     const page = this.show('choice move', `
       <h2>${t('Move the game')}</h2>
       <p class="lead">${t('The game is kept in this browser and nowhere else. Its code can be sent to another device, or kept somewhere safe.')}</p>
@@ -978,10 +994,15 @@ export class Screens {
         if (!done) page.querySelector('textarea')!.value = code!;
       }),
       use: () => {
-        if (use(page.querySelector('textarea')!.value)) return;
+        const { value } = page.querySelector('textarea')!;
+        const how = use(value, value === warned);
+        if (how === 'moved') return;
+        warned = how === 'partly' ? value : null;
         const wrong = page.querySelector<HTMLElement>('[role=alert]')!;
         wrong.hidden = false;
-        wrong.textContent = t('This is not a whole code. It begins with SALT and is one long word.');
+        // The same words are read out again only when they were gone in between.
+        wrong.textContent = '';
+        setTimeout(() => (wrong.textContent = REFUSED[how]), 60);
       },
     });
   }

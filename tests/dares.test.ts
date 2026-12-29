@@ -11,9 +11,9 @@ import type { Battle } from '../src/game/state';
 import { PL } from '../src/lang/pl';
 import { fates } from '../src/lessons';
 import { loadBattle, readCampaign, saveBattle } from '../src/store';
-import { pack, unpack } from '../src/travel';
+import { pack } from '../src/travel';
 import { standing } from '../src/ui/hud';
-import { attack, declare, find, play, scene } from './helpers';
+import { attack, declare, find, play, scene, game } from './helpers';
 import { typical } from './typical';
 
 const dares = (battle: Battle, dare: Partial<Dare> & Pick<Dare, 'kind'>): Battle => ({ ...battle, dare: taken({ id: 'here', n: 0, pays: 1, ...dare }) });
@@ -239,7 +239,7 @@ describe('what is kept', () => {
 
   it('takes them along to another device', () => {
     const campaign = { ...newCampaign('steady'), dares: ['toll-last', 'choir-dark'] };
-    expect(unpack(pack({ campaign, daily: null, feats: [], riddles: [], today: null }))!.campaign.dares).toEqual(campaign.dares);
+    expect(game(pack({ campaign, daily: null, feats: [], riddles: [], today: null }))!.campaign.dares).toEqual(campaign.dares);
   });
 
   it('goes on in the middle of a battle', () => {

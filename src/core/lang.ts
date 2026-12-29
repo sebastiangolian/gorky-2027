@@ -1,5 +1,6 @@
 import { MANY_PL, PL, TOLD_PL } from '../lang/pl';
 import { PLURALS_PL } from '../lang/plStory';
+import { safe, type Html } from './html';
 
 /**
  * The game is written in English, and the English sentence is the key to its translation. So the code reads
@@ -8,7 +9,7 @@ import { PLURALS_PL } from '../lang/plStory';
 
 export type Language = 'en' | 'pl';
 export type Phrase = keyof typeof PL;
-type Parts = Readonly<Record<string, string | number>>;
+type Parts = Readonly<Record<string, string | number | Html>>;
 
 /** index.html chooses before anything is on the screen. Texts are put into tables when the game starts, so another choice loads the page again. */
 export const language: Language = typeof document !== 'undefined' && document.documentElement.lang === 'pl' ? 'pl' : 'en';
@@ -21,7 +22,10 @@ export const LOCALE = { en: 'en-GB', pl: 'pl-PL' }[language];
 export const bound = (text: string): string =>
   text.replace(/(^|[^\p{L}\d])((?:(?:[aiouwz]|\d+|\{n\}) )+)/giu, (_, before: string, words: string) => before + words.replaceAll(' ', '\u00a0'));
 
-const fill = (text: string, parts: Parts): string => text.replace(/\{([\w/]+)\}/g, (_, name: string) => String(parts[name] ?? ''));
+const fill = (text: string, parts: Parts): string => text.replace(/\{([\w/]+)\}/g, (_, name: string) => {
+  const part = parts[name] ?? '';
+  return typeof part === 'object' ? part.html : safe(part);
+});
 
 /** A sentence of the interface, with {names} for what changes in it. A word after | tells two meanings of one English word apart. */
 export const t = (text: Phrase, parts: Parts = {}): string => fill(language === 'pl' ? bound(PL[text]) : text.split('|')[0]!, parts);

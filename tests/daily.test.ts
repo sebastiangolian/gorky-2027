@@ -103,4 +103,52 @@ describe('a watch of the day that is left', () => {
     play.leaveWatch('daily', () => {});
     expect(play.said.leave.how).toBe('over');
   });
+
+  it('is not played once more after midnight: there is another one by then', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T23:58:00') });
+    const play = app(null);
+    const begun: string[] = [];
+    Object.assign(play, { startDaily: (day: string) => begun.push(day), watches: () => begun.push('the page of the watches') });
+    play.dailyOver('2026-12-28', 'pier', night('2026-12-28', 5), false, undefined);
+    const again = (): void => play.said.watched[5].again();
+    again();
+    vi.setSystemTime(new Date('2026-12-29T00:03:00'));
+    again();
+    expect(begun).toEqual(['2026-12-28', 'the page of the watches']);
+  });
+
+  const lost = (turn: number): Battle => ({ ...night('2026-12-28', turn), result: 'lost', units: [] });
+  /** A watch that ends, and ends again after a turn was taken back. Says each time whether the page calls it the best. */
+  const ends = (play: Inside, kind: 'watch' | 'sea' | 'daily', turns: readonly number[], kept?: object): boolean[] => {
+    let fight: Inside = {};
+    Object.assign(play, { fight: (_: unknown, __: unknown, how: Inside) => { fight = how; }, revival: () => undefined, keep: (campaign: unknown) => { play.campaign = campaign; }, audio: { play: () => {} } });
+    if (kind === 'daily') play.enterDaily('2026-12-28', 'pier', night('2026-12-28', 1), kept);
+    else play.enterWatch(kind, 'pier', night('2026-12-28', 1), kept);
+    return turns.map((turn) => {
+      fight.onDecided(lost(turn + 1));
+      fight.onEnd(lost(turn + 1));
+      return play.said.watched[2];
+    });
+  };
+
+  it.each(['watch', 'sea', 'daily'] as const)('does not beat itself when a turn was taken back: %s', (kind) => {
+    const play = app(null);
+    expect(ends(play, kind, [5, 8, 6])).toEqual([false, false, false]);
+    // The second one has something to beat. Longer than before is longer, also at the second end, but not when it was longer still at the first.
+    expect(ends(play, kind, [8, 9, 11, 10])).toEqual([false, true, true, false]);
+    // Closed in the middle after it had ended once: it still knows what there was to beat.
+    expect(ends(play, kind, [12], { rewinds: 1, beat: 12 })).toEqual([false]);
+  });
+
+  it('puts a lamp on the chart only when there are night watches', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T20:00:00') });
+    const play = app(null);
+    play.screens.chart = (_: unknown, actions: Inside) => { play.said.chart = actions; };
+    keep(4);
+    play.chart();
+    expect(play.said.chart.watch).toBeUndefined();
+    play.campaign.stars.toll = 1;
+    play.chart();
+    expect(play.said.chart.watch.turn).toBe(4);
+  });
 });

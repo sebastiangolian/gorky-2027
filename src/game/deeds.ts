@@ -1,11 +1,12 @@
-import type { AttackId } from './attacks';
+import { ATTACKS, type AttackId } from './attacks';
 import { run } from './battle';
 import { unitById, wardOf } from './board';
 import { byTheirOwn } from './dares';
-import { harmIn, type Harm } from './falls';
+import { harmIn, isHarm, type Harm } from './falls';
 import { seaWon } from './hindsight';
 import { CREW, CREW_KINDS, FOES, type CrewKind, type FoeKind } from './kinds';
 import type { Battle, Command, Event, Unit } from './state';
+import { isCount } from '../core/read';
 
 /** What people did for each other in a battle, and to each other. It is what they talk about by the fire. The first four and the lamp count only when they still hold at the end of the turn: nobody says thank you for help that was in vain. */
 export type DeedKind =
@@ -192,13 +193,17 @@ export const readDeeds = (value: unknown): Deeds | undefined => {
   const { done, hopes, opened, struck, hurt, out, harm } = value as Partial<Record<keyof Deeds, unknown>>;
   if (![done, opened, struck].every(Array.isArray) || typeof hurt !== 'boolean') return undefined;
   const people = (list: unknown): CrewKind[] => CREW_KINDS.filter((kind) => (list as unknown[]).includes(kind));
-  const deeds = <D extends Deed>(list: unknown): D[] => (list as unknown[]).filter((one): one is D => {
-    const { what, by, to } = (one ?? {}) as Partial<Record<keyof Deed, unknown>>;
-    return typeof what === 'string' && Object.hasOwn(KINDS, what) && [by, to].every((who) => who === undefined || CREW_KINDS.includes(who as CrewKind));
+  const isPerson = (who: unknown): who is CrewKind => CREW_KINDS.includes(who as CrewKind);
+  const deeds = (list: unknown): Hope[] => (list as unknown[]).flatMap((one): Hope[] => {
+    const { what, by, to, with: attack, lamps } = (one ?? {}) as Partial<Record<keyof Hope, unknown>>;
+    if (typeof what !== 'string' || !Object.hasOwn(KINDS, what) || ![by, to].every((who) => who === undefined || isPerson(who))) return [];
+    if (attack !== undefined && !(typeof attack === 'string' && Object.hasOwn(ATTACKS, attack))) return [];
+    if (lamps !== undefined && !(Array.isArray(lamps) && lamps.every((id) => isCount(id, 1_000_000)))) return [];
+    return [{ what: what as DeedKind, ...(isPerson(by) ? { by } : {}), ...(isPerson(to) ? { to } : {}), ...(attack === undefined ? {} : { with: attack as AttackId }), ...(lamps === undefined ? {} : { lamps: lamps as number[] }) }];
   });
   return {
     done: deeds(done), opened: people(opened), struck: people(struck), hurt,
-    ...(Array.isArray(hopes) ? { hopes: deeds<Hope>(hopes).filter(({ lamps }) => lamps === undefined || Array.isArray(lamps)) } : {}), ...(typeof out === 'number' ? { out } : {}),
-    ...(typeof harm === 'object' && harm !== null && Object.values(harm).every((one) => typeof one === 'number') ? { harm: harm as Harm } : {}),
+    ...(Array.isArray(hopes) ? { hopes: deeds(hopes) } : {}), ...(isCount(out) ? { out } : {}),
+    ...(isHarm(harm) ? { harm } : {}),
   };
 };

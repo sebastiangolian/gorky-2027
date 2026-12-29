@@ -219,6 +219,8 @@ export class Play {
   private behind: Cell | null = null;
   /** An attack that nobody chose: a tap on the creature meant it. */
   private quick: Command | null = null;
+  /** Where the tap landed that chose it. */
+  private tapped: Cell | null = null;
   /** Where the creatures' turn would throw people. */
   private thrown: Track[] = [];
   /** Barrels on a ship that somebody sets off before they can roll. */
@@ -1492,6 +1494,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.fresh !== null || this.attack) this.looked = null;
     this.fresh = null;
     this.behind = null;
+    const { quick: chosen } = this;
     this.quick = null;
     this.read = null;
     if (this.asking) {
@@ -1507,6 +1510,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     /** The attack that was being aimed at somebody else. */
     const aimed = this.pending?.do === 'attack' && !this.showing ? this.pending.attack : null;
     if (this.pending && cell && unit) {
+      // A second tap where the first one chose the blow means that blow. A big creature has other cells that it could be aimed at, and it stays on the one that was shown.
+      if (this.pending === chosen && this.tapped && same(this.tapped, cell) && this.sameFoe(chosen, cell, under)) {
+        this.quick = chosen;
+        this.again();
+        return;
+      }
       // The second tap in the same direction confirms.
       const again = this.pending.do === 'attack' ? this.command(unit, this.pending.attack, cell, under) : (this.pending.do === 'kindle' && battle.props.some((prop) => prop.id === (this.pending as { lamp: number }).lamp && same(prop, cell))) || (this.pending.do === 'pump' && battle.props.some((prop) => prop.kind === 'pump' && same(prop, cell))) || (this.pending.do === 'move' && same(this.pending.to, cell)) ? this.pending : null;
       if (again && this.alike(again, this.pending)) {
@@ -1564,6 +1573,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       if (quick) {
         this.attack = quick.attack;
         this.pending = this.quick = quick;
+        this.tapped = cell && { x: cell.x, y: cell.y };
         const from = tried ?? aimed;
         this.swapped = from && from !== quick.attack ? { command: quick, from } : null;
         this.looked = null;
@@ -1594,6 +1604,14 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     }
     this.looked = null;
     this.refresh();
+  }
+
+  /** Is a tap here, on this body, still about the creature that the blow is aimed at? */
+  private sameFoe(blow: Command, cell: Cell, under: Unit | null): boolean {
+    if (blow.do !== 'attack') return false;
+    const foe = unitAt(this.battle, blow.at);
+    const meant = unitAt(this.battle, cell) ?? (under ? unitById(this.battle, under.id) : undefined);
+    return foe !== undefined && meant?.id === foe.id;
   }
 
   private stroll(command: Command): void {

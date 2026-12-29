@@ -1025,13 +1025,49 @@ describe('a creature that has not been seen for some missions', () => {
   it('is known from what is won: the Gaff at the lightship, and none at the beginning', () => {
     const at = (id: string): string[] => [...faded(won(STORY.findIndex((mission) => mission.id === id), ['shuck', 'gaff', 'eel', 'brood', 'nobody']) as never)];
     expect(at('lightship')).toEqual(['gaff', 'brood']);
-    // On the middle setting both have been there again since, and early enough to be seen.
-    expect([...faded(won(STORY.findIndex(({ id }) => id === 'lightship'), ['shuck', 'gaff', 'eel', 'brood'], 'steady') as never)]).toEqual([]);
+    // On the middle setting both have been there again since. But on which setting that was is not written down, so the reminder comes all the same.
+    expect([...faded(won(STORY.findIndex(({ id }) => id === 'lightship'), ['shuck', 'gaff', 'eel', 'brood'], 'steady') as never)]).toEqual(['gaff', 'brood']);
     expect(at('road')).toEqual([]);
     // It has only just been there.
     expect(at('nine')).not.toContain('gaff');
     // One that nobody has met is new, and introduced as such.
     expect([...faded(won(20, ['shuck']) as never)]).toEqual([]);
+  });
+
+  const big = (): Inside => {
+    const b = scene(['.......', '..T....', '.......', '.....d.', '...D...']);
+    b.units = b.units.filter(({ kind }) => ['edda', 'toll', 'drudge'].includes(kind));
+    const play = table(b, 'edda');
+    play.options.met.push('toll', 'drudge');
+    Object.assign(play, { sent: [] as Command[] });
+    play.send = async (command) => void (play as unknown as { sent: Command[] }).sent.push(command);
+    return play;
+  };
+  /** A tap, and then a while before the next one. */
+  const tap = (play: Inside, x: number, y: number, kind: 'toll' | 'drudge'): void => {
+    play.posed.at = -1e9;
+    play.point({ x, y }, find(play.battle, kind));
+  };
+  const sent = (play: Inside): Command[] => (play as unknown as { sent: Command[] }).sent;
+
+  it('takes two taps on the same spot of a big one for the blow that the first one showed', () => {
+    const play = big();
+    tap(play, 3, 2, 'toll');
+    const shown = play.pending!;
+    // The blow that reaches best is aimed at another part of it than the one under the finger.
+    expect(shown).toMatchObject({ do: 'attack', at: { x: 3, y: 1 } });
+    tap(play, 3, 2, 'toll');
+    expect(sent(play)).toEqual([shown]);
+  });
+
+  it('only aims at a second tap elsewhere: on another part of the big one, or on another creature', () => {
+    const play = big();
+    tap(play, 3, 2, 'toll');
+    tap(play, 2, 2, 'toll');
+    expect(sent(play)).toEqual([]);
+    tap(play, 5, 3, 'drudge');
+    expect(sent(play)).toEqual([]);
+    expect(play.pending).toMatchObject({ do: 'attack', at: { x: 5, y: 3 } });
   });
 
   const meets = (): Inside => {

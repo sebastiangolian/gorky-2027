@@ -87,6 +87,22 @@ describe('what is said about a barrel in the last battle', () => {
   };
   const says = (...all: Parameters<typeof lot>): string => lotText(lot(...all)!);
 
+  /** The turn before the deck tilts. A Burr with 1 health stands in a fire beside a barrel in the rows of the Wake. */
+  const burning = (): Battle => {
+    const b = deck(['.......', 'K~...o.', '~~...b.', 'Ms.....', '.......'], 1);
+    Object.assign(find(b, 'burr'), { hp: 1 });
+    b.fire[2 * 7 + 5] = 2;
+    return b;
+  };
+
+  it('blames nobody for what a dying Burr takes along, whether somebody else strikes or nobody does', () => {
+    for (const b of [burning(), declare(burning(), 'shuck', 'pinch', { dir: 3 })]) {
+      const { id } = b.props.find(({ kind }) => kind === 'barrel')!;
+      expect(run(b, END).battle.props.some((prop) => prop.id === id)).toBe(false);
+      expect(lotText(lotOf(b, id)!)).toBe('An explosion sets it off before the deck tilts');
+    }
+  });
+
   it('names what stands in its way', () => {
     expect(says('M.o..')).toBe('In its way to The Wake: Mara');
     expect(says('s.o..')).toBe('In its way to The Wake: Shuck');

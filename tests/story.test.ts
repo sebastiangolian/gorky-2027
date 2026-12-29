@@ -64,6 +64,15 @@ describe('what happened so far', () => {
     expect(awayLong({}, today)).toBe(false);
   });
 
+  it('does not say that they are still on their way through the boiler house when that is won', () => {
+    const boilers = 'The road to the lighthouse goes through the boiler house. We are on it.';
+    expect(recapOf(before('boilers'))).toContain(boilers);
+    for (const id of ['toll', 'raking', 'engine', 'cottage']) {
+      expect(recapOf(before(id)), id).toContain('We are through the boiler house. The lighthouse is still ahead.');
+      expect(recapOf(before(id)), id).not.toContain(boilers);
+    }
+  });
+
   it('has its own two lines for every stretch of the story', () => {
     const along = [...STORY.map(({ id }) => recapOf(before(id))), recapOf(before())];
     expect([...new Set(along)]).toEqual(RECAPS);

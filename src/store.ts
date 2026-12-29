@@ -68,8 +68,8 @@ const readDares = (value: readonly unknown[]): string[] => [...new Set(value.fil
 
 /**
  * A dare that is under way asks what it asked when it was taken, also when the game has changed or dropped it since then:
- * nobody fails in the middle of a battle, and whoever stayed in the camp for it is still there. What it pays stands in the
- * game, as long as it is there. One that makes no sense is forgotten, and the battle goes on without it.
+ * nobody fails in the middle of a battle, and whoever stayed in the camp for it is still there. It pays what was promised
+ * then: 1, 2 or 3, and anything else is read from the game. One that makes no sense is forgotten, and the battle goes on without it.
  */
 const readDared = (value: unknown): Dared | undefined => {
   if (!isRecord(value) || typeof value.id !== 'string' || !DARE_ID.test(value.id)) return undefined;
@@ -79,7 +79,7 @@ const readDared = (value: unknown): Dared | undefined => {
   if (!kind) return undefined;
   const who = CREW_KINDS.find((one) => one === value.who) ?? now?.who;
   const guards = now?.guards ?? (Object.hasOwn(WARDS, value.guards as string) ? (value.guards as WardKind) : undefined);
-  const dare = { id, kind, n: count(value.n) ? value.n : now?.n ?? NaN, ...(who ? { who } : {}), ...(guards ? { guards } : {}), pays: now?.pays ?? (value.pays === 2 ? 2 : 1) };
+  const dare = { id, kind, n: count(value.n) ? value.n : now?.n ?? NaN, ...(who ? { who } : {}), ...(guards ? { guards } : {}), pays: [1, 2, 3].find((one) => one === value.pays) ?? now?.pays ?? 1 };
   if (Number.isNaN(dare.n) || !isWhole(dare)) return undefined;
   const did = Array.isArray(value.did) ? CREW_KINDS.filter((one) => (value.did as unknown[]).includes(one)) : [];
   return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? value.count : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(Array.isArray(value.did) ? { did } : {}) };

@@ -31,7 +31,9 @@ const BACK = 3;
 /** What comes up after this turn many never see: by then they have won. */
 const EARLY = 4;
 
-/** The creatures that a mission shows to whoever plays it. */
+const LEVELS: readonly Difficulty[] = ['calm', 'steady', 'grim'];
+
+/** The creatures that a mission shows to whoever plays it on this level. */
 const shownIn = (mission: Mission, level: Difficulty): Set<FoeKind> => {
   const { map, waves = {} } = onLevel(mission, level);
   const early = Object.entries(waves).flatMap(([turn, kinds]) => (Number(turn) <= EARLY ? kinds : []));
@@ -39,12 +41,18 @@ const shownIn = (mission: Mission, level: Difficulty): Set<FoeKind> => {
   return new Set(kinds.flatMap((kind) => [kind, FOES[kind].splits?.kind ?? [], FOES[kind].calls?.kind ?? []].flat()));
 };
 
+/** Those it shows on every level. On which one a mission was won is not written down, and a reminder too many does less harm than one too few. */
+const shownOnAll = (mission: Mission): FoeKind[] => {
+  const [first, ...others] = LEVELS.map((level) => shownIn(mission, level));
+  return [...first!].filter((kind) => others.every((shown) => shown.has(kind)));
+};
+
 /**
  * Creatures one has met, but not in the last missions of the story that were won. Their name alone says little by now. It is read from
  * what is written down anyway.
  */
-export const faded = ({ stars, met, difficulty }: Pick<Campaign, 'stars' | 'met' | 'difficulty'>): ReadonlySet<FoeKind> => {
+export const faded = ({ stars, met }: Pick<Campaign, 'stars' | 'met'>): ReadonlySet<FoeKind> => {
   const last = STORY.filter(({ id }) => stars[id] !== undefined).slice(-BACK);
-  const fresh = new Set(last.flatMap((mission) => [...shownIn(mission, difficulty)]));
+  const fresh = new Set(last.flatMap(shownOnAll));
   return new Set(last.length < BACK ? [] : (met as FoeKind[]).filter((kind) => kind in FOES && !fresh.has(kind)));
 };

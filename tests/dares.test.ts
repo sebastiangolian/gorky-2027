@@ -310,6 +310,9 @@ describe('what is kept', () => {
     expect(read({ ...dareById('toll-last')!, pays: '5', who: 'ghost', count: 'x', state: 'won' }).dare).toEqual({ ...taken(dareById('toll-last')!), state: 'won' });
     const forged = finish(before('toll'), missionById('toll')!, { ...read({ id: 'toll-last', pays: '5', state: 'won' }), result: 'won' });
     expect(typeof forged.campaign.salvage).toBe('number');
+    // A promise of 1, 2 or 3 is kept, also when the list says otherwise by now. The Toll's last blow is worth something else in one of these.
+    for (const pays of [1, 2, 3]) expect(read({ ...dareById('toll-last')!, pays, state: 'open' }).dare!.pays).toBe(pays);
+    for (const pays of [0, 4, -1, 2.5, '3', null, undefined]) expect(read({ ...dareById('toll-last')!, pays, state: 'open' }).dare!.pays).toBe(dareById('toll-last')!.pays);
     for (const wrong of [{}, 'x', 5, null, { id: 'engine-bare', kind: 'bare', state: 'won', pays: 9 }]) expect('dare' in read(wrong)).toBe(false);
   });
 });

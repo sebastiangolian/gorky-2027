@@ -221,10 +221,13 @@ describe('the keyboard', () => {
     for (const cursor of [null, { x: 1, y: 1 }]) {
       const play = crowd();
       play.cursor = cursor;
+      // With the cursor it is a tap on the board, and the first one of those only looks.
+      if (cursor) play.key(' ');
       play.key(' ');
       expect(play.log).toEqual(['refused: harm']);
       const riddle = crowd(true);
       riddle.cursor = cursor;
+      if (cursor) riddle.key(' ');
       riddle.key(' ');
       expect(riddle.log).toEqual(['attack']);
     }

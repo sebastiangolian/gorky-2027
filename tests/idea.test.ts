@@ -103,7 +103,7 @@ const misses = (b: Battle, command: Extract<Command, { do: 'attack' }>): string[
   // And nobody falls who does not.
   const count = (what: RegExp): number => said.filter((part) => what.test(part)).reduce((sum, part) => sum + Number(part.match(/×(\d+)/)?.[1] ?? 1), 0);
   const gone = b.units.filter(({ id }) => !unitById(after, id)).length;
-  if (count(/ falls| drowns| swims off/) !== gone) wrong.push(`${gone} are gone, and it says ${said.join(', ')}`);
+  if (count(/(?<!then) (falls|drowns|swims off)/) !== gone) wrong.push(`${gone} are gone, and it says ${said.join(', ')}`);
   return wrong;
 };
 

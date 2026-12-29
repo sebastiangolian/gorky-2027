@@ -181,9 +181,9 @@ describe('what is shown while an attack is aimed, on many boards', () => {
       const { parts, text } = foretell(b, command);
       // The colour of what hurts the crew is a mark, not a text.
       expect(text).not.toContain('&lt;');
-      const said = parts.reduce((sum, part) => sum + (/and will (burn|drown|fall)/.test(part) ? Number(part.match(/×(\d+)/)?.[1] ?? 1) : 0), 0);
+      const said = parts.reduce((sum, part) => sum + (/(and will|strikes first, then) (burn|drown|fall)/.test(part) ? Number(part.match(/×(\d+)/)?.[1] ?? 1) : 0), 0);
       expect(said, JSON.stringify([command, parts])).toBe(doomed.length);
-      burns += parts.filter((part) => part.includes('will burn')).length;
+      burns += parts.filter((part) => /will burn|then burns/.test(part)).length;
     }
     expect(burns).toBeGreaterThan(0);
   });

@@ -56,7 +56,7 @@ describe('one mission helps another', () => {
       const cells = (b: Battle): number => { const far = distances({ ...b, units: [] }, b.units[0]!, [b.units[0]!]); return b.props.filter(({ kind }) => kind === 'crate').filter(({ x, y }) => far[y * b.w + x]! < 99).length + b.terrain.filter((kind, i) => kind === 'exit' && far[i]! < 99).length; };
       expect(cells(after), id).toBe(cells(before));
       // And it can be asked about, for as long as it is there.
-      for (const one of helpsIn(won(...ALL_MISSIONS.map((other) => other.id)), mission)) for (const cell of one.cells) expect(about(after, cell)?.text ?? one.text).toBe(one.text);
+      for (const one of helpsIn(won(...ALL_MISSIONS.map((other) => other.id)), mission)) for (const cell of one.cells) expect(about(after, cell)?.text ?? one.text).toContain(one.text);
     }
   });
 

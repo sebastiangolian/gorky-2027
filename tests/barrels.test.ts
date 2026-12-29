@@ -133,7 +133,7 @@ describe('what is said about a barrel in the last battle', () => {
 
   it('is said of one that stands there already as well, when it is tapped, and before it is put down', () => {
     const b = deck(['.......', 'K~.M.o.', '~~.....', '.......']);
-    expect(about(b, { x: 5, y: 1 })!.text).toBe('Blows up when it is hit: 2 damage all around, and fire. In its way to The Wake: Mara.');
+    expect(about(b, { x: 5, y: 1 })!.text).toBe('Blows up when it is hit: 2 damage all around, and fire. In its way to The Wake: Mara. It stops shots.');
     expect(about(b, { x: 5, y: 1 })!.title).toBe('Barrel.');
     const edda = deck(['.......', 'K~....D', '~~.....', '.......']);
     expect(foretell(edda, { do: 'attack', id: find(edda, 'edda').id, attack: 'keg', at: { x: 5, y: 1 } }).text).toBe('when this turn ends, it rolls into The Wake: −8');

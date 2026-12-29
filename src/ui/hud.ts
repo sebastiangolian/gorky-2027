@@ -33,6 +33,8 @@ export interface Forecast {
   leaves?: boolean;
   /** A creature that lives through the blow, but not through the end of the turn. */
   soon?: boolean;
+  /** Of the crew, while an attack is being aimed: what the end of the turn takes after what the attack does. */
+  then?: number;
 }
 
 /** What would lose the dare: the order that is being aimed, or the end of the turn as everybody stands now. */
@@ -400,7 +402,7 @@ export class Hud {
         const info = attackOf(selected, id);
         const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
         const off = locked || selected.acted || left === 0;
-        const what = info.damage > 0 ? many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
+        const what = info.damage > 0 ? info.shape === 'around' ? t('{n} around', { n: info.damage }) : many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
           ${attackIcon(id)}<span><b>${safe(info.name)}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${safe(left)}</em>`}</button>`;
       }).join('')
@@ -521,7 +523,7 @@ export class Hud {
       // It loses something now, and the rest of it by itself.
       else if (coming?.soon) news = `${coming.loss > 0 ? `${mark('loss', `−${coming.loss}`)}<i>›</i>` : ''}${mark('own', ICONS.skull)}`;
       // What a creature loses through its own side does not change what it does this turn. Of a big one nothing else is said on the board.
-      else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}`;
+      else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}${coming.then ? `<i>›</i>${mark('threat', `−${coming.then}`)}` : ''}`;
       const plans = !crew && hits.length > 0 && (strikes || !quiet) && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', safe(damage))).join('') : '';
       const dark = !coming?.dies && half.has(unit.id) ? mark('dark', '½') : '';
       const unknown = strange.has(unit.id) ? mark('new', '?') : '';
@@ -557,7 +559,7 @@ export class Hud {
       const coming = forecast.get(prop.id);
       const left = coming && !coming.threat ? Math.max(0, prop.hp! - coming.loss) : prop.hp!;
       const kind = coming?.threat ? 'threat' : 'friend';
-      const news = !coming || coming.dies ? '' : mark(kind, `−${coming.loss}`);
+      const news = !coming || coming.dies ? '' : `${mark(kind, `−${coming.loss}`)}${coming.then ? `<i>›</i>${mark('threat', `−${coming.then}`)}` : ''}`;
       // A barrel may blow up before it can roll.
       const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, mark('hp ward', safe(left))));
       label.root.classList.toggle('grave', news !== '');

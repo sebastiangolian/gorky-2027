@@ -6,7 +6,7 @@ import { nightfall, run } from './game/battle';
 import type { AttackId } from './game/attacks';
 import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
-import type { Battle, Command, Event, Unit } from './game/state';
+import type { Battle, Cause, Command, Event, Unit } from './game/state';
 import { inVain, toll } from './lessons';
 
 /** What an attack will do, in words. It is worked out from the attack itself on a copy, so what is said is what happens. */
@@ -75,6 +75,24 @@ export const dooms = (b: Battle): Map<number, Doom> => {
   return found;
 };
 
+/** What costs health after the blows: nobody has struck it. */
+const LATER: ReadonlySet<Cause> = new Set(['fire', 'ring', 'sea', 'roll']);
+/** The creatures whose own blow still costs the crew, or what they guard, when the turn ends. */
+const strikers = (b: Battle): Set<number> => {
+  const found = new Set<number>();
+  if (b.result !== 'playing') return found;
+  const ward = wardOf(b)?.id;
+  let who: number | null = null;
+  for (const event of nightfall(b).events) {
+    if (event.t === 'attack') who = event.id;
+    else if (event.t === 'heel' || event.t === 'marks' || event.t === 'intents' || event.t === 'phase') who = null;
+    else if (who === null) continue;
+    else if (event.t === 'hurt' && !(event.cause && LATER.has(event.cause)) && unitById(b, event.id)?.side === 'crew') found.add(who);
+    else if ((event.t === 'prop' && event.prop.id === ward) || (event.t === 'gone' && event.id === ward)) found.add(who);
+  }
+  return found;
+};
+
 /** The two that run into each other, if there are only two: what both of them lose is said together with the reason. */
 const crash = (events: readonly Event[]): readonly [number, number] | null => {
   const [first, ...more] = events.flatMap((event) => (event.t === 'bump' && event.into !== undefined ? [[event.id, event.into] as const] : []));
@@ -89,6 +107,8 @@ const kegText = (after: Battle, cell: Cell): string => lotAt(after, cell, true) 
 
 const nameOf = (unit: Unit): string => (unit.side === 'crew' ? CREW[unit.kind as CrewKind] : FOES[unit.kind as FoeKind]).name;
 const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends'), gone: t('and will leave') };
+/** The same of one that hurts somebody before that: without this the end of it sounds like the end of its blow. */
+const FIRST: Record<Doom, string> = { fire: t('strikes first, then burns'), sea: t('strikes first, then drowns'), other: t('strikes first, then falls'), gone: DOOMS.gone };
 
 /** One thing that happens. */
 interface Part {
@@ -112,6 +132,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   const { battle: after, events } = run(b, command);
   const { hits, lit } = tolls(b, after, events);
   const doom = dooms(after);
+  const still = strikers(after);
   const pair = crash(events);
   const parts: Part[] = [];
   /** The one creature this blow brings into the light, if it is only one: that goes with what else happens to it. */
@@ -149,7 +170,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     const wet = of.some((event) => event.t === 'splash');
     const how = spikes ?? (met ? t('in the crash') : hard || wet || pushed.length === 0 ? '' : !pushed[0]!.drag ? t('and pushed') : beside(id) ? t('and dragged all the way') : t('and dragged'));
     const end = doom.get(id);
-    const next = end ? DOOMS[end] : id === shown && loss > 0 ? t('and in the light') : '';
+    const next = end ? (still.has(id) ? FIRST : DOOMS)[end] : id === shown && loss > 0 ? t('and in the light') : '';
     if (next && id === shown) shown = null;
     // Where it is pushed to is shown by an arrow. What comes of it is not.
     const reason = next && !spikes && !met ? '' : how;
@@ -172,7 +193,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     if (!other) continue;
     const who = nameOf(other);
     const end = doom.get(event.id);
-    const next = end ? ` ${DOOMS[end]}` : '';
+    const next = !end ? '' : still.has(event.id) && end !== 'gone' ? `, ${FIRST[end]}` : ` ${DOOMS[end]}`;
     if (end && shown === event.id) shown = null;
     const text = `${!event.drag ? t('{name} is pushed', { name: who }) : beside(event.id) ? t('{name} is dragged all the way', { name: who }) : t('{name} is dragged', { name: who })}${next}`;
     // Friends before creatures here as well.

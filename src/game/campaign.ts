@@ -53,7 +53,7 @@ export const UPGRADES: readonly Upgrade[] = ([
   life('juno'),
   { id: 'hessel-foghorn', who: 'hessel', name: 'Foghorn', text: 'New skill: pushes everything around him 2 cells', cost: 3, learns: 'foghorn' },
   { id: 'hessel-oil', who: 'hessel', name: 'Good oil', text: 'Lamp oil: 2 damage', cost: 4, mod: ['oil', { damage: 2 }] },
-  { id: 'hessel-oil2', who: 'hessel', name: 'Third barrel', text: 'Lamp oil: 4 uses', cost: 5, needs: 'hessel-oil', mod: ['oil', { charges: 4 }] },
+  { id: 'hessel-oil2', who: 'hessel', name: 'More oil', text: 'Lamp oil: 4 uses', cost: 5, needs: 'hessel-oil', mod: ['oil', { charges: 4 }] },
   { id: 'hessel-mirror', who: 'hessel', name: 'Silvered glass', text: 'Mirror pushes 1', cost: 4, mod: ['mirror', { push: 1, text: 'A beam through everything in a line. Lights its path and pushes 1.' }] },
   life('hessel'),
   { id: 'edda-keg', who: 'edda', name: 'Powder keg', text: 'New skill: rolls a barrel next to her', cost: 3, learns: 'keg' },

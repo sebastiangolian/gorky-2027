@@ -1,8 +1,8 @@
 import { ATTACKS } from './attacks';
-import { daresOf, isBegun, type Campaign } from './campaign';
+import { daresOf, isBegun, type Campaign, type Difficulty } from './campaign';
 import { FOES, type FoeKind } from './kinds';
 import { ALL_MISSIONS, STORY, type Mission } from './missions';
-import { FOE_LETTERS } from './setup';
+import { FOE_LETTERS, onLevel } from './setup';
 
 /** Rules that are about something in particular. The others hold from the first turn on. */
 export type LaterRule = 'cross' | 'guard' | 'light' | 'brine' | 'ring' | 'chest' | 'star' | 'dare' | 'watch';
@@ -32,8 +32,9 @@ const BACK = 3;
 const EARLY = 4;
 
 /** The creatures that a mission shows to whoever plays it. */
-const shownIn = ({ map, waves = {}, grimmer = {} }: Mission, grim: boolean): Set<FoeKind> => {
-  const early = [waves, ...(grim ? [grimmer] : [])].flatMap((all) => Object.entries(all).flatMap(([turn, kinds]) => (Number(turn) <= EARLY ? kinds : [])));
+const shownIn = (mission: Mission, level: Difficulty): Set<FoeKind> => {
+  const { map, waves = {} } = onLevel(mission, level);
+  const early = Object.entries(waves).flatMap(([turn, kinds]) => (Number(turn) <= EARLY ? kinds : []));
   const kinds = [...map.flatMap((row) => [...row].flatMap((letter) => FOE_LETTERS[letter] ?? [])), ...early];
   return new Set(kinds.flatMap((kind) => [kind, FOES[kind].splits?.kind ?? [], FOES[kind].calls?.kind ?? []].flat()));
 };
@@ -44,6 +45,6 @@ const shownIn = ({ map, waves = {}, grimmer = {} }: Mission, grim: boolean): Set
  */
 export const faded = ({ stars, met, difficulty }: Pick<Campaign, 'stars' | 'met' | 'difficulty'>): ReadonlySet<FoeKind> => {
   const last = STORY.filter(({ id }) => stars[id] !== undefined).slice(-BACK);
-  const fresh = new Set(last.flatMap((mission) => [...shownIn(mission, difficulty === 'grim')]));
+  const fresh = new Set(last.flatMap((mission) => [...shownIn(mission, difficulty)]));
   return new Set(last.length < BACK ? [] : (met as FoeKind[]).filter((kind) => kind in FOES && !fresh.has(kind)));
 };

@@ -132,8 +132,8 @@ describe('one good move', () => {
             if (command.do === 'attack') expect(misses(now, command), told).toEqual([]);
             now = run(now, command).battle;
           });
-          // A dare is not thrown away while it can be kept by doing nothing.
-          if (b.dare?.state === 'open' && dusk(b).dare!.state === 'open') expect(now.dare!.state, told).not.toBe('failed');
+          // A dare is not thrown away while it can be kept by doing nothing, unless that costs somebody.
+          if (b.dare?.state === 'open' && dusk(b).dare!.state === 'open' && dusk(b).fallen.length === b.fallen.length) expect(now.dare!.state, told).not.toBe('failed');
           b = asked === 1 ? playTurn(b, { care: 0.3, random }) : now;
         }
         if (b.result === 'playing') b = run(b, { do: 'end' }).battle;
@@ -193,8 +193,8 @@ describe('one good move', () => {
         let b = createBattle(mission, crewFor(typical(mission, 'steady'), mission), seed);
         for (let i = 0; i < 40 && b.result === 'playing'; i++) {
           const idea = shown(b, meaning(id));
-          // No lamp is lit while those that put them out are still about, unless that is the last one.
-          if (idea?.does.some((command) => command.do === 'kindle') && b.units.some(({ kind }) => kind === foe)) {
+          // No lamp is lit while those that put them out are still about, unless that is the last one. Rook's own is not one of those.
+          if (idea?.does.some((command) => command.do === 'kindle' && goalLamps(b).some((lamp) => lamp.id === command.lamp)) && b.units.some(({ kind }) => kind === foe)) {
             const after = idea.does.reduce((now, command) => run(now, command).battle, b);
             expect(after.result, `${id} ${seed}`).toBe('won');
           }

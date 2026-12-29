@@ -15,12 +15,22 @@ export const FOE_LETTERS: Record<string, FoeKind> = {
 const AID_LETTERS: Record<string, AidKind> = { x: 'medicine', y: 'basket', z: 'teapot' };
 const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda', B: 'tam' };
 
+/** What is different on the middle setting, for whoever has come far enough to read the board. Turns, chests, lamps and ways stay what they are. */
+export interface Twist {
+  /** Creatures that stand there as well, or in the place of another one, by the letters of the map. */
+  cells?: readonly (readonly [x: number, y: number, letter: string])[];
+  /** What comes up in these turns instead. Nothing at all is an empty list. */
+  waves?: Record<number, FoeKind[]>;
+}
+
 export interface MissionMap {
   map: readonly string[];
   goal: Goal;
   waves?: Record<number, FoeKind[]>;
   /** Who comes as well on the hardest setting. */
   grimmer?: Record<number, FoeKind[]>;
+  /** Only from the ninth mission on: before that people are still learning. */
+  steady?: Twist;
   flood?: number;
   heel?: Heel;
   /** What stands on the letter W and has to be kept whole. */
@@ -49,18 +59,30 @@ export const recruit = (kind: CrewKind): Fighter => {
 const together = (one: Record<number, FoeKind[]> = {}, two: Record<number, FoeKind[]> = {}): Record<number, FoeKind[]> =>
   Object.fromEntries([...new Set([...Object.keys(one), ...Object.keys(two)])].map((turn) => [turn, [...(one[Number(turn)] ?? []), ...(two[Number(turn)] ?? [])]]));
 
+/** The mission as it is on this setting: who stands on the map, and who comes up when. */
+export const onLevel = <M extends MissionMap>(mission: M, level: Difficulty): M => {
+  if (level === 'grim') return { ...mission, waves: together(mission.waves, mission.grimmer) };
+  const { cells = [], waves = {} } = (level === 'steady' && mission.steady) || {};
+  return {
+    ...mission, map: mission.map.map((row, y) => [...row].map((letter, x) => cells.find((cell) => cell[0] === x && cell[1] === y)?.[2] ?? letter).join('')),
+    // A turn in which nobody comes is left out, or a mission that is over when nobody is left would wait for it.
+    waves: Object.fromEntries(Object.entries({ ...mission.waves, ...waves }).filter(([, wave]) => wave.length > 0)),
+  };
+};
+
 /**
  * How much more than usual what is guarded can take. On Calm it is sturdier, as people are. On the hardest setting every blow is
  * heavier, and there are more of them.
  */
 const WARD_HP: Record<Difficulty, number> = { calm: 3, steady: 0, grim: 3 };
 
-export const createBattle = (mission: MissionMap, crew: Fighter[], seed: number, level: Difficulty = 'steady'): Battle => {
+export const createBattle = (usual: MissionMap, crew: Fighter[], seed: number, level: Difficulty = 'steady'): Battle => {
+  const mission = onLevel(usual, level);
   const grim = level === 'grim';
   const h = mission.map.length;
   const w = mission.map[0]!.length;
   const battle: Battle = {
-    w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: together(mission.waves, grim ? mission.grimmer : undefined), gates: [],
+    w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: mission.waves ?? {}, gates: [],
     goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}), ...(mission.helps ? { helps: mission.helps } : {}),
   };
   mission.map.forEach((row, y) => {

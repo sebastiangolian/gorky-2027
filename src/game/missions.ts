@@ -297,12 +297,13 @@ export const MISSIONS: readonly Mission[] = ([
       ['mara', 'Through that gap and up, everybody!', 'surprised'],
     ],
     after: [['juno', 'It pulled. Did you feel it? The water did not rise, it reached.', 'worried'], ['hessel', 'It knows what we are carrying.', 'worried']],
-    tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. People lose 2 health, or 3 if it throws them over something.' },
+    tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. People lose 2 health, or 3 if it throws them over something.', 3: 'More of them keep coming. Nobody has to beat them all. Keep going!' },
   },
   {
     id: 'causeway', name: 'The Causeway', theme: 'pier', scene: 'causeway', weather: 'storm', goalText: 'Leave nothing alive', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [56, 17],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['angler', 'burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['hullback', 'gaff'] },
-    steady: { cells: [[3, 4, 'a', 1], [1, 4, 'g', 2], [5, 4, 's', 1]], waves: { 2: ['angler', 'burr', 'gaff'], 3: ['hullback', 'shuck'], 4: ['drudge', 'shuck'] }, crust: { 2: 1, 3: 1 } },
+    // The slow ones come first and the quick ones last, so that nobody has to fetch the last one from the far end.
+    steady: { cells: [[3, 4, 'a', 1], [1, 4, 'g', 2], [5, 4, 's', 1]], waves: { 1: ['shuck', 'drudge'], 2: ['angler', 'gaff', 'hullback'], 3: ['shuck', 'burr'], 4: ['shuck'] }, crust: { 2: 1, 3: 1 } },
     map: [
       '~~.*.~~',
       '~h...h~',

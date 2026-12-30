@@ -136,7 +136,7 @@ export const taskOf = ({ kind, n, who, guards }: Dare): string => {
 export const sent = <P extends { kind: CrewKind }>(crew: readonly P[], dare?: Dare): P[] => crew.filter(({ kind }) => dare?.kind !== 'few' || kind !== dare.who);
 
 /** Tips that say the opposite of what the crew has dared to do. */
-const AGAINST: Readonly<Record<string, readonly number[]>> = { 'infirmary-last': [1], 'choir-dark': [1] };
+const AGAINST: Readonly<Record<string, readonly number[]>> = { 'infirmary-last': [1], 'choir-dark': [1], 'cisterns-drown': [3], 'cisterns-many': [3], 'tide-drown': [3] };
 /** What there is to say about a mission, by turn, without that. */
 export const tipsWith = (tips: Partial<Record<number, string>> = {}, dare?: Dare): Partial<Record<number, string>> =>
   Object.fromEntries(Object.entries(tips).filter(([turn]) => !(dare && AGAINST[dare.id]?.includes(Number(turn)))));

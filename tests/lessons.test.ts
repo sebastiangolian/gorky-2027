@@ -326,6 +326,17 @@ it('tells nobody to stand on a ring in the water', () => {
   expect(ring.when(b, { threatened: false, canRewind: false })).toBe(false);
 });
 
+it('says of a ring in the row the sea takes this turn that nobody comes up there, unless it swims', () => {
+  const b = scene(['M....', '.....', '.....', '.....'], { flood: 1 });
+  const rises = (foe: 'shuck' | 'eel', y: number): [string, boolean] => {
+    const ringed = { ...b, marks: [{ x: 4, y, foe }] };
+    return [about(ringed, { x: 4, y })!.text, run(ringed, { do: 'end' }).battle.units.some(({ kind }) => kind === foe)];
+  };
+  expect(rises('shuck', 3)).toEqual(['The sea takes this row before this can come up: Shuck. Nobody has to keep it down.', false]);
+  expect(rises('shuck', 2)).toEqual([expect.stringContaining('this comes up here'), true]);
+  expect(rises('eel', 3)).toEqual([expect.stringContaining('this comes up here'), true]);
+});
+
 describe('news of the watch', () => {
   const at = (turn: number, goal: 'watch' | 'clear' = 'watch') => growthNews({ ...scene(['M....']), goal: { kind: goal }, turn });
 

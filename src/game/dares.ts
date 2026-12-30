@@ -73,7 +73,7 @@ export const DARES = dares({
   boilers: [['lamps', null, 2]],
   toll: [['last', 'juno', 1], ['few', 'juno', 1]],
   raking: [['many', 3, 2]],
-  engine: [['many', 3, 1]],
+  engine: [['many', 2, 1]],
   cottage: [['last', 'mara', 1], ['own', 2, 1]],
   choir: [['dark', null, 1], ['last', 'hessel', 1]],
   cisterns: [['drown', 4, 2], ['many', 3, 2]],

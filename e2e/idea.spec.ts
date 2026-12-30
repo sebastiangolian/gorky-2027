@@ -171,7 +171,7 @@ test('it is explained once to whoever begins again', async ({ page }) => {
   await page.getByRole('button', { name: 'Start this mission again' }).tap();
   await settled(page);
   // First what works here. When that has been closed and somebody has gone a step, the button.
-  await expect(hint).toContainText('First the Drudge', slow);
+  await expect(hint).toContainText('Only strike those ahead', slow);
   await page.evaluate(() => { const play = window.app.play!; const one = play.battle.units.find(({ kind }) => kind === 'mara')!; void play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y - 1 } }); });
   await settled(page);
   await expect(hint).toContainText('Tap the light bulb', slow);

@@ -447,7 +447,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'That tall one wore a rake belt from the salt works. Captain, I think that was a man.': 'Ten wysoki miał przy pasie uchwyt na grabie, jak ludzie z warzelni. Pani kapitan, to chyba był człowiek.',
   'I saw it. Keep walking.': 'Widziałam. Idź dalej.',
   'You win when everyone stands on a green cell. Fight only what is in the way.': 'Wygrywacie, gdy wszyscy staną na zielonych polach. Walczcie tylko, gdy coś stoi na drodze.',
-  'They hit the cell they have shown. Whoever walks on is not there any more.': 'Stwory biją w pole, które pokazały. Kto idzie dalej, tego już tam nie ma.',
+  'They hit the cell they have shown. Whoever walks on is not there any more.': 'Stwory biją w pole, które pokazały. Idź dalej, to trafią w puste.',
   'The Infirmary': 'Lecznica',
   'Clear the yard': 'Oczyśćcie podwórze',
   'You there, by the wall! Are you real? Say something with a lot of words in it!': 'Hej, wy tam, pod murem! Jesteście prawdziwi? Powiedzcie coś, byle długiego!',

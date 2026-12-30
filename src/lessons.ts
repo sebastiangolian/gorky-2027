@@ -42,6 +42,11 @@ const able = (b: Battle, like: (attack: Attack) => boolean): Unit[] =>
   b.units.filter((unit) => unit.side === 'crew' && !unit.acted && unit.attacks.some((id) => unit.charges[id] !== 0 && like(attackOf(unit, id))));
 const canDo = (b: Battle, like: (attack: Attack) => boolean): boolean => able(b, like).length > 0;
 
+/** When a battle begins or goes on: where the lamps are what one has come for, it is worth saying once in every battle that one is about to go out. */
+export const renew = (b: Battle, learned: string[]): void => {
+  if (b.goal.kind === 'lamps' && learned.includes('lampout')) learned.splice(learned.indexOf('lampout'), 1);
+};
+
 /** All of an explanation, as it stands on the panel: also who can do it, if not everybody can. */
 export const lessonText = ({ text, parts, by }: Lesson, b: Battle): string => {
   const names = by?.(b).map(({ kind }) => CREW[kind as CrewKind].name) ?? [];
@@ -76,6 +81,8 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => shoveInto(b, 'spikes')?.foe, by: (b) => shoveInto(b, 'spikes')?.by ?? [], followed: (b, events) => b.units.some(({ side, id }) => side === 'foe' && lands(b, events, id, 'spikes')), when: (b) => shoveInto(b, 'spikes') !== null },
   // Said together with the attack itself, see play.ts.
   { id: 'uses', text: 'The number in the corner says how many uses are left in this mission.', when: () => false },
+  // Said with the reason why nobody gets to a creature, the first time that its frames are on the board, see play.ts.
+  { id: 'corners', text: 'Pale frames: where it can walk.', when: () => false },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
   { id: 'ship', urgent: true, text: 'The little ship at the top says in how many turns the deck tilts, and to which side. Then everybody slides. Tap it to read more.', when: (b) => b.goal.kind === 'watch' && b.heel !== undefined && heelIn(b).turns > 0 },
@@ -133,6 +140,20 @@ export const redCells = (b: Battle, events: readonly Event[], only: number | nul
   if (only === null) for (const cell of blasts(b, events)) danger.add(cell);
   const path = new Set(attacks.flatMap(({ cells }) => cells.map((cell) => at(b, cell))).filter((cell) => !danger.has(cell)));
   return { danger, path };
+};
+
+/** Where the blows land that cost this person health: all of such a blow, and all of an explosion. */
+export const aboutThem = (b: Battle, events: readonly Event[], { id }: Unit): Set<number> => {
+  const found = new Set<number>();
+  let blow: readonly Cell[] = [];
+  let blast: number[] = [];
+  for (const event of events) {
+    if (event.t === 'attack') [blow, blast] = [event.hits, []];
+    else if (event.t === 'boom') blast = [...blast, ...cellsAround(b, event.at)];
+    else if (event.t === 'heel' || event.t === 'marks') [blow, blast] = [[], []];
+    else if (event.t === 'hurt' && event.id === id) for (const cell of event.cause === 'explosion' ? blast : blow.map((one) => at(b, one))) found.add(cell);
+  }
+  return found;
 };
 
 /** What else than an attack costs health. */
@@ -255,6 +276,17 @@ export const growthNews = (b: Battle): string | null => {
   return now.damage > 0
     ? t('What comes up from now on is stronger than at first: +{hp} health, +{n} damage.', { hp: now.hp, n: now.damage })
     : t('What comes up from now on is stronger than at first: +{hp} health.', { hp: now.hp });
+};
+
+/** A great creature has so much of its health left that what it does in its second half is near. */
+export const nearsHalf = ({ side, kind, hp, maxHp }: Unit): boolean => side === 'foe' && FOES[kind as FoeKind].later !== undefined && hp * 4 <= maxHp * 3;
+/** In the first turn in which that is so, it is told what comes. `before` is how the turn before began. */
+export const furyNews = (b: Battle, before: Battle | undefined): string | null => {
+  const foe = b.units.find(nearsHalf);
+  const was = foe && before?.units.find(({ id }) => id === foe.id);
+  if (!foe || !was || nearsHalf(was)) return null;
+  const { name, later } = FOES[foe.kind as FoeKind];
+  return `${name}: ${small(later!)}`;
 };
 
 /**

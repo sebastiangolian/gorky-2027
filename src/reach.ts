@@ -1,8 +1,8 @@
 import { same, step, towards, walk, type Cell } from './core/grid';
-import { gender, t } from './core/lang';
+import { gender, many, t } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, run } from './game/battle';
-import { attackOf, blockAt, cellsOf, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import { attackOf, blockAt, cellsOf, reachable, stride, targets, terrain, unitAt, unitById, walkable, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Prop, Unit } from './game/state';
 import { darkened, dooms } from './foretell';
@@ -24,6 +24,29 @@ const IN_THE_WAY: Record<Prop['kind'], string | null> = {
   medicine: null,
   basket: null,
   teapot: null,
+};
+
+/** Why somebody does not walk to a free cell now. Nothing if they can, or if nobody could stand there. */
+export const noWay = (b: Battle, unit: Unit, cell: Cell): { title: string; text: string } | null => {
+  if (b.result !== 'playing' || unitAt(b, cell) || !walkable(b, unit, cell)) return null;
+  const { name } = CREW[unit.kind as CrewKind];
+  const holder = unit.held && unitById(b, unit.held[0]!);
+  if (holder) return { title: `${name}.`, text: t('{foe} holds on: no walking. Kill it or push it away.', { foe: FOES[holder.kind as FoeKind].name }) };
+  if (unit.moved) return { title: '', text: t('{name} has already walked this turn.', { name }) };
+  const gets = (board: Battle, steps = b.terrain.length): boolean => reachable(board, unit, steps).some((one) => same(one, cell));
+  const steps = stride(b, unit);
+  if (gets(b, steps)) return null;
+  const foes = b.units.filter(({ side }) => side === 'foe');
+  const without = (gone: readonly Unit[]): Battle => ({ ...b, units: b.units.filter((one) => !gone.includes(one)) });
+  const far = gets(b);
+  // Near enough, but for whoever stands there. Or there is no other way at all.
+  if (gets(without(foes), far ? steps : undefined)) {
+    const who = foes.filter((foe) => gets(without([foe]), far ? steps : undefined));
+    return { title: t('No way through.'), text: who[0] ? t('{name} is in the way.', { name: FOES[who[0].kind as FoeKind].name }) : t('Creatures are in the way.') };
+  }
+  if (far) return { title: t('Too far.'), text: many(steps, '{name} can walk 1 more cell.', '{name} can walk {n} more cells.', { name }) };
+  const thing = b.props.find((prop) => IN_THE_WAY[prop.kind] && gets({ ...b, units: b.units.filter(({ side }) => side === 'crew'), props: b.props.filter((one) => one !== prop) }));
+  return { title: t('No way through.'), text: thing ? IN_THE_WAY[thing.kind]! : t('Nobody gets there on foot.') };
 };
 
 /** The attacks somebody can hurt with now. */

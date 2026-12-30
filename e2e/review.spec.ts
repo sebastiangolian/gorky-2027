@@ -104,7 +104,7 @@ test('everybody who is only pushed is counted', async ({ page }) => {
     play.refresh();
     play.choose('foghorn');
   });
-  await expect(hint(page)).toContainText('Shuck is pushed ×3');
+  await expect(hint(page)).toContainText('Shuck is pushed 2 cells ×3');
 });
 
 test('the board keeps still in the middle of a turn, and never turns where people have somewhere to go', async ({ page }) => {

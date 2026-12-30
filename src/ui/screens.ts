@@ -108,6 +108,12 @@ const SEA_BED: readonly Place[] = ['ebb', 'rock', 'graveyard', 'channel', 'wreck
 /** The place of a battle that belongs to no mission. Nobody waits on the rock for a riddle. */
 export const pictured = (theme: Theme, battle: Battle): Where => (theme === 'ebb' ? { theme: SEA_BED[viewFor(theme, battle)]!, done: true } : { theme });
 
+/** What waits in another mission from now on, and in which. What lies on no chart yet is not told. */
+const meant = (campaign: Campaign, { name, to }: Help, bold = false): string => {
+  const [thing, there] = [bold ? `<b>${small(name)}</b>` : small(name), missionById(to)!];
+  return isCharted(campaign, there) ? t('{thing} for “{mission}”', { thing: html(thing), mission: there.name }) : bold ? `${thing} ${t('for later')}` : thing;
+};
+
 /** The last mission of a chapter. */
 export const endsChapter = (mission: Mission): boolean => [MISSIONS, EBB_MISSIONS, WAY_MISSIONS].some((chapter) => chapter.at(-1) === mission);
 /** Nights that are held until morning end with one, and so do all chapters. */
@@ -433,6 +439,14 @@ export class Screens {
       <div class="stack">${over ? '' : `<button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button>`}<button type="button" ${over ? 'class="big" data-first ' : ''}data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
 
+  /** Before a mission is left in the middle: it can wait, or be given up. */
+  leaveBattle(turn: number, actions: { wait: () => void; end: () => void; back: () => void }): void {
+    this.show('choice menu', `
+      <h2>${t('Leave the battle?')}</h2>
+      <p class="lead">${t('It can wait for you in turn {turn}. “Continue” on the title page leads back to it.', { turn })}</p>
+      <div class="stack"><button type="button" class="big" data-go="wait" data-first>${t('Leave, the battle waits')}</button><button type="button" data-go="end">${t('Give the battle up')}<small>${t('And on to the chart')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
+  }
+
   difficulty(old: Campaign | null, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
     this.show('choice levels', `
       <h2>${t('How dark is the night?')}</h2>
@@ -528,7 +542,7 @@ export class Screens {
           const stars = campaign.stars[mission.id];
           const open = isOpen(campaign, mission);
           const number = STORY.indexOf(mission) + 1;
-          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" ${open ? '' : 'disabled'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : open ? '' : `, ${t('closed')}`}"><span>${number}</span>${waits(mission) ? `<u>${ICONS.parcel}</u>` : ''}${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
+          return `<button type="button" class="spot ${stars !== undefined ? 'done' : ''} ${mission === next ? 'next' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="${open ? 'pick' : 'shut'}" data-value="${mission.id}" ${open ? '' : 'aria-disabled="true"'} aria-label="${number}. ${mission.name}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : open ? '' : `, ${t('closed')}`}"><span>${number}</span>${waits(mission) ? `<u>${ICONS.parcel}</u>` : ''}${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${extras.filter((mission) => isOpen(campaign, mission)).map((mission) => {
           const stars = campaign.stars[mission.id];
@@ -556,6 +570,15 @@ export class Screens {
         const [back, helped] = ['.dares', '.helps'].map((side) => about.querySelector(side)?.contains(document.activeElement));
         describe(missionById(id)!);
         if (back) about.querySelector<HTMLElement>(helped ? '.parcels' : '.dared')?.focus({ preventScroll: true });
+      },
+      // Closed: the one that leads there is chosen instead, and the card says so.
+      shut: (id: string) => {
+        this.picked = next!.id;
+        came = null;
+        describe(next!);
+        const number = (mission: Mission): number => STORY.indexOf(mission) + 1;
+        // In the place of what the mission is about, so that the chart does not move under the finger.
+        about.querySelector('small')!.textContent = t('Mission {n} is closed. First mission {first}.', { n: number(missionById(id)!), first: number(next!) });
       },
       play: (id: string) => actions.play(missionById(id)!, this.dared ?? undefined),
       // The card turns over, and shows what the crew can be dared to do there.
@@ -639,8 +662,9 @@ export class Screens {
       const later = HELPS.filter(({ from }) => from === mission.id);
       // What has been used up there is no news.
       if (there.length + open.length + gone.length === 0 && later.every(({ to }) => campaign.stars[to] !== undefined)) return '';
+      // For several there is no room to say where: that is on the back.
       const names = (helps: readonly Help[]): string => listed(helps.map(({ name }) => small(name)));
-      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Would be of use here: {names}', { names: wanting(campaign, open) }) : t('Of use later: {names}', { names: names(later) });
+      const line = gone.length > 0 ? t('Not with this dare: {names}', { names: names(gone) }) : there.length > 0 ? t('Waits here: {names}', { names: names(there) }) : open.length > 0 ? t('Would be of use here: {names}', { names: wanting(campaign, open) }) : t('Of use later: {names}', { names: later.length > 1 ? names(later) : later.map((one) => meant(campaign, one)).join('') });
       // Where the line can mean only one thing and one place, a tap goes there.
       const to = gone.length + there.length + later.length === 0 ? leadsTo(campaign, open) : null;
       // There is nothing on the back when it is only about what stays away.
@@ -850,12 +874,12 @@ export class Screens {
     this.cover(campaign);
     const known = FOE_KINDS.filter((kind) => campaign.met.includes(kind));
     const card = (kind: FoeKind): string => {
-      const { name, text, hp, move, attacks, boss } = FOES[kind];
+      const { name, text, later, hp, move, attacks, boss } = FOES[kind];
       // On Grim they are stronger, on Steady some are tougher, and these pages have to agree with the board.
       const [more, harder] = campaign.difficulty === 'grim' ? [boss ? GRIM.boss : GRIM.hp, GRIM.damage] : [0, 0];
       const [who, note] = NOTES[kind];
       const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage + harder}`).join(', ');
-      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more + thicker(ALL_MISSIONS, kind, campaign.difficulty) })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}</p>${campaign.crew[who] ? `<q>${told(note)}</q> <cite>${CREW[who].name}</cite>` : ''}</div></li>`;
+      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more + thicker(ALL_MISSIONS, kind, campaign.difficulty) })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}${later ? ` ${later}` : ''}</p>${campaign.crew[who] ? `<q>${told(note)}</q> <cite>${CREW[who].name}</cite>` : ''}</div></li>`;
     };
     const dares = ALL_MISSIONS.flatMap(({ id, name }) => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).map((dare) => ({ name, dare })));
     const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
@@ -942,7 +966,7 @@ export class Screens {
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'hurt' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
       <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
-      ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map(({ name, to }) => `<b>${small(name)}</b> (${isCharted(campaign, missionById(to)!) ? missionById(to)!.name : t('for later')})`).join(', ')) })}</span></p>`}
+      ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map((one) => meant(campaign, one, true)).join(', ')) })}</span></p>`}
       <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}${actions.darker ? `<button type="button" class="offer" data-go="darker">${t('How dark is the night?')}<small>${t('This is going smoothly, so you can make the night darker.')}</small></button>` : ''}</div></div>`, { go: actions.go, again: actions.again, darker: actions.darker, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
@@ -1083,7 +1107,7 @@ export class Screens {
       [true, `<div><dt>${sign('push')}${t('Push and pull')}</dt><dd>${t('Water drowns creatures and salt spikes deal 2, except to those that fly. So do crystals: when a lamp or a flare makes them shine, they pass the light on, and creatures next to them lose 1. A collision costs both sides 1. A rising sea takes 2 health from people, 3 if it throws them over something, and leaves them where the arrow points.')}</dd></div>`],
       [met.has('brine'), `<div><dt>${sign('brine')}${t('Brine')}</dt><dd>${t('The arc welder runs through green pools to everyone inside, friends too.')}</dd></div>`],
       [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],
-      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('One tap shows what a blow would do, another one strikes. Out of reach you read why. The button “More” says what it does, how it is, and how far it can walk. {new} is a kind you have not read about yet. In a crowd a small heart without a number means that there was no room for it: tap the creature.', { new: said('new', '?') })}</dd></div>`],
+      [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('One tap shows what a blow would do, another one strikes. Out of reach you read why. The button “More” says what it does and how it is, and pale frames show how far it can walk. {new} is a kind you have not read about yet. In a crowd a small heart without a number means that there was no room for it: tap the creature.', { new: said('new', '?') })}</dd></div>`],
       [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes, H shows one good move, I tells more about a creature.')}</dd></div>`],
       [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
       [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],

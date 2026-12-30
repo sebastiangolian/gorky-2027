@@ -331,6 +331,7 @@ export class BattleView {
     const wanted = goal.kind === 'gather' ? props.filter(({ kind }) => kind === 'crate') : goal.kind === 'lamps' ? goalLamps(this.battle).filter(({ lit }) => !lit) : [];
     this.overlay.set({
       rise: indexes(this.battle, this.battle.marks),
+      wet: indexes(this.battle, this.battle.marks).filter((i) => terrain[i] === 'water'),
       exit: goal.kind === 'exit' ? terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : indexes(this.battle, wanted),
       ...marks,
     });

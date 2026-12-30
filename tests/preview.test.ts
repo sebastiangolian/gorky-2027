@@ -397,6 +397,9 @@ describe('a creature that was tapped and cannot be hit', () => {
     // Nobody has read about this kind, so it is told at once.
     expect(tap()).toBe(`Shuck. ${why} Quick and small. Pinches whatever is next to it.`);
     play.settle();
+    // The next time it is told what the frames around it are.
+    expect(tap()).toBe(`Shuck. ${why} Pale frames: where it can walk.`);
+    play.settle();
     // From now on the reason stands alone.
     expect(tap()).toBe(`Shuck. ${why}`);
     expect(play.log).toEqual([]);

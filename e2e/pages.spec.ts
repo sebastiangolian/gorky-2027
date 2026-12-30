@@ -80,7 +80,7 @@ test('the chart fits on a small phone with every mission, and says when the sea 
   await open(page, veteran({ difficulty: 'grim', stars: Object.fromEntries(story.map((id) => [id, 3])) }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   for (const chart of ['Sea bed', 'Homeward', 'Island']) {
-    for (const spot of await page.locator('.spot:not([disabled])').all()) {
+    for (const spot of await page.locator('.spot:not([aria-disabled])').all()) {
       await spot.dispatchEvent('click');
       const name = await page.locator('.about b').first().textContent();
       expect(await page.evaluate(() => { const open_ = document.querySelector('.page')!; return open_.scrollHeight - open_.clientHeight; }), name!).toBeLessThanOrEqual(1);

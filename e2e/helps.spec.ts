@@ -129,7 +129,7 @@ test('after a defeat somebody points to what would help, the chart shines there,
     play.view.show(play.battle);
     void play.send({ do: 'move', id: mara.id, to: { x: mara.x, y: mara.y - 1 } });
   });
-  await expect(page.locator('.gained')).toContainText('You have: sandbags (The Raking Floors), a raft (The Causeway)', { timeout: 60_000 });
+  await expect(page.locator('.gained')).toContainText('You have: sandbags for “The Raking Floors”, a raft for “The Causeway”', { timeout: 60_000 });
   await page.evaluate(() => window.app.chart());
   await expect(page.locator('.spot .lit')).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -25,7 +25,7 @@ const blow = (battle: Battle, who: 'mara' | 'juno' | 'hessel', attack: AttackId,
 describe('in Polish', () => {
   it('several creatures that fare the same are named as several', () => {
     const battle = scene(['.....', '.....', '.sss.', '..H..']);
-    expect(blow(battle, 'hessel', 'foghorn', 2, 2)).toContain('trzy Szczypaki: odrzut');
+    expect(blow(battle, 'hessel', 'foghorn', 2, 2)).toContain('trzy Szczypaki odlecą o 2 pola');
     const shucks = battle.units.filter(({ kind }) => kind === 'shuck');
     expect(blow(battle, 'hessel', 'foghorn', 2, 2, 1)).toContain('trzy Szczypaki po −1 i odrzut');
     for (const one of shucks) one.hp = 1;
@@ -76,6 +76,18 @@ describe('in Polish', () => {
     expect(blow(fire, 'mara', 'hook', 2, 1)).toBe('Szczypak −2 i spłonie');
   });
 
+  it('a creature that the dark protects is named in a sentence, one or two of a kind beside a Murk', () => {
+    const dark = (map: string[]): string => {
+      const battle = scene(map);
+      const unit = find(battle, 'mara');
+      unit.attacks.push('anchor');
+      unit.charges.anchor = 1;
+      return foretell(battle, { do: 'attack', id: unit.id, attack: 'anchor', at: { x: 1, y: 2 } }).dark.replaceAll('\u00a0', ' ');
+    };
+    expect(dark(['.....', 'ms...', '.sMs.', '.....'])).toBe('Szczypaki stoją w ciemności, więc oberwą słabiej.');
+    expect(dark(['.....', 'm....', '.sMs.', '.....'])).toBe('Szczypak stoi w ciemności, więc oberwie słabiej.');
+  });
+
   it('a friend dragged through the water falls in and climbs out', () => {
     expect(blow(scene(['.....', 'M.~.R', '.....']), 'mara', 'harpoon', 4, 1, 0)).toBe('<i class="harm">Rook wpada do wody i wraca na brzeg: −2</i>');
   });
@@ -86,6 +98,6 @@ describe('in Polish', () => {
     expect(said('{name} has not done anything yet.')).toBe('Mara jeszcze czeka na rozkaz.');
     expect(said('Pale frames: where it can walk.')).toBe('Białe narożniki: tam może dojść.');
     expect(said('Salvage to spend')).toBe('Złom do wydania');
-    expect(said('the lamp has to be lit by hand')).toBe('lampy to nie zapali');
+    expect(said('the lamp has to be lit by hand')).toBe('ale lampy tym nie zapalisz');
   });
 });

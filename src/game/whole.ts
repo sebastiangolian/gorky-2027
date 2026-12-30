@@ -150,7 +150,7 @@ export const readBoard = (value: unknown): Bare | null => attempt(() => {
     w, h, terrain: list(b.terrain, (kind) => one(kind, TERRAIN)), units: list(b.units, unit), props: list(b.props, prop), glows: list(b.glows, (glow) => ({ ...cell(glow), turns: whole(fields(glow).turns, 99) }), 999),
     fire: list(b.fire, (turns) => whole(turns, 99)), marks: list(b.marks, (mark) => ({ ...cell(mark), foe: foe(fields(mark).foe) })), waves: table(b.waves, isTurn, (wave) => list(wave, foe)), gates: list(b.gates, cell),
     goal: goal(b.goal), flood: b.flood === null ? null : whole(b.flood), turn: whole(b.turn, 9999, 1), result: one(b.result, ['playing', 'won', 'lost'] as const), salvage: whole(b.salvage), crates: whole(b.crates), fallen: list(b.fallen, person),
-    random: whole(b.random, 2 ** 40), nextId: whole(b.nextId, ID), grim: yes(b.grim), ...maybe(b, 'heel', heel), ...maybe(b, 'crust', (all) => table(all, isTurn, (more) => whole(more, 99))),
+    random: whole(b.random, 2 ** 40), nextId: whole(b.nextId, ID), grim: yes(b.grim), ...maybe(b, 'heel', heel), ...maybe(b, 'calling', (most) => whole(most, 99)), ...maybe(b, 'crust', (all) => table(all, isTurn, (more) => whole(more, 99))),
     ...maybe(b, 'gifts', (all) => list(all, gift)), ...maybe(b, 'taken', (all) => list(all, gift, 9999)), ...maybe(b, 'beaten', (n) => whole(n, 99_999)),
   };
   need(battle.terrain.length === size && battle.fire.length === size);

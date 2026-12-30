@@ -126,7 +126,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'The night shift still has a lamp. One like that is missing on this deck.': 'Nocna zmiana ma jeszcze lampę. Na tym pokładzie takiej brakuje.',
 
   // What a beaten crew knows the next time
-  'First the Drudge, it hits the hardest.': 'Najpierw Mozół, bo bije najmocniej.',
+  'Only strike those ahead of us. Leave the ones behind.': 'Bijemy tylko te przed nami. Te z tyłu zostawiamy.',
   'First whatever stands at the engine. The rest can wait.': 'Najpierw to, co stoi przy silniku. Reszta może poczekać.',
   'First the Shucks, they will catch up with us anyway.': 'Najpierw Szczypaki, bo i tak nas dogonią.',
   'First the Ballast, before it rolls again.': 'Najpierw Balast, zanim znowu się potoczy.',
@@ -447,6 +447,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'That tall one wore a rake belt from the salt works. Captain, I think that was a man.': 'Ten wysoki miał przy pasie uchwyt na grabie, jak ludzie z warzelni. Pani kapitan, to chyba był człowiek.',
   'I saw it. Keep walking.': 'Widziałam. Idź dalej.',
   'You win when everyone stands on a green cell. Fight only what is in the way.': 'Wygrywacie, gdy wszyscy staną na zielonych polach. Walczcie tylko, gdy coś stoi na drodze.',
+  'They hit the cell they have shown. Whoever walks on is not there any more.': 'Stwory biją w pole, które pokazały. Kto idzie dalej, tego już tam nie ma.',
   'The Infirmary': 'Lecznica',
   'Clear the yard': 'Oczyśćcie podwórze',
   'You there, by the wall! Are you real? Say something with a lot of words in it!': 'Hej, wy tam, pod murem! Jesteście prawdziwi? Powiedzcie coś, byle długiego!',
@@ -488,7 +489,8 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Good. Then we only have to win once.': 'Dobrze. To wystarczy wygrać raz.',
   'Somebody has been here before us. Lamp oil on the rungs. Fresh.': 'Ktoś tu był przed nami. Na szczeblach jest olej do lamp. Świeży.',
   'The keeper.': 'Latarnik.',
-  'Blooms never stop calling. Leave the small ones and go for the source.': 'Narośle ciągle wzywają stwory. Zostaw małe i idź na Narośle.',
+  'Blooms call Shucks every third turn. Leave the small ones and go for the source.': 'Narośle co trzecią turę wołają Szczypaki. Zostaw małe i idź na Narośle.',
+  'In turn 6 they call again. Whatever is gone by then calls nobody.': 'W szóstej turze zawołają znowu. Która wcześniej zginie, ta już nikogo nie zawoła.',
   "The Keeper's Cottage": 'Dom latarnika',
   'Clear the garden': 'Oczyśćcie ogród',
   'Stay behind the lamp! I have oil for one more night and a very poor aim!': 'Zostańcie za lampą! Mam oleju na jedną noc i bardzo marne oko!',

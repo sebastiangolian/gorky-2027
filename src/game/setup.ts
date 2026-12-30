@@ -41,6 +41,8 @@ export interface MissionMap {
   ward?: WardKind;
   /** What waits here because the crew was somewhere else before, by id. It is on the map already, see `helped`. */
   helps?: readonly string[];
+  /** With fewer creatures than this on the board, those that call go on calling. Otherwise it is the number of their kind. */
+  calling?: number;
 }
 
 /** A person as they go into a mission, with everything gathered on the way. */
@@ -111,7 +113,7 @@ export const createBattle = (usual: MissionMap, crew: Fighter[], seed: number, l
   const w = mission.map[0]!.length;
   const battle: Battle = {
     w, h, terrain: [], units: [], props: [], glows: [], fire: Array<number>(w * h).fill(0), marks: [], waves: mission.waves ?? {}, gates: [],
-    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}), ...(mission.helps ? { helps: mission.helps } : {}), ...(crust ? { crust } : {}),
+    goal: mission.goal, flood: mission.flood ?? null, turn: 1, result: 'playing', salvage: 0, crates: 0, fallen: [], random: seed, nextId: 1, grim, ...(mission.heel ? { heel: mission.heel } : {}), ...(mission.helps ? { helps: mission.helps } : {}), ...(crust ? { crust } : {}), ...(mission.calling ? { calling: mission.calling } : {}),
   };
   mission.map.forEach((row, y) => {
     if (row.length !== w) throw new Error(`Row ${y} is ${row.length} cells wide instead of ${w}`);

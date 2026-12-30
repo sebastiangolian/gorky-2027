@@ -78,17 +78,18 @@ export const MISSIONS: readonly Mission[] = ([
   },
   {
     id: 'road', name: 'The Salt Road', theme: 'town', weather: 'rain', goalText: 'Get everyone to the gate', crew: ['mara', 'rook'], spot: [38, 80],
-    goal: { kind: 'exit' }, waves: { 1: ['shuck'], 2: ['shuck'], 3: ['wheeze'], 4: ['shuck'] },
+    goal: { kind: 'exit' }, waves: { 2: ['shuck'], 3: ['shuck'], 4: ['wheeze'], 5: ['shuck'] },
+    // They come out of the doors behind the crew, so that whoever walks on leaves them there.
     map: [
       '##EEE##',
       '#..w..#',
-      '*..%..*',
+      '...%...',
       '.s....L',
       '##..~~~',
       '$...~~~',
       '..s....',
       '.%..d.%',
-      '...L...',
+      '*..L..*',
       '#.M.R.#',
     ],
     before: [
@@ -99,6 +100,7 @@ export const MISSIONS: readonly Mission[] = ([
     after: [['rook', 'That tall one wore a rake belt from the salt works. Captain, I think that was a man.', 'worried'], ['mara', 'I saw it. Keep walking.', 'stern']],
     tips: {
       1: 'You win when everyone stands on a green cell. Fight only what is in the way.',
+      3: 'They hit the cell they have shown. Whoever walks on is not there any more.',
     },
   },
   {
@@ -195,10 +197,12 @@ export const MISSIONS: readonly Mission[] = ([
   },
   {
     id: 'engine', name: 'The Winding Engine', theme: 'mine', goalText: 'Destroy the three Blooms', crew: ['mara', 'rook', 'juno'], spot: [60, 38],
-    goal: { kind: 'hunt', foe: 'bloom' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['wheeze'], 4: ['drudge', 'burr'], 6: ['angler', 'shuck'] },
+    goal: { kind: 'hunt', foe: 'bloom' }, waves: { 1: ['shuck', 'burr'], 4: ['wheeze'] },
+    // The rest comes out of the Blooms, as long as there are any.
+    calling: 6,
     map: [
       '#f.*.f#',
-      '...%...',
+      '...l...',
       '.s...d.',
       '##.L.##',
       '*..,..*',
@@ -213,7 +217,10 @@ export const MISSIONS: readonly Mission[] = ([
       ['mara', 'Good. Then we only have to win once.', 'stern'],
     ],
     after: [['juno', 'Somebody has been here before us. Lamp oil on the rungs. Fresh.', 'surprised'], ['mara', 'The keeper.', 'surprised']],
-    tips: { 1: 'Blooms never stop calling. Leave the small ones and go for the source.' },
+    tips: {
+      1: 'Blooms call Shucks every third turn. Leave the small ones and go for the source.',
+      4: 'In turn 6 they call again. Whatever is gone by then calls nobody.',
+    },
   },
   {
     id: 'cottage', name: "The Keeper's Cottage", theme: 'town', scene: 'garden', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],

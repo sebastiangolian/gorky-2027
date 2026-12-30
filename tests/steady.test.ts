@@ -18,10 +18,10 @@ const board = ({ terrain, props, units, waves, gates, goal, flood, heel, grim }:
   [terrain, props, units.map(({ kind, x, y, hp, maxHp, mods }) => [kind, x, y, hp, maxHp, mods]), waves, gates, goal, flood, heel ?? null, grim];
 const print = (mission: Mission, levels: readonly Difficulty[]): string => createHash('sha1').update(JSON.stringify(levels.map((level) => board(begin(mission, level))))).digest('hex').slice(0, 10);
 
-/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. */
+/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Two of those have got better boards since: the Salt Road and the Winding Engine. */
 const BEFORE: Record<string, string> = {
-  landfall: '9940009805', road: '00671ecf26', infirmary: '1532f2ff79', boilers: '69fb2f462c', toll: '4f88e677d3',
-  raking: '9a09269145', engine: '502793a920', cottage: '450d10d469', choir: '28f584ee3b', cisterns: '1aa0273ded',
+  landfall: '9940009805', road: '37c2adf430', infirmary: '1532f2ff79', boilers: '69fb2f462c', toll: '4f88e677d3',
+  raking: '9a09269145', engine: '6dac0aab51', cottage: '450d10d469', choir: '28f584ee3b', cisterns: '1aa0273ded',
   causeway: '53124b5f97', lamp: '9b638e0269', store: '6023c83be7', office: 'ec2d6911cc', gallery: 'aeac61dba2',
   rope: '2f0021d98c', ebb: '19e7629217', wrecks: 'c2d6f4ca09', channel: '814c8cfba2', legs: '7b51b9140a',
   tide: '09e507a8c8', nine: 'e107941e6c', boy: '120fc061a5', constance: 'ee840382f9', shift: 'fbd9959352',

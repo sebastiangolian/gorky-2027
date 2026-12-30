@@ -20,12 +20,14 @@ export interface Advice {
   foe?: FoeKind;
   /** Or a place, and whatever comes near it. */
   cells?: readonly Cell[];
+  /** Or whatever stands between the last of the crew and a way out, which is always at the top. */
+  ahead?: true;
 }
 
-const advice = (who: CrewKind, text: string, about: Pick<Advice, 'foe' | 'cells'>): Advice => spoken({ who, text, ...about }, 'text');
+const advice = (who: CrewKind, text: string, about: Pick<Advice, 'foe' | 'cells' | 'ahead'>): Advice => spoken({ who, text, ...about }, 'text');
 
 export const ADVICE: Readonly<Record<string, Advice>> = {
-  road: advice('mara', 'First the Drudge, it hits the hardest.', { foe: 'drudge' }),
+  road: advice('mara', 'Only strike those ahead of us. Leave the ones behind.', { ahead: true }),
   boilers: advice('juno', 'First the Wick-eaters, then the other creatures, and the lamps last.', { foe: 'wickeater' }),
   raking: advice('mara', 'First whatever stands at the engine. The rest can wait.', { cells: [{ x: 3, y: 5 }] }),
   ebb: advice('edda', 'First the Shucks, they will catch up with us anyway.', { foe: 'shuck' }),
@@ -37,20 +39,31 @@ export const ADVICE: Readonly<Record<string, Advice>> = {
 /** What there is to say on this board. A dare may want the opposite, and on Grim nobody helps. */
 export const adviceOn = ({ id }: Pick<Mission, 'id'>, { again, grim, dare }: Pick<Battle, 'again' | 'grim' | 'dare'>): Advice | null => (again && !grim && !dare ? ADVICE[id] ?? null : null);
 
+/** The creatures further up than the last of the crew. */
+const aheadOf = (units: readonly Unit[]): Unit[] => {
+  const last = Math.max(...units.filter(({ side }) => side === 'crew').map(({ y }) => y));
+  return units.filter(({ side, y }) => side === 'foe' && y < last);
+};
+
 /** Where that is right now. */
-export const pointedAt = ({ foe, cells = [] }: Advice, { units }: Pick<Battle, 'units'>): Cell[] => [...units.filter(({ kind }) => kind === foe), ...cells];
+export const pointedAt = ({ foe, cells = [], ahead }: Advice, { units }: Pick<Battle, 'units'>): Cell[] => [...units.filter(({ kind }) => kind === foe), ...(ahead ? aheadOf(units) : []), ...cells];
 
 /** So near to a place is at it. */
 const NEAR = 3;
+/** What stands on the way counts for less than what has to be beaten first, or nobody would walk on before it is gone. */
+const AHEAD = 1 / 3;
 
 /** What it means to do as one is told, for the thinker: the creatures the advice speaks of, or those at the place it speaks of, are beaten first. Where the lamps come last, the others are beaten next. */
 export const heeding = (mission: string): ((b: Pick<Battle, 'units' | 'props'>) => number) | undefined => {
   const told = ADVICE[mission];
   if (!told) return undefined;
-  const { foe, cells = [] } = told;
+  const { foe, cells = [], ahead } = told;
   const lamps = Number(missionById(mission)!.goal.kind === 'lamps');
   const share = ({ kind, x, y }: Unit): number => Number(kind === foe || cells.some((cell) => walk(cell, { x, y }) <= NEAR)) + lamps;
-  return ({ units }) => -1.2 * units.reduce((sum, unit) => sum + (unit.side === 'foe' ? (unit.hp * 4 + 7) * share(unit) : 0), 0);
+  return ({ units }) => {
+    const there = ahead ? aheadOf(units) : [];
+    return -1.2 * units.reduce((sum, unit) => sum + (unit.side === 'foe' ? (unit.hp * 4 + 7) * (share(unit) + (there.includes(unit) ? AHEAD : 0)) : 0), 0);
+  };
 };
 
 /** The same to the letter, for the crew itself: whoever has said that the lamps come last lights none before those it is about are gone, unless that wins. What burns already stays alight. */

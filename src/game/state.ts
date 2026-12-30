@@ -104,6 +104,8 @@ export interface Battle {
   waves: Record<number, FoeKind[]>;
   /** So much more health has whatever comes up in these turns. */
   crust?: Record<number, number>;
+  /** With fewer creatures than this on the board, those that call go on calling. Without it the number of their kind holds. */
+  calling?: number;
   gates: Cell[];
   goal: Goal;
   /** The first turn after which the lowest row goes under water, one row each turn. */

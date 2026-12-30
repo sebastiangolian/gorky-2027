@@ -806,7 +806,7 @@ class Turn {
       const calls = unit.side === 'foe' ? FOES[unit.kind as FoeKind].calls : undefined;
       if (!calls) continue;
       unit.count += 1;
-      if (unit.count % calls.every !== 0 || foes() >= calls.most) continue;
+      if (unit.count % calls.every !== 0 || foes() >= (b.calling ?? calls.most)) continue;
       const near = b.terrain.map((_, i) => cellOf(b, i)).filter((cell) => free(cell) && spread(cell, unit) <= 8);
       if (near.length > 0) b.marks.push({ ...random.pick(near), foe: calls.kind });
     }

@@ -50,7 +50,7 @@ export interface Moving {
   use: (text: string, anyway: boolean) => 'moved' | 'cut' | 'newer' | 'partly' | 'full';
 }
 
-const PLACES: Record<Theme, string> = { pier: t('The old pier'), town: t('The empty street'), works: t('The salt works'), pans: t('The raking floors'), chapel: t('The chapel yard'), mine: t('The lower gallery'), tower: t('The foot of the tower'), ebb: t('The sea bed'), rig: t('The iron deck'), stage: t('The landing stage'), deck: t('The deck of the Petrel'), lightship: t('The lightship') };
+const PLACES: Record<Theme, string> = { pier: t('The old pier'), town: t('The empty street'), garden: t("The keeper's garden"), works: t('The salt works'), pans: t('The raking floors'), chapel: t('The chapel yard'), mine: t('The lower gallery'), tower: t('The foot of the tower'), ebb: t('The sea bed'), rig: t('The iron deck'), stage: t('The landing stage'), deck: t('The deck of the Petrel'), lightship: t('The lightship') };
 /** What salvage was paid for. */
 const PARTS: Record<Part, string> = { mission: t('mission'), chests: t('chests'), stars: t('stars'), 'great creature': t('great creature'), Grim: t('Grim|paid'), dare: t('dare') };
 

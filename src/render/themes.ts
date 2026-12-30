@@ -1,4 +1,4 @@
-export type Theme = 'pier' | 'town' | 'works' | 'pans' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck' | 'lightship';
+export type Theme = 'pier' | 'town' | 'garden' | 'works' | 'pans' | 'chapel' | 'mine' | 'tower' | 'ebb' | 'rig' | 'stage' | 'deck' | 'lightship';
 
 /** The light of a certain time of the evening. How bright it is stays the same: what is lit and what is dark must be as clear as anywhere. */
 export interface Hour {
@@ -27,6 +27,8 @@ export interface Palette {
 export const PALETTES: Record<Theme, Palette> = {
   pier: { floor: [0x9a6b40, 0xa67645, 0x8a5e38], wall: 0x96582f, trim: 0xc9a25a, rubble: 0x5b4a3a, around: 'sea', ground: 0x3b4a4c, water: 0x0d3440 },
   town: { floor: [0x8f8a72, 0x9a947a, 0x827e6a], wall: 0xa0533f, trim: 0xa9b8b2, rubble: 0x6b6d6a, around: 'land', ground: 0x5f6f58, water: 0x0f3a42 },
+  // The keeper's: trodden earth, on which the drawing in materials.ts lets grass grow.
+  garden: { floor: [0x9c8562, 0xa38b67, 0x947d5b], wall: 0x5f8f4a, trim: 0xa9b8b2, rubble: 0x6b6d6a, around: 'land', ground: 0x587050, water: 0x0f3a42 },
   // The yard between the boilers: brick, with soot trodden into it. What is white stands out on it.
   works: { floor: [0x9a6f58, 0xa3765d, 0x8f6751], wall: 0x85502f, trim: 0xb86a32, rubble: 0xcdbb90, around: 'land', ground: 0x7d5f50, water: 0x13444c },
   // Clay in the open air, where the sea was let in and raked together when it had gone.

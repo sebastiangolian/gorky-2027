@@ -82,7 +82,7 @@ export const DARES = dares({
   ebb: [['lamps', null, 2]],
   wrecks: [['last', 'mara', 1], ['drown', 4, 2]],
   channel: [['lamps', null, 2]],
-  legs: [['lamps', null, 2], ['last', 'edda', 1]],
+  legs: [['hurt', 1, 2], ['last', 'edda', 1]],
   tide: [['drown', 4, 2]],
   nine: [['last', 'rook', 1], ['each', 4, 1]],
   castoff: [['last', 'juno', 1], ['own', 2, 2]],
@@ -99,14 +99,14 @@ export const DARES = dares({
   constance: [['hurt', 0, 1]],
   shift: [['ward', 'stove', 1]],
 });
-/** What has taken the place of a dare that nobody can take any more. Whoever has won the old one keeps the flag for it, and is not paid twice. */
-const INSTEAD: Readonly<Record<string, string>> = { 'ebb-lamps': 'ebb-drown', 'legs-lamps': 'legs-drown', 'castoff-own': 'castoff-drown', 'rope-last': 'rope-many' };
-/** Has it been won, or the one that was there before it? */
-export const isDone = (won: readonly string[], { id }: Pick<Dare, 'id'>): boolean => won.includes(id) || (INSTEAD[id] !== undefined && won.includes(INSTEAD[id]));
+/** What has taken the place of dares that nobody can take any more. Whoever has won an old one keeps the flag for it, and is not paid twice. */
+const INSTEAD: Readonly<Record<string, readonly string[]>> = { 'ebb-lamps': ['ebb-drown'], 'legs-hurt': ['legs-drown', 'legs-lamps'], 'castoff-own': ['castoff-drown'], 'rope-last': ['rope-many'] };
+/** Has it been won, or one that was there before it? */
+export const isDone = (won: readonly string[], { id }: Pick<Dare, 'id'>): boolean => [id, ...(INSTEAD[id] ?? [])].some((one) => won.includes(one));
 export const DARE_COUNT = Object.values(DARES).flat().length;
 export const dareById = (id: string | undefined): Dare | undefined => Object.values(DARES).flat().find((dare) => dare.id === id);
 /** For whoever begins once more: the dare of that name, or the one that is there now in its place. */
-export const dareNow = (id: string | undefined): Dare | undefined => dareById(id) ?? dareById(Object.keys(INSTEAD).find((now) => INSTEAD[now] === id));
+export const dareNow = (id: string | undefined): Dare | undefined => dareById(id) ?? dareById(Object.keys(INSTEAD).find((now) => INSTEAD[now]!.some((old) => old === id)));
 
 /** What has to be reached. It can be done long before the mission is won, and then nothing takes it away. */
 const REACHED: ReadonlySet<DareKind> = new Set(['drown', 'own', 'each', 'many']);

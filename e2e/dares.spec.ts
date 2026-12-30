@@ -292,8 +292,8 @@ test.describe('in Polish', () => {
     const most = await line('Do domu', /^20\./);
     expect(await line('Do domu', /^20\./, /Utopcie/)).toBeLessThanOrEqual(most);
     expect(await line('Do domu', /^21\./, /najpóźniej w turze/)).toBeLessThanOrEqual(most);
-    expect(await line('Do domu', /^21\./, /Niech stwory pokonają/)).toBeLessThanOrEqual(most);
-    expect(await line('Do domu', /^22\./, /Straćcie razem/)).toBeLessThanOrEqual(most);
+    expect(await line('Do domu', /^21\./, /Niech stwory zabiją/)).toBeLessThanOrEqual(most);
+    expect(await line('Do domu', /^22\./, /Nie straćcie razem/)).toBeLessThanOrEqual(most);
     // Four faces.
     expect(await line('Do domu', /^23\./, /Każdy pokonuje/)).toBeLessThanOrEqual(most);
     expect(await line('Dno morza', /^17\./, /Utopcie/)).toBeLessThanOrEqual(most);

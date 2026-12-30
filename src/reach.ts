@@ -31,10 +31,20 @@ const blows = (unit: Unit): AttackId[] => unit.attacks.filter((id) => attackOf(u
 
 /** `spoils`: it loses the dare, or puts out a lamp that has to burn here. `dims`: it puts out any lamp. */
 interface Blow { command: Strike; loss: number; kills: boolean; harm: boolean; spoils: boolean; dims: boolean; free: boolean }
-/** One attack on one creature from here: what it costs, and whom. Nothing if it does not get there. Of a big one it takes the cell where it costs most, and rather one where nothing is harmed or spoilt. */
+/** Everybody whom an attack on this cell strikes itself, and whether the dark halves that. What it sets off is another matter. */
+const shocked = (b: Battle, unit: Unit, attack: AttackId, { x, y }: Cell): Map<number, boolean> =>
+  new Map(run(b, { do: 'attack', id: unit.id, attack, at: { x, y } }).events.flatMap((event) => (event.t === 'hurt' && !event.cause ? [[event.id, event.dark] as const] : [])));
+
+/**
+ * One attack on one creature from here: what it costs, and whom. Nothing if it does not get there. Of a big one it takes the cell where it costs most, and rather one where nothing is harmed or spoilt.
+ * What runs through brine can also be aimed at any other cell of the pool, but where both cost the same it is aimed at the creature itself.
+ */
 const strike = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): Blow | null => {
-  const places = targets(b, unit, attack).filter((cell) => unitAt(b, cell)?.id === foe.id && allowed(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }));
-  const [best] = places.map((place) => landing(b, unit, attack, foe, place)).sort((one, two) => Number(one.harm) - Number(two.harm) || Number(one.spoils) - Number(two.spoils) || Number(two.kills) - Number(one.kills) || Number(one.dims) - Number(two.dims) || two.loss - one.loss);
+  const cells = targets(b, unit, attack).filter((cell) => allowed(b, { do: 'attack', id: unit.id, attack, at: { x: cell.x, y: cell.y } }));
+  const on = (cell: Cell): boolean => unitAt(b, cell)?.id === foe.id;
+  const wet = attackOf(unit, attack).shock ? cells.filter((cell) => !on(cell) && terrain(b, cell) === 'brine' && shocked(b, unit, attack, cell).has(foe.id)) : [];
+  const blows = [...cells.filter(on), ...wet].map((place) => landing(b, unit, attack, foe, place));
+  const [best] = blows.sort((one, two) => Number(one.harm) - Number(two.harm) || Number(one.spoils) - Number(two.spoils) || Number(two.kills) - Number(one.kills) || Number(one.dims) - Number(two.dims) || two.loss - one.loss);
   return best ?? null;
 };
 const landing = (b: Battle, unit: Unit, attack: AttackId, foe: Unit, place: Cell): Blow => {
@@ -63,6 +73,18 @@ export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null => s
 /** Where this attack hits a creature best, wherever on it somebody points. Nothing if it gets to no part of it. */
 export const bestPlace = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): Strike | null => strike(b, unit, attack, foe)?.command ?? null;
 
+/** The creatures that this attack gets to only through brine, and whether the dark halves that. */
+export const throughBrine = (b: Battle, unit: Unit, attack: AttackId): Map<number, boolean> => {
+  const found = new Map<number, boolean>();
+  if (!attackOf(unit, attack).shock) return found;
+  const cells = targets(b, unit, attack);
+  for (const cell of cells) {
+    if (terrain(b, cell) !== 'brine') continue;
+    for (const [id, dark] of shocked(b, unit, attack, cell)) if (unitById(b, id)?.side === 'foe' && !cells.some((one) => unitAt(b, one)?.id === id)) found.set(id, dark && found.get(id) !== false);
+  }
+  return found;
+};
+
 /** The free attack that was passed over for this one because it would hurt friends as well: without a word it would look like a mistake. */
 export const sparedText = (b: Battle, unit: Unit, foe: Unit): string => {
   const [best, ...others] = strikes(b, unit, foe);
@@ -75,8 +97,8 @@ export const sparedText = (b: Battle, unit: Unit, foe: Unit): string => {
 };
 
 /** Another attack that would kill the creature which this one leaves standing. Nothing if somebody dies anyway, now or when the turn ends, or if it is not clear who is meant. */
-export const wouldKill = (b: Battle, { id, attack, at }: Strike): AttackId | null => {
-  const [unit, foe] = [unitById(b, id), unitAt(b, at)];
+export const wouldKill = (b: Battle, { id, attack, at }: Strike, meant = unitAt(b, at)): AttackId | null => {
+  const [unit, foe] = [unitById(b, id), meant];
   if (!unit || foe?.side !== 'foe') return null;
   const { battle: after } = run(b, { do: 'attack', id, attack, at });
   const hurt = b.units.filter((one) => one.side === 'foe' && (unitById(after, one.id)?.hp ?? 0) < one.hp);

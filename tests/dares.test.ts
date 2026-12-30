@@ -275,13 +275,13 @@ describe('what is kept', () => {
   });
 
   it('one that has given way to another is still won, is not paid twice, and can be ended by whoever has begun it', () => {
-    for (const [mission, old, now] of [['ebb', 'ebb-drown', 'ebb-lamps'], ['legs', 'legs-drown', 'legs-lamps'], ['castoff', 'castoff-drown', 'castoff-own'], ['rope', 'rope-many', 'rope-last']] as const) {
+    for (const [mission, old, now] of [['ebb', 'ebb-drown', 'ebb-lamps'], ['legs', 'legs-drown', 'legs-hurt'], ['legs', 'legs-lamps', 'legs-hurt'], ['castoff', 'castoff-drown', 'castoff-own'], ['rope', 'rope-many', 'rope-last']] as const) {
       expect(dareById(old), old).toBeUndefined();
       const start = before(mission);
       const won = (campaign: Campaign, dare: Dare): ReturnType<typeof finish> => finish(campaign, missionById(mission)!, { ...scene(['.....', '.MR..', '.....']), result: 'won', dare: { ...taken(dare), state: 'won' } } as Battle);
       expect(hasDared(start, dareById(now)!), now).toBe(false);
       // Taken before, and brought to an end now: it pays, and the flag stands for the one that is there today.
-      const { campaign, reward } = won(start, { id: old, kind: old === 'rope-many' ? 'many' : 'drown', n: 3, pays: 2 });
+      const { campaign, reward } = won(start, { id: old, kind: old === 'rope-many' ? 'many' : old === 'legs-lamps' ? 'lamps' : 'drown', n: 3, pays: 2 });
       expect(reward.parts, old).toContainEqual(['dare', 2]);
       expect(hasDared(campaign, dareById(now)!), now).toBe(true);
       const again = won(campaign, dareById(now)!);
@@ -290,8 +290,23 @@ describe('what is kept', () => {
     }
   });
 
+  it('one that has given way twice is won with any of the three, and goes on as it began', () => {
+    const start = before('legs');
+    const hurt = dareById('legs-hurt')!;
+    expect(hurt).toMatchObject({ kind: 'hurt', pays: 2 });
+    for (const dares of [['legs-drown'], ['legs-lamps'], ['legs-hurt'], ['legs-drown', 'legs-lamps']]) expect(hasDared({ ...start, dares }, hurt), dares.join()).toBe(true);
+    for (const dares of [undefined, [], ['ebb-drown'], ['legs-last']]) expect(hasDared({ ...start, ...(dares ? { dares } : {}) }, hurt)).toBe(false);
+    // Nobody may lose a lamp in it, but health, as when it was taken.
+    const lamps = dares(declare(scene(['.....', 'Ms.L.', '.....']), 'shuck', 'pinch', { dir: 3 }), { id: 'legs-lamps', kind: 'lamps', n: 0, pays: 2 });
+    const kept = loadBattle('mission', { getItem: () => JSON.stringify({ version: 1, mission: 'legs', theme: 'stage', battle: lamps, rewinds: 1, turns: [lamps] }) })!.battle;
+    expect(kept.dare).toMatchObject({ id: 'legs-lamps', kind: 'lamps', state: 'open' });
+    const next = play(kept, { do: 'end' });
+    expect(find(next, 'mara').hp).toBeLessThan(find(kept, 'mara').hp);
+    expect(next.dare!.state).toBe('open');
+  });
+
   it('one that has given way to another is that other one for whoever begins once more', () => {
-    for (const [old, now] of [['ebb-drown', 'ebb-lamps'], ['legs-drown', 'legs-lamps'], ['castoff-drown', 'castoff-own'], ['rope-many', 'rope-last']] as const) {
+    for (const [old, now] of [['ebb-drown', 'ebb-lamps'], ['legs-drown', 'legs-hurt'], ['legs-lamps', 'legs-hurt'], ['castoff-drown', 'castoff-own'], ['rope-many', 'rope-last']] as const) {
       expect(dareNow(old), old).toEqual(dareById(now));
       expect(dareNow(now), now).toEqual(dareById(now));
     }

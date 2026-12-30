@@ -260,7 +260,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Goes after one person, in any direction, until something is in the way.': 'Leci za jedną osobą w dowolną stronę, dopóki coś nie stanie na drodze.',
   Burst: 'Rozprysk',
   'Blows itself up over every cell around it.': 'Wybucha i trafia wszystkie pola dookoła.',
-  Coil: 'Splot',
+  Coil: 'Uścisk',
   'Hits the next cell and holds on.': 'Trafia sąsiednie pole i nie puszcza.',
   Thud: 'Grzmotnięcie',
   Ram: 'Taran',

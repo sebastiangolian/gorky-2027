@@ -117,7 +117,7 @@ describe('what a player found stiff', () => {
   });
 
   it('asks for the creatures to do it, and tells what will happen as something still to come', () => {
-    for (const line of MANY_PL['The creatures fell {n} of their own']) expect(line).toMatch(/^Niech stwory pokonają \{n\} swo/);
+    for (const line of MANY_PL['The creatures fell {n} of their own']) expect(line).toMatch(/^Niech stwory zabiją \{n\} swo(jego|ich)$/);
     expect(PL['{name} is dragged all the way']).toBe('{name} wyląduje obok');
     expect(PL['and dragged all the way']).toBe('i wyląduje obok');
   });

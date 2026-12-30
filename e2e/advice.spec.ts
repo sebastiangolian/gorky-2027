@@ -104,8 +104,11 @@ test('a lamp that goes out is told in a line of its own, and the number in the h
   expect(both).toEqual(['Wick-eater puts out a lamp.', true]);
   await expect(page.locator('.goal')).toContainText('1 of 4 lit');
   expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(expect.arrayContaining(['Wick-eater puts out a lamp.', 'down: 1 of 4 lit']));
-  // It goes by itself.
-  await expect(page.locator('.lampline')).toHaveCount(0, slow);
+  // The lamps are what one has come for, so it stays however long somebody looks at the board, and goes with the first tap.
+  await page.waitForTimeout(6000);
+  await expect(page.locator('.lampline')).toHaveText('Wick-eater puts out a lamp.');
+  await page.locator('.crew').getByRole('button', { name: /^Rook/ }).tap();
+  await expect(page.locator('.lampline')).toHaveCount(0);
 });
 
 test('a tip that has been read gives way to whoever is picked', async ({ page }) => {

@@ -296,6 +296,8 @@ export const about = (b: Battle, cell: Cell, paid = true): { title: string; text
 const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text: string } | null => {
   const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
   if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
+  // The sea is there first, and only what swims comes up through it.
+  if (mark && floodIn(b) === 0 && floodRow(b) === mark.y && !FOES[mark.foe].swims) return { title: t('Purple ring.'), text: t('The sea takes this row before this can come up: {name}. Nobody has to keep it down.', { name: FOES[mark.foe].name }) };
   if (mark) return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Stand on it to keep it down, at the cost of 1 health.', { name: FOES[mark.foe].name }) };
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
   if (prop?.worked !== undefined) return { title: t('Pump.'), text: t('It has given all it had. The sea goes on.') };

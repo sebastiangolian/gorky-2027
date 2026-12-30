@@ -95,7 +95,9 @@ describe('the middle setting is harder from the ninth mission on', () => {
 
   it('nobody has it easier on Grim: more come there', () => {
     // Every wave brings one more Shuck on Grim, beside those that are on the list.
-    const all = (battle: Battle): number => battle.units.filter(({ side }) => side === 'foe').length + Object.values(battle.waves).reduce((sum, wave) => sum + wave.length + Number(battle.grim), 0);
+    // A ring in the last row that is still dry goes under before anybody comes out of it.
+    const dry = ({ gates, h, flood }: Battle, turn: number): boolean => flood === null || turn < flood || gates.some(({ y }) => y < h - 1 - (turn - flood));
+    const all = (battle: Battle): number => battle.units.filter(({ side }) => side === 'foe').length + Object.entries(battle.waves).filter(([turn]) => dry(battle, Number(turn))).reduce((sum, [, wave]) => sum + wave.length + Number(battle.grim), 0);
     for (const mission of ALL_MISSIONS.filter(later)) expect(all(begin(mission, 'grim')), mission.id).toBeGreaterThan(all(begin(mission, 'steady')));
   });
 });

@@ -95,7 +95,8 @@ export const WAY_MISSIONS: readonly Mission[] = [
   {
     id: 'patience', name: 'Good Night, Patience', theme: 'lightship', scene: 'sinking', weather: 'storm', goalText: 'Get everyone back to the Petrel', crew: ['rook', 'juno', 'hessel', 'edda'], spot: [66, 38],
     goal: { kind: 'exit' }, flood: 1, heel: { every: 2, to: 3 }, waves: { 1: ['shuck', 'eel'], 2: ['angler', 'eel'], 3: ['drudge', 'shuck'], 4: ['wheeze', 'shuck'] }, grimmer: { 2: ['wheeze'] },
-    steady: { cells: [[3, 1, 'h']], waves: { 1: ['shuck', 'eel', 'eel'], 2: ['gaff', 'eel'], 3: ['angler', 'drudge', 'shuck'] }, crust: { 2: 2 } },
+    // The last ones come one at a time, and the very last out of the water behind the crew: it holds on to whoever is slow, and one blow frees them.
+    steady: { cells: [[3, 1, 'h']], waves: { 1: ['shuck', 'eel', 'eel'], 2: ['gaff', 'eel'], 3: ['angler', 'drudge'], 4: ['shuck'], 5: ['wheeze'], 6: ['eel'] }, crust: { 2: 2 } },
     map: [
       '#EEEEE#',
       '*.....*',
@@ -120,7 +121,7 @@ export const WAY_MISSIONS: readonly Mission[] = [
       ['edda', 'Fifty years. That is a good long shift.', 'tired'],
       ['hessel', 'Good night, Patience.', 'worried'],
     ],
-    tips: { 1: 'The lowest row goes under at the end of every turn, and every second time the deck tilts too. Do not stand beside a gap in the rail when it does.' },
+    tips: { 1: 'The lowest row goes under at the end of every turn, and every second time the deck tilts too. Do not stand beside a gap in the rail when it does.', 3: 'More of them keep coming. Nobody has to beat them all. Keep going!' },
   },
   {
     id: 'wake', name: 'The Wake', theme: 'deck', weather: 'storm', goalText: 'Drive The Wake off', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 22], films: { after: 'harbour' }, lends: { who: 'edda', skill: 'keg', uses: 4 },

@@ -135,6 +135,7 @@ export const PL = {
   'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.': 'Gdy zakończysz turę, stwory uderzą w czerwone pola. Biała liczba to zdrowie, które straci ta osoba. Odejdź albo odepchnij stwora.',
   'An Eel has got hold of somebody. They cannot walk, but they can strike. Kill it or push it away, and they are free at once.': 'Węgorz kogoś trzyma. Złapany nie może chodzić, ale może atakować. Zabij Węgorza albo go odepchnij, a od razu puści.',
   '{foe} holds on: no walking. Kill it or push it away.': '{foe} trzyma i nie da się odejść. Zabij go albo odepchnij.',
+  'The sea takes this row before this can come up: {name}. Nobody has to keep it down.': '{name} chce tu wyjść, ale morze będzie pierwsze i zabierze cały rząd. Nie trzeba stawać na kręgu.',
   'When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.': 'Na koniec tury wyjdzie tu {name}. Na wodzie nikt nie stanie, więc nic go nie zatrzyma.',
   'Held!': 'Trzyma!',
   'Out!': 'Zgasła!',

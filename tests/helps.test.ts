@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allowed, createFoe, floodIn, open, run } from '../src/game/battle';
-import { distances, isAid, pumpBy, reachable, terrain, wardOf } from '../src/game/board';
+import { distances, isAid, pumpBy, reachable, targets, terrain, wardOf } from '../src/game/board';
 import { finish, isCharted, isOpen, lose, newCampaign, unlose, wayTo, type Campaign } from '../src/game/campaign';
 import { dareById, DARES } from '../src/game/dares';
 import { readDeeds, witness, type Deed } from '../src/game/deeds';
@@ -121,7 +121,7 @@ describe('one mission helps another', () => {
     const now = begin(mission, won('rope'));
     expect(tipsAfter(mission.tips!, begin(mission, won()))).toBe(mission.tips);
     expect(tipsAfter(mission.tips!, now)).toBe(mission.tips);
-    expect(Object.keys(tipsAfter(mission.tips!, { ...now, props: now.props.filter(({ kind }) => kind !== 'pump') }))).toEqual(['2']);
+    expect(Object.keys(tipsAfter(mission.tips!, { ...now, props: now.props.filter(({ kind }) => kind !== 'pump') }))).toEqual(['2', '4']);
   });
 
   it('says how many gaps the mooring line closes, and how many there are', () => {
@@ -158,6 +158,25 @@ describe('one mission helps another', () => {
     const old = { ...now, props: now.props.map((prop) => (prop.kind === 'pump' ? { ...prop, x: 4, y: 2 } : prop)) };
     expect([helpAt(old, { x: 4, y: 2 })?.kind, helpAt(old, { x: 5, y: 9 }), helpsThere(old).map(({ kind }) => kind)]).toEqual(['pump', undefined, ['pump']]);
     expect(about(old, { x: 4, y: 2 })?.text).toContain('the sea takes no row');
+  });
+
+  it('puts the basket where The Undertow does not reach it with Crush or Surge', () => {
+    const b = begin(missionById('lamp')!, won('rope'));
+    const [{ cells: [cell], says }] = HELPS.filter(({ id }) => id === 'rope-lamp') as [(typeof HELPS)[number]];
+    const boss = find(b, 'undertow');
+    const under = (['crush', 'surge'] as const).flatMap((id) => targets(b, boss, id));
+    expect(under.length).toBeGreaterThan(20);
+    expect(under.some(({ x, y }) => x === cell!.x && y === cell!.y)).toBe(false);
+    // A phone held sideways turns the board: left and right mean nothing there.
+    expect(says).not.toMatch(/left|right/);
+  });
+
+  it('a basket from before it was moved can still be asked about where it lies', () => {
+    const now = begin(missionById('lamp')!, won('rope'));
+    const old = { ...now, props: now.props.map((prop) => (prop.kind === 'basket' ? { ...prop, x: 3, y: 6 } : prop)) };
+    expect([helpAt(old, { x: 3, y: 6 })?.kind, helpAt(old, { x: 5, y: 4 }), helpsThere(old).map(({ kind }) => kind)]).toEqual(['basket', undefined, ['basket']]);
+    expect(about(old, { x: 3, y: 6 })?.text).toContain('3 health');
+    expect(helpsThere({ ...now, props: now.props.filter(({ kind }) => kind !== 'basket') })).toEqual([]);
   });
 
   it('is not talked about any more when the sea has taken it', () => {

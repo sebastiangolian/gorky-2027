@@ -194,6 +194,8 @@ describe('a tip', () => {
       expect(tipsWith(tips, dareById(id === 'choir' ? 'choir-dark' : 'infirmary-last'))[1]).toBeUndefined();
     }
     expect(tipsWith(missionById('choir')!.tips, dareById('choir-last'))[1]).toBeDefined();
+    // Whoever wants to see many of them drown does not simply run.
+    for (const id of ['cisterns', 'tide']) expect([undefined, dareById(`${id}-drown`)].map((dare) => Object.keys(tipsWith(missionById(id)!.tips, dare)))).toEqual([['1', '3'], ['1']]);
   });
 });
 

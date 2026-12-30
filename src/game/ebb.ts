@@ -87,7 +87,8 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'legs', name: 'The Landing Stage', theme: 'stage', goalText: 'Clear the landing stage', crew: ['mara', 'rook', 'juno', 'edda'], spot: [66, 42],
     goal: { kind: 'clear' }, flood: 3, waves: { 1: ['shuck', 'wheeze'], 2: ['shuck', 'burr'], 3: ['tender', 'gaff'], 4: ['drudge'] },
-    steady: { cells: [[3, 0, '.'], [3, 2, 't'], [1, 5, 'g', 2], [5, 5, 'a', 1], [2, 2, 'd', 1]], waves: { 1: ['shuck', 'gaff'], 2: ['shuck', 'burr', 'wheeze'], 3: ['tender', 'gaff'] }, crust: { 1: 1, 2: 1, 3: 2 } },
+    // The Drudge is there before the second Tender, so that there is somebody to nurse, and whoever comes last is quick.
+    steady: { cells: [[3, 0, '.'], [3, 2, 't'], [1, 5, 'g', 2], [5, 5, 'a', 1], [2, 2, 'd', 1]], waves: { 1: ['shuck', 'gaff'], 2: ['wheeze', 'drudge', 'shuck'], 3: ['tender', 'gaff'], 4: ['burr'] }, crust: { 1: 1, 2: 1 } },
     map: [
       't#.t.#t',
       '.%...%.',
@@ -108,13 +109,14 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['mara', 'Edda.', 'worried'],
       ['edda', 'I am all right, dear. Let us get it done.', 'worried'],
     ],
-    after: [['edda', 'It was not unkind, you know. It only had the wrong patients.', 'worried'], ['mara', 'Up the ladder, everybody. Listen. That is the sea.', 'surprised']],
+    after: [['edda', 'It was not unkind, you know. It only had the wrong patients.', 'worried'], ['mara', 'Up the ladder, everybody. That was only its feet getting wet.', 'stern']],
     tips: { 1: 'Tenders mend 2 health of every creature around them each turn. Go for them first. A green number shows that somebody is being mended.', 2: 'Listen! Water. The row marked with waves goes under when the next turn ends, and from then on one more in every turn. Do not stay behind.' },
   },
   {
     id: 'tide', name: 'The Tide Turns', theme: 'rig', weather: 'rain', goalText: 'Climb before the sea is back', crew: ['mara', 'juno', 'hessel', 'edda'], spot: [34, 28],
     goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck', 'wheeze'], 2: ['burr'], 3: ['shuck', 'drudge'], 5: ['shuck', 'wheeze'] },
-    steady: { cells: [[5, 3, 'h'], [1, 5, 's', 1], [2, 9, 's', 1], [1, 8, 'a', 1]], waves: { 2: ['burr', 'gaff'], 4: ['shuck', 'wheeze'], 5: [] }, crust: { 2: 1 } },
+    // One after the other to the end, so that running is better than staying until nobody is left. Whoever is slow meets them one at a time, and the sea is faster than the last one.
+    steady: { cells: [[5, 3, 'h'], [1, 5, 's', 1], [2, 9, 's', 1], [1, 8, 'a', 1]], waves: { 2: ['burr', 'gaff'], 3: ['drudge'], 4: ['wheeze'], 5: ['shuck'], 6: ['shuck'], 7: ['shuck'], 8: ['shuck'] }, crust: { 2: 1 } },
     map: [
       '~~EEEE#',
       '~~..EE#',
@@ -134,7 +136,7 @@ export const EBB_MISSIONS: readonly Mission[] = [
       ['edda', 'Then let us not stand in the door. Up! And nobody laughs at my knees!', 'glad'],
     ],
     after: [['mara', 'Is everybody here? Count.', 'surprised'], ['edda', 'All of us. I counted twice.', 'glad'], ['hessel', 'I can see my lamp from here. I had no idea it was so small.', 'glad']],
-    tips: { 1: 'The row with waves sinks after every turn. The sea takes 2 health, 3 if it throws over something. Edda can pull somebody in.' },
+    tips: { 1: 'The row with waves sinks after every turn. The sea takes 2 health, 3 if it throws over something. Edda can pull somebody in.', 3: 'More of them keep coming. Nobody has to beat them all. Keep going!' },
   },
   {
     id: 'nine', name: 'Number Nine', theme: 'rig', weather: 'storm', goalText: 'Stop Number Nine', crew: ['mara', 'rook', 'juno', 'edda'], spot: [64, 14], films: { after: 'home' },

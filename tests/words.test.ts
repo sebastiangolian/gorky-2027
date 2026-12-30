@@ -9,6 +9,8 @@ import { ATTACKS, type AttackId } from '../src/game/attacks';
 import { FOE_KINDS, FOES } from '../src/game/kinds';
 import type { Battle } from '../src/game/state';
 import { sumUp } from '../src/lessons';
+import { missionById } from '../src/game/missions';
+import { createBattle, recruit } from '../src/game/setup';
 import { find, scene } from './helpers';
 
 /** What the board says before this blow is struck. */
@@ -37,8 +39,17 @@ describe('in Polish', () => {
     expect(said.match(/Mozół/g)).toHaveLength(1);
   });
 
+  it('of the Choir there are voices, as at the top of its mission', () => {
+    const mission = missionById('choir')!;
+    const battle = createBattle(mission, mission.crew.map(recruit), 1);
+    for (const prop of battle.props) if (prop.kind === 'lamp') prop.lit = true;
+    battle.units = battle.units.filter(({ side, kind }) => side === 'crew' || kind === 'choir');
+    Object.assign(find(battle, 'hessel'), { x: 0, y: 3 });
+    expect(blow(battle, 'hessel', 'mirror', 1, 3)).toMatch(/^dwa głosy po −2/);
+  });
+
   it('every creature that can come twice has a word for several', () => {
-    for (const kind of FOE_KINDS.filter((one) => !FOES[one].boss)) expect(plural(FOES[kind].name), kind).not.toBe(FOES[kind].name);
+    for (const kind of FOE_KINDS.filter((one) => one === 'choir' || !FOES[one].boss)) expect(plural(FOES[kind].name), kind).not.toBe(FOES[kind].name);
   });
 
   it('what somebody would lose reads as a sentence', () => {

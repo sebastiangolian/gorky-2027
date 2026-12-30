@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Battle, Unit } from '../src/game/state';
-import { go, open, tapCell, veteran, watch } from './helpers';
+import { go, open, tapCell, veteran, watch, waterside } from './helpers';
 
 /** The battle from the inside, for boards that take long to reach by playing. */
 interface Inside {
@@ -69,23 +69,21 @@ test('what is said at the end of a turn is said about the right person', async (
 test('an explanation goes when the turn it was about is taken back', async ({ page }) => {
   await open(page, veteran({ learned: 'walk red crate dark ring back lampout lamp barrel tide brine gaff'.split(' ') }));
   await go(page, 'The Salt Road');
-  const [there, after, learned] = await page.evaluate(() => {
+  const [there, after, learned] = await page.evaluate((cells) => {
     const play = window.app.play! as unknown as Inside;
     const { battle } = play;
-    const water = battle.terrain.indexOf('water');
-    const shore = [water - 1, water + 1, water - battle.w, water + battle.w].find((i) => battle.terrain[i] === 'floor')!;
     const shuck = battle.units.find(({ kind }) => kind === 'shuck')!;
-    const crew = battle.units.filter(({ side }) => side === 'crew');
+    const crew = battle.units.filter(({ side }) => side === 'crew').map((unit) => (unit.kind === 'mara' ? { ...unit, ...cells.mara } : unit));
     play.tip = null;
-    play.battle = { ...battle, units: [...crew, { ...shuck, x: shore % battle.w, y: Math.floor(shore / battle.w), intents: [] }] };
+    play.battle = { ...battle, units: [...crew, { ...shuck, ...cells.foe, intents: [] }] };
     play.teach();
     play.refresh();
     const text = () => document.querySelector('.hint')!.textContent!;
     const shown = text();
     play.restore({ ...battle, units: crew });
     return [shown, text(), (JSON.parse(localStorage.getItem('saltlight')!) as { campaign: { learned: string[] } }).campaign.learned];
-  });
-  expect(there).toContain('stands next to the water');
+  }, await waterside(page));
+  expect(there).toMatch(/stands next to the water.* Mara can do it\.$/);
   expect(after).not.toContain('stands next to the water');
   // It comes back when there is such a creature again.
   expect(learned).not.toContain('sea');

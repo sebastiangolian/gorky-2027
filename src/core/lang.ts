@@ -48,10 +48,12 @@ export const plural = (name: string): string => (language === 'pl' ? (PLURALS_PL
 
 /** The two names that are feminine in Polish among those that come in numbers. */
 const SHE = ['Narośle', 'Dziewiątki'];
+/** The voices of the Choir are not called by a name, and at the top it says "głosy: 3" as well. */
+const COMMON = ['Głosy'];
 /** From two to four Polish says it in words, "dwa Szczypaki" where the table has "Szczypaki ×2". */
 export const counted = (text: string, n: number): string => {
   if (language !== 'pl' || n < 2 || n > 4) return text;
-  return text.replace(new RegExp(`(\\p{Lu}\\p{L}+) ×${n}`, 'u'), (_, name: string) => `${n === 2 ? (SHE.includes(name) ? 'dwie' : 'dwa') : n === 3 ? 'trzy' : 'cztery'}\u00a0${name}`);
+  return text.replace(new RegExp(`(\\p{Lu}\\p{L}+) ×${n}`, 'u'), (_, name: string) => `${n === 2 ? (SHE.includes(name) ? 'dwie' : 'dwa') : n === 3 ? 'trzy' : 'cztery'}\u00a0${COMMON.includes(name) ? small(name) : name}`);
 };
 
 /** Polish verbs and pronouns go with the noun. The first word says which: "Spawarka", "Lustro", and "Bosak" or "Nóż nurka". */

@@ -1,14 +1,15 @@
 import { language, listed, many, plural, small, t, type Phrase } from './core/lang';
-import { same, step, spread, DIRS, type Cell } from './core/grid';
+import { same, spread, type Cell } from './core/grid';
 import { ATTACKS, type Attack, type AttackId } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
-import { at, blockAt, cellOf, covered, attackOf, flies, floods, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
+import { at, blockAt, cellOf, covered, attackOf, floods, goalLamps, isLit, reachable, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
 import { lotAt } from './barrels';
 import { floodIn, floodRow, growth, heelIn, isMeek, nightfall, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
 import { helpAt } from './game/helps';
 import type { Battle, Cause, Command, Event, Terrain, Unit } from './game/state';
+import { lands, shoveInto } from './shove';
 
 /** Short explanations. Each is shown once, at the moment when the thing it explains is on the board. */
 
@@ -19,7 +20,7 @@ export interface Lesson {
   /** What stands for the {names} in it. */
   parts?: (b: Battle) => Record<string, string>;
   /** Not everybody can do what it is about. These can, now. It stays until somebody has, or until it is not true any more, and says who. */
-  by?: (b: Battle) => Unit[];
+  by?: (b: Battle) => readonly Unit[];
   /** Somebody has just done it. */
   followed?: (b: Battle, events: readonly Event[]) => boolean;
   /** It cannot wait: somebody or something is about to be lost. */
@@ -36,17 +37,10 @@ const dangerous = (b: Battle): Cell[] =>
     return struck(attack, covered(b, foe, attack, intent.aim));
   }));
 
-/** Creatures next to such ground that can be pushed onto it, and would mind. */
-const foeBy = (b: Battle, kind: Terrain): Unit | undefined => b.units.find((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && !(kind === 'water' && swims(unit)) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
-
 /** Who can still do that in this turn: with an attack like this, and at least one use of it left. */
 const able = (b: Battle, like: (attack: Attack) => boolean): Unit[] =>
   b.units.filter((unit) => unit.side === 'crew' && !unit.acted && unit.attacks.some((id) => unit.charges[id] !== 0 && like(attackOf(unit, id))));
 const canDo = (b: Battle, like: (attack: Attack) => boolean): boolean => able(b, like).length > 0;
-/** Not everybody can move a creature: without Mara it takes something that is bought, or used up. */
-const shovers = (b: Battle): Unit[] => able(b, ({ push = 0, pull }) => push > 0 || pull === true);
-const canShove = (b: Battle): boolean => shovers(b).length > 0;
-const isFoe = (b: Battle, id: number): boolean => b.units.some((unit) => unit.id === id && unit.side === 'foe');
 
 /** All of an explanation, as it stands on the panel: also who can do it, if not everybody can. */
 export const lessonText = ({ text, parts, by }: Lesson, b: Battle): string => {
@@ -71,7 +65,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b, { unpaid }) => !unpaid && b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
-  { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), by: shovers, followed: (b, events) => events.some((event) => event.t === 'die' && event.drowned && isFoe(b, event.id)), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
+  { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => shoveInto(b, 'water')?.foe, by: (b) => shoveInto(b, 'water')?.by ?? [], followed: (b, events) => b.units.some(({ side, id }) => side === 'foe' && lands(b, events, id, 'water')), when: (b) => shoveInto(b, 'water') !== null },
   // Where somebody has brought it, they have said so.
   { id: 'raft', text: 'A raft carries people. No creature walks onto it. Push or drag one onto it, and both go down.', when: (b) => b.terrain.some((kind, i) => kind === 'raft' && !helpAt(b, cellOf(b, i))) },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
@@ -79,7 +73,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'ward', urgent: true, text: '{name} stands on a red cell and cannot step aside. Push, drag or strike whoever aims at it.', parts: (b) => ({ name: WARDS[wardOf(b)!.kind].name }), when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
   { id: 'lamp', text: 'Tap a dark lamp next to you, not diagonally, to light it. That counts as the strike of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
-  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => foeBy(b, 'spikes'), by: shovers, followed: (b, events) => events.some((event) => event.t === 'push' && isFoe(b, event.id) && terrain(b, event.to) === 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
+  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => shoveInto(b, 'spikes')?.foe, by: (b) => shoveInto(b, 'spikes')?.by ?? [], followed: (b, events) => b.units.some(({ side, id }) => side === 'foe' && lands(b, events, id, 'spikes')), when: (b) => shoveInto(b, 'spikes') !== null },
   // Said together with the attack itself, see play.ts.
   { id: 'uses', text: 'The number in the corner says how many uses are left in this mission.', when: () => false },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },

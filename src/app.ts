@@ -588,7 +588,7 @@ export class App {
     const advice = adviceOn(mission, battle);
     // One voice at a time, and what works in this very place counts for more than what hurt the last time.
     const opening = advice ? null : hindsight(this.campaign!, mission, wereThere(battle)) ?? (help ? { who: help.who, text: help.says } : null);
-    this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle) }, {
+    this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle, kept?.turns) }, {
       kind: 'mission', mission: mission.id, kept, first, again, opening, advice,
       // Watches are compared with those of others, and riddles have a help of their own. With a dare the advice does not count: it may want the opposite.
       shows: { heeds: battle.dare ? undefined : meaning(mission.id), soon: STORY.indexOf(mission) !== 0 && STORY.indexOf(mission) !== 1 },

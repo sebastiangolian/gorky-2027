@@ -71,6 +71,24 @@ describe('the Winding Engine: everything small comes out of the Blooms', () => {
     expect(four(b).marks.length).toBeGreaterThan(0);
   });
 
+  it('what is said before turn 6 holds on every level and in an old battle: they call if there is room for more', () => {
+    expect(missionById('engine')!.tips![4]).toMatch(/^In turn 6 they call again, if there is room for more\. /);
+    for (const level of LEVELS) for (const old of [false, true]) {
+      const { calling, ...rest } = wait(begin('engine', level), 4);
+      const b: Battle = old ? rest : { ...rest, calling: calling! };
+      const most = b.calling ?? FOES.bloom.calls!.most;
+      const [shuck] = b.units.filter(({ kind }) => kind === 'shuck');
+      const calls = (small: number): number => {
+        const units = b.units.filter((unit) => unit.side === 'crew' || unit.kind === 'bloom').concat(Array.from({ length: small }, (_, i) => ({ ...shuck!, id: 900 + i, x: i, y: 1, intents: [] })));
+        const after = run({ ...b, units, marks: [] }, { do: 'end' }).battle;
+        expect(after.turn).toBe(6);
+        return after.marks.length;
+      };
+      expect(calls(0)).toBeGreaterThan(0);
+      expect(calls(most - 3)).toBe(0);
+    }
+  });
+
   it('one lamp between the far ones shows them both', () => {
     const b = begin('engine', 'steady');
     const lamp = b.props.find(({ kind, lit }) => kind === 'lamp' && !lit)!;

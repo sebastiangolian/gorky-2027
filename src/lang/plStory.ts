@@ -89,7 +89,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'It carries people. A creature that runs or is thrown onto it goes down with it, unless it flies.': 'Ludzi utrzyma. Stwór, który na nią wpadnie, idzie z nią na dno, chyba że lata.',
   'The raft of the harbour master. When they charge, we step aside.': 'Tratwa kapitana portu. Jak ruszą, schodzimy im z drogi.',
   'Two crystals': 'Dwa kryształy',
-  'A lamp nearby makes them shine. Creatures next to them lose 1 each time they begin to.': 'Rozświetla je lampa w pobliżu. Za każdym razem stwory obok tracą 1.',
+  'Creatures next to them lose 1 each time a lamp wakes them from the dark.': 'Za każdym razem, gdy lampa rozświetli je po ciemku, stwory obok tracą 1.',
   'Two crystals from the gallery. They always liked a bit of light.': 'Dwa kryształy z galerii. Zawsze lubiły trochę światła.',
   'A pump': 'Pompa',
   'Stand next to it and tap it: this turn the sea takes no row. It takes the action, and it works once.': 'Stań obok i dotknij jej: w tej turze morze nie zabierze rzędu. Liczy się to jak atak i działa tylko raz.',

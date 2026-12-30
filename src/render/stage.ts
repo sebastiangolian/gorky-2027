@@ -137,7 +137,7 @@ export class Stage {
    * Shows as much of the board as is needed, as large as possible. With `travel` the camera goes there, instead of being there at once.
    * With `known` this battle has already been seen on this screen.
    */
-  fit(w: number, h: number, board: Frame, free: Free, { travel = false, known = false, turns = true } = {}): void {
+  fit(w: number, h: number, board: Frame, free: Free, { travel = false, known = false } = {}): void {
     this.size = { w, h };
     this.board = board;
     this.paper();
@@ -152,13 +152,16 @@ export class Stage {
     this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
 
-    const lying = this.closest(free, 1);
-    const upright = this.closest(free, 0);
-    // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells.
-    // In the middle of a battle it turns only if that helps a lot.
-    // Where people have somewhere to go it never does: the way in one's head would be gone.
-    if (!known || turns) this.sideways = known && board.rows < board.h ? (this.sideways ? lying * 0.75 <= upright : lying < upright * 0.75) : lying < upright * 0.87;
-    const { distance, angle } = this.sideways ? { distance: lying, angle: 1 } : { distance: upright, angle: 0 };
+    // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells. It never turns in the middle
+    // of a battle: the way in one's head would be gone. So all its rows count here, or a battle that goes on after a break, with some of
+    // them under water, would lie in another way than before.
+    if (!known) {
+      this.board = { ...board, rows: board.h };
+      this.sideways = this.closest(free, 1) < this.closest(free, 0) * 0.87;
+      this.board = board;
+    }
+    const angle = this.sideways ? 1 : 0;
+    const distance = this.closest(free, angle);
     this.ink(distance);
     const box = this.extent(distance, angle);
     // Shift the picture so that the board is in the middle of the free part.

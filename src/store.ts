@@ -98,10 +98,11 @@ const readShown = (value: unknown): Battle['shown'] | null => {
 const readBattle = (value: unknown): Battle | null => {
   const board = readBoard(value);
   if (!board) return null;
-  const { dare, deeds, falls, tally, helps, shown, again } = value as Partial<Record<keyof Battle, unknown>>;
+  const { dare, chance, deeds, falls, tally, helps, shown, again } = value as Partial<Record<keyof Battle, unknown>>;
   const goodHelps = Array.isArray(helps) ? HELPS.map(({ id }) => id).filter((id) => helps.includes(id)) : [];
+  const goodChance = Array.isArray(chance) ? chance.slice(0, 4).flatMap((one) => readDared(one) ?? []) : [];
   const [goodDare, goodDeeds, goodFalls, goodTally, goodShown] = [readDared(dare), readDeeds(deeds), readFalls(falls), readTally(tally), readShown(shown)];
-  return { ...board, ...(goodDare ? { dare: goodDare } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}), ...(goodHelps.length > 0 ? { helps: goodHelps } : {}), ...(goodShown ? { shown: goodShown } : {}), ...(again === true ? { again } : {}) };
+  return { ...board, ...(goodDare ? { dare: goodDare } : {}), ...(goodChance.length > 0 ? { chance: goodChance } : {}), ...(goodDeeds ? { deeds: goodDeeds } : {}), ...(goodFalls.length > 0 ? { falls: goodFalls } : {}), ...(goodTally ? { tally: goodTally } : {}), ...(goodHelps.length > 0 ? { helps: goodHelps } : {}), ...(goodShown ? { shown: goodShown } : {}), ...(again === true ? { again } : {}) };
 };
 
 /** Numbers that were saved are whole. One that is not, or is far too large, becomes the nearest that can be. */
@@ -132,7 +133,7 @@ export const readCampaign = (value: unknown): Campaign | null => {
   const fire = readFire(value.fire);
   const { of, how } = isRecord(value.ended) ? value.ended : {};
   const ways = Array.isArray(value.ways) ? HELPS.map(({ id }) => id).filter((id) => (value.ways as unknown[]).includes(id)) : [];
-  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: tidy(value.salvage), stars, crew, grim: Array.isArray(value.grim) ? names(value.grim).filter((id) => stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: amount(value.watch) ? tidy(value.watch) : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(lost !== undefined ? { lost } : {}), ...(isName(of) && isEnding(how) ? { ended: { of, how } } : {}), ...(amount(value.clean) ? { clean: tidy(value.clean) } : {}), ...(Array.isArray(value.dares) ? { dares: readDares(value.dares) } : {}), ...(amount(value.sea) ? { sea: tidy(value.sea) } : {}), ...(fire ? { fire } : {}), ...(ways.length > 0 ? { ways } : {}), ...(Array.isArray(value.seen) ? { seen: names(value.seen, 100) } : {}), ...(count(value.visited) ? { visited: value.visited } : {}) };
+  return { difficulty: value.difficulty as Campaign['difficulty'], salvage: tidy(value.salvage), stars, crew, grim: Array.isArray(value.grim) ? names(value.grim).filter((id) => stars[id] !== undefined) : value.difficulty === 'grim' ? Object.keys(stars) : [], watch: amount(value.watch) ? tidy(value.watch) : 0, met: Array.isArray(value.met) ? value.met.filter((kind): kind is FoeKind => typeof kind === 'string' && Object.hasOwn(FOES, kind)) : [], learned, home: THINGS.map(({ id }) => id).filter((id) => Array.isArray(value.home) && value.home.includes(id)), ...(lost !== undefined ? { lost } : {}), ...(isName(of) && isEnding(how) ? { ended: { of, how } } : {}), ...(amount(value.clean) ? { clean: tidy(value.clean) } : {}), ...(Array.isArray(value.dares) ? { dares: readDares(value.dares) } : {}), ...(amount(value.sea) ? { sea: tidy(value.sea) } : {}), ...(isRecord(value.quickest) ? { quickest: Object.fromEntries(Object.entries(value.quickest).filter((entry): entry is [string, number] => isName(entry[0]) && count(entry[1]) && entry[1] > 0 && stars[entry[0]] !== undefined)) } : {}), ...(fire ? { fire } : {}), ...(ways.length > 0 ? { ways } : {}), ...(Array.isArray(value.seen) ? { seen: names(value.seen, 100) } : {}), ...(count(value.visited) ? { visited: value.visited } : {}) };
 };
 
 export const load = (storage: Pick<Storage, 'getItem'> = kept()): Saved => {

@@ -3,7 +3,7 @@ import { same, spread, type Cell } from './core/grid';
 import { ATTACKS, type Attack, type AttackId } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
-import { at, blockAt, cellOf, covered, attackOf, floods, goalLamps, isLit, reachable, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
+import { at, blockAt, cellOf, covered, attackOf, floods, goalLamps, isLit, reachable, lampsBy, lightOf, shining, struck, targets, terrain, wardOf } from './game/board';
 import { lotAt } from './barrels';
 import { floodIn, floodRow, growth, heelIn, isMeek, nightfall, rougher, run } from './game/battle';
 import { isQuiet } from './game/gifts';
@@ -349,7 +349,7 @@ const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text:
   const prop = b.props.find((one) => one.x === cell.x && one.y === cell.y);
   if (prop?.worked !== undefined) return { title: t('Pump.'), text: t('It has given all it had. The sea goes on.') };
   const brought = helpAt(b, cell);
-  if (brought) return { title: `${brought.name}.`, text: brought.text };
+  if (brought) return { title: `${brought.name}.`, text: brought.kind === 'crystals' && shining(b).includes(at(b, cell)) ? t('They shine now. When they go dark and a lamp wakes them again, creatures next to them lose 1.') : brought.text };
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
   if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and one spent use back for every skill.') : paid ? t('Walk onto it to open it: 1 salvage, and one spent use back for every skill.') : t('Walk onto it to open it: one spent use back for every skill.') };
   if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: [t('Blows up when it is hit: 2 damage all around, and fire.'), lotAt(b, cell)].filter(Boolean).join(' ').replace(/([^.])$/, '$1.') };
@@ -360,7 +360,7 @@ const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text:
     water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly or swim. People are hauled out and lose 2 health.') },
     raft: { title: t('Raft.'), text: t('It carries people. No creature walks onto it, and one that is pushed or dragged onto it goes down with it, unless it flies.') },
     spikes: { title: t('Salt spikes.'), text: t('2 damage to whatever is pushed onto them, unless it flies.') },
-    crystal: { title: t('Crystal.'), text: t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
+    crystal: { title: t('Crystal.'), text: shining(b).includes(at(b, cell)) ? t('2 damage to whatever is pushed onto it. It shines now. When it goes dark and light wakes it again, creatures next to it lose 1.') : t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
     brine: { title: t('Brine.'), text: t('Harmless to walk on. It carries the arc welder to everyone in the pool.') },
     // On a ship it is boxes under a net.
     rubble: { title: b.heel ? t('Cargo.') : t('Rubble.'), text: t('Blocks the way, not the light. Whoever is pushed into it loses 1 health.') },
@@ -386,7 +386,7 @@ export const chestNews = (b: Battle, events: readonly Event[], paid = true): str
   return [...found].map(([id, what]) => {
     const name = CREW[b.units.find((unit) => unit.id === id)!.kind as CrewKind].name;
     // Only of whoever opened it: a friend may well be short of something.
-    return what.length > 0 ? t('{name} opens a chest: {what}.', { name, what: what.join(', ') }) : t('{name} opens a chest, but is missing nothing.', { name });
+    return what.length > 0 ? t('{name} opens a chest: {what}.', { name, what: what.join(', ') }) : paid || b.goal.kind === 'watch' ? t('{name} opens a chest, but is missing nothing.', { name }) : t('{name} opens a chest. The salvage was taken long ago, and there is nothing to fill up.', { name });
   }).join(' ');
 };
 

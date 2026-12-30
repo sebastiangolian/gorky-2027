@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
-import { allowed, floodIn, floodRow, heelIn, run } from '../src/game/battle';
+import { allowed, dusk, floodIn, floodRow, heelIn, run } from '../src/game/battle';
 import { GIFT_IDS, offer, type GiftId } from '../src/game/gifts';
 import { createWatch, ROUGH, TIDE, waveFor } from '../src/game/watch';
-import { attackOf, blockAt, distances, terrain } from '../src/game/board';
+import { attackOf, blockAt, distances, reachable, terrain } from '../src/game/board';
 import { playBattle } from './bot';
 
 /** Four go out at a time. */
@@ -108,6 +108,34 @@ describe('the night watch', () => {
     expect(floodRow(b)).toBeNull();
     expect(b.units).toHaveLength(4);
     expect(b.result).toBe('playing');
+  });
+
+  it('has the sea put nobody down between rocks and creatures, as long as there is a cell with a way out', () => {
+    let [thrown, narrow] = [0, 0];
+    for (let seed = 1; seed <= 60; seed++) {
+      const start = createBattle(createWatch(seed, CREW_KINDS), CREW_KINDS.map(recruit), seed);
+      const random = new Random(seed);
+      const mara = start.units.find(({ kind }) => kind === 'mara')!;
+      for (let row = start.h - 2; row > 1; row--) {
+        const ground = start.terrain.map((kind, i) => (i >= (row + 1) * start.w ? 'water' as const : kind));
+        const free = ground.flatMap((kind, i) => (kind === 'floor' && !blockAt(start, { x: i % start.w, y: Math.floor(i / start.w) }) ? [{ x: i % start.w, y: Math.floor(i / start.w) }] : []));
+        // As late as that a place is full: every third cell has somebody on it.
+        const foes = free.filter(() => random.chance(0.35)).map((cell, i) => ({ ...start.units.find(({ kind }) => kind === 'shuck')!, ...cell, id: 500 + i, intents: [] }));
+        for (const stands of free.filter((cell) => cell.y === row && !foes.some(({ x, y }) => x === cell.x && y === cell.y))) {
+          const b = { ...start, turn: TIDE.from, terrain: ground, marks: [], units: [{ ...mara, ...stands, hp: 9, maxHp: 9 }, ...foes] };
+          const after = dusk(b);
+          const one = after.units.find(({ kind }) => kind === 'mara');
+          if (!one) continue;
+          const room = (cell: { x: number; y: number }): number => reachable(after, { ...one, ...cell }, 3).length - 1;
+          const most = Math.max(...after.terrain.flatMap((kind, i) => { const cell = { x: i % after.w, y: Math.floor(i / after.w) }; return ['floor', 'brine'].includes(kind) && !blockAt(after, cell) && !after.units.some(({ x, y, kind: who }) => who !== 'mara' && x === cell.x && y === cell.y) ? [room(cell)] : []; }));
+          thrown += 1;
+          if (most < 3) narrow += 1;
+          expect(room(one), `seed ${seed}, from ${stands.x},${stands.y}`).toBeGreaterThanOrEqual(Math.min(3, most));
+        }
+      }
+    }
+    expect(thrown).toBeGreaterThan(500);
+    expect(narrow).toBeLessThan(thrown / 10);
   });
 
   it('hurries when only one person is left, but not before the tide', () => {

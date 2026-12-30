@@ -2,7 +2,7 @@ import { same, step, towards, walk, type Cell } from './core/grid';
 import { gender, many, t } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, run } from './game/battle';
-import { attackOf, blockAt, cellsOf, reachable, stride, targets, terrain, unitAt, unitById, walkable, wardOf } from './game/board';
+import { attackOf, blockAt, cellsOf, closes, reachable, stride, targets, terrain, unitAt, unitById, walkable, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Prop, Unit } from './game/state';
 import { darkened, dooms } from './foretell';
@@ -141,6 +141,18 @@ const unfit = (unit: Unit, id: AttackId, target: Unit): string => {
   const { name, lamp, keg, heal } = attackOf(unit, id);
   if (heal) return t('{name} is only for friends.', { name });
   return (lamp || keg) && cellsOf(target).some((cell) => walk(unit, cell) === 1) ? t('{name} needs an empty cell.', { name }) : '';
+};
+
+/** Why a barrel or a lamp cannot be put down on this empty cell. Nothing if it can, if something is there, or if the attack puts nothing down. */
+export const noRoom = (b: Battle, unit: Unit, id: AttackId, cell: Cell): { title: string; text: string } | null => {
+  const { name, lamp, keg } = attackOf(unit, id);
+  if ((!lamp && !keg) || unitAt(b, cell) || b.props.some((prop) => same(prop, cell)) || targets(b, unit, id).some((one) => same(one, cell))) return null;
+  const said = (text: string): { title: string; text: string } => ({ title: `${name}.`, text });
+  // Water, a wall and spikes have a text of their own.
+  if (terrain(b, cell) === 'exit') return said(t('The way out has to stay free.'));
+  if (!['floor', 'brine'].includes(terrain(b, cell))) return null;
+  if (walk(unit, cell) !== 1) return said(t('Only onto a cell right beside whoever puts it down.'));
+  return said(closes(b, unit, cell) === 'lamp' ? t('Not here: nobody could get to the lamp any more.') : t('Not here: it would shut the only way through.'));
 };
 
 /** It has no use left. The welder has a battery, everything else simply runs out. */

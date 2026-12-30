@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { same, step, type Cell, type Dir } from './core/grid';
+import { same, step, walk as steps, type Cell, type Dir } from './core/grid';
 import { remark, type Remark } from './barks';
 import { safe } from './core/html';
 import { listed, many, small, t, told } from './core/lang';
@@ -21,7 +21,7 @@ import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
-import { bestPlace, bestStrike, emptyText, insteadText, missed, noWay, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
+import { bestPlace, bestStrike, emptyText, insteadText, missed, noRoom, noWay, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
@@ -1496,11 +1496,16 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const blue = picked !== null && !this.attack && (!this.pending || this.pending.do === 'move') && this.unit !== null && allowed(this.battle, { do: 'move', id: this.unit.id, to: picked });
     const near = picked !== null && this.view.inside(picked, x, y, blue ? 0.33 : 0.24);
     // Whoever is drawn there is what one points at. Beside the drawing it is the ground, if enough of it is to be seen for a finger.
-    const exact = this.view.drawnAt(x, y, 0);
+    const front = this.view.drawnAt(x, y, 0);
+    // Where two creatures overlap, a finger means the one that can be hit.
+    const better = this.overlapped(front ?? this.view.drawnAt(x, y) ?? this.view.outlined(x, y), picked, x, y);
+    const exact = better ?? front;
     // In the middle of a cell with a barrel or a chest in it a pixel beside the drawing is that thing.
     const thing = near && !blue && !exact && this.battle.props.some((prop) => same(prop, picked!));
     const drawn = thing ? null : exact ?? this.view.drawnAt(x, y);
-    const hidden = blue && !this.view.fair(picked!);
+    // The same with an attack in hand that does not get to whoever stands in front: then the finger may have meant the ground.
+    const open = blue || (picked !== null && this.unit !== null && exact?.side === 'foe' && !this.canHit(exact.id) && allowed(this.battle, { do: 'move', id: this.unit.id, to: picked }));
+    const hidden = open && !this.view.fair(picked!);
     // What is marked and can be gone to now is meant, whoever's body stands in front of it from the cell below. But a finger on the
     // drawing of a creature that can be struck from here means the creature.
     const prey = exact?.side === 'foe' && this.reached.has(exact.id);
@@ -1522,6 +1527,22 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     // On the drawing it is the lamp, also where that is the middle of a cell one can walk to. A finger only near it there means the ground.
     const lamp = this.unit && !this.unit.acted ? lampsBy(this.battle, this.unit).find((one) => this.view.onLamp(one, x, y, blue)) : undefined;
     this.point(lamp ? { x: lamp.x, y: lamp.y } : picked, this.view.unitUnder(x, y));
+  }
+
+  /** The attack in hand reaches this creature, or without one anything that whoever is chosen can strike with. */
+  private canHit(id: number): boolean {
+    const { battle, unit } = this;
+    // One that nobody has chosen is not in hand.
+    const attack = this.lent || this.showing ? null : this.pending?.do === 'attack' ? this.pending.attack : this.attack;
+    if (!attack || !unit) return this.reached.has(id);
+    return targets(battle, unit, attack).some((cell) => unitAt(battle, cell)?.id === id) || throughBrine(battle, unit, attack).has(id);
+  }
+
+  /** Whoever stands in front cannot be hit now, but somebody who is drawn there as well can. On its own cell the one in front is meant all the same. */
+  private overlapped(front: Unit | null, cell: Cell | null, x: number, y: number): Unit | null {
+    if (front?.side !== 'foe' || !cell || cellsOf(front).some((one) => same(one, cell)) || this.canHit(front.id)) return null;
+    // Whoever stands in the cell under the finger comes first, also where the one in front hides all of them.
+    return [unitAt(this.battle, cell), ...this.view.allAt(x, y)].find((one) => one?.side === 'foe' && one.id !== front.id && this.canHit(one.id)) ?? null;
   }
 
   /** A way out or a chest that whoever is chosen can walk to now, or a lamp that they can light. */
@@ -1737,6 +1758,16 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.attack = null;
     }
     const target = (cell ? unitAt(battle, cell) : undefined) ?? undefined;
+    // With something in hand that is put down, a cell where it cannot stand is not a wish to walk, and who has walked already is no reason.
+    const room = tried && cell && unit ? noRoom(battle, unit, tried, cell) : null;
+    if (room && (steps(unit!, cell!) === 1 || (!isMarked(battle, cell!) && !allowed(battle, { do: 'move', id: unit!.id, to: cell! })))) {
+      this.options.sound('tap');
+      // It stays in hand: its frames show where it can go.
+      this.attack = tried;
+      this.read = room;
+      this.refresh();
+      return;
+    }
     // An empty cell in reach wins over somebody who is only near the finger.
     const walk = cell && !target && unit && allowed(battle, { do: 'move', id: unit.id, to: cell });
     // The same goes for a lamp, a barrel or a crate, and for brine, fire, spikes and rings: whoever taps those wants to know what they are.
@@ -2252,7 +2283,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     // The bar of a browser that comes and goes does not turn the board. Turning the phone may.
     const known = fitted.w > 0 && fitted.w > fitted.h === w > h;
     this.fitted = { w, h, top: free.top, bottom: free.bottom, rows, turn: this.battle.turn };
-    this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known, turns: this.battle.goal.kind === 'watch' });
+    this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known });
     // The sides of the board have other names now.
     if (this.stage.sideways !== sideways) this.hud.draw(this.state());
   }

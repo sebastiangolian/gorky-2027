@@ -125,6 +125,9 @@ export const together = (events: readonly Event[], from: number): number[][] => 
   return [...chains.values()];
 };
 
+/** A creature that hides more than so much of the cell behind it lets the frame of that cell through. */
+const HIDES = 0.4;
+
 /** How flat a blow presses somebody, after so many seconds: at once, then back and a little beyond. */
 const squash = (since: number): number => {
   const after = Math.max(0, since - 0.04);
@@ -323,7 +326,7 @@ export class BattleView {
 
   mark(marks: Marks): void {
     this.arrows.set(marks.pushed ?? []);
-    this.frames.set(this.battle, [...(marks.here ?? []), ...(marks.prey ?? [])]);
+    this.frames.set(this.battle, [...(marks.here ?? []), ...(marks.prey ?? [])], this.veiledBy(marks.walk ?? []));
     // A flame in the middle of the cell would hide the red cross, and most of what is hatched in red.
     this.flames.duck([...new Set([...(marks.hunted ?? []), ...(marks.danger ?? [])])].map((i) => cellOf(this.battle, i)));
     const { goal, terrain, props } = this.battle;
@@ -334,6 +337,19 @@ export class BattleView {
       wet: indexes(this.battle, this.battle.marks).filter((i) => terrain[i] === 'water'),
       exit: goal.kind === 'exit' ? terrain.flatMap((kind, i) => (kind === 'exit' ? [i] : [])) : indexes(this.battle, wanted),
       ...marks,
+    });
+  }
+
+  /** Of these cells the ones that a creature on the next cell hides a good part of. */
+  private veiledBy(cells: Iterable<number>): number[] {
+    const { front } = this.stage;
+    const [dx, dy] = [Math.round(Math.sin(front)), Math.round(Math.cos(front))];
+    // So far a figure reaches over the ground behind it: as much of it as is above its feet, seen from above.
+    const hides = ({ unit, figure }: UnitView): boolean => unit.side === 'foe' && (figure.top * Math.cos(PITCH)) / Math.sin(PITCH) > 0.5 + HIDES;
+    const tall = [...this.units.values()].filter(hides).flatMap(({ unit }) => cellsOf(unit));
+    return [...cells].filter((i) => {
+      const { x, y } = cellOf(this.battle, i);
+      return tall.some((cell) => cell.x === x + dx && cell.y === y + dy);
     });
   }
 
@@ -1248,6 +1264,11 @@ export class BattleView {
       if (front) return front.unit;
     }
     return null;
+  }
+
+  /** Everybody who is drawn there, also those of whom somebody else hides that part. The one in front comes first. */
+  allAt(x: number, y: number): Unit[] {
+    return [...this.units.values()].filter((view) => this.touches(view, x, y, SLACK)).sort((one, two) => two.outline.near - one.outline.near).map(({ unit }) => unit);
   }
 
   private touches({ unit, stand, figure }: UnitView, x: number, y: number, wrong: number): boolean {

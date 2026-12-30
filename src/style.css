@@ -593,7 +593,8 @@ button[hidden] { display: none !important; }
 .earned svg { width: 34px; height: 34px; color: #35525a; }
 .earned .good { color: var(--ink); }
 .earned .good svg { color: var(--amber); }
-.result .purse { font-size: 18px; margin: 0; }
+.result :is(.purse, .took) { font-size: 18px; margin: 0; }
+.result .took { font-weight: 700; font-variant-numeric: tabular-nums; }
 .deaf { pointer-events: none; }
 .result .stack.two { display: grid; grid-template-columns: 1fr 1.25fr; }
 .result .stack.two > button { justify-content: center; text-align: center; padding-inline: 10px; }

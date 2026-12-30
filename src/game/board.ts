@@ -273,13 +273,13 @@ export interface Target extends Cell {
 }
 
 /** Would something standing here for good cut off a part of the place? A lamp must not lock away a crate, another lamp or the way out. */
-const closes = (b: Battle, unit: Unit, cell: Cell): boolean => {
+export const closes = (b: Battle, unit: Unit, cell: Cell): 'lamp' | 'way' | null => {
   const open = (to: Cell): boolean => walkable(b, unit, to);
   const seen = new Set<number>([at(b, cell)]);
   const around = DIRS.map((dir) => step(cell, dir));
-  if (around.some((side) => blockAt(b, side)?.kind === 'lamp' && !DIRS.some((dir) => open(step(side, dir)) && !same(step(side, dir), cell)))) return true;
+  if (around.some((side) => blockAt(b, side)?.kind === 'lamp' && !DIRS.some((dir) => open(step(side, dir)) && !same(step(side, dir), cell)))) return 'lamp';
   const sides = around.filter(open);
-  if (sides.length < 2) return false;
+  if (sides.length < 2) return null;
   const edge = [sides[0]!];
   seen.add(at(b, sides[0]!));
   for (const from of edge) {
@@ -290,7 +290,7 @@ const closes = (b: Battle, unit: Unit, cell: Cell): boolean => {
       edge.push(to);
     }
   }
-  return sides.some((side) => !seen.has(at(b, side)));
+  return sides.some((side) => !seen.has(at(b, side))) ? 'way' : null;
 };
 
 /** Every cell a player may point at with this attack. */

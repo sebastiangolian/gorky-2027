@@ -687,18 +687,34 @@ class Turn {
       }
       const dry = b.terrain.map((_, i) => cellOf(b, i))
         .filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !blockAt(b, cell))
-        .sort((one, two) => spread(one, unit) - spread(two, unit))[0];
-      if (dry) {
+        .sort((one, two) => spread(one, unit) - spread(two, unit));
+      const lands = b.goal.kind === 'watch' ? this.roomy(unit, dry) : dry[0];
+      if (lands) {
         // A wall in the way is no shelter from it, and no cheap stairs either.
-        const damage = this.past(unit, dry) ? SEA_DAMAGE + 1 : SEA_DAMAGE;
-        unit.x = dry.x;
-        unit.y = dry.y;
-        this.say({ t: 'push', id: unit.id, to: dry, drag: true });
+        const damage = this.past(unit, lands) ? SEA_DAMAGE + 1 : SEA_DAMAGE;
+        unit.x = lands.x;
+        unit.y = lands.y;
+        this.say({ t: 'push', id: unit.id, to: lands, drag: true });
         this.open(unit);
         this.hurt(unit, damage, false, 'sea');
       } else this.die(unit, true);
     }
     this.relight();
+  }
+
+  /**
+   * Of these cells, the nearest first, the one where the sea puts somebody down in a watch: the first from which they get to a few others,
+   * past the creatures as they stand. Late at night there is hardly a cell without a crate or a rock beside it, and one between them is a
+   * trap that nobody has walked into. If there is none like that, it is the one with the most room.
+   */
+  private roomy(unit: Unit, cells: readonly Cell[]): Cell | undefined {
+    let best: { cell: Cell; room: number } | undefined;
+    for (const cell of cells) {
+      const room = reachable(this.b, { ...unit, x: cell.x, y: cell.y }, ROOM).length - 1;
+      if (room >= ROOM) return cell;
+      if (!best || room > best.room) best = { cell, room };
+    }
+    return best?.cell;
   }
 
   /** Would the sea have to lift somebody over something solid to get them there? Around a corner is no detour, and people make room. */
@@ -877,6 +893,9 @@ export const floodRow = (b: Battle): number | null => {
   }
   return null;
 };
+
+/** To so many other cells one has to get from where the sea puts somebody down. */
+const ROOM = 3;
 
 /** How much more health creatures have on Grim, and how much harder they hit. */
 export const GRIM = { hp: 1, boss: 4, damage: 1 } as const;

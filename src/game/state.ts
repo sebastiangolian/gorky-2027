@@ -127,6 +127,8 @@ export interface Battle {
   beaten?: number;
   /** What the crew has dared to do in this mission, and how it stands. */
   dare?: Dared;
+  /** What the crew could have dared to do here but has not, and how it stands. Only where the mission has been won before: whoever does it by chance has done it. The rules do not look at it. */
+  chance?: readonly Dared[];
   /** What is on this board because the crew was somewhere else before, by id. */
   helps?: readonly string[];
   /** The mission was begun before without being won, so somebody says what works here. Gone when that has been closed. */

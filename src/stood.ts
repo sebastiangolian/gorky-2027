@@ -2,6 +2,7 @@ import { plural, t } from './core/lang';
 import { goalLamps, terrain } from './game/board';
 import { FOES, type FoeKind } from './game/kinds';
 import type { Difficulty } from './game/campaign';
+import { tipsWith } from './game/dares';
 import type { Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
 import type { Battle } from './game/state';
@@ -21,18 +22,20 @@ const HOW: ReadonlySet<string> = new Set(['choir', 'engine', 'store', 'nine', 'w
 export const stood = (mission: Mission, after: Battle, level: Difficulty): Stood | undefined => {
   const { goal, units, props } = after;
   const foes = units.filter(({ side }) => side === 'foe');
-  const how = (untouched: boolean): Stood['how'] => (untouched && HOW.has(mission.id) ? mission.tips?.[1] : undefined);
+  const how = (untouched: boolean): Stood['how'] => (untouched && HOW.has(mission.id) ? tipsWith(mission.tips, after.dare)[1] : undefined);
   const said = (text: string, untouched = false): Stood => {
     const advice = how(untouched);
     return advice ? { text, how: advice } : { text };
   };
   if (goal.kind === 'hunt') {
     const left = foes.filter(({ kind }) => kind === goal.foe);
-    const all = createBattle(mission, mission.crew.map(recruit), 0, level).units.filter(({ kind }) => kind === goal.foe).length;
+    // With what had been won for it elsewhere: a loose bolt has cost health before anybody struck.
+    const begun = createBattle({ ...mission, ...(after.helps ? { helps: after.helps } : {}) }, mission.crew.map(recruit), 0, level).units.filter(({ kind }) => kind === goal.foe);
+    const all = begun.length;
     const [hp, most] = [left.reduce((sum, one) => sum + one.hp, 0), left.reduce((sum, one) => sum + one.maxHp, 0)];
     // Of several one speaks as of several, also when one is left.
     const name = all < 2 ? FOES[goal.foe].name : groupOf(goal.foe);
-    if (all < 2) return said(t('{name} has {hp} of {most} health left.', { name, hp, most }), hp === most);
+    if (all < 2) return said(t('{name} has {hp} of {most} health left.', { name, hp, most }), hp >= begun.reduce((sum, one) => sum + one.hp, 0));
     if (left.length < all || hp < most) return said(t('{name}: {n} of {all} left, health {hp} of {most}.', { name, n: left.length, all, hp, most }));
     return said(goal.foe === 'choir' ? t('Three voices, all unhurt.') : goal.foe === 'bloom' ? t('Three Blooms, all unhurt.') : t('{name}: {n} of {all} left, health {hp} of {most}.', { name, n: all, all, hp, most }), true);
   }

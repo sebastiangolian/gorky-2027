@@ -86,6 +86,16 @@ export const unit = async (page: Page, kind: string) => {
   return found!;
 };
 
+/** A cell beside the water for a creature, and the one behind it, from where Mara can push it in. */
+export const waterside = (page: Page) => page.evaluate(() => {
+  const { terrain, w, h } = window.app.play!.battle;
+  const at = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? terrain[y * w + x] : undefined);
+  return terrain.flatMap((_, i) => {
+    const [x, y] = [i % w, Math.floor(i / w)];
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([dx, dy]) => (at(x, y) === 'floor' && at(x - dx!, y - dy!) === 'water' && at(x + dx!, y + dy!) === 'floor' ? [{ foe: { x, y }, mara: { x: x + dx!, y: y + dy! } }] : []));
+  })[0]!;
+});
+
 /** The last blow is shown once more. One tap, and the page with the result is there. */
 export const seen = (page: Page): Promise<void> => page.locator('.reel').tap();
 

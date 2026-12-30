@@ -96,9 +96,14 @@ export const helped = <M extends MissionMap>(mission: M, helps: readonly Help[])
   return { ...mission, map, helps: helps.map(({ id }) => id) };
 };
 
-/** What there is to say in a mission, by turn. In a battle from before the pump had to be worked the water waits for a turn, and so does what is said about it. */
-export const tipsAfter = (tips: Partial<Record<number, string>>, { helps, props }: Pick<Battle, 'helps' | 'props'>): Partial<Record<number, string>> =>
-  helpsOn({ helps }).some(({ kind }) => kind === 'pump') && !props.some(({ kind }) => kind === 'pump') ? Object.fromEntries(Object.entries(tips).map(([turn, tip]) => [Number(turn) + 1, tip])) : tips;
+/** Before the pump had to be worked, the first row of that mission went under in this turn instead of the first. */
+const WAITED = 2;
+/**
+ * What there is to say in a mission, by turn. In a battle from that time the water waits for a turn, and so does what is said about it.
+ * The sea may have taken a pump of today by now, so the starts of the turns are asked as well. A code brings none: there the water says whether it waits.
+ */
+export const tipsAfter = (tips: Partial<Record<number, string>>, b: Pick<Battle, 'helps' | 'props' | 'flood'>, turns: readonly Pick<Battle, 'props'>[] = []): Partial<Record<number, string>> =>
+  b.flood === WAITED && helpsOn(b).some(({ kind }) => kind === 'pump') && ![b, ...turns].some(({ props }) => props.some(({ kind }) => kind === 'pump')) ? Object.fromEntries(Object.entries(tips).map(([turn, tip]) => [Number(turn) + 1, tip])) : tips;
 
 /** What a loose bolt costs. */
 export const BOLT = 6;

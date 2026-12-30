@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AttackId } from '../src/game/attacks';
 import type { Battle } from '../src/game/state';
-import { endTurn, go, lastBlow, newGame, open, seen, settled, tapCell, unit, veteran, watch } from './helpers';
+import { endTurn, go, lastBlow, newGame, open, seen, settled, tapCell, unit, veteran, watch, waterside } from './helpers';
 import { LESSONS } from '../src/lessons';
 
 test('a turn is played with one finger', async ({ page }) => {
@@ -630,20 +630,17 @@ test('the first red cells are explained before the creature that made them', asy
 test('an arrow in front of everything points at the creature an explanation is about, until something else is done', async ({ page }) => {
   await open(page, veteran({ learned: 'walk red crate dark ring back lampout lamp barrel tide brine gaff idea'.split(' '), met: ['shuck', 'wheeze', 'drudge', 'wickeater', 'angler', 'gaff', 'burr'] }));
   await go(page, 'The Salt Road');
-  const shore = await page.evaluate(() => {
+  const { foe: shore, mara } = await waterside(page);
+  await page.evaluate(([place, behind]) => {
     const play = window.app.play! as unknown as { battle: Battle; view: { show: (battle: Battle) => void }; teach: () => void; refresh: () => void; tip: string | null };
     const { battle } = play;
-    const water = battle.terrain.indexOf('water');
-    const at = [water - 1, water + 1, water - battle.w, water + battle.w].find((i) => battle.terrain[i] === 'floor')!;
-    const place = { x: at % battle.w, y: Math.floor(at / battle.w) };
     const foe = battle.units.find(({ kind }) => kind === 'shuck')!;
-    play.battle = { ...battle, units: [...battle.units.filter(({ side }) => side === 'crew'), { ...foe, ...place, intents: [] }] };
+    play.battle = { ...battle, units: [...battle.units.filter(({ side }) => side === 'crew').map((one) => (one.kind === 'mara' ? { ...one, ...behind } : one)), { ...foe, ...place, intents: [] }] };
     play.view.show(play.battle);
     play.tip = null;
     play.teach();
     play.refresh();
-    return place;
-  });
+  }, [shore, mara] as const);
   await expect(page.locator('.hint')).toContainText('The creature the arrow points at stands next to the water.');
   const arrow = page.locator('.label .points');
   await expect(arrow).toHaveCount(1, { timeout: 60_000 });

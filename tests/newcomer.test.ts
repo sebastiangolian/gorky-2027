@@ -305,16 +305,37 @@ describe('a line that is read at a glance', () => {
 describe('a finger that goes on tapping "End turn"', () => {
   const end = { x: 370, y: 820 };
 
-  it('does not press what a new page has in that place, for as long as it goes on', () => {
+  it('does not press what a new page has in that place', () => {
     const rhythm = new Rhythm();
     for (const at of [0, 900, 1800]) rhythm.beat(at, end);
-    // The page is there at 2000.
-    for (const at of [2700, 3600, 4500]) {
+    // The page is there at 2000, and a slow phone has it on the screen at 2300.
+    for (const at of [2700, 3500, 4200]) {
       rhythm.beat(at, { x: end.x + 9, y: end.y - 9 });
-      expect(rhythm.drums(at + 60, 2000)).toBe(true);
+      expect(rhythm.drums(at + 60, 2000, 2300)).toBe(true);
     }
     rhythm.beat(7000, end);
-    expect(rhythm.drums(7060, 2000)).toBe(false);
+    expect(rhythm.drums(7060, 2000, 2300)).toBe(false);
+  });
+
+  it.each([300, 700, 1500])('but whoever presses a button there once every %d ms is heard two seconds after the page has come', (every) => {
+    const rhythm = new Rhythm();
+    for (const at of [0, 500, 1000]) rhythm.beat(at, end);
+    const heard = (): number => {
+      for (let at = 1700; at < 60_000; at += every) {
+        rhythm.beat(at, end);
+        if (!rhythm.drums(at + 60, 1100)) return at - 1100;
+      }
+      return Infinity;
+    };
+    expect(heard()).toBeLessThan(2000 + every);
+  });
+
+  it('and with keys whoever has gone to another button is heard at once', () => {
+    const rhythm = new Rhythm();
+    for (const at of [0, 500, 1000]) rhythm.beat(at, null);
+    rhythm.rest();
+    rhythm.beat(1900, null);
+    expect(rhythm.drums(1900, 1200)).toBe(false);
   });
 
   it('but somebody else is not kept waiting: not after one tap, not in another place, and not without a finger', () => {

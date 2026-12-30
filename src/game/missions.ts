@@ -219,7 +219,7 @@ export const MISSIONS: readonly Mission[] = ([
     after: [['juno', 'Somebody has been here before us. Lamp oil on the rungs. Fresh.', 'surprised'], ['mara', 'The keeper.', 'surprised']],
     tips: {
       1: 'Blooms call Shucks every third turn. Leave the small ones and go for the source.',
-      4: 'In turn 6 they call again. Whatever is gone by then calls nobody.',
+      4: 'In turn 6 they call again, if there is room for more. Whatever is gone by then calls nobody.',
     },
   },
   {

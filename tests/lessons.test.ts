@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { fallsIn } from '../src/game/falls';
-import type { Battle, Event } from '../src/game/state';
+import type { Battle, Event, Unit } from '../src/game/state';
+import { DIRS, step } from '../src/core/grid';
 import { table } from './table';
-import { about, blasts, carried, chestNews, fates, forgotten, growthNews, idle, inVain, LESSONS, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
-import { cellOf, reachable, terrain } from '../src/game/board';
+import { about, blasts, carried, chestNews, fates, forgotten, growthNews, idle, inVain, LESSONS, lessonText, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
+import { cellOf, reachable, targets, terrain } from '../src/game/board';
 import { helped, HELPS } from '../src/game/helps';
-import { FOES } from '../src/game/kinds';
-import { missionById } from '../src/game/missions';
+import { CREW, FOES } from '../src/game/kinds';
+import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import { PL } from '../src/lang/pl';
 import { declare, find, scene } from './helpers';
@@ -102,12 +103,70 @@ describe('explanations of what only some can do', () => {
     expect(told(id, scene([`M..s${ground}`]))).toBe(true);
     const b = scene([`R..s${ground}`]);
     expect(told(id, b)).toBe(false);
-    // Edda drags with her line, as long as there is some of it.
-    const line = scene([`D..s${ground}`]);
+    // Edda drags with her line, as long as there is some of it, and only towards herself.
+    const line = scene([`D.${ground}s`]);
     expect(told(id, line)).toBe(true);
-    Object.assign(find(line, 'edda').charges, { rope: 0 });
-    expect(told(id, line)).toBe(false);
+    Object.assign(line.units.find(({ kind }) => kind === 'edda')!.charges, { rope: 0 });
+    expect(told(id, { ...line })).toBe(false);
+    expect(told(id, scene([`D..s${ground}`]))).toBe(false);
   });
+});
+
+describe('the hints about water and spikes', () => {
+  const lesson = (id: string) => LESSONS.find((one) => one.id === id)!;
+  const words = (id: string, b: Battle): string | null => (lesson(id).when(b, { threatened: false, canRewind: false }) ? lessonText(lesson(id), b) : null);
+
+  it('say nothing of a creature that nobody gets to in this turn', () => {
+    const board = ['.......', '.....s~', '.......', '.......', '.......', '.......', '.......', 'M......'];
+    expect(words('sea', scene(board))).toBeNull();
+    expect(words('sea', scene([...board.slice(0, 3), '....M..', ...board.slice(4)]))).toMatch(/ Mara can do it\.$/);
+  });
+
+  it('nor of one that would only go the other way', () => {
+    // She cannot get around it.
+    expect(words('sea', scene(['###', '~sM', '###']))).not.toBeNull();
+    expect(words('sea', scene(['####', '#sM~', '####']))).toBeNull();
+    const held = scene(['~~~~', 'M.s~', '####']);
+    expect(words('sea', held)).not.toBeNull();
+    find(held, 'mara').moved = true;
+    find(held, 'mara').attacks = ['hook'];
+    expect(words('sea', { ...held })).toBeNull();
+  });
+
+  it('point past the first creature at the one that can be pushed in, and name only who can do it', () => {
+    const b = scene(['~s.....', '.......', '.......', '.......', '.......', 'D.#....', '#######', '....Ms~']);
+    const [far, near] = b.units.filter(({ side }) => side === 'foe');
+    expect([far!.y, near!.y]).toEqual([0, 7]);
+    expect(lesson('sea').who!(b)!.id).toBe(near!.id);
+    expect(lesson('sea').by!(b).map(({ kind }) => kind)).toEqual(['mara']);
+  });
+
+  it('are true to the rules on every board of the story: whoever is named can do it, and nobody who can is left out', () => {
+    /** Every walk and every blow, without thinking. */
+    const all = (b: Battle, unit: Unit, foe: Unit, id: string): boolean => [null, ...reachable(b, unit).filter(({ path }) => path.length > 0)].some((to) => {
+      const there = to ? run(b, { do: 'move', id: unit.id, to: { x: to.x, y: to.y } }).battle : b;
+      const now = there.units.find((one) => one.id === unit.id)!;
+      return now.attacks.some((attack) => targets(there, now, attack).some(({ x, y }) => {
+        const { events } = run(there, { do: 'attack', id: now.id, attack, at: { x, y } });
+        return events.some((event) => (id === 'sea' ? event.t === 'die' && event.drowned : event.t === 'push' && terrain(there, event.to) === 'spikes') && 'id' in event && event.id === foe.id);
+      }));
+    });
+    let [pointed, silent] = [0, 0];
+    for (const mission of ALL_MISSIONS) {
+      let b = createBattle(mission, mission.crew.map((kind) => ({ ...recruit(kind), attacks: [...CREW[kind].attacks] })), 5);
+      for (let turn = 0; turn < 3 && b.result === 'playing'; turn++, b = run(b, { do: 'end' }).battle) for (const id of ['sea', 'spikes']) {
+        const ground = id === 'sea' ? 'water' : 'spikes';
+        if (!b.terrain.includes(ground)) continue;
+        const beside = b.units.filter((unit) => unit.side === 'foe' && unit.size === 1 && (id === 'spikes' || DIRS.some((dir) => terrain(b, step(unit, dir)) === ground)));
+        const found = beside.map((foe) => ({ foe: foe.id, by: b.units.filter((unit) => unit.side === 'crew' && all(b, unit, foe, id)).map(({ kind }) => kind) })).find(({ by }) => by.length > 0);
+        expect({ foe: lesson(id).who!(b)?.id, by: lesson(id).by!(b).map(({ kind }) => kind) }, `${mission.id}, turn ${b.turn}, ${id}`).toEqual(found ?? { foe: undefined, by: [] });
+        if (found) pointed += 1;
+        else silent += 1;
+      }
+    }
+    expect(pointed).toBeGreaterThan(5);
+    expect(silent).toBeGreaterThan(5);
+  }, 120_000);
 });
 
 describe('red cells', () => {

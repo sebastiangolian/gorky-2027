@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Battle } from '../src/game/state';
-import { go, open, settled, veteran, watch } from './helpers';
+import { go, lastBlow, open, settled, veteran, watch } from './helpers';
 
 /** What tripped up somebody who played for the first time, and can only be seen on a screen. */
 
@@ -33,7 +33,7 @@ test('a finger that goes on tapping "End turn" does not press what the page of a
   await doom(page);
   const { x, y, width, height } = (await page.locator('.end').boundingBox())!;
   const corner = { x: x + width / 2, y: y + height / 2 };
-  // In the page itself, with a clock that knows no pauses: on a slow machine a finger from outside would rest between two taps.
+  // In the page itself, with a clock that knows no pauses: on a slow machine a finger from outside would rest between two taps. It never runs ahead of the real one, by which the page counts how long it has been there.
   await page.evaluate(({ x: left, y: top }) => {
     let now = performance.now();
     Object.assign(window, { taps: 0 });
@@ -44,7 +44,7 @@ test('a finger that goes on tapping "End turn" does not press what the page of a
     };
     const drum = window.setInterval(() => {
       const on = document.elementFromPoint(left, top)!;
-      now += 300;
+      now = Math.min(now + 300, performance.now());
       beat(PointerEvent, 'pointerdown', on);
       beat(MouseEvent, 'click', on);
       const { taps } = window as unknown as { taps: number };
@@ -62,6 +62,98 @@ test('a finger that goes on tapping "End turn" does not press what the page of a
   await settled(page);
   expect(await page.evaluate(() => window.app.play!.battle.turn)).toBe(2);
   expect(errors).toEqual([]);
+});
+
+/** Pages that come up by themselves, and a button on each. */
+const PAGES: readonly (readonly [string, string, (page: Page) => Promise<void>])[] = [
+  ['a defeat', '[data-go=back]', async (page) => {
+    await go(page, 'The Raking Floors');
+    await doom(page);
+    await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
+  }],
+  ['a victory', '[data-first]', async (page) => {
+    await go(page, 'Landfall');
+    await lastBlow(page);
+  }],
+  ['the gifts of the watch', '[data-go=take]', async (page) => {
+    await page.getByRole('button', { name: /^Night watch/ }).tap();
+    await page.getByRole('button', { name: /^Another place/ }).tap();
+    await settled(page);
+    await page.evaluate(() => {
+      const play = window.app.play!;
+      play.battle = { ...play.battle, turn: 5, marks: [], units: play.battle.units.filter(({ side }) => side === 'crew') };
+      void play.send({ do: 'end' });
+    });
+  }],
+];
+for (const [name, button, begin] of PAGES) {
+  test(`whoever goes on pressing a button on the page of ${name} is heard after a moment`, async ({ page }) => {
+    test.slow();
+    const errors = watch(page);
+    await open(page, veteran({ stars: before }));
+    // A finger that has hurried the creatures, and the button has come to lie under it.
+    await page.evaluate((wanted) => {
+      const [x, y] = [200, 400];
+      const drum = window.setInterval(() => {
+        const there = document.querySelector('.result .page, .gifts .page');
+        const found = there?.querySelector<HTMLElement>(wanted);
+        if (found) Object.assign(found.style, { position: 'fixed', left: `${x - 50}px`, top: `${y - 30}px`, width: '100px', height: '60px', zIndex: '99', animation: 'none' });
+        const { came, deaf = 0 } = window as unknown as { came?: number; deaf?: number };
+        if (there && !came) Object.assign(window, { came: performance.now() });
+        if (came && !there) {
+          window.clearInterval(drum);
+          Object.assign(window, { heard: performance.now() - came });
+          return;
+        }
+        if (there && !there.classList.contains('deaf')) Object.assign(window, { deaf: deaf + 1 });
+        // Only the board, and then this one button: nothing else is pressed on the way.
+        if (!there && document.querySelector('.screens.open')) return;
+        const on = found ?? document.querySelector('.reel') ?? document.querySelector('canvas')!;
+        on.dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+        if (found || on.matches('.reel')) on.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      }, 300);
+    }, button);
+    await begin(page);
+    await page.waitForFunction(() => 'heard' in window, null, slow);
+    test.info().annotations.push({ type: 'heard', description: JSON.stringify(await page.evaluate(() => [(window as unknown as { heard: number }).heard, (window as unknown as { deaf: number }).deaf])) });
+    expect(errors).toEqual([]);
+  });
+}
+
+test('with keys whoever goes to another button of the page is heard at once, and whoever goes on with the same key is not', async ({ page }) => {
+  test.slow();
+  await open(page, veteran({ stars: before }));
+  await go(page, 'The Raking Floors');
+  await doom(page);
+  const heard = await page.evaluate(() => new Promise<boolean[]>((done) => {
+    const press = (key: string, on: Element = document.body): void => {
+      on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      // A button answers to this key with a click.
+      if (key === 'Enter' && on.matches('button')) on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    };
+    const there = (): Element | null => document.querySelector('.result .page');
+    let last = 0;
+    const drum = (): void => {
+      const page = there();
+      if (page && !page.classList.contains('deaf')) {
+        if (performance.now() - last > 1500) return void done([]);
+        const leave = page.querySelector<HTMLElement>('[data-go=back]')!;
+        press('Enter', leave);
+        const first = there() !== page;
+        press('Tab');
+        leave.focus();
+        press('Enter', leave);
+        return void done([first, there() !== page]);
+      }
+      press('Enter');
+      last = performance.now();
+      requestAnimationFrame(drum);
+    };
+    void window.app.play!.send({ do: 'end' });
+    drum();
+  }));
+  // Where the machine is so slow that there was a pause, nothing can be said.
+  if (heard.length > 0) expect(heard).toEqual([false, true]);
 });
 
 for (const [w, h] of [[412, 865], [320, 568]] as const) {

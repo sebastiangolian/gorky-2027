@@ -123,7 +123,27 @@ describe('one mission helps another', () => {
     const now = begin(mission, won('rope'));
     expect(tipsAfter(mission.tips!, begin(mission, won()))).toBe(mission.tips);
     expect(tipsAfter(mission.tips!, now)).toBe(mission.tips);
-    expect(Object.keys(tipsAfter(mission.tips!, { ...now, props: now.props.filter(({ kind }) => kind !== 'pump') }))).toEqual(['2', '4']);
+    const old = { ...now, flood: 2, props: now.props.filter(({ kind }) => kind !== 'pump') };
+    expect(Object.keys(tipsAfter(mission.tips!, old))).toEqual(['2', '4']);
+    expect(Object.keys(tipsAfter(mission.tips!, old, [old, old]))).toEqual(['2', '4']);
+  });
+
+  it('says it in the same turn when the page is opened again after the sea has taken the pump, worked or not', () => {
+    const mission = missionById('cisterns')!;
+    const rested = (b: Battle): Battle => ({ ...b, units: b.units.map((unit) => (unit.side === 'crew' ? { ...unit, hp: 99, maxHp: 99 } : unit)) });
+    const start = rested(begin(mission, won('rope')));
+    const pump = start.props.find(({ kind }) => kind === 'pump')!;
+    const beside: Battle = { ...start, units: start.units.map((unit) => (unit.kind === 'mara' ? { ...unit, x: pump.x + 1, y: pump.y } : unit)) };
+    for (const first of [start, play(beside, { do: 'pump', id: find(beside, 'mara').id, pump: pump.id })]) {
+      let b: Battle = first;
+      const turns = [start];
+      while (b.props.some(({ kind }) => kind === 'pump')) turns.push((b = rested(play(b, { do: 'end' }))));
+      expect(b.turn).toBeLessThan(5);
+      expect(tipsAfter(mission.tips!, b, turns)).toBe(mission.tips);
+    }
+    // A code brings no turns.
+    const gone = rested(play(rested(play(start, { do: 'end' })), { do: 'end' }));
+    expect([gone.turn, gone.props.some(({ kind }) => kind === 'pump'), tipsAfter(mission.tips!, gone)[3]]).toEqual([3, false, mission.tips![3]]);
   });
 
   it('says how many gaps the mooring line closes, and how many there are', () => {

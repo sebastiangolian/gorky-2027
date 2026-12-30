@@ -490,7 +490,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Somebody has been here before us. Lamp oil on the rungs. Fresh.': 'Ktoś tu był przed nami. Na szczeblach jest olej do lamp. Świeży.',
   'The keeper.': 'Latarnik.',
   'Blooms call Shucks every third turn. Leave the small ones and go for the source.': 'Narośle co trzecią turę wołają Szczypaki. Zostaw małe i idź na Narośle.',
-  'In turn 6 they call again. Whatever is gone by then calls nobody.': 'W szóstej turze zawołają znowu. Która wcześniej zginie, ta już nikogo nie zawoła.',
+  'In turn 6 they call again, if there is room for more. Whatever is gone by then calls nobody.': 'W szóstej turze Narośle zawołają znowu, jeśli będzie miejsce na kolejne stwory. Ta, która wcześniej zginie, już nikogo nie zawoła.',
   "The Keeper's Cottage": 'Dom latarnika',
   'Clear the garden': 'Oczyśćcie ogród',
   'Stay behind the lamp! I have oil for one more night and a very poor aim!': 'Zostańcie za lampą! Mam oleju na jedną noc i bardzo marne oko!',
@@ -857,4 +857,5 @@ export const PLURALS_PL: Record<string, string> = {
   Piastun: 'Piastuny',
   Węgorz: 'Węgorze',
   Balast: 'Balasty',
+  Chór: 'Głosy',
 };

@@ -256,6 +256,7 @@ export class Screens {
     window.addEventListener('pointerdown', (event) => this.rhythm.beat(event.timeStamp, { x: event.clientX, y: event.clientY }), true);
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') this.rhythm.beat(event.timeStamp, null);
+      else if (event.key === 'Tab' || event.key.startsWith('Arrow')) this.rhythm.rest();
     }, true);
     this.root.addEventListener('click', (event) => {
       this.tapped = false;
@@ -324,16 +325,20 @@ export class Screens {
     page.className = 'page';
     page.classList.toggle('deaf', wait > 0);
     // Counted from the moment when it can be seen: the first frame only draws it, and on a slow phone it can take a second until it is on the screen and the next one begins.
-    if (wait > 0) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => page.classList.remove('deaf'), wait)));
+    if (wait > 0) requestAnimationFrame(() => requestAnimationFrame(() => {
+      seen = performance.now();
+      setTimeout(() => page.classList.remove('deaf'), wait);
+    }));
     page.innerHTML = html;
     this.root.append(page);
     const came = performance.now();
+    let seen = came;
     page.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
       const action = button && !button.disabled ? actions[button.dataset.go!] : undefined;
       if (typeof action !== 'function' || page.classList.contains('deaf')) return;
       // At the end of a battle a finger may still be busy with "End turn", and here something else lies in that place.
-      if (wait === LONG && this.rhythm.drums(event.timeStamp, came)) return;
+      if (wait === LONG && this.rhythm.drums(event.timeStamp, came, seen)) return;
       action(button!.dataset.value ?? '');
     });
     (page.querySelector<HTMLElement>('[data-first]') ?? page.querySelector('button'))?.focus({ preventScroll: true });

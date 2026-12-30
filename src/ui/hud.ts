@@ -76,6 +76,8 @@ export interface HudState {
   falls: ReadonlySet<number>;
   /** Those of them whom the order that is being aimed fells at once. */
   fells: ReadonlySet<number>;
+  /** Whom a blow has just moved onto. */
+  struck: ReadonlySet<number>;
   /** Faces of the crew, by id. */
   feelings: Readonly<Record<number, Feeling>>;
   /** Nothing is left to do that would matter. */
@@ -337,7 +339,7 @@ export class Hud {
 
   draw(state: HudState): void {
     const { battle, selected, attack, hint, confirm, busy, locked } = state;
-    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, state.more, state.behind, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], [...state.fells], state.done, state.sideways, state.dare, state.risk]);
+    const key = JSON.stringify([battle.turn, battle.salvage, battle.props.length, battle.units.filter((unit) => unit.side === 'crew'), goalText(battle, state.lit), selected?.id, attack, hint, state.idea, confirm, state.more, state.behind, busy, locked, state.canUndo, state.rewinds, state.canRewind, state.feelings, [...state.falls], [...state.fells], [...state.struck], state.done, state.sideways, state.dare, state.risk]);
     if (key === this.old) return;
     this.old = key;
     this.refused.textContent = '';
@@ -413,7 +415,7 @@ export class Hud {
       const { name } = CREW[unit.kind as CrewKind];
       const done = unit.moved && unit.acted;
       const falls = state.falls.has(unit.id);
-      return `<button type="button" data-do="select" data-value="${safe(unit.id)}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${state.fells.has(unit.id) ? t('will fall at once') : t('will fall when the turn ends')}` : ''}">
+      return `<button type="button" data-do="select" data-value="${safe(unit.id)}" class="${selected?.id === unit.id ? 'chosen' : ''} ${done ? 'done' : ''} ${falls ? 'falls' : ''} ${state.struck.has(unit.id) ? 'struck' : ''}" aria-pressed="${selected?.id === unit.id}" aria-label="${name}, ${t('{hp} of {most} health', { hp: unit.hp, most: unit.maxHp })}${falls ? `, ${state.fells.has(unit.id) ? t('will fall at once') : t('will fall when the turn ends')}` : ''}">
         <img src="${drawn(unit.kind as CrewKind, 'still', true, state.feelings[unit.id])}" alt=""><span class="bar"><i style="width:${(unit.hp / unit.maxHp) * 100}%"></i></span><b>${safe(unit.hp)}</b>
         <span class="left"><i class="${unit.moved ? '' : 'on'}"></i><i class="${unit.acted ? '' : 'on'}"></i></span>${falls ? `<span class="skull">${ICONS.skull}</span>` : ''}</button>`;
     }).join('');
@@ -472,7 +474,7 @@ export class Hud {
   }
 
   /** Health and intentions of everybody, each in the own cell. */
-  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, half, strange, spent, within, focus, marks, turn, doomed, wet, falls, meant, reached }: { chosen: number | null; half: ReadonlySet<number>; strange: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null; reached: ReadonlySet<number> }): void {
+  label(views: Iterable<UnitView>, props: readonly Prop[], stage: Stage, forecast: Map<number, Forecast>, marked: number | null, { chosen, half, strange, spent, within, focus, marks, turn, doomed, wet, falls, struck, roams, meant, reached }: { chosen: number | null; half: ReadonlySet<number>; strange: ReadonlySet<number>; spent: ReadonlySet<number>; within: ReadonlySet<number>; focus: boolean; marks: readonly Mark[]; turn: number; doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; struck: ReadonlySet<number>; roams: boolean; meant: number | null; reached: ReadonlySet<number> }): void {
     this.labels.classList.toggle('focus', focus);
     this.root.classList.toggle('sideways', stage.sideways);
     const seen = new Set<number>();
@@ -525,6 +527,8 @@ export class Hud {
       // What a creature loses through its own side does not change what it does this turn. Of a big one nothing else is said on the board.
       else if (coming && (kind !== 'own' || near || big)) news = `${coming.loss > 0 ? mark(kind, `−${coming.loss}`) : ''}${coming.heal > 0 ? mark('heal', `+${coming.heal}`) : ''}${coming.then ? `<i>›</i>${mark('threat', `−${coming.then}`)}` : ''}`;
       const plans = !crew && hits.length > 0 && (strikes || !quiet) && (!news || coming?.threat) ? hits.map((damage) => mark(spent.has(unit.id) ? 'plan spent' : 'plan', safe(damage))).join('') : '';
+      // While somebody may walk, a large pin would lie on where to go: a small skull at their own number says the same.
+      if (roams && crew && falls.has(unit.id)) news = `${news}${mark('fall', ICONS.skull)}`;
       const dark = !coming?.dies && half.has(unit.id) ? mark('dark', '½') : '';
       const unknown = strange.has(unit.id) ? mark('new', '?') : '';
       // A wrench in the works: nobody has to step aside. An eel: no walking. The sea: they go overboard.
@@ -536,7 +540,9 @@ export class Hud {
       const label = this.written(unit.id, unit.side, html);
       // What the crew loses lies on top of everything else.
       label.root.classList.toggle('grave', crew && news !== '');
-      const pin = crew && falls.has(unit.id) ? pinned(unit.id, falling(drawn(unit.kind as CrewKind, 'still', true, 'surprised')), 24) : meant === unit.id ? pinned(unit.id, pointer(), 17) : undefined;
+      const pin = crew && falls.has(unit.id) && !roams ? pinned(unit.id, falling(drawn(unit.kind as CrewKind, 'still', true, 'surprised')), 24) : meant === unit.id ? pinned(unit.id, pointer(), 17) : undefined;
+      label.root.classList.toggle('struck', struck.has(unit.id));
+      this.shown.get(unit.id + PINS)?.root.classList.toggle('struck', struck.has(unit.id));
       if (label.root.classList.contains('marked') !== (marked === unit.id)) {
         label.root.classList.toggle('marked', marked === unit.id);
         for (const tag of label.tags) delete tag.sized;
@@ -561,9 +567,10 @@ export class Hud {
       const kind = coming?.threat ? 'threat' : 'friend';
       const news = !coming || coming.dies ? '' : `${mark(kind, `−${coming.loss}`)}${coming.then ? `<i>›</i>${mark('threat', `−${coming.then}`)}` : ''}`;
       // A barrel may blow up before it can roll.
-      const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, mark('hp ward', safe(left))));
+      const skull = roams && falls.has(prop.id) ? mark('fall', ICONS.skull) : '';
+      const label = this.written(prop.id, 'ward', goes ? signs('all', mark('threat', ICONS.burst)) : signs('all', news, skull, mark('hp ward', safe(left))));
       label.root.classList.toggle('grave', news !== '');
-      const pin = falls.has(prop.id) ? pinned(prop.id, falling(null), 24) : undefined;
+      const pin = falls.has(prop.id) && !roams ? pinned(prop.id, falling(null), 24) : undefined;
       const { x, y } = stage.toScreen(new Vector3(prop.x, 0, prop.y));
       const { y: top } = stage.toScreen(new Vector3(prop.x, 0.95, prop.y));
       stands.push({ x, y, label, on: prop, across: cell / 2, deep: deep / 2 - 1, first: news !== '', tags: label.tags, ...(pin ? { pin } : {}), face: null, body: { left: x - cell * 0.36, right: x + cell * 0.36, top, bottom: y + deep * 0.15 } });
@@ -672,7 +679,7 @@ export class Hud {
   }
 
   /** Something waits for the button itself. */
-  nudge(reason: 'harm' | 'vain' | 'reach'): void {
+  nudge(reason: 'harm' | 'vain' | 'reach', held = ''): void {
     if (reason === 'reach') {
       const words = this.hint.querySelector<HTMLElement>('p');
       if (!words) return;
@@ -688,7 +695,7 @@ export class Hud {
     button.classList.add('nudge');
     // Only a change is read out, so the same words end in another space the next time.
     const name = button.textContent!;
-    const why = reason === 'harm' ? t('Nothing was done: it would hurt your own side. The button "{name}" does it anyway.', { name }) : t('Nothing was done: it would hit nobody. The button "{name}" does it anyway.', { name });
+    const why = reason === 'harm' ? `${held} ${t('The button "{name}" does it anyway.', { name })}` : t('Nothing was done: it would hit nobody. The button "{name}" does it anyway.', { name });
     this.refused.textContent = this.refused.textContent === why ? `${why}\u00a0` : why;
   }
 

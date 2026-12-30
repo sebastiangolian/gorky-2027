@@ -313,10 +313,21 @@ export const easier = ({ lost, difficulty }: Campaign, mission: Mission): Diffic
   lost !== mission.id || difficulty === 'calm' ? null : difficulty === 'grim' ? 'steady' : 'calm';
 
 const CLEAN = 3;
+/** The end of a battle, as far as the health of the crew goes. */
+type Ended = Pick<Battle, 'units' | 'fallen'>;
+
+/** A crew that ends with less than half of its health together has not had it easy, whatever its stars say. */
+const hale = (campaign: Campaign, { units, fallen }: Ended): boolean => {
+  const crew = units.filter((unit) => unit.side === 'crew');
+  const most = crew.reduce((sum, unit) => sum + unit.maxHp, 0) + fallen.reduce((sum, kind) => sum + maxHp(campaign, kind), 0);
+  return crew.reduce((sum, unit) => sum + unit.hp, 0) * 2 >= most;
+};
+
 /** The level to offer to somebody who wins everything. Whoever has said no is not asked again. */
-export const harder = ({ clean = 0, difficulty, learned }: Campaign): Difficulty | null => {
+export const harder = (campaign: Campaign, after?: Ended): Difficulty | null => {
+  const { clean = 0, difficulty, learned } = campaign;
   const next = difficulty === 'calm' ? 'steady' : 'grim';
-  return clean < CLEAN || difficulty === 'grim' || learned.includes(`level-${next}`) ? null : next;
+  return (after !== undefined && !hale(campaign, after)) || clean < CLEAN || difficulty === 'grim' || learned.includes(`level-${next}`) ? null : next;
 };
 
 /** From this place in the story on, the ninth mission, the middle setting is harder. */
@@ -327,7 +338,9 @@ export const DARKER = 'darker-night';
  * Should somebody on Steady hear, after this win, that the night can be made darker? Yes if it was the latest mission of the story, the
  * last three of those, all from the ninth on, have three stars, and the last three first wins were clean: no defeat in between.
  */
-export const smooth = ({ clean = 0, difficulty, learned, stars }: Campaign, { id }: Pick<Mission, 'id'>): boolean => {
+export const smooth = (campaign: Campaign, { id }: Pick<Mission, 'id'>, after?: Ended): boolean => {
+  if (after && !hale(campaign, after)) return false;
+  const { clean = 0, difficulty, learned, stars } = campaign;
   const last = STORY.filter((mission) => stars[mission.id] !== undefined).slice(-CLEAN);
   return difficulty === 'steady' && clean >= CLEAN && !learned.includes(DARKER) && last.length === CLEAN && last.at(-1)!.id === id
     && last.every((mission) => STORY.indexOf(mission) >= HARDER_FROM && stars[mission.id] === 3);

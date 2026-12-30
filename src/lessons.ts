@@ -1,6 +1,6 @@
 import { language, listed, many, plural, small, t, type Phrase } from './core/lang';
 import { same, step, spread, DIRS, type Cell } from './core/grid';
-import { ATTACKS, type Attack } from './game/attacks';
+import { ATTACKS, type Attack, type AttackId } from './game/attacks';
 import { blowsOn, type Blow } from './game/falls';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, flies, floods, goalLamps, heavy, isLit, reachable, swims, lampsBy, lightOf, struck, targets, terrain, wardOf } from './game/board';
@@ -331,7 +331,17 @@ export const chestNews = (b: Battle, events: readonly Event[], paid = true): str
       ...(b.goal.kind === 'watch' && next?.t === 'heal' && next.id === unit.id ? [t('+{n} health', { n: next.amount })] : []),
     ]);
   }
-  return [...found].map(([id, what]) => t('{name} opens a chest: {what}.', { name: CREW[b.units.find((unit) => unit.id === id)!.kind as CrewKind].name, what: what.join(', ') || t('nothing is missing') })).join(' ');
+  return [...found].map(([id, what]) => {
+    const name = CREW[b.units.find((unit) => unit.id === id)!.kind as CrewKind].name;
+    // Only of whoever opened it: a friend may well be short of something.
+    return what.length > 0 ? t('{name} opens a chest: {what}.', { name, what: what.join(', ') }) : t('{name} opens a chest, but is missing nothing.', { name });
+  }).join(' ');
+};
+
+/** What a chest of the watch has given back to whoever opened it, as they stood before. Only what is so: one use each, which is not always all. */
+export const refilled = (unit: Unit, filled: readonly AttackId[]): string => {
+  const full = unit.attacks.every((id) => (unit.charges[id] ?? 0) + (filled.includes(id) ? 1 : 0) >= (attackOf(unit, id).charges ?? 0));
+  return filled.length === 0 ? '' : full ? t('Uses back') : filled.map((id) => `${attackOf(unit, id).name} +1`).join(', ');
 };
 
 /** A lamp that has gone out in the creatures' turn: after which event, and through what. */

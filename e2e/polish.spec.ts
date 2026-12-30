@@ -83,7 +83,7 @@ test('the same thing that happens to many is said once', async ({ page }) => {
     play.refresh();
     play.choose('anchor');
   });
-  await expect(page.locator('.hint')).toContainText('Kotwica: Szczypaki ×6 giną, Szczypaki ×2 po −2 i odrzut');
+  await expect(page.locator('.hint')).toContainText('Kotwica: Szczypaki ×6 giną, dwa Szczypaki po −2 i odrzut');
 });
 
 test('what the salvage was paid for is said in Polish', async ({ page }) => {

@@ -301,6 +301,16 @@ describe('another level in the middle of a game', () => {
     const three = win(two, 10);
     expect(STORY[8]!.name).toBe('The Choir');
     expect(said(three, 10)).toBe(true);
+    // A narrow win is not smooth, whatever the stars say. The offer waits for the next one that is.
+    const ended = (hp: number) => {
+      const b = createBattle(STORY[10]!, STORY[10]!.crew.map(recruit), 1);
+      for (const unit of b.units) if (unit.side === 'crew') unit.hp = hp;
+      return b;
+    };
+    expect(smooth(three, STORY[10]!, ended(1))).toBe(false);
+    expect(harder(three, ended(1))).toBeNull();
+    expect(smooth(three, STORY[10]!, ended(6))).toBe(true);
+    expect(harder(three, ended(6))).toBe('grim');
     // Only after the win of the latest one, not of one played again or beside the story.
     expect(said(three, 9)).toBe(false);
     expect(smooth(three, SIDE_MISSIONS[0]!)).toBe(false);

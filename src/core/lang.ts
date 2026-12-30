@@ -46,6 +46,14 @@ export const told = (text: string): string => (language === 'pl' ? bound(TOLD_PL
 /** The name of a creature when there are several of them. English says "Shuck ×3", Polish "Szczypaki ×3". */
 export const plural = (name: string): string => (language === 'pl' ? (PLURALS_PL[name] ?? name) : name);
 
+/** The two names that are feminine in Polish among those that come in numbers. */
+const SHE = ['Narośle', 'Dziewiątki'];
+/** From two to four Polish says it in words, "dwa Szczypaki" where the table has "Szczypaki ×2". */
+export const counted = (text: string, n: number): string => {
+  if (language !== 'pl' || n < 2 || n > 4) return text;
+  return text.replace(new RegExp(`(\\p{Lu}\\p{L}+) ×${n}`, 'u'), (_, name: string) => `${n === 2 ? (SHE.includes(name) ? 'dwie' : 'dwa') : n === 3 ? 'trzy' : 'cztery'}\u00a0${name}`);
+};
+
 /** Polish verbs and pronouns go with the noun. The first word says which: "Spawarka", "Lustro", and "Bosak" or "Nóż nurka". */
 export const gender = (name: string): 'he' | 'she' | 'it' => ({ a: 'she', o: 'it' } as const)[name.split(' ')[0]!.slice(-1)] ?? 'he';
 

@@ -232,7 +232,7 @@ test('the night watch ends with a result and keeps the best one', async ({ page 
   });
   // Ending the turn would cost a life, so the game asks once.
   await page.getByRole('button', { name: 'End turn' }).tap();
-  await expect(page.locator('.hint')).toContainText('Mara will fall. End the turn anyway?');
+  await expect(page.locator('.hint')).toContainText('Mara has not struck yet, and will fall. End the turn anyway?');
   await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Your longest watch' })).toBeVisible();
   // One turn can be taken back, also the one that lost everything.
@@ -387,7 +387,7 @@ test('a deadly end of turn asks also while an attack is being aimed', async ({ p
   await tapCell(page, mara.x, mara.y - 1);
   await expect(page.locator('.hint')).toContainText('Boat hook:');
   await page.getByRole('button', { name: 'End turn' }).tap();
-  await expect(page.locator('.hint')).toContainText('Mara will fall.');
+  await expect(page.locator('.hint')).toContainText('Mara has not struck yet, and will fall.');
 });
 
 test('a finger on the head of a creature means the creature, not the cell behind it', async ({ page }) => {
@@ -1059,11 +1059,13 @@ test('what is guarded shows its health and what it would lose, and the game asks
     play.refresh();
   });
   await expect(page.locator('.label.ward .hp')).toHaveText('2');
-  // It would break: a large skull and no number.
-  await expect(page.locator('.label .falls.thing svg').first()).toBeVisible();
+  // It would break: no number, and a skull. A small one while somebody may still walk past, a large one at the question.
+  await expect(page.locator('.label.ward .fall')).toBeVisible();
+  await expect(page.locator('.label .falls.thing')).toHaveCount(0);
   await expect(page.locator('.label.ward .threat')).toHaveCount(0);
   await page.getByRole('button', { name: 'End turn' }).tap();
   await expect(page.locator('.hint')).toContainText('The bell will break.');
+  await expect(page.locator('.label .falls.thing svg').first()).toBeVisible();
   await page.getByRole('button', { name: 'End', exact: true }).tap();
   await expect(page.locator('.screens')).toContainText('The bell is broken.');
   expect(errors).toEqual([]);

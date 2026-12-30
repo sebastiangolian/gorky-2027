@@ -1,3 +1,4 @@
+import type { Stood } from '../stood';
 import { atSea, buy, changeLine, chestsIn, crewChange, leadsTo, wanting, daresOf, giveBack, canSpend, hasDared, healthOf, isBegun, isCharted, isOffered, isOpen, lampBurns, maxHp, nextFor, nextMission, seaIsOut, treat, TREAT_COST, UPGRADES, type Campaign, type Difficulty, type Part, type Reward } from '../game/campaign';
 import { ATTACKS, type AttackId } from '../game/attacks';
 import type { Daily } from '../game/daily';
@@ -408,7 +409,7 @@ export class Screens {
     const over = how === 'over';
     this.show('choice menu', `
       <h2>${over ? t('The watch is over') : t('Leave the watch?')}</h2>
-      <p class="lead">${over ? t('Turns held: {b}{n}{/b}.', { ...BOLD, n: turns }) : many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${over ? t('Midnight has passed, so this watch is over.') : how === 'tonight' ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
+      <p class="lead">${over ? t('Turns held: {b}{n}{/b}.', { ...BOLD, n: turns }) : turns === 0 ? t('The watch has only just begun.') : many(turns, 'So far: {n} turn held.', 'So far: {n} turns held.')} ${over ? t('Midnight has passed, so this watch is over.') : how === 'tonight' ? t('The watch waits for you until midnight.') : t('The watch waits for you. Go on whenever you like.')}</p>
       <div class="stack">${over ? '' : `<button type="button" class="big" data-go="wait" data-first>${t('Leave, it can wait')}</button>`}<button type="button" ${over ? 'class="big" data-first ' : ''}data-go="end">${t('End the watch')}<small>${t('And see the result')}</small></button><button type="button" data-go="back">${t('Back')}</button></div>`, actions);
   }
 
@@ -925,13 +926,17 @@ export class Screens {
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}${actions.darker ? `<button type="button" class="offer" data-go="darker">${t('How dark is the night?')}<small>${t('This is going smoothly, so you can make the night darker.')}</small></button>` : ''}</div></div>`, { go: actions.go, again: actions.again, darker: actions.darker, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
-  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; level?: Offer; /** Where something waits that would help here, and who says so. */ way?: Help & { go: () => void } }, where?: Where): void {
-    const { way } = actions;
+  lost(reason: string, crew: readonly CrewKind[], fates: readonly Fate[], actions: { rewind: Chance | 'spent' | undefined; again: () => void; back: () => void; /** How the goal stood, and how it is to be had. */ stood?: Stood; level?: Offer; /** Where something waits that would help here, and who says so. */ way?: Help & { go: () => void } }, where?: Where): void {
+    const { way, stood } = actions;
     this.set(where && { ...where, dark: true });
-    this.show('result lost', `
+    const page = this.show('result lost', `
       ${this.cast(crew, (kind) => (kind === 'mara' || kind === 'hessel' ? 'worried' : 'surprised'))}<div class="slip">
-      <h2>${t('The dark closes in')}</h2><p class="lead">${reason}</p>${fellTo(fates)}
+      <h2>${t('The dark closes in')}</h2><p class="lead">${reason}</p>${stood ? `<p class="stood">${stood.text}${stood.how ? ` <span>${stood.how}</span>` : ''}</p>` : ''}${fellTo(fates)}
       <div class="stack${actions.level?.to || way ? ' three' : ''}">${wayBack(actions.rewind)}<button type="button" ${typeof actions.rewind === 'object' ? '' : 'class="big" data-first'} data-go="again">${t('Try again')}</button><button type="button" data-go="back">${t('Leave')}</button>${way ? `<button type="button" class="offer way" data-go="way"><img src="${portrait(way.who)}" alt=""><span><b>${CREW[way.who].name}</b> ${way.way}<i>${ICONS.parcel}${t('Show on the chart')}</i></span></button>` : ''}${offer(actions.level?.to, EASIER)}</div></div>`, { ...actions, rewind: goBack(actions.rewind), way: way?.go, level: () => actions.level!.pick(actions.level!.to!) }, null);
+    // Where the page has no room for the line about the goal, the pictures step back, and then the advice goes.
+    const long = (): boolean => page.scrollHeight > page.clientHeight;
+    if (stood && long()) page.classList.add('tight');
+    if (stood && long()) page.querySelector('.stood span')?.remove();
   }
 
   /** A quiet hour of the night watch. One has to choose. */

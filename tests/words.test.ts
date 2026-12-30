@@ -23,9 +23,9 @@ const blow = (battle: Battle, who: 'mara' | 'juno' | 'hessel', attack: AttackId,
 describe('in Polish', () => {
   it('several creatures that fare the same are named as several', () => {
     const battle = scene(['.....', '.....', '.sss.', '..H..']);
-    expect(blow(battle, 'hessel', 'foghorn', 2, 2)).toContain('Szczypaki ×3: odrzut');
+    expect(blow(battle, 'hessel', 'foghorn', 2, 2)).toContain('trzy Szczypaki: odrzut');
     const shucks = battle.units.filter(({ kind }) => kind === 'shuck');
-    expect(blow(battle, 'hessel', 'foghorn', 2, 2, 1)).toContain('Szczypaki ×3 po −1 i odrzut');
+    expect(blow(battle, 'hessel', 'foghorn', 2, 2, 1)).toContain('trzy Szczypaki po −1 i odrzut');
     for (const one of shucks) one.hp = 1;
     expect(blow(battle, 'hessel', 'foghorn', 2, 2, 1)).not.toContain('Szczypak po');
   });

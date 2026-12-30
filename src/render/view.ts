@@ -1,3 +1,4 @@
+import { refilled } from '../lessons';
 import { t } from '../core/lang';
 import { Group, Vector3, type Object3D } from 'three';
 import { step, type Cell } from '../core/grid';
@@ -742,7 +743,8 @@ export class BattleView {
           effects.spark({ at, color: 0xffd98a, count: 18, size: 0.16, up: 2 });
           // Over the head of whoever opened it: the face is glad as well.
           const finder = this.units.get(event.id);
-          signals.float(finder ? finder.at.clone().setY(finder.figure.top) : at, this.battle.goal.kind === 'watch' ? t('Uses back') : t('+{n} salvage', { n: 1 }), 'good');
+          const said = this.battle.goal.kind !== 'watch' ? t('+{n} salvage', { n: 1 }) : finder ? refilled(finder.unit, event.filled ?? []) : '';
+          if (said) signals.float(finder ? finder.at.clone().setY(finder.figure.top) : at, said, 'good');
         }
         signals.sound('pickup');
         await this.wait(0.2);

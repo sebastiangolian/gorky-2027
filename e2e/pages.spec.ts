@@ -331,8 +331,8 @@ test('a blow that hurts friends waits for the red button, and the board only off
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await page.locator('.yes.nudge').evaluate((button) => { const { animationName, outlineStyle, outlineWidth } = getComputedStyle(button); return [animationName, outlineStyle, outlineWidth]; })).toEqual(['none', 'solid', '3px']);
   await expect(page.getByRole('button', { name: 'Go, hurts your own side' })).toBeVisible();
-  const why = page.getByRole('alert').filter({ hasText: 'Nothing was done' });
-  await expect(why).toHaveText('Nothing was done: it would hurt your own side. The button "Go" does it anyway.');
+  const why = page.getByRole('alert').filter({ hasText: 'Held back' });
+  await expect(why).toHaveText('Held back: it would hurt friends too. The button "Go" does it anyway.');
   const said = await why.evaluate((one) => one.textContent);
   await tapCell(page, 1, 4);
   expect(await why.evaluate((one) => one.textContent)).not.toBe(said);

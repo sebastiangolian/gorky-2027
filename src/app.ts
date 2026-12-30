@@ -21,6 +21,7 @@ import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, ty
 import { nextRiddle, riddleBattle, riddleCrew, type Riddle } from './game/riddles';
 import { hasToday, isSolved, joinToday, keepToday, riddleOf, trusted } from './game/today';
 import { createBattle } from './game/setup';
+import { stood } from './stood';
 import { createWatch } from './game/watch';
 import type { Battle } from './game/state';
 import { due, Pace } from './pace';
@@ -590,7 +591,7 @@ export class App {
       onEnd: (after) => {
         this.audio.play(after.result);
         this.audio.place(reward ? 'dawn' : 'shore');
-        if (reward) this.won(mission, reward, first, after.fallen, after.dare?.state === 'failed' ? again : undefined);
+        if (reward) this.won(mission, reward, first, after, after.dare?.state === 'failed' ? again : undefined);
         else {
           const before = this.campaign!;
           // Written down at once, because the page may be closed here. Whoever takes a turn back has not lost.
@@ -620,20 +621,22 @@ export class App {
     this.screens.lost(ward?.hp === 0 ? WARDS[ward.kind].lost : after.fallen.includes('tam') ? t('Tam has to be carried home.') : seaWon(after) ? t('The sea was faster.') : t('Nobody is left standing.'), mission.crew.filter((kind) => after.fallen.includes(kind) || after.units.some((unit) => unit.kind === kind)), fates(after), {
       rewind: this.revival(() => this.keep(unlose(this.campaign!, before))), again,
       back: leave,
+      stood: stood(mission, after, before.difficulty),
       level: { to: easier(before, mission), pick: (to) => { this.keep(changeLevel(this.campaign!, to)); again(); } },
       ...(way ? { way: { ...way, who: there.includes(way.who) ? way.who : there[0]!, go: () => { this.screens.point(way.from); leave(); } } } : {}),
     }, whereOf(mission));
   }
 
-  private won(mission: Mission, reward: Reward, first: boolean, fallen: readonly CrewKind[], again?: () => void): void {
+  private won(mission: Mission, reward: Reward, first: boolean, after: Battle, again?: () => void): void {
+    const { fallen } = after;
     // Nobody needs to rest at the end of the story, nor when nobody was hurt.
     const rest = mission === STORY.at(-1) || !reward.rested ? null : this.campaign!.difficulty === 'calm' ? t('Everybody rests until they are well.') : t('Everybody rests: 2 health back, and nobody starts with less than half.');
     // Side missions can be left for after the end. They lead back to the chart.
     const ending = first && endsChapter(mission);
     const where = { ...whereOf(mission), done: true, dawn: bringsDawn(mission) };
     // Said instead of the other offer, and it says the same, so that one is not made afterwards.
-    const darker = !ending && smooth(this.campaign!, mission);
-    const more = ending || darker ? null : harder(this.campaign!);
+    const darker = !ending && smooth(this.campaign!, mission, after);
+    const more = ending || darker ? null : harder(this.campaign!, after);
     // Whoever has won here for the first time hears what comes of it, wherever they go from here.
     const story = (on: () => void): void => {
       const film = first ? mission.films?.after : undefined;

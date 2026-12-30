@@ -384,13 +384,13 @@ it('a chest says what it gave, and to whom', () => {
   // In the watch there is nothing to buy, but bandages.
   const night = (b: Battle): void => void (b.goal = { kind: 'watch' });
   expect(open((b) => { night(b); find(b, 'mara').hp = 3; })).toBe('Mara opens a chest: +2 health.');
-  expect(open(night)).toBe('Mara opens a chest: nothing is missing.');
+  expect(open(night)).toBe('Mara opens a chest, but is missing nothing.');
 });
 
 it('a chest promises no salvage in a mission that has been won before', () => {
   const b = scene(['M$..', '...s']);
   const { events } = run(b, { do: 'move', id: find(b, 'mara').id, to: { x: 1, y: 0 } });
-  expect(chestNews(b, events, false)).toBe('Mara opens a chest: nothing is missing.');
+  expect(chestNews(b, events, false)).toBe('Mara opens a chest, but is missing nothing.');
   expect(about(b, { x: 1, y: 0 }, false)!.text).not.toContain('salvage');
   expect(about(b, { x: 1, y: 0 })!.text).toContain('1 salvage');
   const crate = LESSONS.find(({ id }) => id === 'crate')!;

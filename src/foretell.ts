@@ -1,6 +1,6 @@
 import { spread, walk, type Cell } from './core/grid';
 import { html, safe } from './core/html';
-import { listed, many, plural, t } from './core/lang';
+import { counted, listed, many, plural, t } from './core/lang';
 import { lotAt } from './barrels';
 import { nightfall, run } from './game/battle';
 import type { AttackId } from './game/attacks';
@@ -219,7 +219,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   const grouped = (all: readonly Part[]): (Part & { times: number })[] => [...new Set(all.map(({ text }) => text))].map((text) => {
     const same = all.filter((part) => part.text === text);
     const [{ several }, times] = [same[0]!, same.length];
-    return { ...same[0]!, times, text: times > 1 ? several?.(times) ?? `${text} ×${times}` : text };
+    return { ...same[0]!, times, text: times > 1 ? (several ? counted(several(times), times) : `${text} ×${times}`) : text };
   });
   /** As much as fits. What there is no room for the board shows, but nobody should wonder what a bare number counts. */
   const joined = (all: readonly Part[]): string => {

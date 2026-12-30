@@ -60,6 +60,84 @@ describe('an attack all around', () => {
   });
 });
 
+describe('an attack all around that is marked', () => {
+  const swung = () => {
+    const b = scene(['.......', '.sM....', '.......']);
+    const play = table(b, 'mara');
+    play.choose('anchor');
+    return play;
+  };
+
+  it.each([['the own cell', { x: 2, y: 1 }], ['an empty cell of it', { x: 3, y: 2 }]])('takes a tap on %s as a tap on the attack', (_, cell) => {
+    const play = swung();
+    play.point(cell, null);
+    expect(play.log).toEqual([]);
+    expect(play.pending).toMatchObject({ do: 'attack', attack: 'anchor' });
+    play.point(cell, null);
+    expect(play.log).toEqual(['attack']);
+  });
+
+  it('takes a tap on the body of whoever swings it the same way', () => {
+    const play = swung();
+    const mara = find(play.battle, 'mara');
+    play.point({ x: 2, y: 0 }, mara);
+    play.point({ x: 2, y: 0 }, mara);
+    expect(play.log).toEqual(['attack']);
+  });
+
+  it('is put away by a tap outside of it', () => {
+    const play = swung();
+    play.point({ x: 6, y: 0 }, null);
+    expect(play.pending?.do).not.toBe('attack');
+  });
+});
+
+describe('a strike that is held back', () => {
+  it('says so in the colour of harm, with the sound of a refusal', () => {
+    const play = table(scene(['.......', '.sMR...', '.......']), 'mara');
+    const heard: string[] = [];
+    Object.assign(play.options, { sound: (name: string) => heard.push(name) });
+    play.choose('anchor');
+    play.point({ x: 2, y: 1 }, null);
+    expect(play.shown.hint?.text).not.toContain('Held back');
+    play.point({ x: 2, y: 1 }, null);
+    expect(play.log).toEqual(['refused: harm']);
+    expect(heard.at(-1)).toBe('bump');
+    expect(play.shown.hint?.text).toContain('<i class="harm">Held back: it would hurt friends too.</i>');
+    play.cancel();
+    expect(play.shown.hint?.text).not.toContain('Held back');
+  });
+
+  it('is told apart, in the question at the end of the turn, from one that was not ordered', () => {
+    const b = declare(scene(['.......', 'sM.....', '.......']), 'shuck', 'pinch', { dir: 1 });
+    Object.assign(find(b, 'mara'), { hp: 1 });
+    const play = table(b, 'mara');
+    const title = () => play.describe({ do: 'end' }) as unknown as { title: string };
+    expect(title().title).toBe('Mara has not struck yet, and will fall.');
+    find(b, 'mara').acted = true;
+    expect(title().title).toBe('Mara will fall.');
+  });
+});
+
+describe('a lamp whose head lies on the cell behind it', () => {
+  /** A finger on the drawing of the lamp, in the middle of a blue cell. */
+  const tapped = (drawn: boolean) => {
+    const play = table(scene(['.......', '..Ml...']), 'mara');
+    Object.assign(play, { awaits: 0, hud: { ...play.hud, opening: false }, stage: { sideways: false, pick: () => ({ x: 3, y: 0 }) } });
+    Object.assign(play.view, { inside: () => true, drawnAt: () => null, fair: () => true, outlined: () => null, unitUnder: () => null, onLamp: () => drawn });
+    const walked: unknown[] = [];
+    Object.assign(play, { stroll: (command: unknown) => walked.push(command) });
+    play.tap(0, 0);
+    return { play, walked };
+  };
+
+  it('means the lamp on its drawing, and the cell beside the drawing', () => {
+    expect(tapped(true).walked).toEqual([]);
+    expect(tapped(true).play.pending).toMatchObject({ do: 'kindle' });
+    expect(tapped(false).walked).toHaveLength(1);
+  });
+});
+
 describe('a bandage that does not get there', () => {
   it('says so at the first tap on the friend, and chooses them at the second', () => {
     const b = scene(['J..R...']);
@@ -93,9 +171,17 @@ describe('a walk that puts a blow on somebody else', () => {
   it('is said in the hint line, and taken back with the walk', async () => {
     const play = row();
     await walk(play, 'mara', 1, 0);
-    expect(play.shown.hint?.text).toBe('Now the blow hits Rook.');
+    expect([...(play.shown as unknown as { struck: Set<number> }).struck]).toEqual([find(play.battle, 'rook').id]);
+    expect(play.shown.hint?.text).toBe('<i class="harm">Now the blow hits Rook.</i>');
     play.undo();
     expect(play.shown.hint?.text).not.toContain('Now the blow');
+  });
+
+  it('is not hidden by what was being explained', async () => {
+    const play = row();
+    Object.assign(play, { lesson: 'Something to learn.' });
+    await walk(play, 'mara', 1, 0);
+    expect(play.shown.hint?.text).toContain('Now the blow hits Rook.');
   });
 
   it('is not said of whoever walked into it themselves', async () => {

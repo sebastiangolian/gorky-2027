@@ -572,13 +572,12 @@ export class Screens {
         if (back) about.querySelector<HTMLElement>(helped ? '.parcels' : '.dared')?.focus({ preventScroll: true });
       },
       // Closed: the one that leads there is chosen instead, and the card says so.
-      shut: (id: string) => {
+      shut: () => {
         this.picked = next!.id;
         came = null;
         describe(next!);
-        const number = (mission: Mission): number => STORY.indexOf(mission) + 1;
-        // In the place of what the mission is about, so that the chart does not move under the finger.
-        about.querySelector('small')!.textContent = t('Mission {n} is closed. First mission {first}.', { n: number(missionById(id)!), first: number(next!) });
+        // In the place of what the mission is about, and short, so that the chart does not move under the finger, in wide letters neither.
+        about.querySelector('small')!.textContent = t('Mission {n} comes first.', { n: STORY.indexOf(next!) + 1 });
       },
       play: (id: string) => actions.play(missionById(id)!, this.dared ?? undefined),
       // The card turns over, and shows what the crew can be dared to do there.

@@ -715,14 +715,16 @@ test('a closed mission on the chart says which one comes first', async ({ page }
   await page.getByRole('button', { name: /^Continue/ }).tap();
   const closed = page.locator('.spot[data-value=toll]');
   await expect(closed).toHaveAttribute('aria-disabled', 'true');
+  // Phones with wider letters than this computer has.
+  await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
   const before = await page.locator('.isle').boundingBox();
   await closed.tap({ force: true });
-  await expect(page.locator('.about')).toContainText('Mission 5 is closed. First mission 3.');
+  await expect(page.locator('.about')).toContainText('Mission 3 comes first.');
   await expect(page.locator('.about')).toContainText('The Infirmary');
   // The chart does not move under the finger.
   expect(await page.locator('.isle').boundingBox()).toEqual(before);
   await page.locator('.spot[data-value=road]').tap();
-  await expect(page.locator('.about')).not.toContainText('closed');
+  await expect(page.locator('.about')).not.toContainText('comes first');
 });
 
 test('a mission that was begun before starts at once, and its talk is in the notebook', async ({ page }) => {

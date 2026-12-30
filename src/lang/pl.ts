@@ -87,7 +87,7 @@ export const PL = {
   'And on to the chart': 'I przejdź do mapy',
   'Of use later: {names}': 'Na później: {names}',
   '{thing} for “{mission}”': '{thing} na misję „{mission}”',
-  'Mission {n} is closed. First mission {first}.': 'Misja {n} zamknięta. Najpierw misja {first}.',
+  'Mission {n} comes first.': 'Najpierw misja {n}.',
   'Show on the chart': 'Pokaż na mapie',
   'New on the title page: {names}': 'Nowe na stronie tytułowej: {names}',
   'something useful waits there': 'czeka tam coś przydatnego',

@@ -4,7 +4,11 @@ import { fallsIn } from '../src/game/falls';
 import type { Battle, Event } from '../src/game/state';
 import { table } from './table';
 import { about, blasts, carried, chestNews, fates, forgotten, growthNews, idle, inVain, LESSONS, parting, reasons, redCells, sumUp, toll } from '../src/lessons';
+import { cellOf, reachable, terrain } from '../src/game/board';
+import { helped, HELPS } from '../src/game/helps';
 import { FOES } from '../src/game/kinds';
+import { missionById } from '../src/game/missions';
+import { createBattle, recruit } from '../src/game/setup';
 import { PL } from '../src/lang/pl';
 import { declare, find, scene } from './helpers';
 
@@ -52,6 +56,31 @@ describe('explanations', () => {
       expect(fits('sea', [`M..${letter}~`])).toBe(false);
       expect(fits('spikes', [`M..${letter}^`])).toBe(false);
     }
+  });
+});
+
+describe('a raft that has always been there', () => {
+  const told = (b: Battle): boolean => LESSONS.find(({ id }) => id === 'raft')!.when(b, { threatened: false, canRewind: false });
+
+  it('says for itself what it is, before anybody uses it and when it is tapped', () => {
+    const boy = missionById('boy')!;
+    const b = createBattle(boy, boy.crew.map(recruit), 1);
+    const raft = cellOf(b, b.terrain.indexOf('raft'));
+    expect(told(b)).toBe(true);
+    expect(about(b, raft)).toEqual({ title: 'Raft.', text: 'It carries people. No creature walks onto it, and one that is pushed or dragged onto it goes down with it, unless it flies.' });
+    // Without one there is nothing to say, and where somebody has brought it they have said so.
+    expect(told(scene(['M...s']))).toBe(false);
+    const causeway = missionById('causeway')!;
+    expect(told(createBattle(helped(causeway, HELPS.filter(({ kind }) => kind === 'raft')), causeway.crew.map(recruit), 1))).toBe(false);
+  });
+
+  it('does what is said of it', () => {
+    const to = { x: 2, y: 0 };
+    const b = scene(['Ms=..', '.....']);
+    expect(reachable(b, { ...find(b, 'shuck'), move: 9 }).some((cell) => cell.x === to.x && cell.y === to.y)).toBe(false);
+    expect(reachable({ ...b, units: [find(b, 'mara')] }, { ...find(b, 'mara'), move: 9 }).some((cell) => cell.x === to.x && cell.y === to.y)).toBe(true);
+    const { battle } = run(b, { do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: 1, y: 0 } });
+    expect([battle.units.some(({ kind }) => kind === 'shuck'), terrain(battle, to)]).toEqual([false, 'water']);
   });
 });
 

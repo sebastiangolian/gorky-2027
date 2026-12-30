@@ -15,9 +15,9 @@ export const FOE_LETTERS: Record<string, FoeKind> = {
 const AID_LETTERS: Record<string, AidKind> = { x: 'medicine', y: 'basket', z: 'teapot' };
 const CREW_LETTERS: Record<string, CrewKind> = { M: 'mara', R: 'rook', J: 'juno', H: 'hessel', D: 'edda', B: 'tam' };
 
-/** What is different on the middle setting, for whoever has come far enough to read the board. Turns, chests, lamps and ways stay what they are. */
+/** What is different on the middle setting, for whoever has come far enough to read the board. Turns, chests and lamps stay what they are, and so do ways, except that a wall can make one narrower. */
 export interface Twist {
-  /** Creatures that stand there as well, or in the place of another one, by the letters of the map. One can have more health than others of its kind. */
+  /** Creatures that stand there as well, or in the place of another one, by the letters of the map. One can have more health than others of its kind. A wall stands on what is ground elsewhere. */
   cells?: readonly (readonly [x: number, y: number, letter: string, more?: number])[];
   /** What comes up in these turns instead. Nothing at all is an empty list. */
   waves?: Record<number, FoeKind[]>;

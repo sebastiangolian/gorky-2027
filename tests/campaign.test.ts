@@ -115,11 +115,11 @@ describe('the campaign', () => {
   });
 
   it('gives the third star for being quick where the crates are the goal', () => {
-    const { mission, battle } = won('store', { turn: 7, crates: 4 });
+    const { mission, battle } = won('store', { turn: 8, crates: 4 });
     const campaign = { ...newCampaign('steady') };
     campaign.crew.juno = { hp: 6, upgrades: [] };
     expect(finish(campaign, mission, battle).reward.stars).toBe(3);
-    expect(finish(campaign, mission, { ...battle, turn: 8 }).reward.stars).toBe(2);
+    expect(finish(campaign, mission, { ...battle, turn: 9 }).reward.stars).toBe(2);
   });
 
   it('pays for salvage and stars, and only once', () => {

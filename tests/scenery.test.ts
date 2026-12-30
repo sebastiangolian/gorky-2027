@@ -18,6 +18,8 @@ import { pictured, whereOf } from '../src/ui/screens';
 
 it.each(Object.keys(PALETTES) as Theme[])('missions in the same kind of place (%s) look different', (theme) => {
   const views = ALL_MISSIONS.filter((mission) => mission.theme === theme).map((mission) => viewFor(theme, createBattle(mission, [], 1)));
+  // A wall that stands only on one setting does not make it another place.
+  for (const mission of ALL_MISSIONS) if (mission.theme === theme) expect(viewFor(theme, createBattle(mission, [], 1, 'calm')), mission.id).toBe(viewFor(theme, createBattle(mission, [], 1)));
   // Another salt in landmarks.ts, or one more view, helps when a new mission breaks this.
   expect(new Set(views).size).toBe(views.length);
 });

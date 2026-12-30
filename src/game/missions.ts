@@ -277,7 +277,7 @@ export const MISSIONS: readonly Mission[] = ([
   {
     id: 'cisterns', name: 'The Cisterns', theme: 'mine', scene: 'cistern', goalText: 'Climb before the water does', crew: ['mara', 'rook', 'juno', 'hessel'], spot: [36, 24],
     goal: { kind: 'exit' }, flood: 1, waves: { 1: ['shuck'], 2: ['shuck', 'burr'], 3: ['drudge', 'shuck'], 4: ['shuck', 'shuck', 'wheeze'], 5: ['burr', 'shuck'] },
-    steady: { cells: [[1, 2, 'g', 2], [5, 2, 'w'], [1, 7, 's']], waves: { 2: ['shuck', 'burr', 'wheeze'] } },
+    steady: { cells: [[1, 2, 'g', 2], [5, 2, 'w'], [1, 8, '#'], [5, 8, '#']], waves: { 2: ['shuck', 'burr', 'wheeze'], 4: ['shuck', 'wheeze'], 5: ['burr'], 6: ['shuck'] } },
     map: [
       '#EEEEE#',
       '#.EEE.#',
@@ -287,14 +287,14 @@ export const MISSIONS: readonly Mission[] = ([
       '.s...d.',
       '*.%L%.*',
       '.......',
-      '..s.w..',
+      '#.s.w.#',
       '.......',
       '.MRJH..',
     ],
     before: [
       ['rook', 'Oil is on my back, all three barrels. So naturally the pumps have stopped.', 'stern'],
       ['juno', 'That is not the pumps. That is the tide, and it is the wrong time for a tide.', 'surprised'],
-      ['mara', 'Up! Everybody up!', 'surprised'],
+      ['mara', 'Through that gap and up, everybody!', 'surprised'],
     ],
     after: [['juno', 'It pulled. Did you feel it? The water did not rise, it reached.', 'worried'], ['hessel', 'It knows what we are carrying.', 'worried']],
     tips: { 1: 'The row marked with waves goes under at the end of every turn. Creatures caught in it drown. People lose 2 health, or 3 if it throws them over something.' },
@@ -357,16 +357,16 @@ export const MISSIONS: readonly Mission[] = ([
 /** What the people of the island left behind. Nobody has to go there. */
 export const SIDE_MISSIONS: readonly Mission[] = ([
   {
-    id: 'store', name: 'The Lamp Store', theme: 'works', scene: 'shelves', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 7,
-    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze', 'burr'], 3: ['wickeater', 'shuck'], 4: ['burr', 'shuck'], 5: ['drudge'], 6: ['shuck', 'burr'] },
+    id: 'store', name: 'The Lamp Store', theme: 'works', scene: 'shelves', goalText: 'Open all four chests', crew: ['mara', 'rook', 'juno'], spot: [61, 71], opens: 'boilers', par: 8,
+    goal: { kind: 'gather' }, waves: { 1: ['shuck'], 2: ['wheeze', 'burr'], 3: ['wickeater', 'shuck'], 4: ['burr', 'shuck'], 5: ['drudge', 'shuck'] },
     map: [
       '#$o#o$#',
       '.d.#.w.',
-      '.l.*.k.',
-      '..%.%..',
-      '*.ob..*',
+      '*l.*.k*',
+      '$.%.%.$',
+      '..ob...',
       '%..L..%',
-      '.$...$.',
+      '.......',
       'o......',
       '..MRJ..',
     ],
@@ -380,7 +380,7 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
   },
   {
     id: 'office', name: 'The Harbour Office', theme: 'pier', scene: 'office', weather: 'rain', goalText: 'Open all three chests', crew: ['mara', 'rook', 'juno'], spot: [84, 62], opens: 'toll', par: 8,
-    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['shuck', 'wheeze'], 3: ['gaff'], 4: ['burr', 'shuck'] },
+    goal: { kind: 'gather' }, waves: { 1: ['shuck', 'shuck'], 2: ['wheeze'], 4: ['gaff', 'burr'], 6: ['shuck', 'shuck'] },
     map: [
       '~$...$~',
       '~..h..~',

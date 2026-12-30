@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { isLit, lightOf, targets } from '../src/game/board';
+import { same } from '../src/core/grid';
+import { cellOf, isLit, lightOf, reachable, targets, terrain } from '../src/game/board';
 import type { Battle, Unit } from '../src/game/state';
 import { crewFor, finish } from '../src/game/campaign';
 import { taken } from '../src/game/dares';
@@ -235,6 +236,28 @@ describe('Tam', () => {
     const { battle } = run(weak, { do: 'end' });
     expect(battle.fallen).toEqual(['tam']);
     expect(battle.result).toBe('lost');
+  });
+
+  it('has rafts between him and the others that carry him, and nobody who comes after him, and there is a way round without them', () => {
+    for (const level of ['calm', 'steady', 'grim'] as const) {
+      const mission = missionById('boy')!;
+      const b = createBattle(mission, mission.crew.map(recruit), 1, level);
+      const tam = one(b, 'tam');
+      const brood = b.units.find(({ kind }) => kind === 'brood')!;
+      const rafts = b.terrain.flatMap((kind, i) => (kind === 'raft' ? [cellOf(b, i)] : []));
+      expect(rafts).toHaveLength(3);
+      const alone = { ...b, units: [] };
+      const ways = (unit: Unit): boolean[] => rafts.map((cell) => reachable(alone, { ...unit, move: 40 }).some((to) => same(to, cell)));
+      expect(ways(tam)).toEqual([true, true, true]);
+      expect(ways(brood)).toEqual([false, false, false]);
+      // In his first turn he can shout it onto one of them. The others are still there, and without any he gets home by the sides.
+      const near = run(b, { do: 'move', id: tam.id, to: { x: 2, y: 1 } }).battle;
+      const loud = run(near, { do: 'attack', id: tam.id, attack: 'shout', at: { x: 2, y: 0 } }).battle;
+      expect(loud.units.some(({ kind }) => kind === 'brood')).toBe(false);
+      expect(loud.terrain.filter((kind) => kind === 'raft')).toHaveLength(2);
+      const bare = { ...alone, terrain: b.terrain.map((kind) => (kind === 'raft' ? 'water' as const : kind)) };
+      expect(reachable(bare, { ...tam, move: 40 }).some((to) => terrain(bare, to) === 'exit')).toBe(true);
+    }
   });
 
   it('goes home afterwards and does not join the crew', () => {

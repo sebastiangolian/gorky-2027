@@ -40,7 +40,7 @@ they showed: red, hatched cells will be hit, and the number above a person is th
 - **Yellow arrows** show where somebody will be thrown or dragged, by you or by the creatures.
 - Moves can be undone. One whole turn in a mission can be taken back. After a defeat one can choose which of the last five, also when the page was closed in between.
 - **Not sure what to do?** The light bulb beside the hint shows one good move: somebody says what they would do, and nothing happens without your yes. Once a turn, on Calm and Steady, not in the watches and riddles.
-- **How dark the night is** (Calm, Steady, Grim) can be changed in the settings at any time. Stars won on Grim shine cold. From the ninth mission on, Steady has boards of its own: tougher creatures, some that wait in other places or come sooner, and great ones that strike once more in their second half.
+- **How dark the night is** (Calm, Steady, Grim) can be changed in the settings at any time. Stars won on Grim shine cold. From the ninth mission on, Steady has boards of its own: tougher creatures, some that wait in other places or come sooner, great ones that strike once more in their second half, and in The Cisterns a narrower way up.
 
 Three chapters with twenty-three missions and seven side missions, five people and a boy, five bosses, 33 upgrades and three difficulties. After
 the first boss there is an endless night watch, with something to choose after every fifth turn (after the way home also on the deck of the Petrel), and every day a watch that is the same for everybody. Twenty-four riddles

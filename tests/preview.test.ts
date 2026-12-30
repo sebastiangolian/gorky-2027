@@ -49,10 +49,11 @@ it('what waits from another mission is framed and named before any creature is i
 it.each(['causeway', 'cisterns', 'raking'])('with what was brought to %s the board foretells exactly what the turn does, over many battles', (id) => {
   const mission = missionById(id)!;
   const [sunk, pumped] = [new Set<number>(), new Set<number>()];
-  // Few of them come to the pump.
+  // Nobody comes to the pump by chance, so somebody walks there first.
   for (let seed = 0; seed < (id === 'cisterns' ? 20 : 8); seed++) {
     const random = new Random(seed);
     let b = createBattle(helped(mission, HELPS.filter(({ to }) => to === id)), mission.crew.map(recruit), seed + 1, seed % 2 === 0 ? 'grim' : 'steady');
+    if (id === 'cisterns') b = run(b, { do: 'move', id: b.units.find(({ kind }) => kind === 'hessel')!.id, to: { x: 4, y: 9 } }).battle;
     while (b.result === 'playing' && b.turn < 14) {
       const crew = b.units.filter(({ side }) => side === 'crew');
       // Whoever stands beside the pump works it now and then. What the board shows while they think about it is the turn after that.

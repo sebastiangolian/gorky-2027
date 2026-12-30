@@ -57,6 +57,8 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
   { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
+  // Where somebody has brought it, they have said so.
+  { id: 'raft', text: 'A raft carries people. No creature walks onto it. Push or drag one onto it, and both go down.', when: (b) => b.terrain.some((kind, i) => kind === 'raft' && !helpAt(b, cellOf(b, i))) },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', urgent: true, text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
   { id: 'ward', urgent: true, text: 'What you guard stands on a red cell. It cannot step aside: push, drag or strike whoever aims at it.', when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
@@ -307,6 +309,7 @@ const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text:
   if (b.fire[at(b, cell)]! > 0) return { title: t('Fire.'), text: t('Whoever is in it when the turn ends loses 1 health, unless they fly.') };
   const ground: Partial<Record<Terrain, { title: string; text: string }>> = {
     water: { title: t('Water.'), text: t('Creatures pushed in drown, unless they fly or swim. People are hauled out and lose 2 health.') },
+    raft: { title: t('Raft.'), text: t('It carries people. No creature walks onto it, and one that is pushed or dragged onto it goes down with it, unless it flies.') },
     spikes: { title: t('Salt spikes.'), text: t('2 damage to whatever is pushed onto them, unless it flies.') },
     crystal: { title: t('Crystal.'), text: t('2 damage to whatever is pushed onto it. A lamp, a flare or fire near it makes it shine: it lights the cells around it, and creatures next to it lose 1.') },
     brine: { title: t('Brine.'), text: t('Harmless to walk on. It carries the arc welder to everyone in the pool.') },

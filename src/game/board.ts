@@ -30,7 +30,7 @@ export const unitAt = (b: Battle, { x, y }: Cell): Unit | undefined => {
   return undefined;
 };
 export const unitById = (b: Battle, id: number): Unit | undefined => b.units.find((unit) => unit.id === id);
-const AIDS: Record<AidKind, true> = { medicine: true, basket: true, teapot: true };
+export const AIDS: Record<AidKind, true> = { medicine: true, basket: true, teapot: true };
 export const AID = 3;
 export const isAid = ({ kind }: Pick<Prop, 'kind'>): boolean => Object.hasOwn(AIDS, kind);
 /** Something that stands in the way. Crates do not: people walk up and open them. */

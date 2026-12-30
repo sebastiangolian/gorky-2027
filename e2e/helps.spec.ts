@@ -141,21 +141,21 @@ test('the pump is worked with two taps by whoever stands beside it, and the sea 
   await page.evaluate(() => {
     const play = window.app.play!;
     const mara = play.battle.units.find(({ kind }) => kind === 'mara')!;
-    play.battle = { ...play.battle, marks: [], waves: {}, units: [{ ...mara, x: 5, y: 2 }] };
+    play.battle = { ...play.battle, marks: [], waves: {}, units: [{ ...mara, x: 4, y: 9 }] };
     play.view.show(play.battle);
     play.select(mara.id);
   });
-  await tapCell(page, 4, 2);
+  await tapCell(page, 5, 9);
   await expect(page.locator('.hint')).toContainText('Work the pump?');
   // Two taps in one moment are one tap of an unsteady finger.
   await page.waitForTimeout(500);
-  await tapCell(page, 4, 2);
+  await tapCell(page, 5, 9);
   await settled(page);
   const lowest = () => page.evaluate(() => window.app.play!.battle.terrain.slice(70).every((kind) => kind === 'water'));
   await page.getByRole('button', { name: 'End turn' }).tap();
   await settled(page);
   expect(await lowest()).toBe(false);
-  await tapCell(page, 4, 2);
+  await tapCell(page, 5, 9);
   await expect(page.locator('.hint')).toContainText('It has given all it had.');
   await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
   await settled(page);

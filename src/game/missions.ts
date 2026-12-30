@@ -13,7 +13,7 @@ export type Feeling = 'calm' | 'glad' | 'worried' | 'stern' | 'surprised' | 'tir
 export type Line = readonly [who: Speaker, text: string, feeling?: Feeling];
 
 /** Places that look different from others of their kind, and that people talk about. */
-export type Spot = 'gallery' | 'belfry' | 'office' | 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'garden' | 'cistern' | 'causeway' | 'shelves' | 'sinking';
+export type Spot = 'gallery' | 'belfry' | 'office' | 'top' | 'yard' | 'channel' | 'rock' | 'wreck' | 'mess' | 'cistern' | 'causeway' | 'shelves' | 'sinking';
 
 export interface Mission extends MissionMap {
   id: string;
@@ -223,7 +223,7 @@ export const MISSIONS: readonly Mission[] = ([
     },
   },
   {
-    id: 'cottage', name: "The Keeper's Cottage", theme: 'town', scene: 'garden', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
+    id: 'cottage', name: "The Keeper's Cottage", theme: 'garden', weather: 'rain', goalText: 'Clear the garden', crew: ['mara', 'rook', 'juno', 'hessel'], joins: 'hessel', spot: [36, 45],
     goal: { kind: 'clear' }, waves: { 1: ['shuck'], 2: ['burr', 'shuck'], 3: ['drudge', 'shuck'], 4: ['wheeze', 'burr'] },
     map: [
       '#..a..#',

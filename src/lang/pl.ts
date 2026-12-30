@@ -409,6 +409,7 @@ export const PL = {
   // Pages
   'The old pier': 'Stare molo',
   'The empty street': 'Pusta ulica',
+  "The keeper's garden": 'Ogród latarnika',
   'The salt works': 'Warzelnia soli',
   'The raking floors': 'Panwie solne',
   'The chapel yard': 'Dziedziniec kaplicy',

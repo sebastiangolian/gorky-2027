@@ -1,6 +1,7 @@
 import { Random } from '../core/random';
 import { terrain } from '../game/board';
 import type { Battle } from '../game/state';
+import { plant, pond, steps, tree } from './garden';
 import { landmarks, lookOf, viewFor } from './landmarks';
 import { boatOver, fishCrates, garden, handcart, hedge, machine, pew, sack, stall, turret } from './obstacles';
 import { house, kelp, PLASTER, ROOFS, shell, SOOT } from './pieces';
@@ -25,7 +26,7 @@ const coral = (s: Shapes, x: number, high: number, y: number, random: Random): v
 };
 
 /** What the ground is made of, where it is not planks, sand or the iron of a ship. */
-const PAVING: Partial<Record<Theme, Drawn>> = { town: 'cobbles', works: 'paved', pans: 'raked', mine: 'hewn', chapel: 'inlay', tower: 'round', rig: 'plate', stage: 'plate' };
+const PAVING: Partial<Record<Theme, Drawn>> = { town: 'cobbles', garden: 'trodden', works: 'paved', pans: 'raked', mine: 'hewn', chapel: 'inlay', tower: 'round', rig: 'plate', stage: 'plate' };
 
 export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Random, color: number, sunk: boolean, drawn: Drawn = 'sand'): void => {
   const top = sunk ? -0.05 : 0;
@@ -59,6 +60,8 @@ export const floor = (s: Shapes, theme: Theme, x: number, y: number, random: Ran
     return;
   }
   s.box(color, 0.97, 0.4, 0.97, { at: [x, top - 0.2 + random.range(-0.018, 0), y], shade: 0.6, drawn: PAVING[theme] });
+  // From the gate to the door of the cottage, between the ponds and the beds.
+  if (theme === 'garden' && x === 3 && !sunk) return steps(s, x, y, random);
   if (sunk || !random.chance(theme === 'mine' ? 0.2 : 0.14)) return;
   // Crystals that lie about look like the ones that hurt, so where salt is made it lies in small heaps.
   if (theme === 'pans') s.ball(0xe4ebe6, 0.15, 2, { at: [x + random.range(-0.3, 0.3), 0, y + random.range(-0.3, 0.3)], size: [1.2, 0.4, 0.9], rough: 0.012, shade: 0.2 });
@@ -186,7 +189,9 @@ export const wall = (s: Shapes, theme: Theme, x: number, y: number, random: Rand
     for (const turn of [0, Math.PI / 2]) s.ring(0xe8e2d2, 0.335, 0.02, { at: [x, h + 0.11, y], turn: [0, turn + Math.PI / 4, 0], size: [1, 0.82, 1] });
     return;
   }
-  if (x < 0 || y < 0 || x >= battle.w || y >= battle.h) return house(s, x, y, random, { w: 0.96, d: 0.92, h: 0.46, top: 0.4, roof: random.pick(ROOFS), plaster: random.pick(PLASTER), upper: true, chimney: random.chance(0.7) });
+  const outside = x < 0 || y < 0 || x >= battle.w || y >= battle.h;
+  if (theme === 'garden') return outside ? tree(s, x, y, random) : plant(s, x, y, front ? 0.42 : hides ? 0.54 : 0.76, !front && !hides, Random.for(x, y, 41));
+  if (outside) return house(s, x, y, random, { w: 0.96, d: 0.92, h: 0.46, top: 0.4, roof: random.pick(ROOFS), plaster: random.pick(PLASTER), upper: true, chimney: random.chance(0.7) });
   // Cells next to each other are one thing. A row across goes before one that leads away from the player.
   const across = solid(-1, 0) || solid(1, 0);
   const joins = (dx: number, dy: number): boolean => solid(dx, dy) && (dx !== 0 || (!solid(dx - 1, dy) && !solid(dx + 1, dy)));
@@ -267,6 +272,8 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
   const palette = lookOf(theme, battle);
   const random = Random.for(battle.w, battle.h, 5);
   const taken = landmarks(tall, theme, battle);
+  // No sea comes up there, so the ponds stay as they are.
+  if (theme === 'garden') pond(tall, battle, Random.for(battle.w, battle.h, 7));
   const outside = (x: number, y: number): boolean => x < 0 || y < 0 || x >= battle.w || y >= battle.h;
   for (let y = -5; y < battle.h + 4; y++) {
     for (let x = -5; x < battle.w + 5; x++) {
@@ -275,7 +282,8 @@ export const surroundings = (ground: Shapes, tall: Shapes, battle: Battle, theme
       const free = !taken.some((one) => Math.abs(one.x - x) < 1 && Math.abs(one.y - y) < 1);
       if (palette.around === 'land') {
         // The bed of the sea and grass are all one, paved ground is not.
-        if (theme === 'ebb' || theme === 'stage' || theme === 'town') ground.box(palette.ground, 1, 0.5, 1, { at: [x, -0.28 - gap * 0.02, y], shade: 0.5, drawn: theme === 'town' ? 'grass' : 'sand' });
+        const grass = theme === 'town' || theme === 'garden';
+        if (theme === 'ebb' || theme === 'stage' || grass) ground.box(palette.ground, 1, 0.5, 1, { at: [x, -0.28 - gap * 0.02, y], shade: 0.5, drawn: grass ? 'grass' : 'sand' });
         else ground.taper(palette.ground, 1.04, 0.5, 1.04, 0.94, { at: [x, -0.3 - gap * 0.03 + random.range(-0.05, 0.03), y], rough: 0.03, shade: 0.5, drawn: PAVING[theme] });
         if (random.chance(0.13)) {
           if (free && (theme === 'ebb' || theme === 'stage')) kelp(tall, x, y, random, 0.5);

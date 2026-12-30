@@ -7,6 +7,7 @@ import { createBattle } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
 import { Random } from '../src/core/random';
 import { BoardView } from '../src/render/board';
+import { plant, pond } from '../src/render/garden';
 import { gate } from '../src/render/gate';
 import { landmarks, lookOf, viewFor } from '../src/render/landmarks';
 import { floor, rubble, wall } from '../src/render/scenery';
@@ -54,6 +55,24 @@ it('where it rains nobody sees the moon', () => {
   }
 });
 
+/** Nothing large around the board stands on it or reaches over a cell, as the camera sees it. */
+const leavesClear = (theme: Theme, battle: Battle): void => {
+  const shapes = new Shapes();
+  landmarks(shapes, theme, battle);
+  const position = shapes.build().getAttribute('position');
+  const { w, h } = battle;
+  // How far something reaches over what is behind it.
+  const over = 1 / Math.tan(PITCH);
+  for (let i = 0; i < position.count; i++) {
+    const [x, high, y] = [position.getX(i), position.getY(i), position.getZ(i)];
+    expect(Number.isFinite(x + high + y)).toBe(true);
+    const [across, along] = [x > -0.45 && x < w - 0.55, y > -0.45 && y < h - 0.55];
+    if (across && along) expect(high).toBeLessThan(0.1);
+    if (across && y >= h - 0.55) expect(y - high * over).toBeGreaterThan(h - 0.7);
+    if (along && x <= -0.45) expect(x + high * over).toBeLessThan(-0.3);
+  }
+};
+
 describe('on the sea bed', () => {
   const places = ALL_MISSIONS.filter(({ theme }) => theme === 'ebb').map((mission) => [mission.id, createBattle(mission, [], 1)] as const);
 
@@ -62,22 +81,25 @@ describe('on the sea bed', () => {
     for (const what of [looks.map(({ hour }) => `${hour!.moon}`), looks.map(({ floor }) => `${floor}`), looks.map(({ stands }) => `${stands}`)]) expect(new Set(what).size).toBe(3);
   });
 
-  it.each(places)('nothing large (%s) stands on the board or hides a cell, also when the board lies on its side', (_, battle) => {
+  it.each(places)('nothing large (%s) stands on the board or hides a cell, also when the board lies on its side', (_, battle) => leavesClear('ebb', battle));
+});
+
+it('the garden has its cottage, its fence and its ponds, and none of them hides a cell or a mark', () => {
+  const { theme } = missionById('cottage')!;
+  const battle = createBattle(missionById('cottage')!, [], 1);
+  expect(theme).toBe('garden');
+  leavesClear(theme, battle);
+  const stones = new Shapes();
+  pond(stones, battle, new Random(1));
+  // The marks on the cells lie at 0.035.
+  expect(Math.max(...Array.from(stones.build().getAttribute('position').array).filter((_, i) => i % 3 === 1))).toBeLessThan(0.035);
+  // It is not told apart from the market by its ground only: each of the beds in the middle is another one.
+  const beds = [[2, 2], [4, 2], [2, 4], [4, 4]].map(([x, y]) => {
     const shapes = new Shapes();
-    landmarks(shapes, 'ebb', battle);
-    const position = shapes.build().getAttribute('position');
-    const { w, h } = battle;
-    // How far something reaches over what is behind it, as the camera sees it.
-    const over = 1 / Math.tan(PITCH);
-    for (let i = 0; i < position.count; i++) {
-      const [x, high, y] = [position.getX(i), position.getY(i), position.getZ(i)];
-      expect(Number.isFinite(x + high + y)).toBe(true);
-      const [across, along] = [x > -0.45 && x < w - 0.55, y > -0.45 && y < h - 0.55];
-      if (across && along) expect(high).toBeLessThan(0.1);
-      if (across && y >= h - 0.55) expect(y - high * over).toBeGreaterThan(h - 0.7);
-      if (along && x <= -0.45) expect(x + high * over).toBeLessThan(-0.3);
-    }
+    plant(shapes, x!, y!, 0.5, false, new Random(1));
+    return shapes.build().getAttribute('position').count;
   });
+  expect(new Set(beds).size).toBe(4);
 });
 
 it('there is a gate wherever everybody has to go, and it hides nobody', () => {

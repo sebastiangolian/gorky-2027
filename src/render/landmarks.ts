@@ -1,6 +1,7 @@
 import { Random } from '../core/random';
 import { wardOf } from '../game/board';
 import type { Battle } from '../game/state';
+import { beanRow, cottage, fence, steps } from './garden';
 import { house, kelp, LAMPLIGHT, PLASTER, ROOFS, shell, SOOT, type House } from './pieces';
 import { TABLE } from './shift';
 import type { Drawn, Shapes } from './shapes';
@@ -496,6 +497,21 @@ const SIGHTS: Record<Theme, readonly Sight[]> = {
       return [...BACK, ...cells([1, 2, 3], [h + 1])];
     },
   ],
+  garden: [
+    // Upright one sees the cottage behind the board. Where the board lies on its side its right is far away, and there stands the other end of the house.
+    (s, { w, h, mid }, random) => {
+      cottage(s, mid - 0.2, -1.4, 5, 0);
+      cottage(s, w + 0.75, 1.1, 3.2, -Math.PI / 2);
+      beanRow(s, w + 0.95, 3.9, h - 1, random);
+      fence(s, [-0.82, -0.5], [-0.82, h - 0.3]);
+      fence(s, [w - 0.18, -0.5], [w - 0.18, h - 0.3]);
+      // The gate stands open.
+      fence(s, [-0.82, h - 0.3], [mid - 0.75, h - 0.3]);
+      fence(s, [mid + 0.75, h - 0.3], [w - 0.18, h - 0.3]);
+      for (const y of [-1, h, h + 1]) steps(s, mid, y, random);
+      return [...BACK, ...cells([w, w + 1, w + 2], Array.from({ length: h + 3 }, (_, i) => i - 2)), ...cells([mid - 1, mid, mid + 1], [h, h + 1]), ...cells(ALONG, [-1])];
+    },
+  ],
   works: [
     (s, { h }, random) => {
       stack(s, 0.4, -2.6, 2.1);
@@ -705,7 +721,7 @@ export const lookOf = (theme: Theme, battle: Battle): Look => ({ ...PALETTES[the
 const BARE = 3;
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 1, pans: 0, chapel: 6, mine: 158, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, garden: 0, works: 1, pans: 0, chapel: 6, mine: 158, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
 
 /** The long table of the night shift. The men are drawn, see NightShift. */
 const mess: Sight = (s, { h, mid }) => {

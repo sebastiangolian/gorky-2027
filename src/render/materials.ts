@@ -83,6 +83,8 @@ const VERTEX_BODY = /* glsl */ `#include <project_vertex>
 /** Boards, bricks and tiles as somebody would draw them: with an unsteady hand, and not all of them. */
 const DRAWING = /* glsl */ `
 varying vec3 vSheet;
+/** Another paint in some places, for a floor of two materials. */
+vec3 paint = vec3(1.0);
 float stroke(float far, float wide, float soft) { return 1.0 - smoothstep(wide, wide + max(soft, 0.0005) * 1.2, abs(far)); }
 /** Works out by itself how soft the edge is, by asking the neighbouring pixels. So it must not stand where some of them do not come by: behind an if or a return that depends on the place. */
 float stroke(float far, float wide) { return stroke(far, wide, fwidth(far)); }
@@ -202,6 +204,17 @@ vec2 paved(int kind, vec2 at) {
     float salt = smoothstep(0.52, 0.55, vnoise(at * vec2(0.55, 0.75) + 21.0));
     return vec2(0.0, patches * 0.7 + salt * (0.4 + 0.8 * smoothstep(0.3, 0.36, abs(fract(bow * 4.0) - 0.5))));
   }
+  if (kind == 17) {
+    // Earth that feet have trodden bare between the beds in the middle, with a few small stones, and grass towards the fence.
+    float turf = (abs(at.x - 43.5) - 1.75) * 0.5 + (vnoise(at * 0.8 + 17.0) - 0.5) * 1.1 + (vnoise(at * 3.3 + 4.0) - 0.5) * 0.22;
+    float grown = smoothstep(0.0, 0.02, turf);
+    paint = mix(vec3(1.0), vec3(0.62, 0.98, 0.7), grown);
+    vec2 g = floor(at * 2.6), r = fract(at * 2.6) - 0.5;
+    r = (r - (vec2(hash21(g + 1.0), hash21(g + 2.0)) - 0.5) * 0.5) / 2.6;
+    float blades = stroke(min(abs(r.x), abs(abs(r.x) - 0.5 * (0.05 - r.y))), 0.003, max(fine.x, fine.y)) * step(abs(r.y + 0.01), 0.05) * step(hash21(g), 0.34) * grown;
+    float stones = stroke(length(r) - 0.024, 0.003, max(fine.x, fine.y)) * step(0.78, hash21(g)) * (1.0 - grown);
+    return vec2(max(max(blades, stones) * 0.45, stroke(turf, 0.004) * step(0.4, vnoise(at * 2.3 + 60.0)) * 0.4), patches * 0.6);
+  }
   // Grass around the town: patches, and tufts of three blades.
   vec2 g = floor(at * 2.2), r = fract(at * 2.2) - 0.5;
   r = (r - (vec2(hash21(g + 1.0), hash21(g + 2.0)) - 0.5) * 0.5) / 2.2;
@@ -320,7 +333,7 @@ export const surface = (options: { emissive?: number; transparent?: boolean; opa
           outgoingLight *= 0.93 + 0.08 * smoothstep(0.44, 0.5, stroke) + 0.08 * smoothstep(0.62, 0.66, stroke);
         }
         vec2 lines = drawing();
-        outgoingLight *= 1.0 + lines.y * 0.2;
+        outgoingLight *= paint * (1.0 + lines.y * 0.2);
         outgoingLight = mix(outgoingLight, vec3(0.004, 0.005, 0.01) + outgoingLight * 0.16, lines.x);
         outgoingLight = mist(outgoingLight, vAt, lamps);
         float murk = 1.0 - texture2D(uField, (vAt.xz - uFieldAt.xy) * uFieldAt.zw).a;

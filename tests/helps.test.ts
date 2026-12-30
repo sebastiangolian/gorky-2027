@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allowed, createFoe, floodIn, open, run } from '../src/game/battle';
-import { distances, isAid, pumpBy, reachable, targets, terrain, wardOf } from '../src/game/board';
+import { AIDS, distances, isAid, pumpBy, reachable, targets, terrain, wardOf } from '../src/game/board';
 import { finish, isCharted, isOpen, lose, newCampaign, unlose, wayTo, type Campaign } from '../src/game/campaign';
 import { dareById, DARES } from '../src/game/dares';
 import { readDeeds, witness, type Deed } from '../src/game/deeds';
@@ -30,6 +30,8 @@ describe('one mission helps another', () => {
     const fits: Partial<Record<typeof kind, string>> = { raft: '%', line: '~', crystals: '%', bolt: '.A', lamp: '.l' };
     for (const letter of old) expect(fits[kind] ?? '.').toContain(letter);
     expect(mission.crew).toContain(who);
+    // These are found by what they are, not by where they lie (`spots`): one that the mission had of its own would be taken for the gift.
+    if (kind === 'pump' || Object.hasOwn(AIDS, kind)) for (const level of ['calm', 'steady', 'grim'] as const) expect(createBattle(mission, [], 7, level).props.some((prop) => prop.kind === kind), level).toBe(false);
     // Whoever stays in the camp for a dare cannot point at anything.
     expect(DARES[to]?.some((dare) => dare.kind === 'few' && dare.who === who)).toBeFalsy();
   });

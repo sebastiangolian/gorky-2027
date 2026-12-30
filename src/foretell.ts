@@ -7,7 +7,7 @@ import type { AttackId } from './game/attacks';
 import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Cause, Command, Event, Unit } from './game/state';
-import { inVain, toll } from './lessons';
+import { inVain, plugged, toll } from './lessons';
 
 /** What an attack will do, in words. It is worked out from the attack itself on a copy, so what is said is what happens. */
 
@@ -104,6 +104,9 @@ const NAMED = 2;
 
 /** What becomes of a barrel that is put down here. */
 const kegText = (after: Battle, cell: Cell): string => lotAt(after, cell, true) || t('a barrel here. When it is hit: 2 damage all around, and fire');
+/** On a ring it does one thing more. */
+const putText = (after: Battle, cell: Cell, keg: boolean): string =>
+  !plugged(after, cell) ? (keg ? kegText(after, cell) : t('a new lamp here')) : keg ? `${t('this keeps the ring shut')}. ${kegText(after, cell).replace(/^./, (first) => first.toUpperCase())}` : t('a new lamp here, and it keeps the ring shut');
 
 const nameOf = (unit: Unit): string => (unit.side === 'crew' ? CREW[unit.kind as CrewKind] : FOES[unit.kind as FoeKind]).name;
 const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends'), gone: t('and will leave') };
@@ -211,7 +214,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   // Where the lamps are the goal, that comes before everything else.
   if (out > 0 && b.goal.kind === 'lamps') parts.unshift(goes);
   else if (out > 0) parts.push(goes);
-  if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : attack.keg ? kegText(after, command.at) : t('a new lamp here') });
+  if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
   // It lights the ground, so one would think that it lights a lamp.
   if (attack.shape === 'lob' && attack.light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push({ text: t('the lamp has to be lit by hand') });
 
@@ -221,14 +224,14 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     const [{ several }, times] = [same[0]!, same.length];
     return { ...same[0]!, times, text: times > 1 ? (several ? counted(several(times), times) : `${text} ×${times}`) : text };
   });
-  /** As much as fits. What there is no room for the board shows, but nobody should wonder what a bare number counts. */
+  /** As much as fits. The board shows the rest, and does not need to be asked for. */
   const joined = (all: readonly Part[]): string => {
     let list = grouped(all);
     const ends = list.filter((part) => part.ends);
     const fallen = ends.reduce((sum, { times }) => sum + times, 0);
     if (ends.length > NAMED) list = list.flatMap((part) => (!part.ends ? [part] : part === ends[0] ? [{ text: many(fallen, '', '{n} creatures fall'), times: 1 }] : []));
     const most = Math.max(3, list.filter((part) => part.mine).length + (list[0]?.text === goes.text ? 1 : 0));
-    return [...list.slice(0, most).map(({ text }) => text), ...(list.length > most ? [t('the rest is on the board')] : [])].join(', ');
+    return list.slice(0, most).map(({ text }) => text).join(', ');
   };
   const both = pair?.map((id) => parts.find((part) => part.id === id)) ?? [];
   const [one, two] = both.sort((first, second) => Number(second?.mine ?? false) - Number(first?.mine ?? false));

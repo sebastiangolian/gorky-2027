@@ -120,10 +120,25 @@ const unfit = (unit: Unit, id: AttackId, target: Unit): string => {
   return (lamp || keg) && cellsOf(target).some((cell) => walk(unit, cell) === 1) ? t('{name} needs an empty cell.', { name }) : '';
 };
 
-/** An attack was in hand that does not get there, so another one takes its place. */
+/** It has no use left. The welder has a battery, everything else simply runs out. */
+export const emptyText = (id: AttackId, name: string): string => {
+  if (id === 'arc') return t('{name} is empty.', { name });
+  const kind = gender(name);
+  return kind === 'she' ? t('{name} is used up.|she', { name }) : kind === 'it' ? t('{name} is used up.|it', { name }) : t('{name} is used up.', { name });
+};
+
+/** What would have been taken for this creature, had it a use left. */
+export const missed = (b: Battle, unit: Unit, foe: Unit): AttackId | null =>
+  unit.attacks.find((id) => {
+    if (unit.charges[id] !== 0 || attackOf(unit, id).damage === 0) return false;
+    const filled = { ...unit, charges: { ...unit.charges, [id]: 1 } };
+    return bestStrike({ ...b, units: b.units.map((one) => (one.id === unit.id ? filled : one)) }, filled, foe)?.attack === id;
+  }) ?? null;
+
+/** An attack was in hand that does not get there or is used up, so another one takes its place. */
 export const insteadText = (unit: Unit, from: AttackId, now: AttackId, target: Unit): string => {
   const [{ name }, { name: other }] = [attackOf(unit, from), attackOf(unit, now)];
-  return `${unfit(unit, from, target) || t('{name} does not reach here.', { name })} ${gender(name) === 'she' ? t('{name} instead|she', { name: other }) : t('{name} instead', { name: other })}`;
+  return `${unit.charges[from] === 0 ? emptyText(from, name) : unfit(unit, from, target) || t('{name} does not reach here.', { name })} ${gender(name) === 'she' ? t('{name} instead|she', { name: other }) : t('{name} instead', { name: other })}`;
 };
 
 /** Why one attack does not get to somebody. */

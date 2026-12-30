@@ -14,7 +14,7 @@ describe('how the goal stood after a defeat', () => {
     const { mission, after } = lost('choir');
     expect(stood(mission, after, 'steady')).toEqual({ text: 'Three voices, all unhurt.', how: mission.tips![1] });
     after.units.find(({ kind }) => kind === 'choir')!.hp -= 4;
-    expect(stood(mission, after, 'steady')).toEqual({ text: 'The Choir: 3 of 3 left, health 29 of 33.' });
+    expect(stood(mission, after, 'steady')).toEqual({ text: 'Voices: 3 of 3 left, health 29 of 33.' });
   });
 
   it.each([['landfall', /^Creatures left: \d+/], ['road', /^At the way out: 0 of 2\.$/], ['boilers', /^Lamps lit: 0 of 4\.$/], ['store', /^Chests still shut: 4\.$/], ['raking', /^This was turn 1 of 6\.$/], ['lamp', /^The Undertow has (\d+) of \1 health left\.$/]])('has a line for %s', (id, line) => {

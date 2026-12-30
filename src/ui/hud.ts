@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { safe } from '../core/html';
-import { listed, many, t } from '../core/lang';
+import { listed, many, small, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
 import { floodIn, floodRow, heelIn } from '../game/battle';
 import { tiltsTo } from '../lessons';
+import { groupOf } from '../stood';
 import { own } from '../size';
 import { counts, isMet, taskOf, type Dared } from '../game/dares';
 import { attackOf, goalLamps, terrain } from '../game/board';
@@ -218,7 +219,7 @@ const goalText = (b: Battle, lit: number): string => {
   if (goal.kind === 'hunt') {
     const left = units.filter(({ kind }) => kind === goal.foe).length;
     // A big one is alone, the others are counted down to the last.
-    return FOES[goal.foe].size === 2 ? '' : ` · ${FOES[goal.foe].name}: ${left}`;
+    return FOES[goal.foe].size === 2 ? '' : ` · ${goal.foe === 'choir' ? small(groupOf(goal.foe)) : groupOf(goal.foe)}: ${left}`;
   }
   if (goal.kind !== 'clear' && goal.kind !== 'riddle') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
@@ -244,6 +245,7 @@ export class Hud {
   private readonly tilt: HTMLButtonElement;
   private readonly dare: HTMLButtonElement;
   private readonly turn: HTMLElement;
+  private readonly wide: ResizeObserver;
   private readonly boss: HTMLElement;
   private readonly who: HTMLElement;
   private readonly hint: HTMLElement;
@@ -294,6 +296,9 @@ export class Hud {
     this.dare = make('button', 'pennon', line);
     this.dare.onclick = actions.dare;
     this.turn = make('span', '', line);
+    // Another width, or another size of the letters, breaks the line somewhere else.
+    this.wide = new ResizeObserver(() => this.trimDots());
+    this.wide.observe(middle);
     this.boss = make('div', 'boss', middle);
     this.boss.setAttribute('aria-hidden', 'true');
     this.rewind = make('button', 'round rewind', this.top, t('Take back a turn'));
@@ -363,7 +368,8 @@ export class Hud {
     // The line is written again for every tap. That must not cut short what shows that the number has changed, nor begin it again.
     const since = this.swing ? performance.now() - this.swing.at : SWING;
     const count = goal.kind === 'lamps' && since < SWING ? goalText(battle, state.lit).slice(3) : null;
-    this.turn.innerHTML = `${words}${star}`.split(' · ').map((part) => (part === count ? `<span class="${this.swing!.way}" style="animation-delay:-${Math.round(since)}ms">${part}</span>` : `<span>${part}</span>`)).join(' · ');
+    this.turn.innerHTML = `${words}${star}`.split(' · ').map((part) => (part === count ? `<span class="${this.swing!.way}" style="animation-delay:-${Math.round(since)}ms">${part}</span>` : `<span>${part}</span>`)).join('<i class="dot">\u00a0· </i>');
+    this.trimDots();
 
     const ship = tilt(battle, state.sideways);
     this.tilt.hidden = ship === null;
@@ -403,9 +409,11 @@ export class Hud {
       ? selected.attacks.map((id) => {
         const info = attackOf(selected, id);
         const left = info.charges === undefined ? null : selected.charges[id] ?? 0;
-        const off = locked || selected.acted || left === 0;
+        const off = locked || selected.acted;
+        // One that is used up can be tapped all the same: then it says so.
+        const empty = !off && left === 0;
         const what = info.damage > 0 ? info.shape === 'around' ? t('{n} around', { n: info.damage }) : many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
-        return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} aria-pressed="${attack === id}">
+        return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} ${empty ? 'aria-disabled="true"' : ''} aria-pressed="${attack === id}">
           ${attackIcon(id)}<span><b>${safe(info.name)}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${safe(left)}</em>`}</button>`;
       }).join('')
       : '';
@@ -428,8 +436,19 @@ export class Hud {
     this.rewind.disabled = busy || state.rewinds === 0 || !state.canRewind;
   }
 
+  /** Between two lines there is no dot: at the end of one it looks as if something were missing. It keeps its place, so nothing else moves. */
+  private trimDots(): void {
+    if (!this.turn.isConnected) return;
+    for (const dot of this.turn.querySelectorAll<HTMLElement>('.dot')) {
+      const [before, after] = [dot.previousElementSibling!.getBoundingClientRect(), dot.nextElementSibling!.getBoundingClientRect()];
+      dot.style.visibility = after.top >= before.bottom - before.height / 2 ? 'hidden' : '';
+    }
+  }
+
   /** There is more to say than fits. */
   crammed = false;
+  /** So many lines the text on the panel takes. */
+  lines = 0;
 
   /** What is too long for the room there is gets smaller letters, then the place of the picture, and then it scrolls, also with the keyboard. */
   private fitText(): void {
@@ -438,6 +457,7 @@ export class Hud {
     const words = this.hint.querySelector('p');
     this.hint.classList.remove('wordy', 'bare');
     const { maxHeight, paddingTop, paddingBottom } = getComputedStyle(this.hint);
+    this.lines = words ? Math.round(words.offsetHeight / parseFloat(getComputedStyle(words).lineHeight)) || 0 : 0;
     this.crammed = words !== null && words.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom) > (parseFloat(maxHeight) || Infinity) + 1;
     if (!words || !this.crammed) return;
     const over = (): boolean => words.scrollHeight > words.clientHeight + 1;
@@ -813,6 +833,7 @@ export class Hud {
 
   dispose(): void {
     window.clearTimeout(this.lineTimer);
+    this.wide.disconnect();
     this.root.remove();
   }
 }

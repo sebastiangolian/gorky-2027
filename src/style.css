@@ -384,7 +384,7 @@ button[hidden] { display: none !important; }
 .spot i { position: absolute; top: 36px; font: 10px/1 system-ui; letter-spacing: -1px; color: #ffe08a; -webkit-text-stroke: 2.5px #0c1318; paint-order: stroke fill; }
 .spot.done span { background: #d8b36a; border-color: #ffe2a6; color: #2a1a04; }
 .spot.next span { background: var(--amber); border-color: #fff; color: #2a1a04; animation: beat 1.4s infinite; }
-.spot:disabled { opacity: 0.8; }
+.spot[aria-disabled] { opacity: 0.8; }
 .spot.aside span { width: 22px; height: 22px; border-radius: 4px; transform: rotate(45deg); background: var(--amber); border-color: #a9dcff; }
 .spot.aside i { top: 34px; }
 .spot.aside.done span { background: #d8b36a; border-color: #ffe2a6; }

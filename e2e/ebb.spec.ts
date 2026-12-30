@@ -77,7 +77,7 @@ test('the second chapter ends when Number Nine stops', async ({ page }) => {
   // Not the cover, as if the game were over: the chart of the way home, with its first mission.
   await expect(page.getByRole('heading', { name: 'Homeward' })).toBeVisible();
   await expect(page.locator('.about')).toContainText('Casting Off');
-  await expect(page.locator('.spot:not([disabled])')).toHaveCount(1);
+  await expect(page.locator('.spot:not([aria-disabled])')).toHaveCount(1);
   for (const chart of ['Island', 'Sea bed', 'Homeward']) await page.getByRole('button', { name: chart, exact: true }).tap();
   await page.getByRole('button', { name: 'Go', exact: true }).tap();
   await expect(page.locator('.tell')).toContainText('A week later the Petrel cast off.');
@@ -127,7 +127,7 @@ test('the chart and the camp say who goes, and a talk goes on wherever it is tap
   await expect(page.locator('.say .text')).not.toHaveText(line!);
   await skip(page);
   await settled(page);
-  await expect(page.locator('.goal')).toContainText('creatures: 4, more to come');
+  await expect(page.locator('.goal')).toContainText(/creatures: 4, \d+ more to come/);
   expect(errors).toEqual([]);
 });
 

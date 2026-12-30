@@ -322,6 +322,10 @@ export interface Marks {
   lit?: Iterable<number>;
   /** Whoever walks there is still hit by a creature that goes after them. */
   hunted?: Iterable<number>;
+  /** Red, but not about whoever is chosen, and nowhere they could go: it steps back a little. */
+  faint?: Iterable<number>;
+  /** A ring on the open sea. */
+  wet?: Iterable<number>;
   /** The cell chosen with the keyboard. */
   cursor?: Iterable<number>;
   /** Where a creature stands that the attack in hand can hit. Its feet hide most of the frame, so it has a stronger one. */
@@ -345,7 +349,7 @@ export interface Pushed {
   faint?: boolean;
 }
 
-const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted'] as const;
+const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted', 'faint', 'wet'] as const;
 
 export class Overlay {
   readonly mesh: Mesh;
@@ -376,7 +380,14 @@ export class Overlay {
           if (has(bits, 1024.0)) c = mix(c, vec4(1.0, 0.84, 0.42, 1.0), max(inside * 0.55, corner * 0.9));
           if (has(bits, 32.0)) c = mix(c, vec4(0.55, 1.0, 0.6, 1.0), max(corner, inside * 0.12));
           if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.36 + (0.3 + 0.2 * beat) * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
-          if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, smoothstep(0.035, 0.015, abs(r - 0.4)) * 0.85), 0.24)); }
+          // On the open sea there is no stone to glow: the water goes dark over what is below, and waves run away from it.
+          if (has(bits, 8192.0)) {
+            float turn = atan(p.y, p.x), r = length(p) + 0.012 * sin(turn * 5.0 + uTime * 1.6);
+            float wave = 0.2 + 0.26 * fract(uTime * 0.35);
+            c = mix(c, vec4(0.02, 0.05, 0.12, 1.0), smoothstep(0.42, 0.3, r) * 0.6);
+            c = mix(c, vec4(0.72, 0.93, 0.95, 1.0), smoothstep(0.022, 0.01, abs(r - wave)) * smoothstep(0.47, 0.34, wave) * step(-0.35, sin(turn * 3.0 + 1.0)) * 0.85);
+          }
+          if (has(bits, 16.0)) { float r = length(p); c = mix(c, vec4(0.75, 0.45, 1.0, 1.0), inside * max(max(smoothstep(0.05, 0.0, abs(r - 0.36 * fract(uTime * 0.6))) * 0.9, smoothstep(0.035, 0.015, abs(r - 0.4)) * 0.85), has(bits, 8192.0) ? 0.0 : 0.24)); }
           if (has(bits, 1.0)) {
             c = mix(c, vec4(uWalk, 1.0), max(inside * 0.26, frame * (0.85 + 0.12 * uEdge)));
             // There it also has a line of ink along the inner side, as everything that is drawn has.
@@ -388,12 +399,13 @@ export class Overlay {
           if (has(bits, 128.0)) c = mix(c, vec4(1.0, 0.5, 0.36, 1.0), inside * 0.3 * step(edge, 0.12 + 0.05 * beat));
           if (has(bits, 8.0)) {
             // On the green of a way out it takes more red.
+            float far = has(bits, 4096.0) ? 0.62 : 1.0;
             float stripe = smoothstep(0.42, 0.5, abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5) + 0.22);
-            c = mix(c, vec4(1.0, 0.24, 0.16, 1.0), max(frame * 0.95, inside * ((has(bits, 32.0) ? 0.5 : 0.2) + 0.32 * stripe)));
+            c = mix(c, vec4(1.0, 0.24, 0.16, 1.0), max(frame * 0.95, inside * ((has(bits, 32.0) ? 0.5 : 0.2) + 0.32 * stripe)) * far);
             // Hatched with ink as well: not everybody sees red, but everybody sees dark lines.
             float slope = abs(fract((vG.x + vG.y) * 2.5 - uTime * 0.35) - 0.5);
             float ink = max(1.0 - smoothstep(0.05, 0.09, slope), smoothstep(0.355, 0.37, edge) * (1.0 - smoothstep(0.385, 0.4, edge)));
-            c = mix(c, vec4(0.09, 0.03, 0.05, 1.0), inside * (1.0 - frame) * ink * 0.72);
+            c = mix(c, vec4(0.09, 0.03, 0.05, 1.0), inside * (1.0 - frame) * ink * 0.72 * far);
           }
           // Red, but still a place to walk to: the blue frame stays, and within it there is a red one as strong as that, with a line of ink between them.
           if (has(bits, 1.0) && has(bits, 8.0)) {

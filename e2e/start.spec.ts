@@ -264,9 +264,22 @@ test('a battle goes on after the page was closed', async ({ page }) => {
   await settled(page);
   expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(before);
 
-  // Leaving on purpose gives it up.
-  await page.getByRole('button', { name: 'Pause' }).tap();
-  await page.getByRole('button', { name: 'Leave' }).tap();
+  // Whoever leaves is asked once, and the battle can wait.
+  const leave = async (): Promise<void> => {
+    await page.getByRole('button', { name: 'Pause' }).tap();
+    await page.getByRole('button', { name: 'Leave' }).tap();
+    await expect(page.getByRole('heading', { name: 'Leave the battle?' })).toBeVisible();
+  };
+  await leave();
+  await page.getByRole('button', { name: 'Leave, the battle waits' }).tap();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('Landfall, turn 2');
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await settled(page);
+  expect(await page.evaluate(() => JSON.stringify(window.app.play!.battle))).toBe(before);
+  // Given up on purpose it is gone.
+  await leave();
+  await page.getByRole('button', { name: /^Give the battle up/ }).tap();
+  await expect(page.locator('.screens.chart, .chart').first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: /^Continue/ })).not.toContainText('turn');
   expect(errors).toEqual([]);
@@ -695,6 +708,23 @@ test('a page closed during the conversation starts with the conversation again',
   await page.getByRole('button', { name: /^1\. Landfall/ }).tap();
   await page.getByRole('button', { name: /^(Go|Again)$/ }).tap();
   await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+});
+
+test('a closed mission on the chart says which one comes first', async ({ page }) => {
+  await open(page, veteran({ stars: { landfall: 3, road: 2 } }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  const closed = page.locator('.spot[data-value=toll]');
+  await expect(closed).toHaveAttribute('aria-disabled', 'true');
+  // Phones with wider letters than this computer has.
+  await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
+  const before = await page.locator('.isle').boundingBox();
+  await closed.tap({ force: true });
+  await expect(page.locator('.about')).toContainText('Mission 3 comes first.');
+  await expect(page.locator('.about')).toContainText('The Infirmary');
+  // The chart does not move under the finger.
+  expect(await page.locator('.isle').boundingBox()).toEqual(before);
+  await page.locator('.spot[data-value=road]').tap();
+  await expect(page.locator('.about')).not.toContainText('comes first');
 });
 
 test('a mission that was begun before starts at once, and its talk is in the notebook', async ({ page }) => {

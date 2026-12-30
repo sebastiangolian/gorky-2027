@@ -150,7 +150,7 @@ test('the Polish chart fits on a small phone with every mission', async ({ page 
   await open(page, veteran({ difficulty: 'grim', salvage: 140, stars: Object.fromEntries(story.map((id) => [id, 3])) }));
   await tap(page, /^Graj dalej/);
   for (const chart of ['Dno morza', 'Do domu', 'Wyspa']) {
-    for (const spot of await page.locator('.spot:not([disabled])').all()) {
+    for (const spot of await page.locator('.spot:not([aria-disabled])').all()) {
       await spot.dispatchEvent('click');
       const name = await page.locator('.about b').first().textContent();
       expect(await page.evaluate(() => { const one = document.querySelector('.page')!; return [one.scrollHeight - one.clientHeight, one.scrollWidth - one.clientWidth]; }), name!).toEqual([0, 0]);

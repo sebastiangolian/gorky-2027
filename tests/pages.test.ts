@@ -59,9 +59,9 @@ describe('what a hint says is what the rules do', () => {
   });
 
   it('is said the way people talk', () => {
-    expect(PL['The hint for this turn is used. The next one comes next turn.']).toBe('W tej turze rada już była. Następna w kolejnej.');
+    expect(PL['The hint for this turn is used. The next one comes next turn.']).toBe('Rada jest raz na turę. Wróci w następnej.');
     expect(PL['Extra: up to {n} salvage']).toBe('Poboczna: do {n} złomu');
-    expect(PL['Half damage in the dark for {name}.']).toBe('W ciemności o połowę słabiej: {name}.');
+    expect(PL['Half damage in the dark for {name}.']).toBe('{name} stoi w ciemności, więc oberwie słabiej.');
     expect(MANY_PL['{n} creatures fall'][2]).toBe('padnie {n} stworów');
     expect(MANY_PL['So far: {n} turns held.'][2]).toBe('Za wami na razie {n} tur.');
   });

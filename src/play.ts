@@ -7,7 +7,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodRow, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, parting, reasons, redCells, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
+import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed } from './barrels';
 import { darkened, foretell, halvedBy, halvedInHand } from './foretell';
 import { taskOf, type Dared } from './game/dares';
@@ -21,7 +21,7 @@ import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
-import { bestPlace, bestStrike, emptyText, insteadText, missed, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
+import { bestPlace, bestStrike, emptyText, insteadText, missed, noWay, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
@@ -95,6 +95,10 @@ export interface PlayOptions {
 const IDEA = LESSONS.find(({ id }) => id === 'idea')!;
 /** What the small number at an attack means. */
 const USES = LESSONS.find(({ id }) => id === 'uses')!;
+/** What the pale frames around a creature mean. */
+const CORNERS = LESSONS.find(({ id }) => id === 'corners')!;
+/** After so many lamps nobody has to be told any more what lighting one is good for. */
+const KINDLED = ['kindled-1', 'kindled-2', 'kindled-3'];
 /** While the creatures move, their attacks are new ones, about which nothing is known yet. */
 const NOBODY: ReadonlySet<number> = new Set();
 
@@ -216,6 +220,8 @@ export class Play {
   private more = false;
   /** Nobody has read about its kind before. */
   private unread = false;
+  /** Nor what the frames around it mean. */
+  private framed = false;
   /** The kinds in this battle that one has been reminded of, and the creature that is being done for now. */
   private readonly recalled = new Set<string>();
   private recalls: number | null = null;
@@ -317,6 +323,7 @@ export class Play {
     this.undos = (options.undos ?? []).map((one) => (JSON.stringify(one) === JSON.stringify(this.turns.at(-1)) ? this.turns.at(-1)! : one));
     this.rewinds = options.rewinds;
     this.stuck = options.battle.again === true;
+    renew(options.battle, options.learned);
     this.hud = new Hud(parent, {
       select: (id) => this.select(id),
       choose: (attack) => this.choose(attack),
@@ -581,6 +588,11 @@ export class Play {
         marks.walk = reachable(battle, unit).filter(({ path: way }) => way.length > 0).map((cell) => at(battle, cell));
         marks.hunted = this.chased(unit);
       }
+      // Once somebody is picked, one sees at once what is about them. Where they could go, everything stays as red as it is.
+      if (unit && this.picked && !this.pending && !this.attack && (this.looked === null || this.looked === this.fresh)) {
+        const theirs = new Set([...aboutThem(battle, this.ahead, unit), ...(marks.walk ?? []), at(battle, unit)]);
+        marks.faint = [...(marks.danger ?? [])].filter((cell) => !theirs.has(cell));
+      }
       if (!this.pending || this.pending.do === 'end') {
         this.forecast = coming;
         // Where people would be thrown or dragged.
@@ -839,7 +851,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const fresh = this.fresh === foe.id;
     const picture = portrait(foe.kind);
     const reason = !unit ? '' : this.attack ? `${t('Out of reach.')} ${why(battle, unit, this.attack, foe)}` : whyNot(battle, unit, foe);
-    if (!fresh && !this.more && reason) return { title: `${info.name}.`, text: `${reason}${this.unread || this.recalls === foe.id ? ` ${info.text}` : ''}`, picture };
+    if (!fresh && !this.more && reason) return { title: `${info.name}.`, text: `${reason}${this.unread || this.recalls === foe.id ? ` ${info.text}` : ''}${this.framed ? ` ${t(CORNERS.text)}` : ''}`, picture };
     const text: string[] = [];
     const coming = this.forecast.get(foe.id);
     const blow = foe.intents.map(({ attack }) => attackOf(foe, attack).damage).filter((damage) => damage > 0);
@@ -850,8 +862,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (foe.stuck === battle.turn) text.push(t('It is stuck and will do nothing this turn.'));
     if (foe.intents.length > 1) text.push(t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) }));
     const bolt = info.boss ? helpsOn(battle).find(({ kind }) => kind === 'bolt') : undefined;
-    text.unshift(`${info.text}${bolt ? ` ${bolt.text}` : ''}`);
-    if (!short && info.move > 0 && (!fresh || this.options.met.length <= 3)) text.push(t('Pale frames: where it can walk.'));
+    text.unshift(`${info.text}${info.later && (this.more || nearsHalf(foe)) ? ` ${info.later}` : ''}${bolt ? ` ${bolt.text}` : ''}`);
+    if (!short && info.move > 0 && (!fresh || this.options.met.length <= 3)) text.push(t(CORNERS.text));
     return { title: fresh ? `${t('New:')} ${info.name}.` : `${info.name}, ${t('{hp} of {most} health', { hp: foe.hp, most: foe.maxHp })}.`, text: text.filter(Boolean).join(' '), picture };
   }
 
@@ -1053,7 +1065,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       if (ward && this.forecast.get(ward.id)?.dies) return { title: t('{name} will break.', { name: WARDS[ward.kind].name }), text: t('End the turn anyway? The mission would be lost.') };
       return { title: falling.length > 0 ? fall : this.loses(command) ? t('That is the end of the dare.') : this.idle || !this.unit ? t('Nobody has done anything yet.') : t('{name} has not done anything yet.', { name: CREW[this.unit.kind as CrewKind].name }), text: t('End the turn anyway?') };
     }
-    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. Lighting it counts as the strike of this turn.') };
+    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: KINDLED.every((id) => this.options.learned.includes(id)) ? '' : t('Creatures in its light take full damage. Lighting it counts as the strike of this turn.') };
     if (command.do === 'pump') return { title: t('Work the pump?'), text: t('This turn the sea takes no row. It takes the action, and it works once.') };
     // Any other walk is done at once.
     if (command.do === 'move') {
@@ -1400,7 +1412,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   /** What there is to say about this turn. Whoever has tried a riddle twice hears a little more. */
   private told(battle: Battle): string | null {
     const { riddle, tips } = this.options;
-    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[battle.turn] ?? roughNews(battle) ?? growthNews(battle);
+    return riddle && riddle.failed > 1 ? riddle.hint : tips?.[battle.turn] ?? roughNews(battle) ?? growthNews(battle) ?? furyNews(battle, this.turns[this.turns.indexOf(battle) - 1]);
   }
 
   /** What it takes to go back to them after a break. */
@@ -1534,7 +1546,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   private get heldBack(): string {
     const friends = [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side === 'crew');
-    return friends ? t('Held back: it would hurt friends too.') : t('Held back: it would hurt what you guard.');
+    if (friends) return t('Held back: it would hurt friends too.');
+    return { bell: t('Held back: it would hurt the bell.'), engine: t('Held back: it would hurt the engine.'), stove: t('Held back: it would hurt the stove.') }[wardOf(this.battle)!.kind];
   }
 
   /** A friend was tapped, and the attack in hand would do nothing but harm them: that finger wanted to choose them. */
@@ -1763,7 +1776,11 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
         this.looked = who.id;
         // A second tap means the blow, here as everywhere. There is none, and the reason is there once more.
         this.more = false;
-        if (!again) this.unread = !this.options.met.includes(who.kind as FoeKind);
+        if (!again) {
+          this.unread = !this.options.met.includes(who.kind as FoeKind);
+          // One new thing at a time.
+          this.framed = !this.unread && reachable(battle, who).some(({ path }) => path.length > 0) && this.learn(CORNERS);
+        }
         // Whoever has read about it by themselves is not told again.
         if (!this.options.met.includes(who.kind as FoeKind)) this.options.met.push(who.kind as FoeKind);
       }
@@ -1780,7 +1797,13 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.options.sound('tap');
     } else if (cell) {
       const [here, cross] = [about(battle, cell, !this.options.unpaid), crossed(battle, cell)];
-      this.read = here && cross ? { title: here.title, text: `${here.text} ${cross.text}` } : here ?? cross;
+      const looked = unitById(battle, open ?? -1);
+      const ground = here || cross ? null : looked && reachable(battle, looked).some((to) => to.path.length > 0 && cellsOf({ ...to, size: looked.size }).some((own) => same(own, cell)))
+        ? { title: t('Pale frame.'), text: t('{name} can walk here.', { name: FOES[looked.kind as FoeKind].name }) }
+        : unit && noWay(battle, unit, cell);
+      // Tapped once more, it is put away.
+      const again = ground !== null && read !== null && typeof read === 'object' && read.title === ground.title && read.text === ground.text;
+      this.read = here && cross ? { title: here.title, text: `${here.text} ${cross.text}` } : here ?? cross ?? (again ? null : ground);
     }
     this.looked = null;
     this.refresh();
@@ -1866,13 +1889,14 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.aside = false;
     const before = this.battle;
     const steps = this.showing && command === this.pending ? this.does.slice(1) : [];
+    if (command.do === 'kindle') this.options.learned.push(...KINDLED.filter((id) => !this.options.learned.includes(id)).slice(0, 1));
     const { battle, events } = run(before, command);
     // What was shown was for the board before this order.
     if (battle.shown) battle.shown = { turn: battle.shown.turn };
     if (command.do === 'move' || this.options.riddle) this.undos.push(before);
     else this.undos.length = 0;
     this.battle = battle;
-    this.turned = command.do === 'move' && battle.result === 'playing' ? this.redirected(before, battle, command.id) ?? this.spared(before, battle, command.id) : null;
+    this.turned = command.do === 'move' && battle.result === 'playing' ? this.redirected(before, battle, command.id) ?? this.freed(before, battle, command.id) ?? this.dims(before, battle) ?? this.exposed(before, battle, command) ?? this.spared(before, battle, command.id) : null;
     if (command.do === 'end' && battle.result === 'playing') {
       this.turns.push(battle);
       if (this.turns.length > KEPT) this.turns.shift();
@@ -2040,6 +2064,40 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const hit = this.crew().filter(({ id }) => id !== walker && (will.get(id)?.loss ?? 0) > (was.get(id)?.loss ?? 0));
     const names = hit.map(({ kind }) => CREW[kind as CrewKind].name);
     return names.length === 0 ? null : { battle, title: '', text: `<i class="harm">${t(names.length > 1 ? 'Now the blow hits {names}.|several' : 'Now the blow hits {names}.', { names: listed(names) })}</i>`, struck: new Set(hit.map(({ id }) => id)) };
+  }
+
+  /** The drill would have run into a barrel, and after this walk it does not. It never turns: somebody stands in its way, or nobody draws it any further. */
+  private freed(before: Battle, battle: Battle, walker: number): { battle: Battle; title: string; text: string } | null {
+    const drill = before.units.find(({ kind }) => kind === 'auger');
+    if (!drill) return null;
+    const runs = (b: Battle): Extract<Event, { t: 'attack' }> | undefined => run(b, { do: 'end' }).events.find((event): event is Extract<Event, { t: 'attack' }> => event.t === 'attack' && event.id === drill.id && event.attack === 'bore');
+    const jams = (b: Battle): boolean => runs(b)?.hits.some((cell) => blockAt(b, cell)?.kind === 'barrel') === true;
+    if (!jams(before) || jams(battle)) return null;
+    const unit = unitById(battle, walker);
+    const stops = unit && runs(battle)?.hits.some((cell) => same(cell, unit));
+    return { battle, title: '', text: stops ? t('{name} is in its way now. The drill stops here and does not get to the barrel.', { name: CREW[unit.kind as CrewKind].name }) : t('Now the drill does not get to the barrel.') };
+  }
+
+  /** Where the lamps are what one has come for: one more of them will go out now that somebody has walked. */
+  private dims(before: Battle, battle: Battle): { battle: Battle; title: string; text: string } | null {
+    if (battle.goal.kind !== 'lamps') return null;
+    const goals = new Set(goalLamps(battle).map(({ id }) => id));
+    const out = (b: Battle): { id: number; by?: Unit | undefined }[] => {
+      const { events } = run(b, { do: 'end' });
+      return snuffed(b, events).flatMap(({ at: when, by }) => { const event = events[when]!; const id = event.t === 'prop' ? event.prop.id : event.t === 'gone' ? event.id : -1; return goals.has(id) ? [{ id, by }] : []; });
+    };
+    const known = new Set(out(before).map(({ id }) => id));
+    const [fresh] = out(battle).filter(({ id }) => !known.has(id));
+    return fresh ? { battle, title: '', text: fresh.by ? t('Now a lamp goes out: {name} hits it.', { name: FOES[fresh.by.kind as FoeKind].name }) : t('Now a lamp goes out when the turn ends.') } : null;
+  }
+
+  /** Onto a red cross: what that means, for whoever has forgotten. The step can still be taken back. */
+  private exposed(before: Battle, battle: Battle, { id, to }: Extract<Command, { do: 'move' }>): { battle: Battle; title: string; text: string } | null {
+    const walker = unitById(before, id)!;
+    if (this.options.riddle || !unitById(battle, id) || hunted(before, walker, [to]).length === 0) return null;
+    const { coming, events } = this.outlook(battle);
+    const loss = coming.get(id);
+    return { battle, title: t('Red cross.'), text: [crossText(before, walker), loss ? sumUp(loss, reasons(battle, events, id)) : ''].filter(Boolean).join(' ') };
   }
 
   /** Whoever is well walks onto what heals, and nothing happens. Without a word that looks like a fault. */

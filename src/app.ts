@@ -62,6 +62,9 @@ interface Fight {
   onEnd: (battle: Battle) => void;
 }
 
+/** From this turn on a battle that is left is worth a question. */
+const LONG_ENOUGH = 2;
+
 const mood = (battle: Battle, theme: Theme): Mood => (battle.units.some((unit) => unit.side === 'foe' && FOES[unit.kind as FoeKind].boss) ? 'boss' : MOODS[theme]);
 
 /** The turn in which the last of the crew fell, or nothing when somebody was left, as in a watch that was ended. */
@@ -782,7 +785,7 @@ export class App {
         }
         return fresh;
       },
-      said: this.said, met: kind === 'riddle' ? [...FOE_KINDS] : this.campaign!.met, faded: kind === 'mission' ? faded(this.campaign!) : undefined, learned: kind === 'riddle' ? LESSONS.map(({ id }) => id) : this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
+      said: this.said, met: kind === 'riddle' ? [...FOE_KINDS] : this.campaign!.met, faded: kind === 'mission' ? faded(this.campaign!) : undefined, learned: kind === 'riddle' ? [...LESSONS.map(({ id }) => id), ...(this.campaign?.learned ?? [])] : this.campaign!.learned, onPause: () => this.pause(again), onDecided, onEnd,
       onGifts: (gifts, take) => this.screens.gifts(gifts, this.play!.battle.units.filter(({ side }) => side === 'crew').map((unit) => ({ kind: unit.kind as CrewKind, hp: unit.hp, most: unit.maxHp, uses: unit.attacks.flatMap((attack) => { const most = attackOf(unit, attack).charges; return most === undefined ? [] : [{ attack, left: unit.charges[attack] ?? 0, most }]; }) })), { take: (gift) => {
         this.screens.close();
         this.audio.play('buy');
@@ -848,8 +851,14 @@ export class App {
       leave: () => {
         if (this.fighting === 'riddle') return this.riddling();
         if (watching) return this.leaveWatch(watching, again);
-        saveBattle('mission', null);
-        this.chart();
+        const giveUp = (): void => {
+          saveBattle('mission', null);
+          this.chart();
+        };
+        // Turns that have been played are not lost to one tap. Where nothing can be kept, nothing can wait.
+        const kept = loadBattle('mission');
+        if (kept && kept.battle.turn >= LONG_ENOUGH) this.screens.leaveBattle(kept.battle.turn, { wait: () => this.title(), end: giveUp, back: () => this.pause(again) });
+        else giveUp();
       },
       change: (settings) => this.change(settings),
     }, this.fighting === 'riddle' ? 'riddle' : watching ? 'watch' : 'mission');

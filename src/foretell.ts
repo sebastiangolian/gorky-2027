@@ -200,10 +200,11 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     const end = doom.get(event.id);
     const next = !end ? '' : still.has(event.id) && end !== 'gone' ? `, ${FIRST[end]}` : ` ${DOOMS[end]}`;
     if (end && shown === event.id) shown = null;
-    const text = `${!event.drag ? t('{name} is pushed', { name: who }) : beside(event.id) ? t('{name} is dragged all the way', { name: who }) : t('{name} is dragged', { name: who })}${next}`;
+    const cells = many(events.filter((one) => one.t === 'push' && one.id === event.id).length, '1 cell', '{n} cells');
+    const text = `${!event.drag ? t('{name} is pushed {cells}', { name: who, cells }) : beside(event.id) ? t('{name} is dragged all the way', { name: who }) : t('{name} is dragged', { name: who })}${next}`;
     // Friends before creatures here as well.
     if (other.side === 'crew') parts.splice(friends++, 0, { text: red(text), id: other.id, mine: true });
-    else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed ×{n}', { name: plural(who), n })}${next}` }) });
+    else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed {cells} ×{n}', { name: plural(who), n, cells })}${next}` }) });
   }
   const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
   if (small.length > 0) parts.push({ text: small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }) });
@@ -241,11 +242,13 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     joined(others.filter((part) => part.mine)), t('{one}, {two}, because they crash', { one: html(one.bare), two: html(two.bare) }), joined(others.filter((part) => !part.mine)),
   ].filter(Boolean).join('. ');
   // Whoever falls anyway does not care about the dark.
-  const dark = [...new Set([...halvedBy(events)].filter((id) => !hits.get(id)?.dies).map((id) => FOES[unitById(b, id)!.kind as FoeKind].name))];
+  const dark = [...halvedBy(events)].filter((id) => !hits.get(id)?.dies).map((id) => FOES[unitById(b, id)!.kind as FoeKind].name);
+  // Two of a kind are named once, as several.
+  const inDark = [...new Set(dark)].map((name) => (dark.filter((one) => one === name).length > 1 ? plural(name) : name));
   return {
     name: safe(attack.name),
     parts: grouped(parts).map((part) => part.text),
     text,
-    dark: dark.length === 0 ? '' : [...hits.keys()].every((id) => halvedBy(events).has(id)) ? t('Half damage in the dark.') : t('Half damage in the dark for {name}.', { name: listed(dark) }),
+    dark: dark.length === 0 ? '' : [...hits.keys()].every((id) => halvedBy(events).has(id)) ? t('Half damage in the dark.') : t(dark.length > 1 ? 'Half damage in the dark for {name}.|several' : 'Half damage in the dark for {name}.', { name: listed(inDark) }),
   };
 };

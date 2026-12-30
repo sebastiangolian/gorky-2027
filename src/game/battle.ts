@@ -822,6 +822,18 @@ class Turn {
   }
 }
 
+/**
+ * How many are still going to come up, if nothing keeps them down: at the rings of this turn as everybody stands now, and later. Nothing
+ * where a creature calls more of them, because nobody knows for how long it will. What the sea takes before it is up does not come.
+ */
+export const stillToCome = (b: Battle): number | null => {
+  const wave = (kinds: readonly FoeKind[]): number => kinds.length + (b.grim && kinds.length > 0 && b.units.filter(({ side }) => side === 'crew').length + b.fallen.length > 2 ? 1 : 0);
+  const later = Object.entries(b.waves).reduce((sum, [turn, kinds]) => sum + (Number(turn) > b.turn ? wave(kinds ?? []) : 0), 0);
+  const sunk = floodIn(b) === 0 ? floodRow(b) : null;
+  const now = b.marks.filter((mark) => (mark.y !== sunk || FOES[mark.foe].swims) && !unitAt(b, mark) && !blockAt(b, mark)).length;
+  return b.units.some(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].calls) ? null : now + later;
+};
+
 /** Never strikes, and calls nobody who does. */
 export const isMeek = (kind: FoeKind): boolean => FOES[kind].attacks.length === 0 && !FOES[kind].calls;
 

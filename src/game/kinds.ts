@@ -29,6 +29,8 @@ export const CREW_KINDS = PEOPLE.filter((kind) => !CREW[kind].guest);
 export interface FoeInfo {
   name: string;
   text: string;
+  /** What it does from half of its health down. It is said when that is near, or when somebody asks for more. */
+  later?: string;
   hp: number;
   move: number;
   attacks: readonly AttackId[];
@@ -88,18 +90,18 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
   },
   choir: { name: 'The Choir', text: 'Three voices. Each one heals 2 in the dark.', hp: 9, move: 0, attacks: ['hymn'], heavy: true, heals: 2, boss: true },
   undertow: {
-    name: 'The Undertow', text: 'The light went out because of it. Up to two attacks each turn. At half health it puts out every lamp, and from then on it strikes more often.', hp: 34, move: 0,
+    name: 'The Undertow', text: 'The light went out because of it. Up to two attacks each turn.', later: 'At half health it puts out every lamp, and from then on it strikes more often.', hp: 34, move: 0,
     attacks: ['wave', 'surge', 'crush'], strikes: 2, size: 2, heavy: true, boss: true, fury: true, encore: 'wave', douses: true, calls: { every: 2, kind: 'shuck', most: 5 },
   },
   auger: {
-    name: 'Number Nine', text: 'Bores in a straight line, or floods nine cells with brine, lamps too. A barrel in its way jams it for a turn. From half health down it strikes more often.', hp: 44, move: 2,
+    name: 'Number Nine', text: 'Bores in a straight line up to the first thing in its way, or floods nine cells with brine, lamps too. If that thing is a barrel, it jams for a turn.', later: 'From half health down it strikes more often.', hp: 44, move: 2,
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, encore: 'spoil', calls: { every: 4, kind: 'tender', most: 4 },
   },
   wake: {
-    name: 'The Wake', text: 'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side. From half health down it strikes more often.', hp: 44, move: 0,
+    name: 'The Wake', text: 'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side.', later: 'From half health down it strikes more often.', hp: 44, move: 0,
     attacks: ['surge', 'crush'], size: 2, heavy: true, swims: true, boss: true, fury: true, encore: 'wave', pulls: true, calls: { every: 3, kind: 'eel', most: 4 },
   },
-}, 'name', 'text');
+}, 'name', 'text', 'later');
 /** Things to guard. They cannot step aside, and when one breaks the mission is lost. */
 export type WardKind = 'bell' | 'engine' | 'stove';
 export const WARDS: Record<WardKind, { name: string; hp: number; lost: string }> = table({

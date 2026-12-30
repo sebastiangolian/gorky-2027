@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { safe } from '../core/html';
 import { listed, many, small, t } from '../core/lang';
 import type { AttackId } from '../game/attacks';
-import { floodIn, floodRow, heelIn } from '../game/battle';
+import { floodIn, floodRow, heelIn, stillToCome } from '../game/battle';
 import { tiltsTo } from '../lessons';
 import { groupOf } from '../stood';
 import { own } from '../size';
@@ -223,8 +223,11 @@ const goalText = (b: Battle, lit: number): string => {
   }
   if (goal.kind !== 'clear' && goal.kind !== 'riddle') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
-  const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
+  const coming = stillToCome(b);
+  if (coming === 0) return ` · ${t('creatures: {n}', { n: left })}`;
   // Beside the flag of a dare there is less room.
+  if (coming !== null) return ` · ${b.dare ? t('creatures: {n}+{more}', { n: left, more: coming }) : many(coming, 'creatures: {left}, {n} more to come', 'creatures: {left}, {n} more to come', { left })}`;
+  const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
   return ` · ${more && b.dare ? t('creatures: {n}+', { n: left }) : more ? t('creatures: {n}, more to come', { n: left }) : t('creatures: {n}', { n: left })}`;
 };
 

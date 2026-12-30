@@ -208,7 +208,7 @@ test('the chart says once what the title page has now, and it is in nobody\'s wa
   await expect(news).toHaveText('New on the title page: Riddles and Night watch');
   expect(await news.evaluate((one) => getComputedStyle(one).pointerEvents)).toBe('none');
   const box = (await news.boundingBox())!;
-  for (const spot of await page.locator('.spot:not([disabled])').all()) {
+  for (const spot of await page.locator('.spot:not([aria-disabled])').all()) {
     const { x, y, width } = (await spot.boundingBox())!;
     expect(x + width <= box.x || x >= box.x + box.width || y >= box.y + box.height).toBe(true);
   }

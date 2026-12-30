@@ -23,7 +23,7 @@ import { meetingOf } from '../src/ui/meetings';
 /** Everything that stands in the tables of the game, in English. */
 const TABLES: Record<string, string[]> = {
   people: Object.values(CREW).map(({ role }) => role),
-  creatures: Object.values(FOES).flatMap(({ name, text }) => [name, text]),
+  creatures: Object.values(FOES).flatMap(({ name, text, later }) => [name, text, ...(later ? [later] : [])]),
   wards: Object.values(WARDS).flatMap(({ name, lost }) => [name, lost]),
   attacks: Object.values(ATTACKS).flatMap(({ name, text }) => [name, text]),
   upgrades: UPGRADES.flatMap(({ name, text, mod }) => [name, text, ...(mod?.[1].text ? [mod[1].text] : [])]),

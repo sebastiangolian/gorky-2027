@@ -2,7 +2,7 @@ import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
 import { changeLevel, changeLevelAmidBattle, crewFor, see, easier, fighter, finish, DARKER, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, smooth, wayTo, type Campaign, type Reward } from './game/campaign';
-import { OTHER, t } from './core/lang';
+import { listed, OTHER, t } from './core/lang';
 import { createDaily, dayOf, streakOn, type DailyRecord } from './game/daily';
 import { awayLong, dayNumber } from './game/recap';
 import { held, joinDaily, reckonDaily, reckonWatch, toBeat } from './game/records';
@@ -18,7 +18,7 @@ import { faded } from './game/met';
 import { ATTACKS } from './game/attacks';
 import { CREW, CREW_KINDS, FOE_KINDS, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import { ALL_MISSIONS, EBB_ASIDE, EBB_MISSIONS, MISSIONS, STORY, missionById, type Line, type Mission } from './game/missions';
-import { nextRiddle, riddleBattle, riddleCrew, type Riddle } from './game/riddles';
+import { isKnown, nextRiddle, riddleBattle, riddleCrew, RIDDLES, type Riddle } from './game/riddles';
 import { hasToday, isSolved, joinToday, keepToday, riddleOf, trusted } from './game/today';
 import { createBattle } from './game/setup';
 import { stood } from './stood';
@@ -504,7 +504,19 @@ export class App {
     if (awayLong(this.campaign!)) return this.recall(() => this.chart());
     // As on the title: there are none before that mission.
     const waiting = this.campaign!.stars.toll === undefined ? null : this.tonight() ?? loadBattle('watch') ?? loadBattle('sea');
-    this.screens.chart(this.campaign!, { play: (mission, dare) => this.brief(mission, dare), camp: (who) => this.camp(who), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title(), ...(waiting ? { watch: { turn: waiting.battle.turn, go: () => this.watches(() => this.chart()) } } : {}) });
+    const opened = this.opened();
+    this.screens.chart(this.campaign!, { ...(opened ? { opened } : {}), play: (mission, dare) => this.brief(mission, dare), camp: (who) => this.camp(who), notes: () => this.screens.notes(this.campaign!, { back: () => this.chart() }, this.feats), back: () => this.title(), ...(waiting ? { watch: { turn: waiting.battle.turn, go: () => this.watches(() => this.chart()) } } : {}) });
+  }
+
+  /** What the title page has had since the last mission, said once: who plays on never goes back there. Not to those who have found it. */
+  private opened(): string {
+    const campaign = this.campaign!;
+    const fresh = [
+      { id: 'opened-riddles', name: t('Riddles'), there: isKnown(campaign, RIDDLES[0]!) && this.riddles.length === 0 },
+      { id: 'opened-watch', name: t('Night watch'), there: campaign.stars.toll !== undefined && campaign.watch === 0 && this.daily === null },
+    ].filter(({ id, there }) => there && !campaign.learned.includes(id));
+    if (fresh.length > 0) this.keep({ ...campaign, learned: [...campaign.learned, ...fresh.map(({ id }) => id)] });
+    return listed(fresh.map(({ name }) => name));
   }
 
   private camp(who?: CrewKind): void {

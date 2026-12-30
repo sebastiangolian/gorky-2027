@@ -87,7 +87,7 @@ const attacks = {
   pinch: { name: 'Pinch', text: 'Hits the next cell.', shape: 'touch', range: 1, damage: 2 },
   spit: { name: 'Brine spit', text: 'Hits the first target in a line and leaves brine.', shape: 'line', range: 5, damage: 1, brine: true },
   slam: { name: 'Slam', text: 'Hits the three cells in front.', shape: 'sweep', range: 1, damage: 3 },
-  snuff: { name: 'Snuff', text: 'Puts out a lamp, or stings.', shape: 'touch', range: 1, damage: 1, snuff: true },
+  snuff: { name: 'Sting', text: 'Puts out a lamp, or stings.', shape: 'touch', range: 1, damage: 1, snuff: true },
   blot: { name: 'Blot', text: 'Hits the next cell. Puts out a lamp.', shape: 'touch', range: 1, damage: 2, snuff: true },
   lure: { name: 'Lure', text: 'Drags the first target in a line.', shape: 'line', range: 4, damage: 1, pull: true },
   quill: { name: 'Quill', text: 'Goes after one person, in any direction, until something is in the way.', shape: 'hunt', range: 5, damage: 2 },

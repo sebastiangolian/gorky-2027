@@ -206,6 +206,8 @@ it('the sign for a fall into the sea stays while the game asks whether to end th
   expect(wet()).toBe(1);
   // While something is being aimed, the signs are about that.
   play.key('Escape');
+  // Whoever could still walk to that cell would walk.
+  find(play.battle, 'mara').moved = true;
   play.choose('hook');
   play.point({ x: 1, y: 0 }, null);
   expect(wet()).toBe(0);
@@ -237,6 +239,7 @@ describe('the keyboard', () => {
   it('wastes no use and no action with a second tap at nobody, except in a riddle', () => {
     const miss = (riddle: boolean): Inside => {
       const play = table(scene(['.......', '.R.....', '...s...']), 'rook', riddle);
+      find(play.battle, 'rook').moved = true;
       play.choose('arc');
       play.point({ x: 2, y: 1 }, null);
       play.point({ x: 2, y: 1 }, null);
@@ -449,7 +452,8 @@ describe('a creature that was tapped and cannot be hit', () => {
     expect(play.shown.hint).toMatchObject({ title: 'Shuck.' });
     expect(play.shown.hint!.text).toMatch(/^Out of reach\. Boat hook only hits the next cell\. /);
     expect(play.attack).toBe('hook');
-    // The next tap aims with it.
+    // The next tap aims with it, where one cannot walk to.
+    find(b, 'mara').moved = true;
     play.point({ x: 2, y: 1 }, null);
     expect([play.pending, play.looked]).toMatchObject([{ do: 'attack', attack: 'hook' }, null]);
   });

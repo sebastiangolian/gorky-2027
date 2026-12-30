@@ -61,7 +61,7 @@ export const TALKS: readonly Talk[] = ([
     ['rook', 'I have oiled your boat hook, Captain.'],
     ['mara', 'It is made of wood.', 'surprised'],
     ['rook', 'Yes.', 'tired'],
-    ['mara', 'You are welcome, Rook.', 'glad'],
+    ['mara', 'Then thank you, Rook.', 'glad'],
   ] },
   { id: 'tea', name: 'Two cups', when: ['whole'], lines: [
     ['rook', 'Nobody is bleeding. I do not know what to do with my hands.', 'worried'],

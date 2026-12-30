@@ -7,7 +7,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodRow, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, parting, reasons, redCells, roughNews, snuffed, sumUp, toll, waves } from './lessons';
+import { about, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, parting, reasons, redCells, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed } from './barrels';
 import { darkened, foretell, halvedBy, halvedInHand } from './foretell';
 import { taskOf, type Dared } from './game/dares';
@@ -21,7 +21,7 @@ import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
-import { bestPlace, bestStrike, insteadText, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
+import { bestPlace, bestStrike, emptyText, insteadText, missed, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
@@ -93,6 +93,8 @@ export interface PlayOptions {
 
 /** The explanation of the button that shows one good move. */
 const IDEA = LESSONS.find(({ id }) => id === 'idea')!;
+/** What the small number at an attack means. */
+const USES = LESSONS.find(({ id }) => id === 'uses')!;
 /** While the creatures move, their attacks are new ones, about which nothing is known yet. */
 const NOBODY: ReadonlySet<number> = new Set();
 
@@ -265,6 +267,8 @@ export class Play {
   private cursor: Cell | null = null;
   /** The explanation on the panel until the next command. */
   private lesson: string | null = null;
+  /** Which one that is. */
+  private topic: Lesson | null = null;
   /** It is about the dark, so the creatures in it are marked. */
   private darkness = false;
   /** The creature the explanation is about. */
@@ -289,6 +293,16 @@ export class Play {
   private second = false;
   /** This battle was lost or begun once more, so nobody has to find out by themselves that there is a button for that. */
   private stuck: boolean;
+  /** The attack in hand is one that the game has taken for a tap on a creature. Nobody has to put away what they have not chosen. */
+  private lent = false;
+  /** An attack without a use left has just been tapped. The next tap on a creature says what takes its place. */
+  private empty: AttackId | null = null;
+  /** Whose attack has run out, and which one, as far as that has been said. */
+  private readonly emptied = new Set<string>();
+  /** What the small number at the attack in hand means is said with it: nobody has read that before. */
+  private counting = false;
+  /** So much is left out of what a kind of creature does, when that is said together with a blow: nothing, all but the first sentence, or everything. */
+  private trim: 0 | 1 | 2 = 0;
   /** An attack that was swapped for one that reaches. */
   private swapped: { command: Command; from: AttackId } | null = null;
   /** The screen the board was last fitted to, in which turn, where the panel began, and how many rows are seen. */
@@ -427,19 +441,45 @@ export class Play {
 
   /** The board is another one now. What was explained may not be on it, and comes back when it is. */
   private recheck(): void {
-    const told = LESSONS.find(({ text }) => this.lesson === t(text));
+    const told = this.current;
     if (!told) return;
     this.meant = told.who?.(this.battle)?.id ?? null;
     if (told.when(this.battle, this.scene())) return;
     this.lesson = null;
-    const at = this.options.learned.indexOf(told.id);
-    if (at >= 0) this.options.learned.splice(at, 1);
+    this.unlearn(told);
+  }
+
+  /** The explanation on the panel, or the one that waits there for somebody who can do it. */
+  private get current(): Lesson | null {
+    return this.lesson === null ? null : this.topic ?? null;
+  }
+
+  /** It comes back when it is true again. */
+  private unlearn({ id }: Lesson): void {
+    const at = this.options.learned.indexOf(id);
+    if (at < 0) return;
+    this.options.learned.splice(at, 1);
+    this.taught -= 1;
+  }
+
+  /** Whoever is chosen reads the explanation. After somebody has been picked, one that not everybody can follow waits for those who can. */
+  private get speaks(): boolean {
+    const { current: held } = this;
+    return this.lesson !== null && (!this.aside || !held?.by || held.by(this.battle).some(({ id }) => id === this.selected));
+  }
+
+  /** An order has been given. What only some can do is not over with that: it comes back until somebody has done it, or until nobody can any more. */
+  private pass(before: Battle, events: readonly Event[], after: Battle): void {
+    const { current: held } = this;
+    this.lesson = null;
+    if (!held?.followed || held.followed(before, events)) return;
+    if (held.when(after, { threatened: false, canRewind: false }) || !this.known(lessonText(held, before))) this.unlearn(held);
   }
 
   /** A sign that is only there for whoever is chosen is explained when it can be seen for the first time. */
   private meetCross(): boolean {
     const { learned } = this.options;
-    const held = LESSONS.find(({ text }) => this.lesson === t(text));
+    const { current: held } = this;
     if (!learned.includes('walk') || learned.includes('cross') || held?.urgent || !this.crosses()) return false;
     return this.teach(true, LESSONS.filter(({ id }) => id === 'cross'));
   }
@@ -447,10 +487,13 @@ export class Play {
   /** Picks the next thing to explain, if there is one on the board. */
   private teach(urgent = false, lessons = LESSONS): boolean {
     const scene = this.scene();
+    // Something more urgent takes the place of what nobody has followed yet.
+    if (this.current?.followed && this.current.when(this.battle, scene)) this.unlearn(this.current);
     // The mission itself comes first, and more than two new things in one turn nobody remembers.
     const waits = this.tip !== null && this.options.learned.includes('walk');
     const next = lessons.find((lesson) => (lesson.urgent || lessons !== LESSONS || (!urgent && this.taught < 2 && !waits)) && !this.options.learned.includes(lesson.id) && lesson.when(this.battle, scene));
-    this.lesson = next ? t(next.text) : null;
+    this.topic = next ?? null;
+    this.lesson = next ? t(next.text, next.parts?.(this.battle)) : null;
     this.darkness = next?.id === 'dark';
     this.meant = next?.who?.(this.battle)?.id ?? null;
     if (next) {
@@ -562,7 +605,15 @@ export class Play {
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.roams = !this.busy && !this.over && this.pending?.do !== 'end' && this.walkers().some(({ id }) => id === this.selected);
     this.view.mark(marks);
+    this.trim = 0;
     this.hud.draw(this.state());
+    // With a blow it takes three lines at most, or four on a narrow phone: the blow is what one wants to read.
+    while (this.pending && this.recalls !== null && !this.busy && this.trim < 2 && this.hud.lines > (this.fitted.w < 360 ? 4 : 3)) {
+      this.trim = this.trim === 0 ? 1 : 2;
+      this.hud.draw(this.state());
+    }
+    // What nobody has read is said another time.
+    if (this.trim === 2) this.recalled.delete(unitById(battle, this.recalls!)!.kind);
     // First the card of a creature does without what is known, and what is said of an old one is only how it begins.
     if ((this.looked !== null || this.recalls !== null) && !this.busy && this.hud.crammed) this.hud.draw(this.state(true));
     // There is room for every text, so the board keeps still as long as somebody plays. The head line may take more in another turn.
@@ -826,7 +877,10 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     else if (this.pending) {
       hint = this.showing ? this.offered(this.pending) : this.describe(this.pending);
       const known = this.pending.do === 'attack' ? unitById(battle, this.recalls ?? -1) : undefined;
-      if (known) hint = { ...hint, text: `${hint.text} ${FOES[known.kind as FoeKind].name}: ${small(short ? brief(FOES[known.kind as FoeKind].text) : FOES[known.kind as FoeKind].text)}` };
+      if (known && this.trim < 2) {
+        const { name, text } = FOES[known.kind as FoeKind];
+        hint = { ...hint, text: `${hint.text} ${name}: ${small(this.trim === 1 ? text.replace(/([.!?]) .*$/, '$1') : short ? brief(text) : text)}` };
+      }
       if (risk && hint.title !== t('That is the end of the dare.')) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
       if (this.held === this.pending && this.harms) hint = { ...hint, text: `<i class="harm">${this.heldBack}</i> ${hint.text}` };
       confirm = { kindle: t('Light|do'), pump: t('Pump|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
@@ -834,11 +888,11 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       hint = this.card(unitById(battle, this.looked)!, short);
     } else if (this.read === 'dare') hint = battle.dare ? { title: `${taskOf(battle.dare)}.`, text: standing(battle.dare, battle, risk) } : null;
     else if (this.read) hint = this.read === 'tilt' ? aboutTilt(battle, this.stage.sideways) : this.read;
-    else if (unit && this.attack) hint = { title: `${safe(attackOf(unit, this.attack).name)}.`, text: `${safe(told(attackOf(unit, this.attack).text))}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}` };
+    else if (unit && this.attack) hint = { title: `${safe(attackOf(unit, this.attack).name)}.`, text: `${safe(told(attackOf(unit, this.attack).text))}${['line', 'beam', 'lob'].includes(attackOf(unit, this.attack).shape) ? ` ${t('Reaches {n} cells.', { n: attackOf(unit, this.attack).range })}` : ''}${this.counting ? ` ${t(USES.text)}` : ''}` };
     // A blow that has moved onto somebody comes before anything there is to explain.
     else if (this.turned?.struck && this.turned.battle === battle) hint = this.turned;
     else if (this.parting) hint = { title: '', text: this.parting };
-    else if (this.lesson) hint = { title: '', text: this.lesson };
+    else if (this.speaks) hint = { title: '', text: this.current ? lessonText(this.current, battle) : this.lesson! };
     else if (this.turned?.battle === battle) hint = this.turned;
     else if (this.counsel && !this.aside) hint = { title: `${CREW[this.counsel.who].name}:`, text: this.counsel.text, picture: portrait(this.counsel.who), closes: true };
     else if (this.news.length > 0 && !this.aside) hint = { title: '', text: this.news.map((one) => `${missionById(one.from)!.name}: ${small(one.name)}.${this.news.length > 1 ? '' : ` ${one.text}`}`).join(' ') };
@@ -875,16 +929,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
    * nobody can have read it by now. What cannot wait stays, and so does the text of a riddle.
    */
   private giveWay(): void {
-    const { learned, riddle } = this.options;
-    if (riddle) return;
-    const lesson = LESSONS.find(({ text }) => this.lesson === t(text));
+    if (this.options.riddle) return;
+    const lesson = this.current;
     if (lesson?.urgent) return;
-    if (lesson) {
-      const place = learned.indexOf(lesson.id);
-      if (place >= 0 && !this.known(this.lesson!)) {
-        learned.splice(place, 1);
-        this.taught -= 1;
-      }
+    // What not everybody can do waits for whoever can.
+    if (lesson && !(lesson.followed && lesson.when(this.battle, this.scene()))) {
+      if (!this.known(lessonText(lesson, this.battle))) this.unlearn(lesson);
       this.lesson = null;
       this.meant = null;
       this.darkness = false;
@@ -1003,7 +1053,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       if (ward && this.forecast.get(ward.id)?.dies) return { title: t('{name} will break.', { name: WARDS[ward.kind].name }), text: t('End the turn anyway? The mission would be lost.') };
       return { title: falling.length > 0 ? fall : this.loses(command) ? t('That is the end of the dare.') : this.idle || !this.unit ? t('Nobody has done anything yet.') : t('{name} has not done anything yet.', { name: CREW[this.unit.kind as CrewKind].name }), text: t('End the turn anyway?') };
     }
-    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. It takes the action of this turn.') };
+    if (command.do === 'kindle') return { title: t('Light the lamp?'), text: t('Creatures in its light take full damage. Lighting it counts as the strike of this turn.') };
     if (command.do === 'pump') return { title: t('Work the pump?'), text: t('This turn the sea takes no row. It takes the action, and it works once.') };
     // Any other walk is done at once.
     if (command.do === 'move') {
@@ -1052,14 +1102,30 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.options.sound('tap');
     const again = this.attack === attack;
     this.settle();
+    if (unit.charges[attack] === 0) {
+      this.empty = attack;
+      this.read = { title: emptyText(attack, attackOf(unit, attack).name), text: t(USES.text) };
+      this.learn(USES);
+      this.refresh();
+      return;
+    }
     this.attack = again ? null : attack;
     if (this.attack) {
       // An attack without a choice of direction goes straight to the preview.
       const shape = attackOf(unit, attack).shape;
       const first = targets(this.battle, unit, attack)[0];
       if ((shape === 'around' || shape === 'ring') && first) this.pending = this.unaimed = { do: 'attack', id: unit.id, attack, at: { x: first.x, y: first.y } };
+      this.counting = !this.pending && unit.charges[attack] !== undefined && this.learn(USES);
     }
     this.refresh();
+  }
+
+  /** Says whether it is new. */
+  private learn({ id }: Lesson): boolean {
+    const { learned } = this.options;
+    if (learned.includes(id)) return false;
+    learned.push(id);
+    return true;
   }
 
   /** Something at the top was tapped. The little ship: when the deck tilts, where to, and what happens then. The flag: how the dare stands. */
@@ -1192,7 +1258,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     } else if (this.asking || this.read) {
       this.asking = false;
       this.read = null;
-    } else if (this.pending) this.pending = this.behind = null;
+      this.empty = null;
+    } else if (this.pending) {
+      // Whoever closes the preview of an attack that they have not chosen is free to walk, as before the tap. One all around is chosen and aimed at once, so both end together.
+      if (this.lent || (this.attack && ['around', 'ring'].includes(attackOf(this.unit!, this.attack).shape))) this.attack = null;
+      this.pending = this.behind = null;
+    }
     // All about a creature was asked for with something in hand: closing that keeps it there.
     else if (this.attack && !(this.more && this.looked !== null)) this.attack = null;
     else if (this.telling && this.counsel) {
@@ -1240,7 +1311,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** An explanation is on the screen, and nothing else is being done or read. */
   private get explaining(): boolean {
-    return this.lesson !== null && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
+    return this.speaks && !this.busy && !this.asking && !this.pending && !this.attack && this.read === null && this.looked === null;
   }
 
   /** What waits here is being pointed at. */
@@ -1274,6 +1345,9 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.does = [];
     this.second = false;
     this.attack = null;
+    this.lent = false;
+    this.empty = null;
+    this.counting = false;
     this.pending = null;
     this.looked = null;
     this.fresh = null;
@@ -1493,13 +1567,13 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     return found?.side === 'foe' ? found : undefined;
   }
 
-  /** All there is to know about the creature that the panel is about, in reach or not. What was being aimed is put away, the attack stays in hand: a tap on the creature aims it again. */
+  /** All there is to know about the creature that the panel is about, in reach or not. What was being aimed is put away, an attack that was chosen stays in hand: a tap on the creature aims it again. */
   tell(): void {
-    const { subject, behind, attack } = this;
+    const { subject, behind, attack, lent } = this;
     if (!subject || this.waits(() => this.tell())) return;
     this.options.sound('tap');
     this.settle();
-    this.attack = attack;
+    this.attack = lent ? null : attack;
     this.looked = subject.id;
     this.behind = behind;
     this.more = true;
@@ -1566,6 +1640,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.quick = null;
     this.far = null;
     this.read = null;
+    const { empty } = this;
+    this.empty = null;
     if (this.asking) {
       this.asking = false;
       this.refresh();
@@ -1574,6 +1650,11 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const friend = this.pending?.do === 'attack' || (this.attack && !this.pending) ? this.meansFriend(cell && unit ? this.command(unit, this.pending?.do === 'attack' ? this.pending.attack : this.attack!, cell, under) : null, cell) : null;
     if (friend) {
       this.select(friend.id);
+      return;
+    }
+    if (cell && unit && this.walksInstead(unit, cell, under)) {
+      this.settle();
+      this.stroll({ do: 'move', id: unit.id, to: cell });
       return;
     }
     // All of the marked area is the attack all around, and whoever stands in the middle of it.
@@ -1668,9 +1749,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.options.sound('tap');
       if (quick) {
         this.attack = quick.attack;
+        this.lent = true;
+        this.counting = false;
         this.pending = this.quick = this.wire(quick, who);
         this.tapped = cell && { x: cell.x, y: cell.y };
-        const from = tried ?? aimed;
+        const from = tried ?? aimed ?? empty ?? this.ranOut(unit!, who);
+        if (from && unit!.charges[from] === 0) this.emptied.add(`${unit!.id} ${from}`);
         this.swapped = from && from !== quick.attack ? { command: quick, from } : null;
         this.looked = null;
       } else {
@@ -1700,6 +1784,23 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     }
     this.looked = null;
     this.refresh();
+  }
+
+  /**
+   * A free cell was tapped with an attack in hand that would do nothing at all there, not even light the ground, and one can walk to it:
+   * then that is what the finger wants. It costs no action, and can be undone.
+   */
+  private walksInstead(unit: Unit, cell: Cell, under: Unit | null): boolean {
+    const attack = this.pending ? (this.pending.do === 'attack' && !this.showing ? this.pending.attack : null) : this.attack;
+    if (!attack || unitAt(this.battle, cell) || !allowed(this.battle, { do: 'move', id: unit.id, to: cell })) return false;
+    const blow = this.pending?.do === 'attack' && this.inArea(this.pending, cell, under) ? this.pending : this.command(unit, attack, cell, under);
+    return blow !== null && inVain(this.battle, blow);
+  }
+
+  /** What would have been the best attack on this creature, if it had a use left. That is said once. */
+  private ranOut(unit: Unit, foe: Unit): AttackId | null {
+    const gone = missed(this.battle, unit, foe);
+    return gone && !this.emptied.has(`${unit.id} ${gone}`) ? gone : null;
   }
 
   /** Whom a blow is meant for: whoever stands where it is aimed, or the creature in the brine that was tapped. */
@@ -1802,7 +1903,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.theirs = command.do === 'end';
     this.blows = command.do === 'end' || command.do === 'attack';
     this.settle();
-    this.lesson = null;
+    this.pass(before, events, battle);
     const alight = new Set(goalLamps(before).flatMap(({ id, lit }) => (lit ? [id] : [])));
     this.burning = alight.size;
     this.refresh();
@@ -2051,7 +2152,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const number = Number(key);
     if (number >= 1 && number <= people.length) this.select(people[number - 1]!.id);
     const attack = this.unit?.attacks[['q', 'w', 'e'].indexOf(key.toLowerCase())];
-    if (attack && !(attackOf(this.unit!, attack).charges !== undefined && !this.unit!.charges[attack])) this.choose(attack);
+    if (attack) this.choose(attack);
     const arrow = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(key);
     if (arrow >= 0) this.steer(arrow);
     // Space is a tap on the board, without a cursor on what is being aimed at. It answers no question, just as a tap does not: that is for Enter and the button.

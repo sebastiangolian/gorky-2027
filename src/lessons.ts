@@ -16,6 +16,12 @@ export interface Lesson {
   id: string;
   /** In English. */
   text: Phrase;
+  /** What stands for the {names} in it. */
+  parts?: (b: Battle) => Record<string, string>;
+  /** Not everybody can do what it is about. These can, now. It stays until somebody has, or until it is not true any more, and says who. */
+  by?: (b: Battle) => Unit[];
+  /** Somebody has just done it. */
+  followed?: (b: Battle, events: readonly Event[]) => boolean;
   /** It cannot wait: somebody or something is about to be lost. */
   urgent?: true;
   /** The creature it is about. An arrow points at it, so that nobody has to guess. */
@@ -33,11 +39,20 @@ const dangerous = (b: Battle): Cell[] =>
 /** Creatures next to such ground that can be pushed onto it, and would mind. */
 const foeBy = (b: Battle, kind: Terrain): Unit | undefined => b.units.find((unit) => unit.side === 'foe' && unit.size === 1 && !heavy(unit) && !flies(unit) && !(kind === 'water' && swims(unit)) && DIRS.some((dir) => terrain(b, step(unit, dir)) === kind));
 
-/** Somebody can still do that in this turn: with an attack like this, and at least one use of it left. */
-const canDo = (b: Battle, like: (attack: Attack) => boolean): boolean =>
-  b.units.some((unit) => unit.side === 'crew' && !unit.acted && unit.attacks.some((id) => unit.charges[id] !== 0 && like(attackOf(unit, id))));
+/** Who can still do that in this turn: with an attack like this, and at least one use of it left. */
+const able = (b: Battle, like: (attack: Attack) => boolean): Unit[] =>
+  b.units.filter((unit) => unit.side === 'crew' && !unit.acted && unit.attacks.some((id) => unit.charges[id] !== 0 && like(attackOf(unit, id))));
+const canDo = (b: Battle, like: (attack: Attack) => boolean): boolean => able(b, like).length > 0;
 /** Not everybody can move a creature: without Mara it takes something that is bought, or used up. */
-const canShove = (b: Battle): boolean => canDo(b, ({ push = 0, pull }) => push > 0 || pull === true);
+const shovers = (b: Battle): Unit[] => able(b, ({ push = 0, pull }) => push > 0 || pull === true);
+const canShove = (b: Battle): boolean => shovers(b).length > 0;
+const isFoe = (b: Battle, id: number): boolean => b.units.some((unit) => unit.id === id && unit.side === 'foe');
+
+/** All of an explanation, as it stands on the panel: also who can do it, if not everybody can. */
+export const lessonText = ({ text, parts, by }: Lesson, b: Battle): string => {
+  const names = by?.(b).map(({ kind }) => CREW[kind as CrewKind].name) ?? [];
+  return `${t(text, parts?.(b))}${names.length === 0 ? '' : ` ${t(names.length > 1 ? '{names} can do it.|several' : '{names} can do it.', { names: listed(names) })}`}`;
+};
 
 /** Whom the tilting deck itself throws into the sea: not a blow before it, and not the sea that rises after it. */
 const tipped = (events: readonly Event[]): number[] => {
@@ -56,15 +71,17 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b, { unpaid }) => !unpaid && b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },
-  { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
+  { id: 'sea', text: 'The creature the arrow points at stands next to the water. Push or drag it in, and it drowns.', who: (b) => foeBy(b, 'water'), by: shovers, followed: (b, events) => events.some((event) => event.t === 'die' && event.drowned && isFoe(b, event.id)), when: (b) => foeBy(b, 'water') !== undefined && canShove(b) },
   // Where somebody has brought it, they have said so.
   { id: 'raft', text: 'A raft carries people. No creature walks onto it. Push or drag one onto it, and both go down.', when: (b) => b.terrain.some((kind, i) => kind === 'raft' && !helpAt(b, cellOf(b, i))) },
   { id: 'back', text: 'The arrow undoes a step. The clock at the top takes back a whole turn, but only as often as its number says.', when: (_, { canRewind }) => canRewind },
   { id: 'lampout', urgent: true, text: 'A lamp stands on a red cell. It will go out, unless you stop the creature that aims at it.', when: (b) => dangerous(b).some((cell) => { const prop = blockAt(b, cell); return prop?.kind === 'lamp' && prop.lit; }) },
-  { id: 'ward', urgent: true, text: 'What you guard stands on a red cell. It cannot step aside: push, drag or strike whoever aims at it.', when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
-  { id: 'lamp', text: 'Tap a dark lamp next to you, not diagonally, to light it. It takes the action of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
+  { id: 'ward', urgent: true, text: '{name} stands on a red cell and cannot step aside. Push, drag or strike whoever aims at it.', parts: (b) => ({ name: WARDS[wardOf(b)!.kind].name }), when: (b) => { const ward = wardOf(b); return ward !== undefined && dangerous(b).some((cell) => at(b, cell) === at(b, ward)); } },
+  { id: 'lamp', text: 'Tap a dark lamp next to you, not diagonally, to light it. That counts as the strike of this turn.', when: (b) => b.units.some((unit) => unit.side === 'crew' && !unit.acted && lampsBy(b, unit).length > 0) },
   { id: 'barrel', text: 'Red barrels blow up when they are hit, with everything around them.', when: (b) => b.props.some(({ kind }) => kind === 'barrel') },
-  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => foeBy(b, 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
+  { id: 'spikes', text: 'Salt spikes: 2 damage to whatever is pushed onto them, such as the creature the arrow points at.', who: (b) => foeBy(b, 'spikes'), by: shovers, followed: (b, events) => events.some((event) => event.t === 'push' && isFoe(b, event.id) && terrain(b, event.to) === 'spikes'), when: (b) => foeBy(b, 'spikes') !== undefined && canShove(b) },
+  // Said together with the attack itself, see play.ts.
+  { id: 'uses', text: 'The number in the corner says how many uses are left in this mission.', when: () => false },
   { id: 'tide', urgent: true, text: 'The tide comes in. The row with waves goes under water next, with every creature on it. Walk up in time.', when: (b) => b.goal.kind === 'watch' && floodIn(b) <= 1 },
   { id: 'alone', urgent: true, text: 'Only one person is left. From now on the sea takes a row at the end of every turn.', when: (b) => b.goal.kind === 'watch' && b.turn > (b.flood ?? Infinity) && floodRow(b) !== null && b.units.filter(({ side }) => side === 'crew').length === 1 },
   { id: 'ship', urgent: true, text: 'The little ship at the top says in how many turns the deck tilts, and to which side. Then everybody slides. Tap it to read more.', when: (b) => b.goal.kind === 'watch' && b.heel !== undefined && heelIn(b).turns > 0 },
@@ -290,11 +307,15 @@ export const about = (b: Battle, cell: Cell, paid = true): { title: string; text
   if (!said) return null;
   // Lobs and beams go past everything. This is about what is shot along a line.
   const block = blockAt(b, cell)?.kind;
+  const shut = plugged(b, cell) ? t('It keeps the ring shut: nothing comes up here.') : '';
   const cover = block === 'lamp' || block === 'barrel' || block === 'pump' ? t('It stops shots.') : !block && terrain(b, cell) === 'rubble' ? t('Shots go over it.') : '';
-  return cover ? { title: said.title, text: `${said.text} ${cover}` } : said;
+  return cover || shut ? { title: said.title, text: [said.text, cover, shut].filter(Boolean).join(' ') } : said;
 };
+/** Something stands on a ring and will still stand there when the turn ends, so nothing comes up. */
+export const plugged = (b: Battle, cell: Cell): boolean =>
+  b.result === 'playing' && blockAt(b, cell) !== undefined && b.marks.some((mark) => same(mark, cell)) && !nightfall(b).events.some((event) => event.t === 'emerge' && same(event.unit, cell));
 const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text: string } | null => {
-  const mark = b.marks.find((one) => one.x === cell.x && one.y === cell.y);
+  const mark = plugged(b, cell) ? undefined : b.marks.find((one) => one.x === cell.x && one.y === cell.y);
   if (mark && terrain(b, mark) === 'water') return { title: t('Purple ring.'), text: t('When the turn ends, this comes up here: {name}. Nobody can stand on the water to keep it down.', { name: FOES[mark.foe].name }) };
   // The sea is there first, and only what swims comes up through it.
   if (mark && floodIn(b) === 0 && floodRow(b) === mark.y && !FOES[mark.foe].swims) return { title: t('Purple ring.'), text: t('The sea takes this row before this can come up: {name}. Nobody has to keep it down.', { name: FOES[mark.foe].name }) };

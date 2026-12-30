@@ -17,6 +17,8 @@ test('a turn is played with one finger', async ({ page }) => {
   expect(await unit(page, 'mara')).toEqual(start);
 
   // The first tap shows what will happen. Here nobody would be hit, so the second one is not enough: that is for the button.
+  // Rook has walked already: to a cell that he can still go to he would go.
+  await page.evaluate(() => { window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.moved = true; });
   await page.getByRole('button', { name: /^Rook/ }).tap();
   await page.getByRole('button', { name: /Rivet gun/ }).tap();
   await tapCell(page, 4, 6);
@@ -50,6 +52,7 @@ test('a tap made while somebody walks is carried out when they stand', async ({ 
 
   // The ground is only for hurrying: nobody is sent anywhere by an impatient finger.
   const before = await unit(page, 'rook');
+  await page.evaluate(() => { window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.moved = true; });
   await page.getByRole('button', { name: /Rivet gun/ }).tap();
   await tapCell(page, 4, 6);
   // Both at once: on a slow machine the blow would be over before the tap.
@@ -320,6 +323,8 @@ test('a turn can be played with the keyboard alone', async ({ page }) => {
   await settled(page);
   expect(await unit(page, 'mara')).toMatchObject({ x: start.x - 1, y: start.y - 1 });
   await page.keyboard.press('2');
+  // He has walked already, or he would walk to that cell instead of shooting at nobody.
+  await page.evaluate(() => { window.app.play!.battle.units.find(({ kind }) => kind === 'rook')!.moved = true; });
   await page.keyboard.press('q');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press(' ');
@@ -746,7 +751,8 @@ test('an explanation waits while a new creature is introduced', async ({ page })
   await open(page, veteran({ learned: ['walk'] }));
   await go(page, 'The Boiler House');
   await expect(page.locator('.hint')).toContainText('New: ');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned)).toEqual(['walk']);
+  // The chart has said what the title page has, and that is all.
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('saltlight')!).campaign.learned as string[]).filter((id) => !id.startsWith('opened-')))).toEqual(['walk']);
 });
 
 test('the back button of the phone goes one step back, and never out of a battle', async ({ page }) => {

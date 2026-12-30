@@ -214,7 +214,7 @@ export const MISSIONS: readonly Mission[] = ([
     before: [
       ['rook', 'They have grown into the gears. Three of them, like cauliflowers with a pulse.', 'surprised'],
       ['juno', 'Every one of those crabs came out of something like this.', 'worried'],
-      ['mara', 'Good. Then we only have to win once.', 'stern'],
+      ['mara', 'Good. Pull them up by the roots, and we only have to do this once.', 'stern'],
     ],
     after: [['juno', 'Somebody has been here before us. Lamp oil on the rungs. Fresh.', 'surprised'], ['mara', 'The keeper.', 'surprised']],
     tips: {

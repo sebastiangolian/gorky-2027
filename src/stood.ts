@@ -1,6 +1,6 @@
-import { t } from './core/lang';
+import { plural, t } from './core/lang';
 import { goalLamps, terrain } from './game/board';
-import { FOES } from './game/kinds';
+import { FOES, type FoeKind } from './game/kinds';
 import type { Difficulty } from './game/campaign';
 import type { Mission } from './game/missions';
 import { createBattle, recruit } from './game/setup';
@@ -11,6 +11,9 @@ export interface Stood {
   text: string;
   how?: string;
 }
+
+/** The name of those who are counted down, in the plural: one of them alone is what is left of several. */
+export const groupOf = (kind: FoeKind): string => (kind === 'choir' ? t('Voices|counted') : kind === 'bloom' ? t('Blooms|counted') : plural(FOES[kind].name));
 
 /** The missions whose first words say how the goal is reached, not only what it is or how to stay alive. */
 const HOW: ReadonlySet<string> = new Set(['choir', 'engine', 'store', 'nine', 'wake']);
@@ -27,7 +30,8 @@ export const stood = (mission: Mission, after: Battle, level: Difficulty): Stood
     const left = foes.filter(({ kind }) => kind === goal.foe);
     const all = createBattle(mission, mission.crew.map(recruit), 0, level).units.filter(({ kind }) => kind === goal.foe).length;
     const [hp, most] = [left.reduce((sum, one) => sum + one.hp, 0), left.reduce((sum, one) => sum + one.maxHp, 0)];
-    const { name } = FOES[goal.foe];
+    // Of several one speaks as of several, also when one is left.
+    const name = all < 2 ? FOES[goal.foe].name : groupOf(goal.foe);
     if (all < 2) return said(t('{name} has {hp} of {most} health left.', { name, hp, most }), hp === most);
     if (left.length < all || hp < most) return said(t('{name}: {n} of {all} left, health {hp} of {most}.', { name, n: left.length, all, hp, most }));
     return said(goal.foe === 'choir' ? t('Three voices, all unhurt.') : goal.foe === 'bloom' ? t('Three Blooms, all unhurt.') : t('{name}: {n} of {all} left, health {hp} of {most}.', { name, n: all, all, hp, most }), true);

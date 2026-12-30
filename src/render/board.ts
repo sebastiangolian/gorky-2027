@@ -395,8 +395,13 @@ export class Overlay {
             float ink = max(1.0 - smoothstep(0.05, 0.09, slope), smoothstep(0.355, 0.37, edge) * (1.0 - smoothstep(0.385, 0.4, edge)));
             c = mix(c, vec4(0.09, 0.03, 0.05, 1.0), inside * (1.0 - frame) * ink * 0.72);
           }
-          // Red, but still a place to walk to: the blue frame stays.
-          if (has(bits, 1.0) && has(bits, 8.0)) c = mix(c, vec4(max(uWalk, vec3(0.4, 0.8, 1.0)), 1.0), frame);
+          // Red, but still a place to walk to: the blue frame stays, and within it there is a red one as strong as that, with a line of ink between them.
+          if (has(bits, 1.0) && has(bits, 8.0)) {
+            c = mix(c, vec4(1.0, 0.2, 0.13, 1.0), inside * 0.3);
+            c = mix(c, vec4(1.0, 0.27, 0.18, 1.0), smoothstep(0.29, 0.3, edge) * (1.0 - smoothstep(0.37, 0.38, edge)));
+            c = mix(c, vec4(0.05, 0.03, 0.07, 1.0), smoothstep(0.37, 0.38, edge) * (1.0 - smoothstep(0.395, 0.405, edge)));
+            c = mix(c, vec4(max(uWalk, vec3(0.4, 0.8, 1.0)), 1.0), inside * smoothstep(0.395, 0.405, edge));
+          }
           if (has(bits, 2.0)) c = mix(c, vec4(1.0, 0.76, 0.3, 1.0), max(frame * 0.8, inside * 0.2));
           if (has(bits, 4.0)) c = mix(c, vec4(1.0, 0.95, 0.75, 1.0), has(bits, 8.0) && !has(bits, 2.0) ? corner : max(frame, inside * (0.22 + 0.16 * beat)));
           if (has(bits, 512.0)) c = mix(c, vec4(1.0), inside * step(0.3, edge) * step(0.2, min(q.x, q.y)));

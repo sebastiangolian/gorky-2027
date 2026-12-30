@@ -24,6 +24,7 @@ import { place, type Look, type Place } from './places';
 import { recapOf } from '../game/recap';
 import { passage } from './passage';
 import { seabed } from './seabed';
+import { Rhythm } from './rhythm';
 import { html, safe, type Html } from '../core/html';
 import { listed, LOCALE, many, OTHER, small, t, told } from '../core/lang';
 import { isKnown, riddleBattle, riddleCrew, RIDDLES, type Riddle } from '../game/riddles';
@@ -124,6 +125,9 @@ export interface Chance {
   left: number;
   to: (turn: number) => void;
 }
+
+/** For so many milliseconds a page that comes up at the end of a battle does not answer. */
+const LONG = 700;
 
 const wayBack = (chance: Chance | 'spent' | undefined): string =>
   chance === 'spent' ? `<p class="spent">${t('No turn is left to take back.')}</p>`
@@ -241,11 +245,18 @@ export class Screens {
   /** A tap is being answered right now. */
   private tapped = false;
 
+  private readonly rhythm = new Rhythm();
+
   constructor(parent: HTMLElement, private readonly sound: (name: string) => void) {
     this.root = document.createElement('div');
     this.root.className = 'screens';
     parent.append(this.root);
     this.root.addEventListener('click', () => (this.tapped = true), true);
+    // Also what goes to the board, while no page is there.
+    window.addEventListener('pointerdown', (event) => this.rhythm.beat(event.timeStamp, { x: event.clientX, y: event.clientY }), true);
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') this.rhythm.beat(event.timeStamp, null);
+    }, true);
     this.root.addEventListener('click', (event) => {
       this.tapped = false;
       if ((event.target as HTMLElement).closest('button:not(:disabled)')) this.sound('tap');
@@ -304,7 +315,7 @@ export class Screens {
     window.clearInterval(this.chatter);
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     // Some pages come up under a finger that is still tapping, on the board or at the end of a talk. A tap that was not meant for them does nothing.
-    const wait = /^result|gifts/.test(name) ? 700 : this.tapped && /talk|film/.test(this.root.className) && !/^(talk|film)/.test(name) ? 350 : 0;
+    const wait = /^result|gifts/.test(name) ? LONG : this.tapped && /talk|film/.test(this.root.className) && !/^(talk|film)/.test(name) ? 350 : 0;
     this.root.className = `screens open ${name}`;
     // The place behind a page stays from one page to the next, for as long as people are there.
     if (name.startsWith('film')) this.root.querySelector('.scene')?.remove();
@@ -316,10 +327,14 @@ export class Screens {
     if (wait > 0) requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => page.classList.remove('deaf'), wait)));
     page.innerHTML = html;
     this.root.append(page);
+    const came = performance.now();
     page.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-go]');
       const action = button && !button.disabled ? actions[button.dataset.go!] : undefined;
-      if (typeof action === 'function' && !page.classList.contains('deaf')) action(button!.dataset.value ?? '');
+      if (typeof action !== 'function' || page.classList.contains('deaf')) return;
+      // At the end of a battle a finger may still be busy with "End turn", and here something else lies in that place.
+      if (wait === LONG && this.rhythm.drums(event.timeStamp, came)) return;
+      action(button!.dataset.value ?? '');
     });
     (page.querySelector<HTMLElement>('[data-first]') ?? page.querySelector('button'))?.focus({ preventScroll: true });
     return page;
@@ -465,7 +480,7 @@ export class Screens {
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
   }
 
-  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: (who?: CrewKind) => void; notes: () => void; back: () => void; /** Only while a night watch waits. */ watch?: { turn: number; go: () => void } }, turned?: number): void {
+  chart(campaign: Campaign, actions: { play: (mission: Mission, dare?: string) => void; camp: (who?: CrewKind) => void; notes: () => void; back: () => void; /** What there is on the title page since a moment ago. */ opened?: string; /** Only while a night watch waits. */ watch?: { turn: number; go: () => void } }, turned?: number): void {
     this.cover(campaign);
     const { watch } = actions;
     // Only for this drawing of the chart: whoever leaves it and comes back reads the usual line.
@@ -515,6 +530,7 @@ export class Screens {
           return `<button type="button" class="spot aside ${stars !== undefined ? 'done' : ''}" style="left:${mission.spot[0]}%;top:${mission.spot[1]}%" data-go="pick" data-value="${mission.id}" aria-label="${t('On the way: {name}', { name: mission.name })}${wanted(mission.id) ? `, ${t('something useful waits there')}` : ''}${stars !== undefined ? `, ${t('{stars} of 3 stars', { stars })}${cold(mission.id)}${waving(mission.id)}` : ''}"><span></span>${wanted(mission.id) ? `<u class="lit">${ICONS.parcel}</u>` : ''}${flags(mission.id)}${stars === undefined ? '' : `<i${shine(mission.id)}>${'★'.repeat(stars)}</i>`}</button>`;
         }).join('')}
         ${watch ? `<button type="button" class="lantern" data-go="watch" aria-label="${t('Night watch')}: ${t('Go on, turn {turn}', { turn: watch.turn })}">${ICONS.lamp}</button>` : ''}
+        ${actions.opened ? `<p class="opened" role="status">${ICONS.undo}<span>${t('New on the title page: {names}', { names: html(`<b>${actions.opened}</b>`) })}</span></p>` : ''}
         ${sheets.length > 1 ? `<button type="button" class="leaf" data-go="leaf">${sheets[after]!.leaf}</button>` : ''}
       </div></div>
       <section class="card about" aria-live="polite"></section>

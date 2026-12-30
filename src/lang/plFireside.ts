@@ -5,7 +5,7 @@ export const FIRESIDE_PL: Readonly<Record<string, string>> = {
   'I have oiled your boat hook, Captain.': 'Pani kapitan, naoliwiłem bosak.',
   'It is made of wood.': 'Przecież jest z drewna.',
   'Yes.': 'No jest.',
-  'You are welcome, Rook.': 'Nie ma za co, Rook.',
+  'Then thank you, Rook.': 'W takim razie dziękuję, Rook.',
   'Two cups': 'Dwa kubki',
   'Nobody is bleeding. I do not know what to do with my hands.': 'Nikt nie krwawi. Nie wiem, co zrobić z rękami.',
   'Drink your tea.': 'Pij herbatę.',

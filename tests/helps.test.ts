@@ -5,7 +5,7 @@ import { finish, isCharted, isOpen, lose, newCampaign, unlose, wayTo, type Campa
 import { dareById, DARES } from '../src/game/dares';
 import { readDeeds, witness, type Deed } from '../src/game/deeds';
 import type { Harm } from '../src/game/falls';
-import { away, BOLT, helpAt, helped, HELPS, helpsIn, HINDERS, tipsAfter } from '../src/game/helps';
+import { away, BOLT, helpAt, helped, HELPS, helpsIn, helpsThere, HINDERS, tipsAfter } from '../src/game/helps';
 import { endingOf, HINDSIGHT, hindsight, seaWon } from '../src/game/hindsight';
 import { ALL_MISSIONS, missionById, STORY, type Mission } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
@@ -27,7 +27,7 @@ describe('one mission helps another', () => {
     // On its way there everybody can have been in the first one.
     if (missionById(from)!.opens) expect(isOpen(won(...STORY.slice(0, place(to)).map(({ id }) => id)), missionById(from)!)).toBe(true);
     const old = cells.map(({ x, y }) => mission.map[y]![x]!);
-    const fits: Partial<Record<typeof kind, string>> = { raft: '%', pump: '%', line: '~', crystals: '%', bolt: '.A', lamp: '.l' };
+    const fits: Partial<Record<typeof kind, string>> = { raft: '%', line: '~', crystals: '%', bolt: '.A', lamp: '.l' };
     for (const letter of old) expect(fits[kind] ?? '.').toContain(letter);
     expect(mission.crew).toContain(who);
     // Whoever stays in the camp for a dare cannot point at anything.
@@ -153,9 +153,16 @@ describe('one mission helps another', () => {
     expect(isAid(tin)).toBe(true);
   });
 
+  it('a pump from before it was moved can still be asked about where it stands', () => {
+    const now = begin(missionById('cisterns')!, won('rope'));
+    const old = { ...now, props: now.props.map((prop) => (prop.kind === 'pump' ? { ...prop, x: 4, y: 2 } : prop)) };
+    expect([helpAt(old, { x: 4, y: 2 })?.kind, helpAt(old, { x: 5, y: 9 }), helpsThere(old).map(({ kind }) => kind)]).toEqual(['pump', undefined, ['pump']]);
+    expect(about(old, { x: 4, y: 2 })?.text).toContain('the sea takes no row');
+  });
+
   it('is not talked about any more when the sea has taken it', () => {
     let b = begin(missionById('cisterns')!, won('rope'));
-    const cell = { x: 4, y: 2 };
+    const cell = { x: 5, y: 9 };
     expect(helpAt(b, cell)?.kind).toBe('pump');
     b = { ...b, units: b.units.filter(({ side }) => side === 'crew').map((unit) => ({ ...unit, y: 0 })), waves: {}, marks: [], goal: { kind: 'survive', turns: 99 } };
     for (let i = 0; i < 9; i++) b = play(b, { do: 'end' });
@@ -231,9 +238,9 @@ describe('what is said of the helps', () => {
 
   it('a creature behind the pump is out of reach because the pump is in the way', () => {
     const start = begin(missionById('cisterns')!, won('rope'));
-    const mara = { ...find(start, 'mara'), x: 3, y: 2 };
+    const mara = { ...find(start, 'mara'), x: 4, y: 9 };
     const b: Battle = { ...start, units: [mara] };
-    const foe = createFoe(b, 'shuck', { x: 6, y: 2 });
+    const foe = createFoe(b, 'shuck', { x: 6, y: 9 });
     b.units.push(foe);
     expect(why(b, mara, 'harpoon', foe)).toBe('The pump is in the way.');
   });

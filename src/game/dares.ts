@@ -91,8 +91,8 @@ export const DARES = dares({
   patience: [['hurt', 1, 2]],
   wake: [['last', 'edda', 1], ['each', 4, 1]],
 
-  store: [['many', 3, 1], ['few', 'mara', 1]],
-  office: [['many', 2, 3]],
+  store: [['many', 2, 1], ['few', 'mara', 1]],
+  office: [['many', 2, 2]],
   gallery: [['lamps', null, 2], ['many', 3, 2]],
   rope: [['last', 'juno', 3]],
   boy: [['hurt', 0, 1]],

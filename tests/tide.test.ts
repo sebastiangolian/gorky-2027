@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { floodIn, run } from '../src/game/battle';
-import { together } from '../src/render/view';
+import { cellOf, distances, terrain } from '../src/game/board';
+import { helped, HELPS } from '../src/game/helps';
 import { missionById } from '../src/game/missions';
 import { createBattle } from '../src/game/setup';
+import type { Battle } from '../src/game/state';
+import { together } from '../src/render/view';
 import { declare, find, scene, veterans } from './helpers';
 
 const watch = (map: string[], turn: number) => ({ ...scene(map, { goal: { kind: 'watch' }, flood: 11 }), turn });
@@ -21,6 +24,43 @@ it('the splash of a person is shown in their own chain', () => {
   const from = events.findIndex(({ t }) => t === 'splash');
   const chains = together(events, from).map((chain) => chain.map((i) => `${events[i]!.t}${(events[i] as { id: number }).id}`));
   expect(chains).toEqual([['splash1', 'push1', 'hurt1'], ['splash2', 'push2', 'hurt2']]);
+});
+
+describe.each([['calm', 5], ['steady', 3], ['grim', 5]] as const)('in The Cisterns on %s', (level, wide) => {
+  const mission = missionById('cisterns')!;
+  const row = 8;
+
+  it.each([['without', false], ['with', true]] as const)('everybody has to get through one hole, and the sea carries whoever does not to where the way goes on, %s the pump', (_, pump) => {
+    const start = createBattle(pump ? helped(mission, HELPS.filter(({ to }) => to === mission.id)) : mission, veterans(), 1, level);
+    expect(start.props.some(({ kind }) => kind === 'pump')).toBe(pump);
+    // One hole: what is open in that row lies side by side.
+    const open = Array.from({ length: start.w }, (_, x) => x).filter((x) => terrain(start, { x, y: row }) !== 'wall');
+    expect([open.length, open.at(-1)! - open[0]! + 1]).toEqual([wide, wide]);
+    const exits = start.terrain.flatMap((kind, i) => (kind === 'exit' ? [cellOf(start, i)] : []));
+    const mara = find(start, 'mara');
+    let thrown = 0;
+    for (let i = row * start.w; i < start.terrain.length; i++) {
+      const cell = cellOf(start, i);
+      if (terrain(start, cell) === 'wall' || start.props.some((prop) => prop.x === cell.x && prop.y === cell.y)) continue;
+      let b: Battle = { ...start, waves: {}, marks: [], units: [{ ...mara, ...cell, hp: 9, maxHp: 9 }] };
+      for (let turn = 0; turn < 3; turn++) {
+        const { battle, events } = run(b, { do: 'end' });
+        for (const event of events) if (event.t === 'hurt') {
+          expect([2, 3]).toContain(event.amount);
+          if (event.amount === 3) thrown += 1;
+        }
+        b = battle;
+        // Between the pump and the wall there is no way out, but the next row that goes under takes them along.
+        const free = [b, run(b, { do: 'end' }).battle].some((then) => {
+          const one = find(then, 'mara');
+          return distances({ ...then, units: [] }, one, exits)[one.y * then.w + one.x]! < Infinity;
+        });
+        expect(free, `${cell.x},${cell.y}`).toBe(true);
+      }
+    }
+    // Through a wide hole there is a way around the corner, so nobody is thrown over the wall.
+    expect(thrown > 0).toBe(level === 'steady');
+  });
 });
 
 describe('over a wall', () => {

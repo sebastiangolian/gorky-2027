@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Difficulty } from '../src/game/campaign';
 import { GRIM, run } from '../src/game/battle';
+import { reachable } from '../src/game/board';
 import { HELPS } from '../src/game/helps';
 import { FOES, type FoeKind } from '../src/game/kinds';
 import { ALL_MISSIONS, STORY, type Mission } from '../src/game/missions';
@@ -18,13 +19,13 @@ const board = ({ terrain, props, units, waves, gates, goal, flood, heel, grim }:
   [terrain, props, units.map(({ kind, x, y, hp, maxHp, mods }) => [kind, x, y, hp, maxHp, mods]), waves, gates, goal, flood, heel ?? null, grim];
 const print = (mission: Mission, levels: readonly Difficulty[]): string => createHash('sha1').update(JSON.stringify(levels.map((level) => board(begin(mission, level))))).digest('hex').slice(0, 10);
 
-/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Two of those have got better boards since: the Salt Road and the Winding Engine. */
+/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Six have got better boards since: The Salt Road, The Winding Engine, The Cisterns, The Lamp Store, The Harbour Office and The Boy Who Counted. */
 const BEFORE: Record<string, string> = {
   landfall: '9940009805', road: '37c2adf430', infirmary: '1532f2ff79', boilers: '69fb2f462c', toll: '4f88e677d3',
-  raking: '9a09269145', engine: '6dac0aab51', cottage: '450d10d469', choir: '28f584ee3b', cisterns: '1aa0273ded',
-  causeway: '53124b5f97', lamp: '9b638e0269', store: '6023c83be7', office: 'ec2d6911cc', gallery: 'aeac61dba2',
+  raking: '9a09269145', engine: '6dac0aab51', cottage: '450d10d469', choir: '28f584ee3b', cisterns: '4eb12ad698',
+  causeway: '53124b5f97', lamp: '9b638e0269', store: '03ee2d6d2f', office: '437fd4a6e5', gallery: 'aeac61dba2',
   rope: '2f0021d98c', ebb: '19e7629217', wrecks: 'c2d6f4ca09', channel: '814c8cfba2', legs: '7b51b9140a',
-  tide: '09e507a8c8', nine: 'e107941e6c', boy: '120fc061a5', constance: 'ee840382f9', shift: 'fbd9959352',
+  tide: '09e507a8c8', nine: 'e107941e6c', boy: 'f44860ef00', constance: 'ee840382f9', shift: 'fbd9959352',
   castoff: 'c20a80ab92', cargo: '0cc8a293fe', lightship: 'df633fb2fa', patience: 'b699412c07', wake: '1370172608',
 };
 
@@ -41,12 +42,17 @@ describe('the middle setting is harder from the ninth mission on', () => {
   it.each(ALL_MISSIONS.filter(later).map((mission) => [mission.id, mission] as const))('%s: only creatures change, and only to some that have been met', (id, mission) => {
     const { cells = [] } = mission.steady!;
     const [calm, steady] = (['calm', 'steady'] as const).map((level) => begin(mission, level)) as [Battle, Battle];
-    expect([steady.terrain, steady.gates, steady.goal, steady.flood, steady.heel]).toEqual([calm.terrain, calm.gates, calm.goal, calm.flood, calm.heel]);
+    // A wall can stand on what is ground on the other settings, and everything can still be reached.
+    const walls = cells.filter(([, , letter]) => letter === '#').map(([x, y]) => y * calm.w + x);
+    expect(walls.map((i) => [calm.terrain[i], steady.terrain[i]])).toEqual(walls.map(() => ['floor', 'wall']));
+    const open = (b: Battle): number => reachable({ ...b, units: [] }, { ...b.units[0]!, move: 99 }).length;
+    expect(open(steady)).toBe(open(calm) - walls.length);
+    expect([steady.terrain.map((kind, i) => (walls.includes(i) ? calm.terrain[i] : kind)), steady.gates, steady.goal, steady.flood, steady.heel]).toEqual([calm.terrain, calm.gates, calm.goal, calm.flood, calm.heel]);
     expect(steady.props.map(({ kind, x, y, lit }) => [kind, x, y, lit])).toEqual(calm.props.map(({ kind, x, y, lit }) => [kind, x, y, lit]));
     for (const [x, y, letter] of cells) {
       const old = mission.map[y]![x]!;
       expect(old === '.' || old in FOE_LETTERS, `${x},${y}`).toBe(true);
-      expect(letter === '.' || letter in FOE_LETTERS, `${x},${y}`).toBe(true);
+      expect(letter === '.' || (letter === '#' && old === '.') || letter in FOE_LETTERS, `${x},${y}`).toBe(true);
       // What waits there from another mission would take the place of the creature, or the other way round.
       expect(HELPS.some((help) => help.to === id && help.kind !== 'bolt' && help.cells.some((cell) => cell.x === x && cell.y === y)), `${x},${y}`).toBe(false);
     }
@@ -62,7 +68,7 @@ describe('the middle setting is harder from the ninth mission on', () => {
 
   it('whoever has more health there has it from the first turn on, and shows it', () => {
     for (const mission of ALL_MISSIONS.filter(later)) for (const [x, y, letter, more = 0] of mission.steady!.cells ?? []) {
-      if (letter === '.') continue;
+      if (letter === '.' || letter === '#') continue;
       const kind = FOE_LETTERS[letter]!;
       const one = begin(mission, 'steady').units.find((unit) => unit.x === x && unit.y === y)!;
       expect([one.kind, one.hp, one.maxHp], `${mission.id} ${x},${y}`).toEqual([kind, FOES[kind].hp + more, FOES[kind].hp + more]);

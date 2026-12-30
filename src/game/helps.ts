@@ -1,6 +1,6 @@
 import { same, type Cell } from '../core/grid';
 import { spoken } from '../core/lang';
-import { terrain } from './board';
+import { AIDS, terrain } from './board';
 import type { Campaign } from './campaign';
 import type { Dare } from './dares';
 import type { CrewKind } from './kinds';
@@ -62,8 +62,8 @@ export const HELPS: readonly Help[] = [
   // It lies where the planks have a hole, and where a Hullback ends up that has run past somebody.
   help('office', 'causeway', 'raft', [[5, 6]], 'mara', 'A raft', 'It carries people. A creature that runs or is thrown onto it goes down with it, unless it flies.', 'The raft of the harbour master. When they charge, we step aside.', 'The harbour master had a raft. It must still be at his office.'),
   help('gallery', 'lamp', 'crystals', [[2, 3], [4, 3]], 'juno', 'Two crystals', 'A lamp nearby makes them shine. Creatures next to them lose 1 each time they begin to.', 'Two crystals from the gallery. They always liked a bit of light.', 'In the crystal gallery one candle was enough for the whole ceiling. We could do with that here.'),
-  // Near the top: whoever is up first works it for whoever is last.
-  help('rope', 'cisterns', 'pump', [[4, 2]], 'hessel', 'A pump', 'Stand next to it and tap it: this turn the sea takes no row. It takes the action, and it works once.', 'The eleven from the stairs have dragged a pump up here. The arms have to be ours.', 'There is still the small bell. Whoever hears it may know how to work a pump.'),
+  // Below the hole that everybody has to get through: whoever works it gives the others a turn, and is the last one up.
+  help('rope', 'cisterns', 'pump', [[5, 9]], 'hessel', 'A pump', 'Stand next to it and tap it: this turn the sea takes no row. It takes the action, and it works once.', 'The eleven from the stairs have mended the pump down here. Whoever works it comes up last.', 'There is still the small bell. Whoever hears it may know how to work a pump.'),
   help('rope', 'lamp', 'basket', [[3, 6]], 'hessel', 'A basket', REST, 'Somebody carried a basket up all those steps. For us.', 'Somebody has to ring the small bell. Then people come, and people bring something to eat.'),
   help('boy', 'channel', 'lamp', [[0, 4]], 'edda', 'A lamp that burns', 'It is lit already. Keep it that way.', 'Tam lit one on the way home. With one match. He counted.', 'There is a boy sitting out on that rock. He knows these lamps better than we do.'),
   help('constance', 'legs', 'medicine', [[1, 7]], 'edda', 'A medicine chest', REST, 'Her medicine chest. Paid for, never delivered. Until today.', 'There is a medicine chest on the Constance. Paid for, never delivered.'),
@@ -117,8 +117,11 @@ const stands = (b: Battle, { kind }: Help, cell: Cell): boolean => {
   return b.props.some((prop) => prop.kind === kind && same(prop, cell) && (kind !== 'lamp' || prop.lit));
 };
 
+/** Where it is. What people walk onto, and a pump, lies where it lay when the battle began, also in one from before it was put somewhere else. */
+const spots = ({ props }: Battle, { kind, cells }: Help): readonly Cell[] => (kind === 'pump' || Object.hasOwn(AIDS, kind) ? props.filter((prop) => prop.kind === kind) : cells);
+
 /** What of all that can be told about. A battle saved before a raft or a pump was there has none on its board. A loose bolt is nowhere to be seen. */
-export const helpsThere = (b: Battle): Help[] => helpsOn(b).filter((one) => one.kind === 'bolt' || one.cells.some((cell) => stands(b, one, cell)));
+export const helpsThere = (b: Battle): Help[] => helpsOn(b).filter((one) => one.kind === 'bolt' || spots(b, one).some((cell) => stands(b, one, cell)));
 
 /** What was brought here from another mission, if it is on this cell. */
-export const helpAt = (b: Battle, cell: Cell): Help | undefined => helpsOn(b).find((one) => one.cells.some((own) => same(own, cell)) && stands(b, one, cell));
+export const helpAt = (b: Battle, cell: Cell): Help | undefined => helpsOn(b).find((one) => spots(b, one).some((own) => same(own, cell)) && stands(b, one, cell));

@@ -705,7 +705,7 @@ export const lookOf = (theme: Theme, battle: Battle): Look => ({ ...PALETTES[the
 const BARE = 3;
 
 /** Chosen so that missions in the same kind of place all look different. */
-const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 11, pans: 0, chapel: 6, mine: 7, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
+const SALT: Record<Theme, number> = { pier: 31, town: 42, works: 1, pans: 0, chapel: 6, mine: 158, tower: 0, ebb: 209, rig: 4, stage: 0, deck: 2, lightship: 4 };
 
 /** The long table of the night shift. The men are drawn, see NightShift. */
 const mess: Sight = (s, { h, mid }) => {

@@ -128,7 +128,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   // What a beaten crew knows the next time
   'Only strike those ahead of us. Leave the ones behind.': 'Bijemy tylko te przed nami. Te z tyłu zostawiamy.',
   'First whatever stands at the engine. The rest can wait.': 'Najpierw to, co stoi przy silniku. Reszta może poczekać.',
-  'First the Shucks, they will catch up with us anyway.': 'Najpierw Szczypaki, bo i tak nas dogonią.',
+  'Only strike those ahead of us. The others may count our footprints.': 'Bijcie tylko tych przed nami. Reszta niech liczy nasze ślady.',
   'First the Ballast, before it rolls again.': 'Najpierw Balast, zanim znowu się potoczy.',
   'First the Murks, then the other creatures, and the lamps last.': 'Najpierw Mroczniki, potem reszta stworów, a lampy na końcu.',
   'First the Wick-eaters, then the other creatures, and the lamps last.': 'Najpierw Knotojady, potem reszta stworów, a lampy na końcu.',

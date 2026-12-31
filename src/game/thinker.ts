@@ -1,10 +1,11 @@
 import { spread, walk, type Cell } from '../core/grid';
 import { Random } from '../core/random';
 import { allowed, dusk, floodIn, floodRow, run } from './battle';
-import { attackOf, blockAt, cellOf, distances, lampsBy, pumpBy, reachable, targets, terrain, unitById, wardOf } from './board';
+import { attackOf, cellOf, cellsOf, distances, isLit, lampsBy, lightOf, pumpBy, reachable, targets, terrain, unitById, wardOf } from './board';
 import { counts, isMet } from './dares';
 import { FOES, type FoeKind } from './kinds';
-import type { Battle, Command, Unit } from './state';
+import { home, notebook, sense } from './sense';
+import type { Battle, Command, Event, Goal, Terrain, Unit } from './state';
 
 /**
  * Finds a good order: it looks at what every walk and every attack of somebody would lead to, as a person with the previews does, and
@@ -24,6 +25,12 @@ export interface Mind {
   sure?: boolean;
   /** Nobody of these is given up: an order after which fewer of them fall is better, whatever else it brings, unless the mission is lost with it. */
   keeps?: readonly number[];
+  /** Does not even think about a blow that hits nobody and nothing, not even with light. It would look foolish, whatever it is good for. */
+  plain?: boolean;
+  /** What it counts against an order that somebody will lose one health when the turn ends. */
+  fear?: number;
+  /** Is told of every order that was thought about. */
+  notes?: (choice: Choice) => void;
   /** Something else that counts, such as an advice that it follows. */
   heeds?: (b: Battle) => number;
   /** How the turn would end. Nobody knows more than the board shows, only the tests look further. */
@@ -71,18 +78,24 @@ const daring = (b: Battle): number => {
 };
 
 /** How far it is to the way out from every cell. It is asked for every order that is thought about, and hardly ever changes between two of them. */
-let ways: { key: string; far: number[] } = { key: '', far: [] };
+let ways: { ground: readonly Terrain[]; things: string; far: number[] } = { ground: [], things: '', far: [] };
 const wayOut = (b: Battle, one: Unit): number[] => {
-  const key = `${b.w} ${b.terrain.map((kind, i) => (blockAt(b, cellOf(b, i)) ? '#' : kind)).join()}`;
-  if (key !== ways.key) ways = { key, far: distances(b, one, b.terrain.flatMap((kind, i): Cell[] => (kind === 'exit' ? [cellOf(b, i)] : []))) };
+  const things = b.props.map(({ kind, x, y }) => (kind === 'crate' ? '' : `${x},${y}`)).join(' ');
+  if (things !== ways.things || ways.ground.length !== b.terrain.length || b.terrain.some((kind, i) => kind !== ways.ground[i])) ways = { ground: b.terrain, things, far: distances(b, one, b.terrain.flatMap((kind, i): Cell[] => (kind === 'exit' ? [cellOf(b, i)] : []))) };
   return ways.far;
 };
+
+/** One health that what is guarded will lose, to whoever looks at the end of the mission. */
+const WARD = 22;
 
 /** Far more than anything else counts: a mission that is lost, and somebody who is given up. */
 const [LOSS, FALL] = [1e7, 1e5];
 
 /** What it counts against an order how it leaves those who are to be kept, once the turn is over. */
 const given = (end: Battle, { keeps }: Mind): number => (!keeps ? 0 : end.result === 'lost' ? LOSS : FALL * keeps.filter((id) => !unitById(end, id)).length);
+
+/** So much more or less than elsewhere does a creature count where this is the goal. */
+export const wantedAs = (goal: Goal, kind: Unit['kind']): number => (goal.kind === 'hunt' ? (goal.foe === kind ? 2.5 : 0.6) : goal.kind === 'exit' ? 0.35 : 1);
 
 const value = (b: Battle, mind: Mind, caution: number): number => {
   if (b.result === 'won') return (b.dare?.state === 'failed' && !mind.blind ? -1000 : 10_000) - given(b, mind);
@@ -98,7 +111,7 @@ const value = (b: Battle, mind: Mind, caution: number): number => {
     if (unit.side === 'crew') score += unit.hp * 3;
     else {
       const info = FOES[unit.kind as FoeKind];
-      const wanted = b.goal.kind === 'hunt' && b.goal.foe === unit.kind ? 2.5 : b.goal.kind === 'exit' ? 0.35 : b.goal.kind === 'hunt' ? 0.6 : 1;
+      const wanted = wantedAs(b.goal, unit.kind);
       // What is still inside counts too, or nobody would ever finish off a brood.
       const inside = info.splits ? info.splits.count * (FOES[info.splits.kind].hp * 4 + 7) : 0;
       score -= (unit.hp * 4 + 7 + inside + (info.boss ? 10 : 0)) * wanted * (spares ? 0.4 : 1) * hurry(unit.kind);
@@ -123,13 +136,21 @@ const value = (b: Battle, mind: Mind, caution: number): number => {
   if (!mind.blind) score += (daring(after) - daring(b)) * caution;
   for (const one of people) {
     const later = unitById(after, one.id);
-    score -= (one.hp - (later?.hp ?? -8)) * 6 * caution;
+    score -= (one.hp - (later?.hp ?? -8)) * (mind.fear ?? 6) * caution;
     if (floodIn(b) <= 1 && floodRow(b) === one.y && terrain(b, one) !== 'exit') score -= 4;
   }
-  score -= ((wardOf(b)?.hp ?? 0) - (wardOf(after)?.hp ?? 0)) * (mind.sure ? 16 : 6) * caution;
+  score -= ((wardOf(b)?.hp ?? 0) - (wardOf(after)?.hp ?? 0)) * (mind.sure ? WARD : 6) * caution;
   score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp * hurry(unit.kind), 0) * 0.5 * caution;
   score += (mind.heeds?.(b) ?? 0) - given(after, mind);
   return score + mind.random.range(0, 0.01);
+};
+
+/** Nothing is hit, and no creature stands in light or fire that did not before. */
+const inVain = (b: Battle, after: Battle, events: readonly Event[]): boolean => {
+  if (!events.every(({ t }) => t === 'attack' || t === 'light' || t === 'fire')) return false;
+  if (events.every(({ t }) => t === 'attack')) return true;
+  const [was, is] = [lightOf(b), lightOf(after)];
+  return after.units.every((unit) => unit.side === 'crew' || ((!isLit(after, unit, is) || isLit(b, unit, was)) && cellsOf(unit).every(({ x, y }) => after.fire[y * b.w + x]! <= b.fire[y * b.w + x]!)));
 };
 
 /** Everything somebody can do now, a walk first or not. `there` is the board before the last of these orders. */
@@ -146,6 +167,7 @@ function* options(b: Battle, unit: Unit): Generator<{ does: Command[]; there: Ba
     if (pump && allowed(there, { do: 'pump', id: unit.id, pump: pump.id })) yield { does: [...first, { do: 'pump', id: unit.id, pump: pump.id }], there };
     for (const attack of one.attacks) {
       const info = attackOf(one, attack);
+      if (info.charges !== undefined && !one.charges[attack]) continue;
       const seen = new Set<string>();
       for (const target of targets(there, one, attack)) {
         const key = JSON.stringify(target.aim);
@@ -154,8 +176,7 @@ function* options(b: Battle, unit: Unit): Generator<{ does: Command[]; there: Ba
         // Throwing a flare far from everybody is not worth thinking about.
         if (info.shape === 'lob' && !there.units.some((other) => other.side === 'foe' && walk(other, target) <= 1)) continue;
         if (info.lamp && !there.units.some((other) => other.side === 'foe' && walk(other, target) <= 3)) continue;
-        const command: Command = { do: 'attack', id: unit.id, attack, at: { x: target.x, y: target.y } };
-        if (allowed(there, command)) yield { does: [...first, command], there };
+        yield { does: [...first, { do: 'attack', id: unit.id, attack, at: { x: target.x, y: target.y } }], there };
       }
     }
   }
@@ -170,9 +191,14 @@ export function* think(b: Battle, ids: readonly number[], mind: Mind): Generator
     const blows: Choice[] = [];
     for (const { does, there } of options(b, unit)) {
       if (does.length > 0 && mind.random.next() > mind.care) continue;
-      const after = does.length > 0 ? run(there, does.at(-1)!).battle : b;
+      const { battle: after, events } = does.length > 0 ? run(there, does.at(-1)!) : { battle: b, events: [] };
+      if (mind.plain && does.at(-1)?.do === 'attack' && inVain(there, after, events)) {
+        yield;
+        continue;
+      }
       const score = value(after, mind, mind.care);
       if (!best || score > best.score) best = { score, id, after, does };
+      if (does.length > 0) mind.notes?.({ score, id, after, does });
       if (mind.leaves && does.length === 1 && does[0]!.do !== 'move' && after.result === 'playing') blows.push({ score, id, after, does });
       yield;
     }
@@ -186,6 +212,7 @@ export function* think(b: Battle, ids: readonly number[], mind: Mind): Generator
         const after = run(blow.after, move).battle;
         const score = value(after, mind, mind.care);
         if (score > best!.score) best = { score, id, after, does: [...blow.does, move] };
+        mind.notes?.({ score, id, after, does: [...blow.does, move] });
         yield;
       }
     }
@@ -208,9 +235,11 @@ export interface Idea {
 }
 
 /** What it counts that somebody would hurt a friend, or what is guarded, for every health. It can be clever, but nobody who is lost wants to be shown that, unless it is worth a lot. */
-const FRIENDLY = 15;
+const FRIENDLY = 30;
 /** By so much an order has to be better than doing nothing, or it is not worth showing. */
 const WORTH = 0.05;
+/** One health that somebody will lose. It is more than to the players of the tests: what is shown should not hurt. */
+const FEAR = 7;
 
 /** One good order of somebody who can still do something, or nothing if whatever is left would not help. */
 export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<undefined, Idea | null> {
@@ -218,7 +247,20 @@ export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<und
   // Whoever has lost the dare still wants to win the mission.
   const b: Battle = dare?.state === 'failed' ? rest : before;
   const harm = (then: Battle): number => b.units.reduce((sum, { side, id, hp }) => sum + (side === 'crew' ? Math.max(0, hp - (unitById(then, id)?.hp ?? 0)) : 0), Math.max(0, (wardOf(b)?.hp ?? 0) - (wardOf(then)?.hp ?? 0)));
-  const mind: Mind = { care: 1, random: new Random(b.turn), leaves: true, sure: true, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), heeds: (then) => heeds(then, b) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0) };
+  const all = home(b);
+  if (all) return all;
+  const makes = sense(b);
+  const book = notebook(b);
+  const mind: Mind = {
+    care: 1, random: new Random(b.turn), leaves: true, sure: true, plain: true, fear: FEAR, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), notes: book.write,
+    heeds: (then) => heeds(then, b) + makes(then) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0),
+  };
   const best = yield* think(b, b.units.filter(({ side, moved, acted }) => side === 'crew' && !(moved && acted)).map(({ id }) => id), mind);
-  return best && best.does.length > 0 && best.score > value(b, mind, mind.care) + WORTH ? { id: best.id, does: best.does } : null;
+  const last = best?.after.result === 'won' ? book.won() ?? best : null;
+  if (last) return { id: last.id, does: last.does };
+  // Whoever can keep the mission from being lost needs nobody else for it.
+  const together = best && dusk(best.after).result !== 'lost' && dusk(b).result === 'lost' ? null : yield* book.finish();
+  if (together) return together;
+  const shown = best && book.choose();
+  return shown && shown.score > value(b, mind, mind.care) + WORTH ? { id: shown.id, does: shown.does } : null;
 }

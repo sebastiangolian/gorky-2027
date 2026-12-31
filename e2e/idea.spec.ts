@@ -255,3 +255,36 @@ test('the light bulb is at the other end from the yes, so that a slow double tap
     await page.evaluate(() => localStorage.clear());
   }
 });
+
+test.describe('in Polish on a phone of 412', () => {
+  test.use({ locale: 'pl-PL', viewport: { width: 412, height: 865 } });
+
+  test('a lamp says whom it shields, in three lines at most, and again at the second step', async ({ page }) => {
+    await page.addInitScript((saved) => { if (!localStorage.getItem('saltlight')) localStorage.setItem('saltlight', JSON.stringify({ campaign: saved, settings: {} })); }, veteran());
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Graj dalej/ }).tap();
+    await page.getByRole('button', { name: /^(\d+\.|Po drodze:) Kotłownia/ }).tap();
+    await page.getByRole('button', { name: /^(Ruszaj|Jeszcze raz)$/ }).tap();
+    await page.waitForFunction(() => document.querySelector('.screens .skip') || (window.app.play && !document.querySelector('.screens.open')), null, slow);
+    if ((await page.locator('.screens .skip').count()) > 0) await page.locator('.screens .skip').tap();
+    await settled(page);
+    // A gaff has picked Mara, and Rook can put a lamp in between.
+    await page.evaluate(() => {
+      const play = window.app.play!;
+      const [mara, rook] = ['mara', 'rook'].map((kind) => play.battle.units.find((one) => one.kind === kind)!) as [typeof play.battle.units[number], typeof play.battle.units[number]];
+      const foe = play.battle.units.find(({ side }) => side === 'foe')!;
+      const does = [{ do: 'move', id: rook.id, to: { x: 3, y: 6 } }, { do: 'attack', id: rook.id, attack: 'worklamp', at: { x: 3, y: 7 } }] as const;
+      play.battle = { ...play.battle, marks: [], shown: { turn: play.battle.turn, idea: { id: rook.id, does } }, units: [{ ...mara, x: 5, y: 7 }, { ...rook, x: 2, y: 6, attacks: ['rivet', 'arc', 'worklamp'], charges: { arc: 3, worklamp: 2 } }, { ...foe, kind: 'gaff', x: 1, y: 7, hp: 3, intents: [{ attack: 'quill', aim: { who: mara.id } }] }] };
+      play.view.show(play.battle);
+      play.select(rook.id);
+    });
+    await page.locator('.idea').tap();
+    const hint = page.locator('.hint p');
+    await expect(hint).toHaveText(/^1\/2 · Rook:\s+Podejdę i\s+postawię lampę\. Zasłoni Marę\.$/, slow);
+    const lines = await hint.evaluate((p) => { const range = document.createRange(); range.selectNodeContents(p); return new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom / 4))).size; });
+    expect(lines).toBeLessThanOrEqual(3);
+    await agree(page);
+    await settled(page);
+    await expect(hint).toContainText('Zasłoni Marę.', slow);
+  });
+});

@@ -130,7 +130,9 @@ export const lights = (b: Battle): { light: number[]; crystals: number[] } => {
     for (let y = Math.max(0, from.y - far); y <= Math.min(b.h - 1, from.y + far); y++) {
       for (let x = Math.max(0, from.x - far); x <= Math.min(b.w - 1, from.x + far); x++) {
         const i = y * b.w + x;
-        if (light[i] === 0 && spread(from, { x, y }) <= reach && sees(b, from, { x, y })) light[i] = 1;
+        if (light[i] !== 0) continue;
+        const [dx, dy] = [x - from.x, y - from.y];
+        if (dx * dx + dy * dy <= reach && sees(b, from, { x, y })) light[i] = 1;
       }
     }
   };

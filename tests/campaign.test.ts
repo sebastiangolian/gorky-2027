@@ -228,6 +228,11 @@ describe('the chart after a side mission', () => {
     expect(after('constance', { ...all, ...Object.fromEntries(EBB_ASIDE.map(({ id }) => [id, 1])) })).toBe('constance');
   });
 
+  it('stays with a mission that is won once more, wherever it lies: that opens nothing', () => {
+    for (const id of ['toll', 'constance', 'wake']) expect(beside({ ...newCampaign('steady'), stars: all }, missionById(id)!, true)).toBe(id);
+    expect(beside({ ...newCampaign('steady'), stars: { landfall: 3, road: 2 } }, missionById('landfall')!, true)).toBe('landfall');
+  });
+
   it('goes on with the story when that is on the same sheet, and after every mission of the story', () => {
     expect(after('constance', upToNine)).toBeNull();
     expect(after('toll', { landfall: 1 })).toBeNull();
@@ -493,7 +498,7 @@ describe('the word about a chest on the page of a won mission', () => {
   const page = (id: string, fetched: number): string => {
     let html = '';
     const screens = Object.assign(Object.create(Screens.prototype) as object, { set: () => {}, show: (_: string, text: string) => { html = text; } }) as unknown as Screens;
-    const reward = { stars: 3, nobodyFell: true, extra: true, salvage: 5, parts: [], joined: null, helps: [], dare: null, rested: false };
+    const reward = { stars: 3, nobodyFell: true, extra: true, salvage: 5, parts: [], joined: null, helps: [], chance: [], turns: null, dare: null, rested: false };
     screens.won(newCampaign('steady'), missionById(id)!, reward as never, null, fetched, [], { go: () => {} });
     return html;
   };

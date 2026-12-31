@@ -117,8 +117,8 @@ test('the notebook gives a kind that is tougher wherever it comes up the health 
   await open(page, veteran({ met: ['shuck', 'choir'] }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: 'Notes' }).tap();
-  // Some Shucks are tougher and some are not, so for them the usual number stands.
-  await expect(page.locator('.paper ul:not(.tricks) li small')).toHaveText([/^3 health/, /^11 health/]);
+  // Some Shucks are tougher and some are not.
+  await expect(page.locator('.paper ul:not(.tricks) li small')).toHaveText([/^3 to 5 health/, /^11 health/]);
 });
 
 test('the notebook knows the creatures that were met, and what was said', async ({ page }) => {
@@ -296,6 +296,14 @@ test('after the last film the game says what is left to do', async ({ page }) =>
     await page.getByRole('button', { name: 'Skip' }).tap({ timeout: 2000 }).catch(() => undefined);
   }
   await expect(page.locator('.left .stack button')).toHaveCount(7);
+  // The five of them are there, all of them on the screen, and so is all that is left to do.
+  for (const [width, height] of [[412, 865], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await page.locator('.page').evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0);
+    await expect(page.locator('.left .cast img')).toHaveCount(5);
+    for (const one of await page.locator('.left .cast img, .left .stack button').all()) await expect(one).toBeInViewport({ ratio: 0.99 });
+  }
+  await expect(page.locator('.left p')).toContainText('and everybody came home.');
   await expect(page.getByRole('button', { name: /^Won on Grim/ })).toContainText('1 of ');
   await page.getByRole('button', { name: /places nobody has been to/ }).tap();
   // It leads to one of them, not to the last mission again.
@@ -791,4 +799,60 @@ test('everybody keeps their place among the portraits', async ({ page }) => {
   // Hessel begins furthest up on this map, and is still the fourth.
   const names = await page.locator('.crew button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')!.split(',')[0]));
   expect(names).toEqual(['Mara', 'Rook', 'Juno', 'Hessel']);
+});
+
+test('the way in and the dares stay where they are, whatever the card of a mission says', async ({ page }) => {
+  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience wake store office gallery rope boy constance shift'.split(' ').map((id) => [id, 2]));
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style');
+    if (location.hash === '#wide') style.textContent = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }';
+    document.head.append(style);
+  }));
+  await open(page, veteran({ stars, dares: ['cottage-own', 'cottage-last'], crew: { ...veteran().crew, mara: { hp: 1, upgrades: [] }, edda: { hp: 6, upgrades: [] } } }));
+  for (const [w, h] of [[320, 568], [412, 865], [740, 360]] as const) for (const hash of ['', '#wide']) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto(`/${hash}`);
+    await page.reload();
+    await page.getByRole('button', { name: /^Continue/ }).tap();
+    const seen = await page.evaluate(() => {
+      const box = (of: string): DOMRect | undefined => document.querySelector(of)?.getBoundingClientRect();
+      const found: { go: number; dare?: number }[] = [];
+      for (let sheet = 0; sheet < 3; sheet++) {
+        for (const spot of document.querySelectorAll<HTMLElement>('.spot[data-go=pick]')) {
+          spot.click();
+          const dare = box('.about .dared');
+          found.push({ go: box('.about .yes')!.bottom, ...(dare ? { dare: dare.top } : {}) });
+        }
+        document.querySelector<HTMLElement>('[data-go=leaf]')!.click();
+      }
+      return found;
+    });
+    const [go, dares] = [seen.map((one) => one.go), seen.flatMap(({ dare }) => dare ?? [])];
+    expect(seen.length).toBeGreaterThan(20);
+    // Not one that begins a mission where another card has its dares, and hardly a step apart.
+    expect(Math.max(...go), `${w}x${h}${hash}`).toBeLessThan(Math.min(...dares));
+    expect(Math.max(...go) - Math.min(...go), `${w}x${h}${hash}`).toBeLessThan(12);
+  }
+});
+
+test('the card of a great creature begins with this turn, and shows when it goes on below the edge', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const stars = Object.fromEntries('landfall road infirmary boilers toll raking engine cottage choir cisterns causeway lamp ebb wrecks channel legs tide nine castoff cargo lightship patience'.split(' ').map((id) => [id, 2]));
+  await open(page, veteran({ stars, met: ['wake'], crew: { ...veteran().crew, edda: { hp: 6, upgrades: [] } } }));
+  await go(page, 'The Wake');
+  await page.evaluate(() => {
+    const play = window.app.play! as any;
+    play.settle();
+    play.looked = play.battle.units.find(({ kind }: any) => kind === 'wake').id;
+    play.tell();
+  });
+  const hint = page.locator('.hint');
+  await expect(hint).toHaveClass(/further/);
+  // There are some lines of it to be seen.
+  expect((await hint.locator('p').boundingBox())!.height).toBeGreaterThan(40);
+  const text = (await hint.locator('p').textContent())!;
+  expect(text.indexOf('This turn:')).toBeGreaterThan(-1);
+  expect(text.indexOf('This turn:')).toBeLessThan(text.indexOf('When the deck tilts'));
+  await hint.locator('p').evaluate((words) => { words.scrollTop = words.scrollHeight; });
+  await expect(hint).not.toHaveClass(/further/);
 });

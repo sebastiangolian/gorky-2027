@@ -182,4 +182,18 @@ describe('a quiet hour', () => {
     for (let random = 0; random < 40; random++) expect(offer({ ...b, random, taken: ['edge', 'boots'] }).filter((id) => id === 'edge' || id === 'boots')).toEqual([]);
     expect(offer({ ...b, taken: ['edge', 'boots', 'coats'] })).toEqual(['soup', 'locker']);
   });
+
+  it('always has soup for whoever has less than half of their health, and three things all the same', () => {
+    const b = night(5);
+    const [one] = b.units.filter(({ side }) => side === 'crew');
+    const offers = (hp: number): GiftId[][] => {
+      one!.hp = hp;
+      return Array.from({ length: 40 }, (_, random) => offer({ ...b, random }));
+    };
+    const [half, less] = [offers(Math.ceil(one!.maxHp / 2)), offers(Math.ceil(one!.maxHp / 2) - 1)];
+    expect(half.some((ids) => !ids.includes('soup'))).toBe(true);
+    expect(less.every((ids) => ids.includes('soup') && ids.length === 3)).toBe(true);
+    // Nothing else changes: whoever was offered soup anyway sees the same as before.
+    less.forEach((ids, i) => { if (half[i]!.includes('soup')) expect(ids).toEqual(half[i]); });
+  });
 });

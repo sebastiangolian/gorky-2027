@@ -102,11 +102,18 @@ describe('the middle setting is harder from the ninth mission on', () => {
   });
 });
 
-it('a kind has more health everywhere only where every one of it on every board has the same more', () => {
-  const tougher = (level: Difficulty): [FoeKind, number][] => (Object.keys(FOES) as FoeKind[]).flatMap((kind) => {
+it('a kind has the health that is said of it: as much as the weakest and the toughest of it on any board', () => {
+  const tougher = (level: Difficulty) => (Object.keys(FOES) as FoeKind[]).flatMap((kind) => {
     const more = thicker(ALL_MISSIONS, kind, level);
-    return more ? [[kind, more]] : [];
+    return more[1] > 0 ? [[kind, ...more]] : [];
   });
-  expect(tougher('steady')).toEqual([['choir', 2]]);
+  const steady = tougher('steady');
+  expect(steady).toContainEqual(['choir', 2, 2]);
+  expect(steady).toContainEqual(['shuck', 0, expect.any(Number)]);
+  // Nobody stands on a board of the story with a number that the notebook does not give.
+  for (const mission of ALL_MISSIONS) for (const { side, kind, maxHp } of createBattle(mission, mission.crew.map(recruit), 1, 'steady').units.filter((unit) => unit.side === 'foe')) {
+    const [least, most] = thicker(ALL_MISSIONS, kind as FoeKind, 'steady');
+    expect(side === 'foe' && maxHp >= FOES[kind as FoeKind].hp + least && maxHp <= FOES[kind as FoeKind].hp + most, `${mission.id} ${kind} ${maxHp}`).toBe(true);
+  }
   expect([...tougher('calm'), ...tougher('grim')]).toEqual([]);
 });

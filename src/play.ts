@@ -311,6 +311,8 @@ export class Play {
   private trim: 0 | 1 | 2 = 0;
   /** An attack that was swapped for one that reaches. */
   private swapped: { command: Command; from: AttackId } | null = null;
+  /** What is marked on the board. */
+  private painted: Marks = {};
   /** The screen the board was last fitted to, in which turn, where the panel began, and how many rows are seen. */
   private fitted = { w: 0, h: 0, top: Infinity, bottom: -Infinity, rows: 0, turn: 0 };
 
@@ -616,6 +618,7 @@ export class Play {
     }
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
     this.roams = !this.busy && !this.over && this.pending?.do !== 'end' && this.walkers().some(({ id }) => id === this.selected);
+    this.painted = marks;
     this.view.mark(marks);
     this.trim = 0;
     this.hud.draw(this.state());
@@ -860,9 +863,12 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (!fresh && coming?.threat && coming.loss > 0 && !coming.leaves) text.push(coming.dies ? t('Falls by itself when the turn ends.') : t('Loses {n} by itself when the turn ends.', { n: coming.loss }));
     if (!fresh && coming?.leaves) text.push(t('Goes into the water by itself.'));
     if (foe.stuck === battle.turn) text.push(t('It is stuck and will do nothing this turn.'));
-    if (foe.intents.length > 1) text.push(t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) }));
+    if (foe.intents.length > (info.boss && this.more ? 0 : 1)) text.push(t('This turn: {attacks}.', { attacks: foe.intents.map(({ attack }) => `${attackOf(foe, attack).name} ${attackOf(foe, attack).damage}`).join(t(', then ')) }));
     const bolt = info.boss ? helpsOn(battle).find(({ kind }) => kind === 'bolt') : undefined;
-    text.unshift(`${info.text}${info.later && (this.more || nearsHalf(foe)) ? ` ${info.later}` : ''}${bolt ? ` ${bolt.text}` : ''}`);
+    const kind = `${info.text}${info.later && (this.more || nearsHalf(foe)) ? ` ${info.later}` : ''}${bolt ? ` ${bolt.text}` : ''}`;
+    // Of one that is new, what it is comes first. Of any other what it does now: the rest may be longer than the panel.
+    if (fresh) text.unshift(kind);
+    else text.push(kind);
     if (!short && info.move > 0 && (!fresh || this.options.met.length <= 3)) text.push(t(CORNERS.text));
     return { title: fresh ? `${t('New:')} ${info.name}.` : `${info.name}, ${t('{hp} of {most} health', { hp: foe.hp, most: foe.maxHp })}.`, text: text.filter(Boolean).join(' '), picture };
   }
@@ -2285,7 +2291,10 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.fitted = { w, h, top: free.top, bottom: free.bottom, rows, turn: this.battle.turn };
     this.stage.fit(w, h, { w: this.battle.w, h: this.battle.h, rows }, free, { travel, known });
     // The sides of the board have other names now.
-    if (this.stage.sideways !== sideways) this.hud.draw(this.state());
+    if (this.stage.sideways === sideways) return;
+    // And other cells are the ones behind somebody.
+    this.view.mark(this.painted);
+    this.hud.draw(this.state());
   }
 
   /** The rows that are still above the water, or have somebody in them. */

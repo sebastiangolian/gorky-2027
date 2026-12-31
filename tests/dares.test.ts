@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { daresOf, finish, hasDared, newCampaign, UPGRADES, type Campaign } from '../src/game/campaign';
-import { DARE_COUNT, dareById, dareNow, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
+import { byChance, DARE_COUNT, dareById, drift, dareNow, DARES, isMet, sent, taken, taskOf, tipsWith, type Dare } from '../src/game/dares';
 import { witness } from '../src/game/deeds';
 import { remember } from '../src/game/feats';
 import { THINGS } from '../src/game/home';
@@ -357,5 +357,69 @@ describe('what is kept', () => {
     for (const pays of [1, 2, 3]) expect(read({ ...dareById('toll-last')!, pays, state: 'open' }).dare!.pays).toBe(pays);
     for (const pays of [0, 4, -1, 2.5, '3', null, undefined]) expect(read({ ...dareById('toll-last')!, pays, state: 'open' }).dare!.pays).toBe(dareById('toll-last')!.pays);
     for (const wrong of [{}, 'x', 5, null, { id: 'engine-bare', kind: 'bare', state: 'won', pays: 9 }]) expect('dare' in read(wrong)).toBe(false);
+  });
+});
+
+describe('what is a dare in a mission that was won before', () => {
+  const mission = missionById('infirmary')!;
+  const [dare] = DARES.infirmary!;
+  const last = (who: 'juno' | 'mara') => {
+    const b: Battle = { ...scene(['.....', '.Ms..', '..J..'], { goal: { kind: 'clear' } }), chance: byChance([dare!]) };
+    find(b, 'shuck').hp = 1;
+    const events = attack(b, who, who === 'mara' ? 'hook' : 'knife', { x: 2, y: 1 });
+    const command = { do: 'attack', id: find(b, who).id, attack: who === 'mara' ? 'hook' : 'knife', at: { x: 2, y: 1 } } as const;
+    return { b, chance: drift(b.chance!, b, command, events.events, events) };
+  };
+
+  it('counts when somebody does it by chance, once, and is paid for', () => {
+    const { b, chance } = last('juno');
+    expect(chance).toMatchObject([{ id: 'infirmary-last', state: 'won' }]);
+    const campaign: Campaign = { ...before('choir'), dares: [] };
+    const won: Battle = { ...b, result: 'won', chance };
+    const { campaign: after, reward } = finish(campaign, mission, won);
+    expect(after.dares).toEqual(['infirmary-last']);
+    expect(reward.chance).toEqual([taskOf(dare!)]);
+    expect(reward.salvage - finish(campaign, mission, { ...won, chance: [] }).reward.salvage).toBe(dare!.pays);
+    // Whoever has it already gets nothing more.
+    expect(finish(after, mission, won).reward).toMatchObject({ chance: [] });
+    expect(finish(after, mission, won).campaign.dares).toEqual(['infirmary-last']);
+  });
+
+  it('is forgotten without a word when it does not come about', () => {
+    expect(last('mara').chance.filter(({ state }) => state === 'won')).toEqual([]);
+  });
+
+  it('never keeps somebody at home, and survives a reload', () => {
+    expect(byChance(Object.values(DARES).flat()).some(({ kind }) => kind === 'few')).toBe(false);
+    const store = new Map<string, string>();
+    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, text: string) => void store.set(key, text), removeItem: (key: string) => void store.delete(key) };
+    const { b } = last('juno');
+    saveBattle('mission', { mission: 'infirmary', theme: 'chapel', battle: b, rewinds: 1, turns: [b] }, storage);
+    expect(loadBattle('mission', storage)?.battle.chance).toEqual(b.chance);
+  });
+});
+
+describe('how many turns a mission took', () => {
+  const mission = missionById('infirmary')!;
+  const won = (turn: number): Battle => ({ ...scene(['.M...'], { goal: { kind: 'clear' } }), result: 'won', turn });
+
+  it('is kept with the fewest so far, which a game from before does not know', () => {
+    const old: Campaign = { ...before('choir') };
+    delete old.quickest;
+    const one = finish(old, mission, won(7));
+    expect(one.reward.turns).toEqual({ now: 7 });
+    const two = finish(one.campaign, mission, won(5));
+    expect(two.reward.turns).toEqual({ now: 5, best: 7 });
+    const three = finish(two.campaign, mission, won(9));
+    expect(three.reward.turns).toEqual({ now: 9, best: 5 });
+    expect(readCampaign(JSON.parse(JSON.stringify(three.campaign)))!.quickest).toEqual({ infirmary: 5 });
+  });
+
+  it('is read like everything that anybody can write: whole numbers of missions that were won', () => {
+    const { quickest, ...old } = JSON.parse(JSON.stringify(finish(before('choir'), mission, won(4)).campaign));
+    expect(quickest).toEqual({ infirmary: 4 });
+    expect(readCampaign(old)).not.toHaveProperty('quickest');
+    for (const strange of [[], 'x', 7, null]) expect(readCampaign({ ...old, quickest: strange })?.quickest ?? {}).toEqual({});
+    expect(readCampaign({ ...old, quickest: { infirmary: 6, toll: '3', road: -1, boilers: 2.5, wake: 4, nowhere: 1 } })!.quickest).toEqual({ infirmary: 6 });
   });
 });

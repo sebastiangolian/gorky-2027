@@ -22,9 +22,13 @@ export const LOCALE = { en: 'en-GB', pl: 'pl-PL' }[language];
 export const bound = (text: string): string =>
   text.replace(/(^|[^\p{L}\d])((?:(?:[aiouwz]|\d+|\{n\}) )+)/giu, (_, before: string, words: string) => before + words.replaceAll(' ', '\u00a0'));
 
-const fill = (text: string, parts: Parts): string => text.replace(/\{([\w/]+)\}/g, (_, name: string) => {
+/** What goes between quotation marks and has some of its own: all of it in them needs none twice, and a part of it gets the other kind. */
+const nested = (part: string): string => part.replace(/^„([^„”]*)”$/, '$1').replaceAll('„', '«').replaceAll('”', '»');
+
+const fill = (text: string, parts: Parts): string => text.replace(/\{([\w/]+)\}/g, (_, name: string, i: number) => {
   const part = parts[name] ?? '';
-  return typeof part === 'object' ? part.html : safe(part);
+  if (typeof part === 'object') return part.html;
+  return safe(typeof part === 'string' && text[i - 1] === '„' ? nested(part) : part);
 });
 
 /** A sentence of the interface, with {names} for what changes in it. A word after | tells two meanings of one English word apart. */

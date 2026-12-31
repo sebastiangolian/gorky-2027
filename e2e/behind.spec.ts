@@ -214,3 +214,67 @@ test('a tap on the face of a creature that can be struck from here aims at it, w
     expect((await state()).sent, where).toEqual(['move 3,2']);
   }
 });
+
+test('where two creatures overlap the one that can be hit is meant, and the blue frame of a hidden cell is seen through the creature', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 865 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, veteran({ met: ['shuck', 'drudge', 'gaff'] }));
+  await go(page, 'The Cisterns');
+  const put = (back: string | null) => page.evaluate(async (kind) => {
+    const play = window.app.play! as any;
+    const kept = ((window as any).kept ??= { battle: play.battle, next: 3000 });
+    const foe = kept.battle.units.find(({ side }: any) => side === 'foe');
+    const mara = kept.battle.units.find((unit: any) => unit.kind === 'mara');
+    const ids = { mara: kept.next++, front: kept.next++, back: kept.next++ };
+    const creature = { ...foe, size: 1, hp: 3, maxHp: 3, intents: [], attacks: [] };
+    // Mara stands beside the one behind, and cornerwise to the one in front of it, which only her swing would reach.
+    play.battle = {
+      ...kept.battle, flood: null, marks: [], props: [], fire: kept.battle.fire.map(() => 0), terrain: kept.battle.terrain.map(() => 'floor'),
+      units: [{ ...mara, id: ids.mara, x: 2, y: 3, move: 3, moved: false, acted: false, charges: { ...mara.charges, anchor: 0 } }, { ...creature, id: ids.front, kind: 'drudge', x: 3, y: 4 }, ...(kind ? [{ ...creature, id: ids.back, kind, x: 3, y: 3 }] : [])],
+    };
+    play.view.show(play.battle);
+    play.settle();
+    const all = play.battle.units.map(({ id }: any) => id);
+    for (const late = performance.now() + 60_000; !all.every((id: number) => play.view.units.get(id).figure.on(0, 0.3) !== null);) {
+      if (performance.now() > late) throw new Error('no picture');
+      await new Promise(requestAnimationFrame);
+    }
+    play.select(ids.mara);
+    // A point in the cell behind, where the one in front is drawn.
+    const middle = play.screen({ x: 3, y: 3 });
+    const wide = play.screen({ x: 4, y: 3 }).x - middle.x;
+    for (let dy = 0.45; dy >= -0.45; dy -= 0.05) for (const dx of [0, -0.1, 0.1]) {
+      const [x, y] = [middle.x + dx * wide, middle.y + dy * wide];
+      const at = play.stage.pick(x, y);
+      if (at?.x === 3 && at.y === 3 && play.view.drawnAt(x, y, 0)?.id === ids.front) return { x, y, ids };
+    }
+    throw new Error('the creature in front hides nothing of the cell');
+  }, back);
+  const state = (tapped: { x: number; y: number }, attack: string | null) => page.evaluate(({ x, y, attack: hand }) => {
+    const play = window.app.play! as any;
+    if (hand) play.choose(hand);
+    play.tap(x, y);
+    return { at: play.pending?.do === 'attack' ? play.pending.at : null, attack: play.pending?.attack, behind: document.querySelector('.hint .behind') !== null };
+  }, { ...tapped, attack });
+
+  // With the hook in hand, and with nothing in hand: it means the Gaff, which she can hit from here.
+  expect(await state(await put('gaff'), 'hook')).toMatchObject({ at: { x: 3, y: 3 }, attack: 'hook' });
+  expect((await state(await put('gaff'), null)).at).toEqual({ x: 3, y: 3 });
+  // Nobody stands there: with the hook in hand the cell can still be had.
+  expect(await state(await put(null), 'hook')).toEqual({ at: null, attack: undefined, behind: true });
+
+  const through = () => page.evaluate(() => {
+    const play = window.app.play! as any;
+    play.settle();
+    play.refresh();
+    return play.view.frames.root.children.filter(({ name }: any) => name === 'through').map(({ position }: any) => `${position.x},${position.z}`);
+  });
+  await put(null);
+  expect(await through()).toEqual(['3,3']);
+  // The board on its side has other cells behind it.
+  await page.setViewportSize({ width: 865, height: 412 });
+  await expect.poll(() => page.evaluate(() => window.app.play!.stage.sideways), { timeout: 60_000 }).toBe(true);
+  const turned = await page.evaluate(() => (window.app.play! as any).view.frames.root.children.filter(({ name }: any) => name === 'through').map(({ position }: any) => `${position.x},${position.z}`));
+  expect(turned).toHaveLength(1);
+  expect(turned).not.toEqual(['3,3']);
+});

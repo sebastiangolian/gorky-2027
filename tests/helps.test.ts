@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allowed, createFoe, floodIn, open, run } from '../src/game/battle';
-import { AIDS, distances, isAid, pumpBy, reachable, targets, terrain, wardOf } from '../src/game/board';
+import { AIDS, at, distances, isAid, pumpBy, reachable, shining, targets, terrain, wardOf } from '../src/game/board';
 import { finish, isCharted, isOpen, lose, newCampaign, unlose, wayTo, type Campaign } from '../src/game/campaign';
 import { dareById, DARES } from '../src/game/dares';
 import { readDeeds, witness, type Deed } from '../src/game/deeds';
@@ -58,7 +58,11 @@ describe('one mission helps another', () => {
       const cells = (b: Battle): number => { const far = distances({ ...b, units: [] }, b.units[0]!, [b.units[0]!]); return b.props.filter(({ kind }) => kind === 'crate').filter(({ x, y }) => far[y * b.w + x]! < 99).length + b.terrain.filter((kind, i) => kind === 'exit' && far[i]! < 99).length; };
       expect(cells(after), id).toBe(cells(before));
       // And it can be asked about, for as long as it is there.
-      for (const one of helpsIn(won(...ALL_MISSIONS.map((other) => other.id)), mission)) for (const cell of one.cells) expect(about(after, cell)?.text ?? one.text).toContain(one.text);
+      for (const one of helpsIn(won(...ALL_MISSIONS.map((other) => other.id)), mission)) for (const cell of one.cells) {
+        // Crystals that a lamp of the mission lights from the start say what has to happen first.
+        const lit = one.kind === 'crystals' && shining(after).includes(at(after, cell));
+        expect(about(after, cell)?.text ?? one.text).toContain(lit ? 'They shine now. When they go dark' : one.text);
+      }
     }
   });
 

@@ -4,8 +4,9 @@ import { attackOf, unitById } from '../src/game/board';
 import { run } from '../src/game/battle';
 import type { Kind } from '../src/game/kinds';
 import type { Battle, Unit } from '../src/game/state';
-import { bestPlace, bestStrike, sparedText, throughBrine, why, whyNot, wouldKill } from '../src/reach';
+import { bestPlace, bestStrike, noRoom, sparedText, throughBrine, why, whyNot, wouldKill } from '../src/reach';
 import { find, scene } from './helpers';
+import { table } from './table';
 import { dareById, taken } from '../src/game/dares';
 
 /** Somebody with these attacks, with a lamp in the corner for the board and full light on the creature. */
@@ -233,5 +234,41 @@ describe('why a creature cannot be hit', () => {
       else missed += 1;
     }
     expect(Math.min(hit, missed)).toBeGreaterThan(20);
+  });
+});
+
+describe('a barrel or a lamp that cannot stand there', () => {
+  const said = (map: string[], x: number, y: number, change: (b: Battle) => void = () => {}): string | undefined => {
+    const b = scene(map);
+    change(b);
+    return noRoom(b, find(b, 'edda'), 'keg', { x, y })?.text;
+  };
+
+  it('says why, and nothing where it can', () => {
+    const room = ['.......', '.D.....', '.......'];
+    expect(said(room, 2, 1)).toBeUndefined();
+    expect(said(room, 5, 1)).toBe('Only onto a cell right beside whoever puts it down.');
+    expect(said(['.E.....', '.D.....', '.......'], 1, 0)).toBe('The way out has to stay free.');
+    // Between two walls there is only one way, and a lamp between them has only one free side.
+    expect(said(['...#...', '.D.....', '...#...'], 2, 1)).toBe('Not here: it would shut the only way through.');
+    expect(said(['.......', '.D.....', '...#...'], 2, 1)).toBeUndefined();
+    expect(said(['###l###', '..D....', '.......'], 3, 1)).toBe('Not here: nobody could get to the lamp any more.');
+    // What stands there already has a text of its own.
+    expect(said(['###l###', '...D...'], 3, 0)).toBeUndefined();
+  });
+
+  it('is the reason in the panel, whoever has walked already, and the barrel stays in hand', () => {
+    const b = scene(['.E.....', '.D.....', '.......', '.....s.']);
+    const edda = find(b, 'edda');
+    Object.assign(edda, { moved: true, attacks: ['keg'], charges: { keg: 2 } });
+    const play = table(b, 'edda');
+    for (const [x, y, text] of [[1, 0, 'The way out has to stay free.'], [4, 1, 'Only onto a cell right beside whoever puts it down.']] as const) {
+      play.choose('keg');
+      play.point({ x, y }, null);
+      expect(play.shown.hint!.text).toBe(text);
+      expect(play.attack).toBe('keg');
+      play.settle();
+    }
+    expect(play.log.filter((what) => what === 'move' || what === 'attack')).toEqual([]);
   });
 });

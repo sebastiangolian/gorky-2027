@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
 import { at, isLit, lightOf, shining } from '../src/game/board';
+import { about } from '../src/lessons';
 import { find, scene } from './helpers';
 
 describe('crystals', () => {
@@ -16,6 +17,21 @@ describe('crystals', () => {
     expect(lightOf(b)[at(b, { x: 5, y: 4 })]).toBe(0);
     expect(lightOf(battle)[at(b, { x: 5, y: 4 })]).toBe(1);
     expect(events.filter(({ t }) => t === 'flash')).toHaveLength(1);
+  });
+
+  it('say what has to happen first when they shine already', () => {
+    const b = cave();
+    const text = (now: typeof b): string => about(now, { x: 2, y: 1 })!.text;
+    expect(text(b)).toContain('A lamp, a flare or fire near it makes it shine');
+    const { battle } = run(b, { do: 'kindle', id: find(b, 'mara').id, lamp: b.props[0]!.id });
+    expect(text(battle)).toContain('It shines now. When it goes dark and light wakes it again');
+    // And that is what the rules do: a lamp that is lit beside one that shines already hurts nobody.
+    const [near, far] = [scene(['..s....', 'M.c.l..', '...J...']), scene(['..s....', 'l.c.l..', 'M..J...'])];
+    const flash = (now: typeof b, x: number): boolean => run(now, { do: 'kindle', id: find(now, 'juno').id, lamp: now.props.find((prop) => prop.x === x)!.id }).events.some(({ t }) => t === 'flash');
+    Object.assign(find(near, 'juno'), { x: 4, y: 2 });
+    Object.assign(find(far, 'juno'), { x: 4, y: 2 });
+    far.props.find((prop) => prop.x === 0)!.lit = true;
+    expect([flash(near, 4), flash(far, 4)]).toEqual([true, false]);
   });
 
   it('do not answer to a lantern', () => {

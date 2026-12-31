@@ -79,6 +79,9 @@ svg { width: 24px; height: 24px; flex: none; }
 .tabs .new span { background: var(--amber); }
 .hint.wordy p { align-self: stretch; overflow-y: auto; font-size: 12.5px; line-height: 1.22; }
 .hint.bare > img { display: none; }
+/* There is more to read below the edge. */
+.hint.further p { mask-image: linear-gradient(#000 calc(100% - 20px), #0003); }
+.hint.further::after { content: '▾'; position: absolute; right: 7px; bottom: 1px; font: 700 15px/1 system-ui; color: var(--amber); pointer-events: none; }
 .hint p.nudge { animation: nudge 0.45s; }
 .hint p { margin: 0; flex: 1; font-size: 14px; color: #cfdedd; text-wrap: pretty; }
 .hint b { color: var(--ink); }
@@ -779,6 +782,11 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 @media (orientation: landscape) and (max-height: 620px) { .levels.peek .page { max-width: none; } .peek .stack { width: 300px; margin-left: auto; } }
 .levels .card[aria-pressed='true'] { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
 .levels p, .left p { margin: 0; }
+.left .cast img { width: 26%; max-width: 110px; }
+/* What is left to do stands in two columns there, or it would push the crew off the page. */
+@media (orientation: portrait) and (max-height: 700px) { .left .cast img { width: 24%; max-width: 72px; } .left .stack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .left .stack .big { grid-column: 1 / -1; min-height: 50px; } .left .stack button:not(.big) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; padding: 4px 10px; font-size: 14px; line-height: 1.15; } .left .stack small { font-size: 12.5px; } }
+/* On a lying phone they stand beside the heading. */
+@media (orientation: landscape) and (max-height: 620px) { .left .cast { justify-content: flex-end; margin-bottom: -44px; } .left .cast img { width: 58px; margin: 0 -7px; } }
 .turns.many span { flex-basis: 100%; }
 .turns.many { gap: 6px; }
 .stack .turns.many button { flex: 1; min-width: 44px; }
@@ -836,7 +844,9 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 .flag { width: 18px; height: 18px; flex: none; color: #dfe9e2; }
 :is(.spot em, .dared b, .dares .has, .earned .good, .tricks) .flag { color: #ffc53d; }
 /* A finger that wants to go must not meet a dare: they lie well apart, and the dare is the quiet one. */
-.about > .start { flex: none; display: grid; gap: 24px; }
+/* Both stand at the same height above the lower edge, whatever is written beside them, and the way in stays there where nobody is dared: 44 px and the gap. */
+.about > .start { flex: none; align-self: flex-end; display: grid; gap: 24px; }
+.about > .start:not(:has(.dared)) { margin-bottom: 68px; }
 .dared { min-height: 44px; padding: 0 10px; border-radius: 12px; border: 1px dashed var(--line); background: none; display: flex; align-items: center; justify-content: center; gap: 5px; font: 600 14px system-ui; color: var(--dim); }
 .dared span { display: flex; }
 .dared b { display: contents; }
@@ -853,7 +863,10 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 .dares em svg { width: 18px; height: 18px; }
 .spot em { position: absolute; left: 30px; top: -7px; display: flex; }
 .spot em .flag { width: 20px; height: 20px; }
-.spot em .flag + .flag { margin-left: -5px; }
+.spot em .flag + .flag, .spot em .flag + b { margin-left: -5px; }
+/* Still to be won there. */
+.spot em b { display: flex; }
+.chart .spot em b .flag { width: 16px; height: 16px; margin-top: 3px; color: #dfe9e2; }
 .earned li small { display: block; font-size: 14px; }
 .earned li:not(.good) .flag { color: #35525a; }
 /* One line more than the slip was made for. */

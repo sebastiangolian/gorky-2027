@@ -191,11 +191,11 @@ export interface Reward {
   rested: boolean;
   /** What waits somewhere else from now on. */
   helps: readonly Help[];
-  /** What the crew had dared to do, if anything. */
   /** What was a dare there and has been done without anybody having dared the crew. */
   chance: readonly string[];
   /** In how many turns, and the fewest before that, if they are known. Nothing where the turns are always the same. */
   turns: { now: number; best?: number } | null;
+  /** What the crew had dared to do, if anything. */
   dare: { task: string; won: boolean; /** What else the crew can be dared to do there. */ open: readonly string[]; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
 

@@ -36,10 +36,26 @@ describe('the result of a watch', () => {
 
 describe('the faces on the result of a mission', () => {
   it('show who fell as hurt, and the others as glad', () => {
-    const reward = { nobodyFell: false, extra: false, helps: [], salvage: 4, parts: [], rested: false };
+    const reward = { nobodyFell: false, extra: false, helps: [], chance: [], turns: null, salvage: 4, parts: [], rested: false };
     const html = written('won', {}, ALL_MISSIONS[0], reward, null, 0, ['rook'], {});
     expect(html.match(/class="hurt"/g)).toHaveLength(1);
     expect(html.match(/class="glad"/g)).toHaveLength(ALL_MISSIONS[0]!.crew.length - 1);
+  });
+});
+
+describe('a mission that is won once more', () => {
+  const page = (rest: object): string => written('won', {}, ALL_MISSIONS[2], { nobodyFell: true, extra: true, helps: [], chance: [], turns: null, salvage: 0, parts: [], rested: false, dare: null, ...rest }, null, 0, [], { replay: true });
+
+  it('says how long it took and what the best was, where nothing is paid', () => {
+    expect(page({ turns: { now: 6 } })).toContain('<p class="took">6 turns</p>');
+    expect(page({ turns: { now: 6, best: 4 } })).toContain('6 turns · your best: 4');
+    expect(page({ turns: { now: 3, best: 4 } })).toContain('3 turns · your best so far');
+    expect(page({ turns: { now: 6 } })).not.toContain('salvage');
+    expect(page({ turns: { now: 6 }, salvage: 2 })).toContain('+2 salvage');
+  });
+
+  it('says that something was a dare there', () => {
+    expect(page({ chance: ['Juno deals the last blow'], salvage: 1 })).toContain('Juno deals the last blow<small>That was a dare here. It counts.</small>');
   });
 });
 

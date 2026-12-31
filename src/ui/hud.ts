@@ -13,7 +13,7 @@ import { CREW, FOES, PEOPLE, WARDS, type CrewKind, type FoeKind, type WardKind }
 import type { Feeling } from '../game/missions';
 import type { Battle, Mark, Prop, Unit } from '../game/state';
 import { portrait } from '../render/portraits';
-import type { Stage } from '../render/stage';
+import type { Free, Stage } from '../render/stage';
 import type { UnitView } from '../render/view';
 import { drawn } from './drawn';
 import { spot, type Box, type Seen } from './balloon';
@@ -57,8 +57,8 @@ export interface HudState {
   /** A cell to walk to is hidden behind that creature. */
   behind: boolean;
   busy: boolean;
-  /** What is about to be done hurts friends, or what they guard. */
-  harm: boolean;
+  /** What is about to be done to friends, or to what they guard, in two words. Nothing, if it hurts nobody. */
+  harm: string | null;
   /** Nothing at all would come of the attack. */
   vain: boolean;
   /** What the crew has dared to do. */
@@ -242,6 +242,9 @@ const REST = 150;
 /** For how many milliseconds the number of lamps stands out after it has changed. */
 const SWING = 1500;
 
+/** Up to this height a screen that is wider than high is a phone that lies, as in the styles. */
+const LOW = 480;
+
 export class Hud {
   readonly root: HTMLElement;
   private readonly goal: HTMLElement;
@@ -281,6 +284,8 @@ export class Hud {
   /** The line about what has just happened to the lamps. */
   private line: HTMLElement | null = null;
   private lineTimer = 0;
+  /** A phone that lies: everything is in one column on the right, and the board has all the rest. */
+  private low = false;
   private praise: { element: HTMLElement; since: number } | null = null;
 
   constructor(parent: HTMLElement, actions: HudActions) {
@@ -362,7 +367,7 @@ export class Hud {
     const { dare } = state;
     const turn = goal.kind === 'survive' ? t('Turn {turn} of {all}', { turn: Math.min(battle.turn, goal.turns), all: goal.turns }) : t('Turn {turn}', { turn: battle.turn });
     const words = goal.kind === 'survive' ? turn : goal.kind === 'riddle' ? goalText(battle, state.lit).slice(3) : `${turn}${tideText(battle)}${goalText(battle, state.lit)}`;
-    const star = state.par && battle.turn <= state.par ? ` · ${t('★ until {n}', { n: state.par })}` : '';
+    const star = state.par && battle.turn <= state.par ? ` · ${t('★ by turn {n}', { n: state.par })}` : '';
     // A line ends between two things, not in the middle of one.
     if (goal.kind === 'lamps') {
       if (this.lit !== null && this.lit !== state.lit) this.swing = { way: state.lit > this.lit ? 'up' : 'down', at: performance.now() };
@@ -398,7 +403,9 @@ export class Hud {
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.classList.toggle('blank', !state.idea && (!hint || (!hint.title && !hint.text)));
     const no = `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button>`;
-    const yes = confirm ? `<button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm" ${state.harm ? `aria-label="${t('{name}, hurts your own side', { name: confirm })}"` : state.vain ? `aria-label="${t('{name}, hits nobody', { name: confirm })}"` : ''}>${ICONS.check}<span>${confirm}</span></button>` : '';
+    // A yes that hurts friends is red, and says what it does instead of "Go".
+    const about = state.harm ? ` aria-label="${t('{name}, hurts your own side', { name: confirm ?? '' })}: ${state.harm}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
+    const yes = confirm ? `<button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${state.harm ? ICONS.skull : ICONS.check}<span>${state.harm || confirm}</span></button>` : '';
     const bulb = state.idea === 'used' ? t('Hint: used this turn') : t('Hint: show me one good move');
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';
     // The light bulb is at the left end, far from where a yes comes up: a second tap in its place agrees to nothing.
@@ -415,7 +422,7 @@ export class Hud {
         const off = locked || selected.acted;
         // One that is used up can be tapped all the same: then it says so.
         const empty = !off && left === 0;
-        const what = info.damage > 0 ? info.shape === 'around' ? t('{n} around', { n: info.damage }) : many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
+        const what = info.damage > 0 ? info.shape === 'around' ? t('{n} to all', { n: info.damage }) : many(info.damage, '{n} damage', '{n} damage') : info.heal ? t('+{n} health', { n: info.heal }) : info.push ? t('push {n}', { n: info.push }) : info.pull ? t('drag') : info.keg ? t('puts one down') : t('light');
         return `<button type="button" data-do="choose" data-value="${id}" class="${attack === id ? 'chosen' : ''}" ${off ? 'disabled' : ''} ${empty ? 'aria-disabled="true"' : ''} aria-pressed="${attack === id}">
           ${attackIcon(id)}<span><b>${safe(info.name)}</b><small>${what}</small></span>${left === null ? '' : `<em aria-label="${t('{n} left', { n: left })}">${safe(left)}</em>`}</button>`;
       }).join('')
@@ -461,7 +468,8 @@ export class Hud {
     this.hint.classList.remove('wordy', 'bare', 'further');
     const { maxHeight, paddingTop, paddingBottom } = getComputedStyle(this.hint);
     this.lines = words ? Math.round(words.offsetHeight / parseFloat(getComputedStyle(words).lineHeight)) || 0 : 0;
-    this.crammed = words !== null && words.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom) > (parseFloat(maxHeight) || Infinity) + 1;
+    // In the column of a lying phone the words get what the rest leaves.
+    this.crammed = words !== null && (words.scrollHeight > words.clientHeight + 1 || words.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom) > (parseFloat(maxHeight) || Infinity) + 1);
     if (!words || !this.crammed) return;
     const over = (): boolean => words.scrollHeight > words.clientHeight + 1;
     this.hint.classList.add('wordy');
@@ -641,7 +649,7 @@ export class Hud {
       }
       const [top, bottom] = [this.top.getBoundingClientRect().bottom, this.panel.getBoundingClientRect().top].map(own) as [number, number];
       // Beside the orders on a phone that lies, and above them on one that stands.
-      arrange(stands, stage.size.w, this.hasty ? (i) => !needs[i] : undefined, { top: top - 14, bottom: bottom > top + 60 ? bottom : stage.size.h });
+      arrange(stands, stage.size.w, this.hasty ? (i) => !needs[i] : undefined, { top: this.low ? 0 : top - 14, bottom: bottom > top + 60 ? bottom : stage.size.h });
     }
     for (const { x, y, label } of stands) {
       label.root.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${size.toFixed(2)})`;
@@ -697,7 +705,7 @@ export class Hud {
     element.textContent = text;
     element.style.left = `${place.x}px`;
     // Under the head line, up to where it rises.
-    element.style.top = `${Math.max(place.y, own(this.top.getBoundingClientRect().bottom) + element.offsetHeight * 1.9)}px`;
+    element.style.top = `${Math.max(place.y, (this.low ? 0 : own(this.top.getBoundingClientRect().bottom)) + element.offsetHeight * 1.9)}px`;
     // All of it stays in the picture, also while it is a little larger.
     const half = element.offsetWidth * 0.625 + 6;
     element.style.left = `${Math.max(half, Math.min(this.labels.clientWidth - half, place.x))}px`;
@@ -738,7 +746,7 @@ export class Hud {
     if (!this.line) {
       this.line = make('p', 'lampline', this.root);
       this.line.setAttribute('role', 'status');
-      this.line.style.top = `${Math.round(own(this.top.getBoundingClientRect().bottom)) - 2}px`;
+      this.line.style.top = `${this.low ? 5 : Math.round(own(this.top.getBoundingClientRect().bottom)) - 2}px`;
       // "They move" stands in the same place and has been read by now.
       if (this.banner.classList.contains('foes')) this.banner.className = 'banner';
     }
@@ -828,11 +836,17 @@ export class Hud {
   }
 
   /** The part of the screen that the panels leave for the board. */
-  free(w: number, h: number): { left: number; top: number; right: number; bottom: number } {
+  free(w: number, h: number): Free {
     const top = this.top.getBoundingClientRect();
     const panel = this.panel.getBoundingClientRect();
     const [left, above, below] = [panel.left, panel.top, top.bottom].map(own) as [number, number, number];
     const beside = left > w * 0.4;
+    this.low = beside && h <= LOW;
+    // Beside the column there is nothing but the board, up to where the screen is round or has a hole.
+    if (this.low) {
+      const [notch, brow, sill] = (({ paddingLeft, paddingTop, paddingBottom }) => [paddingLeft, paddingTop, paddingBottom].map(parseFloat))(getComputedStyle(this.labels)) as [number, number, number];
+      return { left: notch + 5, top: brow + 4, right: left - 3, bottom: h - sill - 5, low: true };
+    }
     // As if the words took all the room they may ever take: then the board stays where it is, whatever is said.
     const more = Math.max(0, (parseFloat(getComputedStyle(this.hint).maxHeight) || 0) - this.hint.offsetHeight);
     // Hats and spines in the last row need some room.

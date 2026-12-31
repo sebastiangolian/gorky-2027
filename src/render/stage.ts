@@ -13,6 +13,8 @@ export interface Free {
   top: number;
   right: number;
   bottom: number;
+  /** On a phone that lies there is little height, and the board gets all of it. */
+  low?: boolean;
 }
 
 /** The part of the world that has to be seen: some rows of a board, counted from the far end. */
@@ -45,12 +47,21 @@ export interface Close {
   seconds: number;
 }
 
-/** How steeply the camera looks down. */
+/** How steeply the camera looks down. The figures are drawn for this. */
 export const PITCH = 1.02;
+/** On a phone that lies it looks down more steeply: rows are farther apart, and whoever stands in front hides less of the one behind. */
+const STEEP = 1.18;
+/** How wide the camera sees, in degrees. From farther away through a longer lens the near edge of the board is hardly wider than the far one, and all cells can be larger. */
+const LENS = 26;
+const LONG = 16;
+const FOG = 0.012;
+/** What decides there which way the board lies: the room it had when the title was above it and the orders took this much. */
+const USED = { left: 8, top: 88, right: 338, bottom: 8 };
 
 export class Stage {
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(26, 1, 0.5, 80);
+  private readonly haze = new FogExp2(0x07151b, FOG);
+  readonly camera = new PerspectiveCamera(LENS, 1, 0.5, 80);
   readonly renderer: WebGLRenderer;
   private readonly moon = new DirectionalLight(0x9fc4dd, 1.25);
   private readonly sky = new HemisphereLight();
@@ -67,6 +78,8 @@ export class Stage {
   size = { w: 1, h: 1 };
   /** Where there is more room across, the board lies on its side. */
   sideways = false;
+  /** How steeply the camera looks down on this screen. */
+  pitch = PITCH;
   shake = 0;
   /** How far the picture is tilted, and how far it is going to be: a ship lies in the water. Positive is down on the right side of the board. */
   private lean = 0;
@@ -79,7 +92,7 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.25;
     this.quality = quality;
     this.dawn = false;
-    this.scene.fog = new FogExp2(0x07151b, 0.012);
+    this.scene.fog = this.haze;
     this.scene.add(this.sky, this.moon, this.moon.target);
     this.moon.shadow.mapSize.set(1024, 1024);
     this.moon.shadow.bias = -0.0015;
@@ -150,16 +163,18 @@ export class Stage {
     this.moon.shadow.camera.updateProjectionMatrix();
     this.camera.aspect = w / h;
     this.camera.clearViewOffset();
-    this.camera.updateProjectionMatrix();
+    this.lens();
 
     // Rows on top of each other are easier to read, so the board lies down only for clearly bigger cells. It never turns in the middle
     // of a battle: the way in one's head would be gone. So all its rows count here, or a battle that goes on after a break, with some of
     // them under water, would lie in another way than before.
     if (!known) {
       this.board = { ...board, rows: board.h };
-      this.sideways = this.closest(free, 1) < this.closest(free, 0) * 0.87;
+      const room = free.low ? { left: USED.left, top: USED.top, right: w - USED.right, bottom: h - USED.bottom } : free;
+      this.sideways = this.closest(room, 1) < this.closest(room, 0) * 0.87;
       this.board = board;
     }
+    this.lens(free.low);
     const angle = this.sideways ? 1 : 0;
     const distance = this.closest(free, angle);
     this.ink(distance);
@@ -172,6 +187,16 @@ export class Stage {
     this.full = distance;
     if (this.close) this.approach(this.close);
     this.place(this.shot, 0, 0);
+  }
+
+  /** Where the camera stands and how it sees: on a lying phone steeper, and from farther away through a longer lens. */
+  private lens(low = false): void {
+    this.pitch = low ? STEEP : PITCH;
+    shared.uStretch.value = 1 / Math.cos(this.pitch);
+    this.camera.fov = low ? LONG : LENS;
+    this.camera.updateProjectionMatrix();
+    // As much mist lies on the board from farther away.
+    this.haze.density = (FOG * this.camera.fov) / LENS;
   }
 
   /** About a thirtieth of a cell, so that small boards are not drowned in ink. */
@@ -200,7 +225,7 @@ export class Stage {
     const [across, deep] = sideways ? [long('y'), long('x')] : [long('x'), long('y')];
     const open = 2 * Math.tan((this.camera.fov * Math.PI) / 360);
     // Room for whole figures, and for what flies about.
-    const distance = Math.min(this.full, Math.max((across + 3.4) / (open * (w / h)), (deep * Math.sin(PITCH) + 2.2) / (open * share)));
+    const distance = Math.min(this.full, Math.max((across + 3.4) / (open * (w / h)), (deep * Math.sin(this.pitch) + 2.2) / (open * share)));
     // What lies outside the board is not what this is about.
     const inside = (value: number, size: number): number => Math.min(size - 1.5, Math.max(0.5, value));
     const over = (x: number, z: number, far: number): Shot => ({ x: inside(x, board.w), z: inside(z, board.h), distance: far, angle: sideways ? 1 : 0, left: 0, top: 0 });
@@ -214,7 +239,7 @@ export class Stage {
   /** How near the camera can come with all of the rows, heads in the last one included, in the free part. */
   private closest(free: Free, angle: number): number {
     let near = 6;
-    let far = 70;
+    let far = 70 * (LENS / this.camera.fov);
     for (let i = 0; i < 20; i++) {
       const distance = (near + far) / 2;
       const { width, height } = this.extent(distance, angle);
@@ -235,8 +260,11 @@ export class Stage {
           const p = new Vector3(x, y, z).project(this.camera);
           const px = (p.x * 0.5 + 0.5) * this.size.w;
           const py = (-p.y * 0.5 + 0.5) * this.size.h;
-          box.left = Math.min(box.left, px);
-          box.right = Math.max(box.right, px);
+          // Nobody is as wide as a cell all the way up. On a lying phone each pixel across counts.
+          if (y === 0 || this.pitch === PITCH) {
+            box.left = Math.min(box.left, px);
+            box.right = Math.max(box.right, px);
+          }
           box.top = Math.min(box.top, py);
           box.bottom = Math.max(box.bottom, py);
         }
@@ -249,9 +277,9 @@ export class Stage {
   private stand({ x, z, distance, angle }: Omit<Shot, 'left' | 'top'>, dx: number, dy: number): void {
     this.aim.set(x, 0, z);
     this.aim.lerp(this.focus, this.zoom * 0.1);
-    const flat = Math.cos(PITCH) * distance;
+    const flat = Math.cos(this.pitch) * distance;
     const turn = (angle * Math.PI) / 2;
-    this.camera.position.set(this.aim.x - Math.sin(turn) * flat + dx, Math.sin(PITCH) * distance + dy, this.aim.z + Math.cos(turn) * flat);
+    this.camera.position.set(this.aim.x - Math.sin(turn) * flat + dx, Math.sin(this.pitch) * distance + dy, this.aim.z + Math.cos(turn) * flat);
     this.camera.lookAt(this.aim.x + dx, dy, this.aim.z);
     // Places on the screen are asked for also while nothing is drawn.
     this.camera.updateMatrixWorld();
@@ -322,6 +350,11 @@ export class Stage {
     p.y += high * Math.cos(PITCH);
     p.applyMatrix4(this.camera.projectionMatrix);
     return { x: (p.x * 0.5 + 0.5) * this.size.w, y: (-p.y * 0.5 + 0.5) * this.size.h };
+  }
+
+  /** How high above the ground the place is that is seen where a figure is drawn so high. Figures do not get shorter when one looks from higher up. */
+  aloft(high: number): number {
+    return (high * Math.cos(PITCH)) / Math.cos(this.pitch);
   }
 
   /** Pixels for one unit of length at the middle of the board. */

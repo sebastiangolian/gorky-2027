@@ -268,6 +268,42 @@ svg { width: 24px; height: 24px; flex: none; }
   .row .crew img { object-fit: contain; object-position: 50% 15px; }
   .toast { left: 18px; bottom: calc(104px + env(safe-area-inset-bottom)); }
 }
+/* A phone that lies has little height, so nothing stands above the board: the title, the turn, the pause and the clock are over the orders, in one column. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .hud { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) calc(288px + env(safe-area-inset-right)); }
+  /* Read by the board, which keeps out of there. */
+  .labels { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .top, .panel { position: relative; grid-column: 2; background: linear-gradient(to left, rgb(5 14 19 / 94%) 92%, transparent); }
+  .top { gap: 4px; padding: calc(5px + env(safe-area-inset-top)) calc(7px + env(safe-area-inset-right)) 3px 9px; }
+  .top .round { width: 44px; height: 44px; }
+  .goal strong { font-size: 16px; line-height: 1.1; }
+  .goal span { font-size: 12.5px; }
+  .panel { top: auto; right: auto; width: auto; min-height: 0; gap: 7px; padding: 0 calc(7px + env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) 9px; }
+  /* The face takes what is left. Too small to be known it would only be in the way. */
+  .who { container-type: size; }
+  @container (max-height: 63px) { .who img { display: none; } }
+  .hint { flex: 0 1 auto; min-height: 48px; display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr) auto; align-items: end; gap: 7px; }
+  .hint p { max-height: 100%; align-self: center; }
+  .hint.wordy p { align-self: stretch; }
+  /* The words get the whole width, and the buttons a line of their own. The light bulb stays where it was. */
+  .hint:has(.yes) { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto auto; }
+  .hint:has(.yes) p { grid-area: 1 / 1 / 2 / -1; }
+  .hint:has(.yes) :is(.idea, .no, .yes) { grid-row: 2; }
+  .hint:has(.yes) .no { grid-column: 2; }
+  .hint:has(.yes) .yes { grid-column: 3; }
+  .attacks { gap: 6px; min-height: 54px; }
+  .attacks button { height: 54px; }
+  .attacks b { line-height: 1; }
+  .row .crew button, .row .undo, .row .end { height: 74px; }
+  .row .undo { width: 44px; }
+  .row .end { width: 48px; }
+  .side { gap: 4px; }
+  .row .crew img { object-position: 50% 10px; }
+  .toast { left: 9px; right: 7px; bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .banner { right: calc(288px + env(safe-area-inset-right)); }
+  .banner.foes:not(.slow) { right: calc(288px + env(safe-area-inset-right)); top: 8px; }
+  .lampline { left: calc((100% - 288px - env(safe-area-inset-right)) / 2); max-width: calc(100% - 312px); }
+}
 /* A short phone: the orders take less, the board gets more. */
 @media (orientation: portrait) and (max-height: 640px) {
   .top { padding-top: calc(4px + env(safe-area-inset-top)); gap: 4px; }
@@ -489,9 +525,12 @@ button[hidden] { display: none !important; }
 .bar { display: block; height: 6px; border-radius: 3px; background: #06141a; overflow: hidden; margin-top: 4px; }
 .bar i { display: block; height: 100%; background: var(--green); }
 .list { display: flex; flex-direction: column; gap: 8px; }
+/* Who it is about: the row of faces and the card. Only beside the list of a lying phone they are one thing. */
+.hero { display: contents; }
 .list .hearth { width: 100%; min-height: 58px; padding: 5px 12px 5px 8px; gap: 0; border-color: var(--amber); text-align: left; }
 .hearth img { width: 46px; height: 46px; border-radius: 10px; }
 .hearth img + img { margin-left: -8px; }
+.list .hearth:disabled { opacity: 0.55; border-color: var(--pen); }
 .hearth span { margin-left: 12px; min-width: 0; }
 .hearth small { display: block; }
 .list svg { color: var(--amber); }
@@ -1002,3 +1041,8 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .chart .purse { display: grid; grid-template-columns: auto auto; align-items: center; justify-items: start; gap: 2px 4px; }
   .chart .purse .gap { display: none; }
 }
+/* A phone that lies: while one goes through what there is to buy, the person whom it is for stays in sight. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .hero { display: flex; flex-direction: column; gap: 10px; grid-column: 1; grid-row: 2 / 4; align-self: start; position: sticky; top: 68px; }
+}
+.levels h2 small { font: 600 15px/1.2 system-ui; color: var(--dim); }

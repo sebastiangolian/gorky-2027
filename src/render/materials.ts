@@ -26,6 +26,8 @@ export const shared = {
   uGlow: { value: new Vector3(1.0, 0.62, 0.3) },
   /** Width of the ink line, as a part of the width and height of the picture. */
   uInk: { value: new Vector2(0.006, 0.003) },
+  /** So many times higher a figure would have to be, standing upright, to be seen as high as it is drawn. */
+  uStretch: { value: 1 },
 };
 
 export const NOISE = /* glsl */ `

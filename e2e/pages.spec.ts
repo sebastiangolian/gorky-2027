@@ -338,9 +338,9 @@ test('a blow that hurts friends waits for the red button, and the board only off
   // It can be seen without motion as well, and heard, also the second time.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await page.locator('.yes.nudge').evaluate((button) => { const { animationName, outlineStyle, outlineWidth } = getComputedStyle(button); return [animationName, outlineStyle, outlineWidth]; })).toEqual(['none', 'solid', '3px']);
-  await expect(page.getByRole('button', { name: 'Go, hurts your own side' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Go, hurts your own side: Rook/ })).toBeVisible();
   const why = page.getByRole('alert').filter({ hasText: 'Held back' });
-  await expect(why).toHaveText('Held back: it would hurt friends too. The button "Go" does it anyway.');
+  await expect(why).toHaveText('Held back: it would hurt friends too. The button "Rook −5" does it anyway.');
   const said = await why.evaluate((one) => one.textContent);
   await tapCell(page, 1, 4);
   expect(await why.evaluate((one) => one.textContent)).not.toBe(said);
@@ -601,7 +601,7 @@ test('the riddle in which a friend has to be pushed can be solved with a finger'
     await page.locator('.attacks').getByRole('button', { name: skill }).tap();
     await tapCell(page, x, y);
     // Where a friend is hurt on purpose, its name says so.
-    await page.getByRole('button', { name: /^Go(, hurts your own side)?$/ }).tap();
+    await page.getByRole('button', { name: /^Go(, hurts your own side: .*)?$/ }).tap();
     await page.waitForFunction(() => !window.app.play || !window.app.play.busy);
   };
   await walk('Mara', 4, 4);

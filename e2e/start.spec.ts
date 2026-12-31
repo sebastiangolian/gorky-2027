@@ -1010,8 +1010,10 @@ for (const [name, viewport] of [['an upright', { width: 390, height: 844 }], ['a
 }
 
 test('a lying phone shows whoever is chosen, an upright one has no room for it', async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+  // It gets the height that the words leave, also with letters as wide as some phones have.
+  await page.setViewportSize({ width: 932, height: 430 });
   await open(page);
+  await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
   await newGame(page);
   const picture = page.locator('.who img');
   await expect(picture).toBeVisible();
@@ -1693,8 +1695,8 @@ test('the little ship at the top says what it means, by itself on the first nigh
     await page.setViewportSize({ width, height });
     const box = (await page.locator('.tilt').boundingBox())!;
     expect(Math.min(box.width, box.height), `${width}`).toBeGreaterThanOrEqual(44);
-    // The line under the name of the place did not get any higher for it.
-    expect(await page.locator('.goal').evaluate((goal) => goal.getBoundingClientRect().height)).toBeLessThan(56);
+    // The line under the name of the place did not get any higher for it. Over the orders of a lying phone the name takes two lines.
+    expect(await page.locator('.goal').evaluate((goal) => goal.getBoundingClientRect().height)).toBeLessThan(width === 740 ? 60 : 56);
   }
   // Once more, and it is gone again.
   await ship.tap();

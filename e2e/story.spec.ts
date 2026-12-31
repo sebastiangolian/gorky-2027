@@ -69,6 +69,6 @@ test('when the story is over, Edda has a letter by the fire', async ({ page }) =
   await page.getByRole('button', { name: /^By the fire/ }).tap();
   await expect(page.locator('.say .text')).toContainText('A letter from the company.');
   await page.getByRole('button', { name: 'Skip' }).tap();
-  await expect(page.getByRole('button', { name: /^By the fire/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^By the fire/ })).toBeDisabled();
   expect(errors).toEqual([]);
 });

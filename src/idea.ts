@@ -117,7 +117,7 @@ const why = (b: Battle, does: readonly Command[]): string => {
     return { ...one, left, n: harm(b, now.battle, now.events, one.id) - left };
   }).sort((one, two) => two.n - one.n);
   if (spared && spared.n > 0) {
-    if (spared.left > 0) return t('{name} loses {n} health less then.', { name: spared.name, n: spared.n });
+    if (spared.left > 0) return t('{name} loses {n} less health then.', { name: spared.name, n: spared.n });
     return putBy(b, last) ? shields(spared.kind) : t('{name} loses nothing then.', { name: spared.name });
   }
   const me = unitById(b, id)!;
@@ -127,7 +127,7 @@ const why = (b: Battle, does: readonly Command[]): string => {
   const struck = b.units.find((one) => one.side === 'foe' && unitById(last, one.id) && own(then.events, one.id) > own(now.events, one.id));
   if (struck) return t('{name} gets hit by its own.', { name: FOES[struck.kind as FoeKind].name });
   const [before, after] = [harm(b, now.battle, now.events, id), harm(last, then.battle, then.events, id)];
-  if (after < before) return after > 0 ? t('Here I lose {n} health less.', { n: before - after }) : t('Then nothing can hurt me.');
+  if (after < before) return after > 0 ? t('I lose {n} less health here.', { n: before - after }) : t('Then nothing can hurt me.');
   return '';
 };
 
@@ -148,13 +148,13 @@ const reason = (b: Battle, move: Move): string => {
   const [before, after] = [lost(one, here), lost(unitById(there, id)!, then)];
   const stays = unitById(then, id);
   if (b.marks.some((mark) => same(mark, to)) && stays && same(stays, to)) return `${t('I stand on the ring, so nothing comes up here.')}${costs}`;
-  if (after < before) return after === 0 ? t("I'll stand here. Nothing can hurt me this turn.") : t('Here I lose {n} health less.', { n: before - after });
+  if (after < before) return after === 0 ? t("I'll stand here. Nothing can hurt me this turn.") : t('I lose {n} less health here.', { n: before - after });
   if (floodIn(b) <= 1 && floodRow(b) === one.y && to.y !== one.y) return `${t('Off this row, the sea takes it next.')}${costs}`;
   // Whoever stands in the way of a blow, or draws it away.
   const ward = wardOf(b);
   const others = [...b.units.filter((other) => other.side === 'crew' && other.id !== id).map((other) => ({ id: other.id, hp: other.hp, name: nameOf(other) })), ...(ward ? [{ id: ward.id, hp: ward.hp, name: WARDS[ward.kind].name }] : [])];
   const [spared] = others.map((other) => ({ ...other, n: lost(other, here) - lost(other, then) })).sort((first, second) => second.n - first.n);
-  if (spared && spared.n > 0) return `${t('{name} loses {n} health less if I stand here.', { name: spared.name, n: spared.n })}${costs}`;
+  if (spared && spared.n > 0) return `${t('{name} loses {n} less health if I stand here.', { name: spared.name, n: spared.n })}${costs}`;
   const foes = b.units.filter(({ side }) => side === 'foe');
   const harms = harmed(b, there);
   if (harms) return `${harms}${costs}`;

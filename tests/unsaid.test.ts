@@ -34,11 +34,11 @@ describe('ground that somebody does not walk to', () => {
     const b = scene(['.......', 'M......', '....#..']);
     expect(find(b, 'mara').move).toBe(3);
     expect(says(b, 3, 1)).toBe('');
-    expect(says(b, 4, 1)).toBe('Too far. Mara can walk 3 more cells.');
+    expect(says(b, 4, 1)).toBe('Too far. Mara can only walk 3 cells.');
     expect(says(b, 4, 2)).toBe('');
     b.grim = true;
     find(b, 'mara').acted = true;
-    expect(says(b, 3, 1)).toBe('Too far. Mara can walk 1 more cell.');
+    expect(says(b, 3, 1)).toBe('Too far. Mara can only walk 1 cell.');
     find(b, 'mara').moved = true;
     expect(says(b, 3, 1)).toBe('Mara has already walked this turn.');
   });
@@ -59,7 +59,7 @@ describe('ground that somebody does not walk to', () => {
   it('is said after a tap, and put away with another one', () => {
     const play = known(table(scene(['.......', 'M......', '.......']), 'mara'));
     play.point({ x: 6, y: 1 }, null);
-    expect(hint(play)).toBe('Too far. Mara can walk 3 more cells.');
+    expect(hint(play)).toBe('Too far. Mara can only walk 3 cells.');
     play.point({ x: 6, y: 1 }, null);
     expect(hint(play)).not.toContain('Too far');
     expect(play.log).toEqual([]);

@@ -185,7 +185,7 @@ interface LevelRow {
   now: Difficulty;
   open: () => void;
 }
-const levelRow = (row?: LevelRow): string => (row ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${LEVELS[row.now].name}</small></button>` : '');
+const levelRow = (row?: LevelRow): string => (row ? `<button type="button" data-go="level">${t('How dark is the night?')}<small>${t('Difficulty: {name}', { name: LEVELS[row.now].name })}</small></button>` : '');
 
 const faces = (talk: Talk): string => speakers(talk).map((kind) => `<img src="${portrait(kind)}" alt="">`).join('');
 const chatting = (talk: Talk): string => t('{names} are talking', { names: listed(speakers(talk).map((kind) => CREW[kind].name)) });
@@ -203,6 +203,10 @@ interface Visit {
   order: readonly string[];
   /** Somebody who comes along in the next mission for the first time, and was asked after on the chart. */
   guest?: CrewKind;
+  /** Who has been listened to by the fire. Their place on the page stays theirs, for the same reason. */
+  heard?: Talk;
+  /** How far down the page was when they began. */
+  far?: number;
 }
 /** What could be had when somebody came in stands first. */
 const arrive = (campaign: Campaign): Visit => {
@@ -453,7 +457,7 @@ export class Screens {
 
   difficulty(old: Campaign | null, actions: { pick: (difficulty: Difficulty) => void; back: () => void }): void {
     this.show('choice levels', `
-      <h2>${t('How dark is the night?')}</h2>
+      <h2>${t('How dark is the night?')} <small>${t('Difficulty')}</small></h2>
       ${old ? `<p class="warn">${t('A new game replaces the one you have.')}</p>` : ''}
       <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" ${id === 'steady' ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
       <button type="button" data-go="back">${t('Back')}</button></div>`, {
@@ -475,7 +479,7 @@ export class Screens {
   /** The same choice in the middle of a game. */
   level(campaign: Campaign, actions: { pick: (difficulty: Difficulty) => void; back: () => void }, inBattle = false): void {
     this.show('choice levels', `
-      <h2>${t('How dark is the night?')}</h2>
+      <h2>${t('How dark is the night?')} <small>${t('Difficulty')}</small></h2>
       ${inBattle ? `<p class="warn">${t('This battle goes on as it is. Start the mission again, and the new night is there at once.')}</p>` : ''}
       <p>${inBattle ? '' : `${t('From the next mission on.')} `}${t('Everything you have won and bought stays. Stars won on Grim shine cold, and the first win there brings 2 salvage, also in a mission you have won before.')}</p>
       <div class="stack">${Object.entries(LEVELS).map(([id, { name, text }]) => `<button type="button" class="card" data-go="pick" data-value="${id}" aria-pressed="${id === campaign.difficulty}" ${id === campaign.difficulty ? 'data-first' : ''}><b>${name}</b><small>${text}</small></button>`).join('')}
@@ -660,7 +664,7 @@ export class Screens {
       const from = came?.to === mission.id ? missionById(came.from) : undefined;
       const found = from ? HELPS.filter((one) => one.from === mission.id && one.to === from.id) : [];
       if (found.length > 0) {
-        const words = t('Back to “{name}”. Here: {things}', { name: from!.name, things: listed(found.map(({ name }) => small(name))) });
+        const words = t('Back to “{name}”. Found here: {things}', { name: from!.name, things: listed(found.map(({ name }) => small(name))) });
         return `<button type="button" class="parcels back" data-go="return" data-value="${from!.id}" aria-label="${words}"><i aria-hidden="true">‹</i><span>${words}</span></button>`;
       }
       // The one that would be in the way of the dare is not on the board.
@@ -820,20 +824,21 @@ export class Screens {
     const wait = later && first ? STORY.indexOf(later) - STORY.indexOf(first) : 0;
     this.set(inside(campaign));
     const talk = waiting(campaign);
+    const there = talk ?? visit.heard;
     const sea = atSea(campaign);
     // What has been bought came aboard: it is in the picture, and behind the same button.
     const house = sea ? t('The cabin') : t('The boat house');
     // The same person again, after something was got or given back: the page stays where it was.
     const before = this.root.querySelector<HTMLElement>('.camp .page');
-    const far = before?.dataset.who === who ? before.scrollTop : 0;
+    const far = before ? (before.dataset.who === who ? before.scrollTop : 0) : visit.far ?? 0;
     const page = this.show('camp', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back to the chart')}">${ICONS.undo}</button><h2>${sea ? 'Petrel' : t('Camp')}</h2>${hasHome(campaign) ? `<button type="button" class="house" data-go="home" aria-label="${house}, ${t('{some} of {all} things', { some: campaign.home.length, all: THINGS.length })}">${house}<small>${campaign.home.length}/${THINGS.length}</small></button>` : ''}<span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
-      <nav class="people">${people.map((kind) => {
+      <div class="hero"><nav class="people">${people.map((kind) => {
         return `<button type="button" data-go="who" data-value="${kind}" class="${kind === who ? 'chosen' : ''}" aria-pressed="${kind === who}"><img src="${portrait(kind)}" alt=""><b>${CREW[kind].name}</b><span class="bar"><i style="width:${(healthOf(campaign, kind) / maxHp(campaign, kind)) * 100}%"></i></span></button>`;
       }).join('')}</nav>
       <div class="card health"><img src="${standing(who, glad)}" alt=""><div><b>${CREW[who].name}<i>${CREW[who].role}</i></b><small><span>${t('{hp} of {most} health', { hp, most })}</span>${ahead ? `<span>${goes ? t('goes next') : sea && WAY_MISSIONS.includes(ahead) ? t('stays at the wheel next') : t('stays at home next')}</span>` : ''}${later ? `<span>${wait > 1 ? many(wait, 'goes again after {n} mission: {name}', 'goes again after {n} missions: {name}', { name: later.name }) : wait === 1 ? t('goes again right after: {name}', { name: later.name }) : t('goes again: {name}', { name: later.name })}</span>` : ''}</small></div>
-        ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div>
-      <div class="list">${campaign.crew[who] ? '' : `<p class="card">${t('There will be things to get after this mission.')}</p>`}${talk ? `<button type="button" class="card hearth" data-go="listen">${faces(talk)}<span><b>${t('By the fire')}</b><small>${chatting(talk)}</small></span></button>` : ''}${list.map((upgrade) => {
+        ${hp >= most ? `<p class="well">${ICONS.check}${t('Healthy')}</p>` : `<button type="button" class="yes" data-go="treat" ${campaign.salvage < TREAT_COST ? 'disabled' : ''}>${t('Treat')} ${ICONS.salvage}${TREAT_COST}</button>`}</div></div>
+      <div class="list">${campaign.crew[who] ? '' : `<p class="card">${t('There will be things to get after this mission.')}</p>`}${there ? `<button type="button" class="card hearth" data-go="listen" ${talk ? '' : 'disabled'}>${faces(there)}<span><b>${t('By the fire')}</b><small>${talk ? chatting(talk) : t('You have heard this.')}</small></span></button>` : ''}${list.map((upgrade) => {
         const has = one.upgrades.includes(upgrade.id);
         const icon = upgrade.learns ?? upgrade.mod?.[0];
         return `<div class="card">${icon ? attackIcon(icon) : upgrade.hp ? ICONS.patch : upgrade.grip ? ICONS.grip : ICONS.star}<div><b>${upgrade.name}</b><small>${upgrade.text}${!has && upgrade.needs && !one.upgrades.includes(upgrade.needs) ? `. ${t('Needs {name}', { name: UPGRADES.find(({ id }) => id === upgrade.needs)!.name })}` : ''}</small></div>
@@ -842,7 +847,8 @@ export class Screens {
       back: actions.back, home: actions.home,
       listen: () => {
         const after = listen(campaign);
-        const on = (): void => this.camp(after, actions, who, false, visit);
+        const far = page.scrollTop;
+        const on = (): void => this.camp(after, actions, who, false, { ...visit, heard: talk!, far });
         actions.change(after);
         this.talk(talk!.lines, on, on, inside(campaign, talk));
       },
@@ -973,6 +979,9 @@ export class Screens {
     const fetches = fetched === 1 && chestsIn(mission) > 1 ? t('The crew fetched one of them after the fight.') : many(fetched, 'The crew fetched it after the fight.', 'The crew fetched {n} of them after the fight.');
     // What was a dare here, and has been done by chance.
     const chance = reward.chance.map((task) => `<li class="good">${ICONS.flag}<span>${task}<small>${t('That was a dare here. It counts.')}</small></span></li>`).join('');
+    // A star that was missed says what happened. The words of success beside a grey star would be read as success.
+    const [several, n] = [chestsIn(mission) > 1, mission.par];
+    const extra = n ? (reward.extra ? t('Within {n} turns', { n }) : t('Longer than {n} turns', { n })) : reward.extra ? (several ? t('Every chest opened') : t('The chest opened')) : several ? t('Not every chest opened') : t('Nobody opened the chest');
     const goals = 3 + Number(reward.dare !== null) + reward.chance.length;
     // Where nothing is paid, how long it took says more than a zero.
     const { turns } = reward;
@@ -980,7 +989,7 @@ export class Screens {
     this.show('result won', `
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'hurt' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
-      <ul class="earned${goals > 3 ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}${chance}</ul>
+      <ul class="earned${goals > 3 ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, reward.nobodyFell ? t('Nobody fell') : t('Somebody fell'))}${line(reward.extra, extra, !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}${chance}</ul>
       ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map((one) => meant(campaign, one, true)).join(', ')) })}</span></p>`}
       ${reward.salvage === 0 ? (took ? `<p class="took">${took}</p>` : '') : `<p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>`}${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}${actions.darker ? `<button type="button" class="offer" data-go="darker">${t('How dark is the night?')}<small>${t('This is going smoothly, so you can make the night darker.')}</small></button>` : ''}</div></div>`, { go: actions.go, again: actions.again, darker: actions.darker, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
@@ -1124,7 +1133,7 @@ export class Screens {
       [met.has('ring'), `<div><dt>${sign('ring')}${t('Purple rings')}</dt><dd>${t('Something comes up here when the turn ends. Stand on it to keep it down, at the cost of 1 health.')}</dd></div>`],
       [true, `<div><dt>${sign('creature')}${t('Creatures')}</dt><dd>${t('One tap shows what a blow would do, another one strikes. Out of reach you read why. The button “More” says what it does and how it is, and pale frames show how far it can walk. {new} is a kind you have not read about yet. In a crowd a small heart without a number means that there was no room for it: tap the creature.', { new: said('new', '?') })}</dd></div>`],
       [true, `<div class="keys"><dt>${sign('keys')}${t('Keyboard')}</dt><dd>${t('1–4 people, arrows and Space cells, Q W E attacks, Enter confirms or ends the turn, U undoes, H shows one good move, I tells more about a creature.')}</dd></div>`],
-      [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and one spent use back for every skill.')}</dd></div>`],
+      [met.has('chest'), `<div><dt>${sign('chest')}${t('Chests')}</dt><dd>${t('Walk onto one to open it: salvage for the camp, and each skill gets 1 use back.')}</dd></div>`],
       [met.has('star'), `<div><dt>${sign('star')}${t('Stars')}</dt><dd>${t('One for the goal, one if nobody falls, one for opening every chest or for being quick. The chart says which. When no creature is left to beat, the crew opens the chests it can walk to. Stars won on Grim shine cold.')}</dd></div>`],
       [met.has('dare'), `<div><dt>${sign('dare')}${t('Dares')}</dt><dd>${t('From the fifth mission on, or when you play one again, the chart offers a harder way to win, for more salvage. The flag at the top of the board says how it stands: tap it to read more. A dare that fails costs nothing.')}</dd></div>`],
       [true, `<div><dt>${sign('level')}${t('Level')}</dt><dd>${t('Too easy or too hard? How dark is the night, on the pause page or in Settings. It counts from the next mission on, or once you start this one again. Nothing is lost.')}</dd></div>`],

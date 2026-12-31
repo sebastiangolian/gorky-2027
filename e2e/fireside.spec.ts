@@ -41,7 +41,8 @@ test('what two people did for each other is talked about by the fire, once, and 
   }
   await page.locator('.say').tap();
   await expect(page.getByRole('heading', { name: 'Camp' })).toBeVisible();
-  await expect(fire).toHaveCount(0);
+  // It keeps its place until one leaves, so that nothing moves under a finger.
+  await expect(fire).toBeDisabled();
 
   await page.reload();
   await page.getByRole('button', { name: /^Continue/ }).tap();

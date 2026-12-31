@@ -14,7 +14,7 @@ import { taskOf, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { pointedAt, type Advice } from './game/advice';
 import { helpsOn, helpsThere, type Help } from './game/helps';
-import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
+import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { missionById, type Feeling } from './game/missions';
 import { goodMove, type Idea, type Heeds } from './game/thinker';
 import { fate, saying } from './idea';
@@ -924,7 +924,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms ? this.harmed : null, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -966,6 +966,23 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   /** What is being aimed hurts friends, or what they guard. */
   private get harms(): boolean {
     return this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
+  }
+
+  /** What that does to them, in as few words as a button has room for: nobody reads the sentence beside it in every turn. */
+  private get harmed(): string {
+    const { battle } = this;
+    const hurt = [...this.forecast].flatMap(([id, { loss, dies, threat }]) => {
+      const unit = unitById(battle, id);
+      const ward = battle.props.find((prop) => prop.id === id);
+      if (loss <= 0 || threat || unit?.side === 'foe' || !(unit || ward)) return [];
+      return [{ name: unit ? CREW[unit.kind as CrewKind].name : WARDS[ward!.kind as WardKind].name, loss, dies, thing: !unit }];
+    });
+    const falls = hurt.filter(({ dies }) => dies);
+    const [one] = falls.length > 0 ? falls : hurt;
+    if (!one) return '';
+    if (falls.length > 1) return many(falls.length, '{n} fall', '{n} fall');
+    if (falls.length === 1) return one.thing ? t('{name} breaks', { name: one.name }) : t('{name} falls', { name: one.name });
+    return hurt.length > 1 ? many(hurt.length, '{n} hurt', '{n} hurt') : `${one.name} −${one.loss}`;
   }
 
   /** This order would be the end of a dare that still stands. */
@@ -2223,7 +2240,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       others.push({ left: feet.x - half, right: feet.x + half, top: head.y, bottom: feet.y + half * 0.8, weight: 4, must: true });
     }
     const free = this.hud.free(stage.size.w, stage.size.h);
-    const [head, feet] = [1.45, -0.1].map((y) => stage.toScreen(speaker.at.clone().setY(y)));
+    const [head, feet] = [1.45, -0.1].map((y) => stage.toScreen(speaker.at.clone().setY(stage.aloft(y))));
     const heard = this.hud.bark(told(text), {
       head: head!,
       // What the speaker is about to lose stays in sight.

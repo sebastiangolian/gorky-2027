@@ -58,7 +58,7 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   const idOf = (name: string): number => b.units.find((unit) => nameOf(b, unit.id) === name)?.id ?? wardOf(b)!.id;
   holds(/It shields (?:the )?(\w+)\b/, ([, name]) => { const full = WARDS[name as 'bell'] ? WARDS[name as 'bell'].name : name!; return gains(full) > 0 && last.props.length > b.props.length && !hurts(done.events, idOf(full)); });
   holds(/(?:^|[.] )([^.]+) loses nothing then/, ([, name]) => gains(name!) > 0 && !hurts(done.events, idOf(name!)));
-  holds(/(?:^|[.] )([^.]+) loses (\d+) health less then/, ([, name, n]) => gains(name!) === Number(n));
+  holds(/(?:^|[.] )([^.]+) loses (\d+) less health then/, ([, name, n]) => gains(name!) === Number(n));
   holds(/Otherwise (\w+) falls?/, ([, name]) => { const one = name === 'I' ? who : idOf(name!); return !unitById(idle.battle, one) && unitById(done.battle, one) !== undefined; });
   holds(/Nothing comes up here/, () => { const { x, y } = unitById(last, who)!; return b.marks.some((mark) => same(mark, { x, y })) && !done.events.some((event) => event.t === 'emerge' && same(event.unit, { x, y })); });
   holds(/(?:^|[.] )([^.]+) gets hit by its own/, ([, name]) => done.events.some((event, i) => event.t === 'hurt' && nameOf(b, event.id) === name && done.events.slice(0, i).some((one) => one.t === 'attack' && unitById(b, one.id)?.side === 'foe')));
@@ -88,9 +88,9 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/get (\d+) health back/, ([, n]) => healed === Number(n));
   holds(/where we all have to be/, () => b.terrain[to.y * b.w + to.x] === 'exit');
   holds(/Nothing can hurt me this turn/, () => !then.events.some((event) => event.t === 'hurt' && event.id === id));
-  holds(/Here I lose (\d+)/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
+  holds(/I lose (\d+) less health here/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
   holds(/nothing comes up here/, () => !then.events.some((event) => event.t === 'emerge' && same(event.unit, to)) && b.marks.some((mark) => same(mark, to)));
-  holds(/^(.+) loses (\d+) health less if/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
+  holds(/^(.+) loses (\d+) less health if/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
   const struck = (events: readonly Event[]): [by: string, whom: string][] => events.flatMap((event, i) => {
     const by = events.slice(0, i).reverse().find((one): one is Extract<Event, { t: 'attack' | 'marks' }> => one.t === 'attack' || one.t === 'marks');
     return event.t === 'hurt' && by?.t === 'attack' && unitById(b, by.id)?.side === 'foe' && unitById(b, event.id)?.side === 'foe' ? [[nameOf(b, by.id), nameOf(b, event.id)]] : [];

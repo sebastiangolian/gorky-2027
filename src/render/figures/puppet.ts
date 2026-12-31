@@ -136,9 +136,9 @@ const paper = (sheet: Sheet, own: SurfaceUniforms = { uHit: { value: 0 }, uCrust
     side: DoubleSide,
     uniforms: { ...shared, ...own, uPeek: peek, uSheet: { value: sheet.texture } },
     vertexShader: /* glsl */ `
-      attribute float tint; varying vec2 vSpot; varying float vTint, vLine; varying vec3 vAt, vFoot; varying float vHigh;
+      attribute float tint; uniform float uStretch; varying vec2 vSpot; varying float vTint, vLine; varying vec3 vAt, vFoot; varying float vHigh;
       void main() {
-        vSpot = uv; vTint = abs(tint); vLine = step(tint, 0.0); vHigh = position.y * ${STRETCH.toFixed(4)};
+        vSpot = uv; vTint = abs(tint); vLine = step(tint, 0.0); vHigh = position.y * uStretch;
         vec4 foot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         vec2 size = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
         vFoot = foot.xyz;
@@ -200,16 +200,16 @@ const edging = (sheet: Sheet): ShaderMaterial => new ShaderMaterial({
   transparent: true, depthWrite: false, side: DoubleSide,
   // Where a figure has been drawn before, see paper.
   stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 0,
-  uniforms: { uInk: shared.uInk, uSheet: { value: sheet.texture } },
+  uniforms: { uInk: shared.uInk, uStretch: shared.uStretch, uSheet: { value: sheet.texture } },
   vertexShader: /* glsl */ `
-    attribute vec2 nudge; uniform vec2 uInk; varying vec2 vSpot;
+    attribute vec2 nudge; uniform vec2 uInk; uniform float uStretch; varying vec2 vSpot;
     void main() {
       vSpot = uv;
       vec4 foot = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
       vec4 seen = viewMatrix * foot;
       seen.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
       gl_Position = projectionMatrix * seen;
-      vec4 stands = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position.x, position.y * ${STRETCH.toFixed(4)}, 0.0, 1.0)).xyz, 1.0);
+      vec4 stands = projectionMatrix * viewMatrix * vec4((modelMatrix * vec4(position.x, position.y * uStretch, 0.0, 1.0)).xyz, 1.0);
       gl_Position.z = (stands.z / stands.w - 0.0012) * gl_Position.w;
       gl_Position.xy += nudge * uInk * 0.95 * gl_Position.w;
     }`,

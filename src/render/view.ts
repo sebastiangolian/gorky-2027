@@ -345,7 +345,7 @@ export class BattleView {
     const { front } = this.stage;
     const [dx, dy] = [Math.round(Math.sin(front)), Math.round(Math.cos(front))];
     // So far a figure reaches over the ground behind it: as much of it as is above its feet, seen from above.
-    const hides = ({ unit, figure }: UnitView): boolean => unit.side === 'foe' && (figure.top * Math.cos(PITCH)) / Math.sin(PITCH) > 0.5 + HIDES;
+    const hides = ({ unit, figure }: UnitView): boolean => unit.side === 'foe' && (figure.top * Math.cos(PITCH)) / Math.sin(this.stage.pitch) > 0.5 + HIDES;
     const tall = [...this.units.values()].filter(hides).flatMap(({ unit }) => cellsOf(unit));
     return [...cells].filter((i) => {
       const { x, y } = cellOf(this.battle, i);
@@ -558,7 +558,7 @@ export class BattleView {
         else effects.pow(edge, view.unit.side === 'crew' ? 0xff7a52 : 0xffe07a, (0.5 + Math.min(4, event.amount) * 0.08) * (view.unit.size === 2 ? 1.5 : 1));
         effects.shake = Math.max(effects.shake, view.unit.side === 'crew' ? 0.14 : 0.06);
         signals.sound(event.dark ? 'clink' : view.unit.side === 'crew' ? 'ouch' : 'crack');
-        signals.float(view.at.clone().setY(view.figure.height), `−${event.amount}`, event.dark ? 'weak' : 'hurt');
+        signals.float(view.at.clone().setY(this.stage.aloft(view.figure.height)), `−${event.amount}`, event.dark ? 'weak' : 'hurt');
         await this.wait(next?.t === 'push' || next?.t === 'die' ? 0.12 : 0.24);
         break;
       }
@@ -761,7 +761,7 @@ export class BattleView {
           // Over the head of whoever opened it: the face is glad as well.
           const finder = this.units.get(event.id);
           const said = this.battle.goal.kind !== 'watch' ? t('+{n} salvage', { n: 1 }) : finder ? refilled(finder.unit, event.filled ?? []) : '';
-          if (said) signals.float(finder ? finder.at.clone().setY(finder.figure.top) : at, said, 'good');
+          if (said) signals.float(finder ? finder.at.clone().setY(this.stage.aloft(finder.figure.top)) : at, said, 'good');
         }
         signals.sound('pickup');
         await this.wait(0.2);
@@ -831,7 +831,7 @@ export class BattleView {
   }
 
   private chest(view: UnitView): Vector3 {
-    return view.stand.clone().setY(view.figure.height * 0.6);
+    return view.stand.clone().setY(this.stage.aloft(view.figure.height * 0.6));
   }
 
   /** The side of somebody that a blow comes from, as one sees it. Without a source it comes from the ground. A star there leaves the face alone. */
@@ -839,7 +839,7 @@ export class BattleView {
     const { front } = this.stage;
     const [dx, dz] = from ? [from.x - at.x, from.z - at.z] : [0, 0];
     const turn = Math.hypot(dx, dz) < 0.3 ? 0 : Math.atan2(dx, dz) - front;
-    return new Vector3(Math.sin(turn) * 0.48 * unit.size, figure.height * (0.5 - 0.6 * Math.cos(turn)), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
+    return new Vector3(Math.sin(turn) * 0.48 * unit.size, this.stage.aloft(figure.height * (0.5 - 0.6 * Math.cos(turn))), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
   }
 
   /** Where shots leave: the end of whatever points at the target. */
@@ -848,7 +848,7 @@ export class BattleView {
     const { front } = this.stage;
     const [across, up] = [Math.sin(turnGoal - front), -Math.cos(turnGoal - front)];
     const hand = view.unit.side === 'crew' ? figure.hand() * 0.16 : 0;
-    return new Vector3(across * 0.36 + hand, figure.height * (0.6 + 0.34 * up), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
+    return new Vector3(across * 0.36 + hand, this.stage.aloft(figure.height * (0.6 + 0.34 * up)), figure.near).applyAxisAngle(new Vector3(0, 1, 0), front).add(at);
   }
 
   private async attack(event: Extract<Event, { t: 'attack' }>): Promise<void> {
@@ -1212,7 +1212,7 @@ export class BattleView {
       const { gaze } = figure;
       outline.x = at.x * cos - at.z * sin;
       outline.near = head.near = at.x * sin + at.z * cos + figure.near;
-      outline.foot = at.y * Math.cos(PITCH) - outline.near * Math.sin(PITCH);
+      outline.foot = at.y * Math.cos(this.stage.pitch) - outline.near * Math.sin(this.stage.pitch);
       outline.top = outline.foot + figure.top * Math.cos(PITCH);
       head.x = outline.x + gaze.x;
       head.wide = gaze.w / 2;
@@ -1343,7 +1343,7 @@ export class BattleView {
   /** Is this point of the screen on a lamp, from its foot to its light? Exactly there, or as near as a finger gets. */
   onLamp(lamp: Cell, x: number, y: number, exact: boolean): boolean {
     const foot = this.screen(lamp);
-    const top = this.stage.over(new Vector3(lamp.x, 0, lamp.y), LAMP_HEIGHT, 0.16);
+    const top = this.stage.over(new Vector3(lamp.x, 0, lamp.y), (LAMP_HEIGHT * Math.cos(this.stage.pitch)) / Math.cos(PITCH), 0.16);
     const tall = Math.hypot(top.x - foot.x, top.y - foot.y);
     const along = Math.min(1, Math.max(0, ((x - foot.x) * (top.x - foot.x) + (y - foot.y) * (top.y - foot.y)) / Math.max(1, tall * tall)));
     return Math.hypot(x - foot.x - (top.x - foot.x) * along, y - foot.y - (top.y - foot.y) * along) < tall * (exact ? 0.2 : 0.3) + (exact ? 0 : 4);

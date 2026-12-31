@@ -21,7 +21,11 @@
 
 /* What to press next. */
 .yes, .stack .big, .end.ready { background: var(--shade) var(--amber); border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 246 214 / 60%); }
-.yes.harm { background: var(--shade) #ff7d63; }
+.yes.harm { background: var(--shade) #c2230f; color: #fff; box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 214 200 / 45%); }
+/* Two words, one above the other, take no more room than "Go" and its tick. */
+.yes.harm span { width: min-content; font-size: 14px; line-height: 1.1; text-align: center; }
+.yes.harm svg { display: none; }
+.yes.harm { padding-inline: 12px; }
 .yes:disabled { background: #29424a; }
 .list .giveback { background: transparent; border-color: var(--amber); box-shadow: none; }
 .wide.glow, .leaf, .tonight { border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
@@ -83,6 +87,11 @@ button:not(:disabled):active { transform: translateY(2px); }
   .attacks:has(> :nth-child(3)) b { font-size: 12.5px; letter-spacing: -0.01em; }
   .attacks small { white-space: nowrap; }
   .attacks em { top: -10px; }
+}
+/* There the buttons have a line of their own. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .yes.harm span { width: auto; font-size: 15px; }
+  .yes.harm svg { display: block; }
 }
 /* A blow at nothing: possible, but it does not shine. */
 .yes.vain { background: var(--shade) #8b979b; box-shadow: none; }

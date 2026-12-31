@@ -1010,8 +1010,10 @@ for (const [name, viewport] of [['an upright', { width: 390, height: 844 }], ['a
 }
 
 test('a lying phone shows whoever is chosen, an upright one has no room for it', async ({ page }) => {
-  await page.setViewportSize({ width: 844, height: 390 });
+  // It gets the height that the words leave, also with letters as wide as some phones have.
+  await page.setViewportSize({ width: 932, height: 430 });
   await open(page);
+  await page.addStyleTag({ content: '* { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' });
   await newGame(page);
   const picture = page.locator('.who img');
   await expect(picture).toBeVisible();

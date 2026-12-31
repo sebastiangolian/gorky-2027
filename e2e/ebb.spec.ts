@@ -127,7 +127,7 @@ test('the chart and the camp say who goes, and a talk goes on wherever it is tap
   await expect(page.locator('.say .text')).not.toHaveText(line!);
   await skip(page);
   await settled(page);
-  await expect(page.locator('.goal')).toContainText(/creatures: 4, \d+ more to come/);
+  await expect(page.locator('.goal')).toContainText(/creatures: 4, at most \d+ more/);
   expect(errors).toEqual([]);
 });
 

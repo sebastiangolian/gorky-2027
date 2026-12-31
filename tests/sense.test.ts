@@ -176,6 +176,17 @@ describe('the reason, where nobody could see it', () => {
     expect(saying(after(b, does.slice(0, 1)), does.slice(1))).toBe('It shields Mara.');
   });
 
+  it('a lamp is not given the credit for what the walk before it does', () => {
+    const b = declare(scene(['g......', '.......', '.......', '...R..M']), 'gaff', 'quill', { dir: 1 });
+    const [gaff, mara, rook] = [find(b, 'gaff'), find(b, 'mara'), find(b, 'rook')];
+    Object.assign(gaff, { x: 2, y: 3, intents: [{ attack: 'quill', aim: { who: mara.id } }] });
+    Object.assign(rook, { x: 4, y: 2 });
+    // Rook is in the way of the shot by walking there; the lamp only takes it instead of him.
+    const does: Command[] = [{ do: 'move', id: rook.id, to: { x: 4, y: 3 } }, { do: 'attack', id: rook.id, attack: 'worklamp', at: { x: 3, y: 3 } }];
+    expect(nightfall(after(b, does.slice(0, 1))).events.some((event) => event.t === 'hurt' && event.id === mara.id)).toBe(false);
+    expect(saying(b, does)).toBe('I walk over and put up a lamp. Mara loses nothing then.');
+  });
+
   it('a lamp that keeps a ring shut, one that does nothing of the kind, and how many burn', () => {
     const b = scene(['R.....', '......'], {});
     const rook = find(b, 'rook');

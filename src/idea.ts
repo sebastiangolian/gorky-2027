@@ -118,7 +118,10 @@ const why = (b: Battle, does: readonly Command[]): string => {
   }).sort((one, two) => two.n - one.n);
   if (spared && spared.n > 0) {
     if (spared.left > 0) return t('{name} loses {n} less health then.', { name: spared.name, n: spared.n });
-    return putBy(b, last) ? shields(spared.kind) : t('{name} loses nothing then.', { name: spared.name });
+    // The thing is only given the credit if the walk before it does not do all of this by itself.
+    const walked = does.slice(0, -1).reduce((then, command) => run(then, command).battle, b);
+    const night = nightfall(walked);
+    return putBy(b, last) && harm(walked, night.battle, night.events, spared.id) > 0 ? shields(spared.kind) : t('{name} loses nothing then.', { name: spared.name });
   }
   const me = unitById(b, id)!;
   const there = unitById(last, id)!;

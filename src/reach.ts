@@ -44,7 +44,13 @@ export const noWay = (b: Battle, unit: Unit, cell: Cell): { title: string; text:
     const who = foes.filter((foe) => gets(without([foe]), far ? steps : undefined));
     return { title: t('No way through.'), text: who[0] ? t('{name} is in the way.', { name: FOES[who[0].kind as FoeKind].name }) : t('Creatures are in the way.') };
   }
-  if (far) return { title: t('Too far.'), text: many(steps, '{name} can only walk 1 cell.', '{name} can only walk {n} cells.', { name }) };
+  if (far && walk(unit, cell) > steps) return { title: t('Too far.'), text: many(steps, '{name} can only walk 1 cell.', '{name} can only walk {n} cells.', { name }) };
+  if (far) {
+    // Near enough as the crow flies: what makes the way long is named, if one thing or one kind of ground does.
+    const thing = b.props.find((prop) => IN_THE_WAY[prop.kind] && gets({ ...b, props: b.props.filter((one) => one !== prop) }, steps));
+    const bare = (ground: 'wall' | 'water'): boolean => gets({ ...b, terrain: b.terrain.map((one) => (one === ground ? 'floor' : one)) }, steps);
+    return { title: t('No way through.'), text: thing ? IN_THE_WAY[thing.kind]! : bare('wall') ? t('There is a wall in the way.') : bare('water') ? t('There is water in the way.') : t('The way around is too long.') };
+  }
   const thing = b.props.find((prop) => IN_THE_WAY[prop.kind] && gets({ ...b, units: b.units.filter(({ side }) => side === 'crew'), props: b.props.filter((one) => one !== prop) }));
   return { title: t('No way through.'), text: thing ? IN_THE_WAY[thing.kind]! : t('Nobody gets there on foot.') };
 };

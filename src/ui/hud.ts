@@ -224,9 +224,10 @@ const goalText = (b: Battle, lit: number): string => {
   if (goal.kind !== 'clear' && goal.kind !== 'riddle') return '';
   const left = units.filter(({ side }) => side === 'foe').length;
   const coming = stillToCome(b);
-  if (coming === 0) return ` · ${t('creatures: {n}', { n: left })}`;
-  // Beside the flag of a dare there is less room.
-  if (coming !== null) return ` · ${b.dare ? t('creatures: {n}+{more}', { n: left, more: coming }) : many(coming, 'creatures: {left}, {n} more to come', 'creatures: {left}, {n} more to come', { left })}`;
+  if (coming?.n === 0) return ` · ${t('creatures: {n}', { n: left })}`;
+  // Beside the flag of a dare there is less room, and none for a number that may not come true.
+  if (coming?.atMost) return ` · ${b.dare ? t('creatures: {n}+', { n: left }) : t('creatures: {left}, at most {n} more', { left, n: coming.n })}`;
+  if (coming) return ` · ${b.dare ? t('creatures: {n}+{more}', { n: left, more: coming.n }) : many(coming.n, 'creatures: {left}, {n} more to come', 'creatures: {left}, {n} more to come', { left })}`;
   const more = b.marks.length > 0 || Object.keys(b.waves).some((turn) => Number(turn) > b.turn);
   return ` · ${more && b.dare ? t('creatures: {n}+', { n: left }) : more ? t('creatures: {n}, more to come', { n: left }) : t('creatures: {n}', { n: left })}`;
 };

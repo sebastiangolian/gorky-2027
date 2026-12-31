@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
-import { allowed, dusk, floodIn, floodRow, heelIn, run } from '../src/game/battle';
+import { find, scene } from './helpers';
+import { allowed, dusk, floodIn, floodRow, seaDamage, heelIn, run } from '../src/game/battle';
 import { GIFT_IDS, offer, type GiftId } from '../src/game/gifts';
 import { createWatch, ROUGH, TIDE, waveFor } from '../src/game/watch';
 import { attackOf, blockAt, distances, reachable, terrain } from '../src/game/board';
@@ -10,6 +11,8 @@ import { playBattle } from './bot';
 
 /** Four go out at a time. */
 const CREW_KINDS = EVERYBODY.slice(0, 4);
+
+const watch = (map: string[]) => scene(map, { goal: { kind: 'watch' }, flood: 1 });
 
 describe('the night watch', () => {
   it('always finds a place where people can get everywhere', () => {
@@ -127,15 +130,34 @@ describe('the night watch', () => {
           const one = after.units.find(({ kind }) => kind === 'mara');
           if (!one) continue;
           const room = (cell: { x: number; y: number }): number => reachable(after, { ...one, ...cell }, 3).length - 1;
-          const most = Math.max(...after.terrain.flatMap((kind, i) => { const cell = { x: i % after.w, y: Math.floor(i / after.w) }; return ['floor', 'brine'].includes(kind) && !blockAt(after, cell) && !after.units.some(({ x, y, kind: who }) => who !== 'mara' && x === cell.x && y === cell.y) ? [room(cell)] : []; }));
+          const dry = after.terrain.flatMap((kind, i) => { const cell = { x: i % after.w, y: Math.floor(i / after.w) }; return ['floor', 'brine', 'exit'].includes(kind) && !blockAt(after, cell) && !after.units.some(({ x, y, kind: who }) => who !== 'mara' && x === cell.x && y === cell.y) ? [{ room: room(cell), cost: seaDamage(after, stands, cell) }] : []; });
+          const least = Math.min(...dry.map(({ cost }) => cost));
+          const most = Math.max(...dry.filter(({ cost }) => cost === least).map(({ room: n }) => n));
+          const cost = seaDamage(after, stands, one);
           thrown += 1;
           if (most < 3) narrow += 1;
-          expect(room(one), `seed ${seed}, from ${stands.x},${stands.y}`).toBeGreaterThanOrEqual(Math.min(3, most));
+          // A dearer cell only where no cheap one has a way out at all.
+          if (most > 0) expect(cost, `seed ${seed}, from ${stands.x},${stands.y}`).toBe(least);
+          if (cost === least) expect(room(one), `seed ${seed}, from ${stands.x},${stands.y}`).toBeGreaterThanOrEqual(Math.min(3, most));
         }
       }
     }
     expect(thrown).toBeGreaterThan(500);
     expect(narrow).toBeLessThan(thrown / 10);
+  });
+
+  it('never pays health for room, except to get somebody out of a hole who can stand it', () => {
+    const put = (map: string[], hp: number) => {
+      const b = watch(map);
+      find(b, 'mara').hp = hp;
+      const { x, y } = find(run(b, { do: 'end' }).battle, 'mara');
+      return [x, y, hp - find(run(b, { do: 'end' }).battle, 'mara').hp];
+    };
+    // Little room on this side of the wall, much on the other.
+    expect(put(['.......', '#######', '..#####', '..M....'], 9)).toEqual([1, 2, 2]);
+    // No way out at all on this side.
+    expect(put(['.......', '#######', '#.#####', '..M....'], 9)).toEqual([2, 0, 3]);
+    expect(put(['.......', '#######', '#.#####', '..M....'], 3)).toEqual([1, 2, 2]);
   });
 
   it('hurries when only one person is left, but not before the tide', () => {

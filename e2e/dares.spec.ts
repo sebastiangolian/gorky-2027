@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Campaign } from '../src/game/campaign';
-import { open, seen, settled, skip, tapCell, veteran, watch } from './helpers';
+import { go, open, seen, settled, skip, tapCell, veteran, watch } from './helpers';
 
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign as Campaign);
 const flag = (page: Page) => page.locator('.pennon');
@@ -61,6 +61,8 @@ test('a dare is taken on the chart, won, and paid for', async ({ page }) => {
 
   // The chart keeps a flag, and the notebook the count.
   await page.getByRole('button', { name: 'Go on' }).tap();
+  // It is open at the mission that was played once more, not at the next one of the story.
+  await expect(page.locator('.about div > b')).toHaveText('The Infirmary');
   const spot = page.getByRole('button', { name: /^3\./ });
   await expect(spot).toHaveAccessibleName(/dares won: 1/);
   await spot.tap();
@@ -327,4 +329,40 @@ test('whoever begins again a battle with a dare that is gone gets the one that i
   // It asks once more.
   if ((await page.locator('.screens.open [data-go=again]').count()) > 0) await page.locator('.screens.open [data-go=again]').tap();
   await expect.poll(dare, { timeout: 60_000 }).toBe('ebb-lamps');
+});
+
+test('what is a dare here counts also when nobody was dared, and says so', async ({ page }) => {
+  await open(page, veteran({ met: ['shuck', 'wheeze', 'drudge'], stars: { ...veteran().stars, infirmary: 3 } }));
+  await go(page, 'The Infirmary');
+  await expect(flag(page)).toBeHidden();
+  await lastOne(page);
+  await page.getByRole('button', { name: /^Juno, / }).tap();
+  await tapCell(page, 3, 5);
+  await page.getByRole('button', { name: 'Go', exact: true }).tap();
+  await expect(page.locator('.earned .good').last()).toHaveText('Juno deals the last blowThat was a dare here. It counts.');
+  expect((await saved(page)).dares).toEqual(['infirmary-last']);
+});
+
+test('when the story is over the chart shows where a dare is still to be had, and before that only what was won', async ({ page }) => {
+  const pale = (name: RegExp) => page.getByRole('button', { name }).locator('em b .flag');
+  await open(page, { ...everything(), dares: ['toll-last'] });
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  // From the way home to the island.
+  await page.locator('[data-go=leaf]').tap();
+  const toll = page.getByRole('button', { name: /^5\. The Drowned Chapel/ });
+  await expect(toll).toHaveAccessibleName(/dares won: 1, dares still open: 1/);
+  await expect(toll.locator('em .flag')).toHaveCount(2);
+  await expect(pale(/^5\. The Drowned Chapel/)).toHaveCount(1);
+  // Pale, and not gold like the one that was won.
+  const [won, left] = await Promise.all([toll.locator('em > .flag'), toll.locator('em b .flag')].map((one) => one.evaluate((flag) => getComputedStyle(flag).color)));
+  expect(left).not.toBe(won);
+  // Nobody is dared in the first one.
+  await expect(pale(/^1\./)).toHaveCount(0);
+  // In another game the story still goes on.
+  const early = await page.context().newPage();
+  await open(early, veteran({ dares: ['toll-last'] }));
+  await early.evaluate(() => { const kept = JSON.parse(localStorage.getItem('saltlight')!); kept.campaign.stars = { landfall: 3, road: 2, infirmary: 3, boilers: 1, toll: 2 }; localStorage.setItem('saltlight', JSON.stringify(kept)); });
+  await early.goto('/');
+  await early.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(early.getByRole('button', { name: /^5\. The Drowned Chapel/ }).locator('em .flag')).toHaveCount(1);
 });

@@ -88,6 +88,8 @@ export interface Campaign {
   learned: string[];
   /** What has been put into the boat house. */
   home: string[];
+  /** The fewest turns every mission has been won in. Those of older versions are not known. */
+  quickest?: Record<string, number>;
   /** Dares that have been won, by their ids. */
   dares?: string[];
   /** The mission that was lost last, until one is won. */
@@ -189,6 +191,10 @@ export interface Reward {
   rested: boolean;
   /** What waits somewhere else from now on. */
   helps: readonly Help[];
+  /** What was a dare there and has been done without anybody having dared the crew. */
+  chance: readonly string[];
+  /** In how many turns, and the fewest before that, if they are known. Nothing where the turns are always the same. */
+  turns: { now: number; best?: number } | null;
   /** What the crew had dared to do, if anything. */
   dare: { task: string; won: boolean; /** What else the crew can be dared to do there. */ open: readonly string[]; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
@@ -207,13 +213,14 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   const { goal } = mission;
   const { dare } = battle;
   const dared = dare?.state === 'won';
+  const chance = (battle.chance ?? []).filter((one) => one.state === 'won' && !hasDared(campaign, one) && one.id !== dare?.id);
   const parts = ([
     ['mission', first ? 2 : 0],
     ['chests', first ? battle.salvage : 0],
     ['stars', Math.max(0, stars - Math.max(1, before))],
     ['great creature', first && goal.kind === 'hunt' && FOES[goal.foe].boss ? 2 : 0],
     ['Grim', battle.grim && !campaign.grim.includes(mission.id) ? 2 : 0],
-    ['dare', dared && !hasDared(campaign, dare) ? dare.pays : 0],
+    ['dare', (dared && !hasDared(campaign, dare) ? dare.pays : 0) + chance.reduce((sum, { pays }) => sum + pays, 0)],
   ] as const).filter(([, amount]) => amount > 0);
   const salvage = parts.reduce((sum, [, amount]) => sum + amount, 0);
   after.stars[mission.id] = Math.max(before, stars);
@@ -221,7 +228,10 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
   delete after.lost;
   if (after.ended?.of === mission.id) delete after.ended;
   if (battle.grim && !after.grim.includes(mission.id)) after.grim.push(mission.id);
-  if (dared && !hasDared(campaign, dare)) after.dares = [...(campaign.dares ?? []), dare.id];
+  const fresh = [...(dared && !hasDared(campaign, dare) ? [dare.id] : []), ...chance.map(({ id }) => id)];
+  if (fresh.length > 0) after.dares = [...(campaign.dares ?? []), ...fresh];
+  const best = campaign.quickest?.[mission.id];
+  after.quickest = { ...campaign.quickest, [mission.id]: Math.min(battle.turn, best ?? Infinity) };
   after.salvage += salvage;
   const joined = mission.joins && !after.crew[mission.joins] ? mission.joins : null;
   if (joined) after.crew[joined] = member(joined, after.difficulty);
@@ -235,7 +245,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     one.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
     if (one.hp > hp) rested = true;
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, helps: first ? HELPS.filter(({ from }) => from === mission.id) : [], dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, helps: first ? HELPS.filter(({ from }) => from === mission.id) : [], chance: chance.map(taskOf), turns: goal.kind === 'survive' ? null : { now: battle.turn, ...(best === undefined ? {} : { best }) }, dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
 
 /** Can this be bought at all, whatever it costs? */

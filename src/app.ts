@@ -1,12 +1,12 @@
 import { Random } from './core/random';
 import { MOODS, type Mood } from './audio/music';
 import { Sound } from './audio/sound';
-import { changeLevel, changeLevelAmidBattle, crewFor, see, easier, fighter, finish, DARKER, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, smooth, wayTo, type Campaign, type Reward } from './game/campaign';
+import { changeLevel, changeLevelAmidBattle, crewFor, see, easier, daresOf, fighter, finish, hasDared, DARKER, harder, isBegun, lampBurns, lose, unlose, maxHp, newCampaign, seaIsOut, smooth, wayTo, type Campaign, type Reward } from './game/campaign';
 import { listed, OTHER, t } from './core/lang';
 import { createDaily, dayOf, streakOn, type DailyRecord } from './game/daily';
 import { awayLong, dayNumber } from './game/recap';
 import { held, joinDaily, reckonDaily, reckonWatch, toBeat } from './game/records';
-import { dareNow, sent, taken, tipsWith } from './game/dares';
+import { byChance, dareNow, drift, sent, taken, tipsWith } from './game/dares';
 import { witness } from './game/deeds';
 import { feats, remember } from './game/feats';
 import { gather, mourn } from './game/fireside';
@@ -577,7 +577,9 @@ export class App {
     const campaign = this.campaign!;
     const dare = dareNow(dareId);
     const battle = createBattle(helped(mission, helpsIn(campaign, mission, dare)), sent(crewFor(campaign, mission), dare), ALL_MISSIONS.indexOf(mission) * 97 + 11, campaign.difficulty);
-    this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(again && campaign.stars[mission.id] === undefined ? { again } : {}) });
+    // Whoever has won here before and does what is a dare here, without having been asked, has done it all the same.
+    const chance = campaign.stars[mission.id] === undefined ? [] : byChance(daresOf(campaign, mission).filter((one) => one.id !== dare?.id && !hasDared(campaign, one)));
+    this.enter(mission, { ...battle, ...(dare ? { dare: taken(dare) } : {}), ...(chance.length > 0 ? { chance } : {}), ...(again && campaign.stars[mission.id] === undefined ? { again } : {}) });
     if (begin) this.begin();
   }
 
@@ -663,7 +665,7 @@ export class App {
     const alone = this.play?.alone;
     const fetched = this.play && !alone ? this.play.fetched : 0;
     // The page is there again after a look at the levels, with the offer only if nothing was chosen.
-    const page = (offered: boolean): void => this.screens.won(this.campaign!, mission, reward, alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fetched, fallen, { ...(offered ? { darker: () => this.level(() => page(true), () => page(false)) } : {}), level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, go: () => {
+    const page = (offered: boolean): void => this.screens.won(this.campaign!, mission, reward, alone ? t('Nobody was left to fight, so the crew did the rest by themselves.') : rest, fetched, fallen, { ...(offered ? { darker: () => this.level(() => page(true), () => page(false)) } : {}), level: { to: more, pick: (level) => this.keep(changeLevel(this.campaign!, level)) }, replay: !first, go: () => {
       if (ending) this.ashore();
       // The second chapter ends on the way home, so it leads on to the chart of that voyage.
       story(() => (mission === STORY.at(-1) && ending ? this.left() : ending && mission !== EBB_MISSIONS.at(-1) ? this.title() : this.chart()));
@@ -776,6 +778,7 @@ export class App {
         if (kind === 'riddle') return [];
         if (kind === 'mission') after.deeds = witness(before, command, events, after);
         after.tally = remember(before, command, events);
+        if (before.chance) after.chance = drift(before.chance, before, command, events, after);
         keep(after, ...rest);
         const fresh = feats(before, command, events, after).filter((id) => !this.feats.includes(id));
         if (fresh.length > 0) {

@@ -458,7 +458,7 @@ export class Hud {
     // Without a screen there is nothing to measure.
     if (!this.hint.isConnected) return;
     const words = this.hint.querySelector('p');
-    this.hint.classList.remove('wordy', 'bare');
+    this.hint.classList.remove('wordy', 'bare', 'further');
     const { maxHeight, paddingTop, paddingBottom } = getComputedStyle(this.hint);
     this.lines = words ? Math.round(words.offsetHeight / parseFloat(getComputedStyle(words).lineHeight)) || 0 : 0;
     this.crammed = words !== null && words.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom) > (parseFloat(maxHeight) || Infinity) + 1;
@@ -466,7 +466,12 @@ export class Hud {
     const over = (): boolean => words.scrollHeight > words.clientHeight + 1;
     this.hint.classList.add('wordy');
     if (over()) this.hint.classList.add('bare');
-    if (over()) words.tabIndex = 0;
+    if (!over()) return;
+    words.tabIndex = 0;
+    // As long as something stands below the edge, one sees that it goes on.
+    const goesOn = (): void => { this.hint.classList.toggle('further', words.scrollTop + words.clientHeight < words.scrollHeight - 2); };
+    words.addEventListener('scroll', goesOn, { passive: true });
+    goesOn();
   }
 
   /** Nothing is written over anybody from an attack until everything rests. */

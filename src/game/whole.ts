@@ -118,7 +118,7 @@ const attempt = <T>(read: () => T): T | null => {
 };
 
 /** What the rules need. What people say about it later, the dare and the like come from elsewhere. */
-export type Bare = Omit<Battle, 'dare' | 'helps' | 'again' | 'shown' | 'deeds' | 'falls' | 'tally'>;
+export type Bare = Omit<Battle, 'dare' | 'chance' | 'helps' | 'again' | 'shown' | 'deeds' | 'falls' | 'tally'>;
 
 export const readBoard = (value: unknown): Bare | null => attempt(() => {
   const b = fields(value);

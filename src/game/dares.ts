@@ -156,6 +156,12 @@ export const byTheirOwn = (before: Battle, events: readonly Event[]): number => 
   return sum;
 };
 
+/** Those that somebody can do without having been told: all but the one for which somebody has to stay at home. */
+export const byChance = (dares: readonly Dare[]): Dared[] => dares.filter(({ kind }) => kind !== 'few').map(taken);
+/** How they stand after one more command. One that has failed is forgotten. */
+export const drift = (chance: readonly Dared[], before: Battle, command: Command, events: readonly Event[], after: Battle): Dared[] =>
+  chance.map((one) => judge(one, before, command, events, after)).filter(({ state }) => state !== 'failed');
+
 /** What has become of a dare after one more command. It is kept in the battle, so whoever takes a turn back takes this back as well. */
 export const judge = (dare: Dared, before: Battle, command: Command, events: readonly Event[], after: Battle): Dared => {
   if (dare.state !== 'open') return dare;

@@ -1405,7 +1405,7 @@ test('a balloon after one\'s own order waits for the salvage, and hides nobody w
   expect(box!.left > foe.x || box!.right < foe.x || box!.top > foe.y || box!.bottom < foe.y - 40).toBe(true);
 });
 
-test('when the sea has taken most of a watch, the camera comes nearer, and goes back with the turn', async ({ page }) => {
+test('when the sea has taken most of a watch, the board does not turn, and what is dry stays in sight', async ({ page }) => {
   await open(page, veteran({ met: ['shuck'] }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await page.getByRole('button', { name: /^Another place/ }).tap();
@@ -1424,23 +1424,26 @@ test('when the sea has taken most of a watch, the camera comes nearer, and goes 
     // On a slow machine the camera takes longer.
     const there = async (): Promise<void> => { while (play.stage.travels) await new Promise((done) => setTimeout(done, 50)); };
     const standing = battle.units.map((unit, i) => ({ ...unit, x: i % battle.w, y: Math.floor(i / battle.w), intents: [] }));
-    const before = cell();
+    const [before, high] = [cell(), play.screen({ x: 3, y: 1.5 }).y];
     (play as unknown as { seen: number }).seen = 0;
     play.battle = { ...battle, units: standing, terrain: battle.terrain.map((_, i) => (i >= 4 * battle.w ? 'water' as const : 'floor' as const)) };
     play.view.show(play.battle);
     play.refresh();
     const first = cell();
     await there();
-    const near = { cell: cell(), found: found(4) };
+    const near = { cell: cell(), found: found(4), sideways: play.stage.sideways, middle: play.screen({ x: 3, y: 1.5 }).y };
     play.battle = battle;
     play.view.show(battle);
     play.refresh();
     await there();
-    return { before, first, near, after: cell(), found: found(battle.h) };
+    return { before, first, near, high, after: cell(), found: found(battle.h) };
   });
   // It travels, and does not jump.
   expect(Math.abs(seen.first - seen.before)).toBeLessThan(seen.before * 0.1);
-  expect(seen.near.cell).toBeGreaterThan(seen.before * 1.35);
+  expect(seen.near.sideways, 'the board has turned').toBe(false);
+  expect(seen.near.cell).toBeGreaterThanOrEqual(seen.before - 1);
+  // The rows that are left come to the middle.
+  expect(seen.near.middle).toBeGreaterThan(seen.high + seen.before);
   expect(seen.near.found).toBe(true);
   expect(seen.after).toBeCloseTo(seen.before, 0);
   expect(seen.found).toBe(true);
@@ -1520,7 +1523,7 @@ test('the tip of a mission goes with the first attack as well, and comes back wi
   await expect(hint).toContainText('You win when everyone stands on a green cell');
 });
 
-test('with one dry row left the camera stays near, a bar of the browser does not turn the board, and arrows stay on it', async ({ page }) => {
+test('with one dry row left the board stays as it was, a bar of the browser does not turn it either, and arrows stay on it', async ({ page }) => {
   await open(page, veteran({ met: ['shuck'] }));
   await page.getByRole('button', { name: /^Night watch/ }).tap();
   await page.getByRole('button', { name: /^Another place/ }).tap();
@@ -1540,20 +1543,22 @@ test('with one dry row left the camera stays near, a bar of the browser does not
   }, rows);
   const two = await flood(2);
   const one = await flood(1);
-  expect(two.sideways).toBe(true);
+  expect([two.sideways, one.sideways]).toEqual([false, false]);
   expect(one.cell).toBeGreaterThanOrEqual(two.cell - 1);
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({ width, height: height - 60 });
   await page.waitForTimeout(200);
-  expect(await page.evaluate(() => window.app.play!.stage.sideways)).toBe(true);
+  expect(await page.evaluate(() => window.app.play!.stage.sideways)).toBe(false);
   await flood(4);
   const row = await page.evaluate(() => {
     const play = window.app.play!;
-    // On its side, the arrow to the right leads to the water.
-    for (let i = 0; i < 9; i++) play.key(play.stage.sideways ? 'ArrowRight' : 'ArrowDown');
+    for (let i = 0; i < 9; i++) play.key('ArrowDown');
     return (play as unknown as { cursor: { y: number } }).cursor.y;
   });
   expect(row).toBe(3);
+  // Turning the phone may turn it.
+  await page.setViewportSize({ width: height, height: width });
+  await expect.poll(() => page.evaluate(() => window.app.play!.stage.sideways), { timeout: 60_000 }).toBe(true);
 });
 
 test('while the dark is explained, the creatures in it are marked', async ({ page }) => {

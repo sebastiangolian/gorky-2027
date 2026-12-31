@@ -89,7 +89,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'It carries people. A creature that runs or is thrown onto it goes down with it, unless it flies.': 'Ludzi utrzyma. Stwór, który na nią wpadnie, idzie z nią na dno, chyba że lata.',
   'The raft of the harbour master. When they charge, we step aside.': 'Tratwa kapitana portu. Jak ruszą, schodzimy im z drogi.',
   'Two crystals': 'Dwa kryształy',
-  'A lamp nearby makes them shine. Creatures next to them lose 1 each time they begin to.': 'Rozświetla je lampa w pobliżu. Za każdym razem stwory obok tracą 1.',
+  'Creatures next to them lose 1 each time a lamp wakes them from the dark.': 'Za każdym razem, gdy lampa rozświetli je po ciemku, stwory obok tracą 1.',
   'Two crystals from the gallery. They always liked a bit of light.': 'Dwa kryształy z galerii. Zawsze lubiły trochę światła.',
   'A pump': 'Pompa',
   'Stand next to it and tap it: this turn the sea takes no row. It takes the action, and it works once.': 'Stań obok i dotknij jej: w tej turze morze nie zabierze rzędu. Liczy się to jak atak i działa tylko raz.',
@@ -482,7 +482,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Long enough to wish we had gone another way.': 'Zdążymy pożałować, że nie poszliśmy inną drogą.',
   'Sun is up. They went down through the salt like water through a sieve.': 'Słońce wzeszło, a one uciekły przez sól jak woda przez sito.',
   'Then we follow them. That is where the lift goes, is it not?': 'To idziemy za nimi. Winda też jedzie tam na dół, nie?',
-  'Most creatures come for the engine. It cannot step aside: push, drag or strike whoever aims at it.': 'Większość stworów idzie po silnik, a on się nie odsunie. Odepchnij, odciągnij albo uderz tego, kto w niego celuje.',
+  'Most creatures come for the engine. It cannot step aside: push, drag or strike whoever aims at it.': 'Większość stworów idzie prosto do silnika. Odepchnij, odciągnij albo uderz tego, kto w niego celuje.',
   'Burrs blow up when they die. Shoot them while they stand among their own.': 'Rzepy wybuchają, gdy giną. Strzelaj do nich, kiedy stoją wśród swoich.',
   'The Winding Engine': 'Maszyna wyciągowa',
   'Destroy the three Blooms': 'Zniszczcie trzy Narośle',
@@ -569,7 +569,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Yes. I did not say it was a clever idea. I said it was a kind one.': 'Tak. Nie mówię, że to mądry pomysł. Mówię, że ludzki.',
   'Eleven came. I counted them down the stairs. Eleven!': 'Przyszło jedenaścioro. Liczyłem ich na schodach. Jedenaścioro!',
   'Then it was a clever idea after all.': 'Czyli jednak był mądry.',
-  'Most creatures come for the bell, and it cannot step aside. Stand in their way.': 'Większość stworów idzie po dzwon, a on się nie odsunie. Stańcie im na drodze.',
+  'Most creatures come for the bell, and it cannot step aside. Stand in their way.': 'Większość stworów idzie prosto do dzwonu. Stańcie im na drodze.',
 
   // The second chapter
   'The Long Ebb': 'Długi odpływ',
@@ -650,7 +650,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'I have to go back to her. The Constance. It will not take long.': 'Muszę do niej wrócić. Do „Constance”. To nie potrwa długo.',
   'I remember her. Green, with a white rail. She used to sound her horn when she came past, just for me.': 'Pamiętam ją. Zielona, z białym relingiem. Gdy przepływała, zawsze trąbiła, tylko dla mnie.',
   'Four chests in the hold, says the ledger. Paid for, never delivered. I should like to see those.': 'Według księgi w ładowni są cztery skrzynie. Zapłacone, niedostarczone. Chętnie je obejrzę.',
-  'The captain wrote it down. "Light on Varn Skerry not seen. Holding course on trust." That was the last line.': 'Kapitan to zapisał. „Światła na Varn Skerry nie widać. Trzymam kurs na słowo”. To ostatni wpis.',
+  'The captain wrote it down. "Light on Varn Skerry not seen. Holding course on trust." That was the last line.': 'Ich kapitan to zapisał. „Światła na Varn Skerry nie widać. Trzymam kurs na słowo”. To ostatni wpis.',
   'That was the night they told me to save oil.': 'Tamtej nocy kazali mi oszczędzać olej.',
   'I know, Keeper. I am taking her bell to the harbour. You can ring it when you light the lamp.': 'Wiem, latarniku. Jej dzwon zabieram do portu. Będzie pan dzwonił przy zapalaniu lampy.',
   'You win when every chest is open. Fire, flares and the mirror work where a Murk drinks the lamps.': 'Wygrywacie, gdy otworzycie wszystkie skrzynie. Przy Mroczniku lampy są na nic, ale ogień, flary i lustro działają.',
@@ -661,7 +661,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Then they get a while. Shut that door, and stand in front of it.': 'To będą ją mieli. Zamknąć drzwi i nikogo nie wpuszczać.',
   'The one at the end asked me what day it was.': 'Ten z brzegu pytał mnie, jaki dziś dzień.',
   'I told him it was pay day. Somebody had to.': 'Powiedziałam, że dzień wypłaty. Ktoś musiał.',
-  'Most creatures come for the stove, and it cannot step aside. Stand in their way.': 'Większość stworów idzie po piec, a on się nie odsunie. Stańcie im na drodze.',
+  'Most creatures come for the stove, and it cannot step aside. Stand in their way.': 'Większość stworów idzie prosto do pieca. Stańcie im na drodze.',
   'A Brood that goes over the edge leaves nothing behind. Push it into the water.': 'Wylęg, który wpadnie do wody, nic po sobie nie zostawi. Zepchnij go z krawędzi.',
 
   // Remarks in a battle
@@ -774,7 +774,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'I wrote down biscuits. Nobody said anything about a cat.': 'Zapisałam herbatniki. O kocie nie było mowy.',
   // The way home.
   'The Wake': 'Kilwater',
-  'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side.': 'Beczki z jego dwóch rzędów staczają się na niego przy przechyle: −8. Kto tam stoi, ściąga cios, a ten je wysadza. Potem wynurza się po drugiej stronie.',
+  'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side.': 'Gdy pokład się przechyli, beczki z jego dwóch rzędów stoczą się na niego: −8 każda. Nie stawajcie tam, bo uderzy i wysadzi je wcześniej. Potem wynurza się po drugiej stronie.',
   'It is owed something, and it knows where we keep it. Roll barrels at it. That is the only interest I pay.': 'Coś mu się należy i wie, gdzie to trzymamy. Beczkami go. Innych odsetek nie płacę.',
   'Drive The Wake off': 'Odpędźcie Kilwatera',
   'That is not our wake. Ours is behind us. That one is overtaking.': 'To nie nasz kilwater. Nasz jest za nami. Ten nas wyprzedza.',

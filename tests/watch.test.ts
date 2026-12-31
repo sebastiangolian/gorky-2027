@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
 import { CREW_KINDS as EVERYBODY } from '../src/game/kinds';
 import { createBattle, recruit } from '../src/game/setup';
-import { allowed, floodIn, floodRow, heelIn, run } from '../src/game/battle';
+import { allowed, dusk, floodIn, floodRow, heelIn, run } from '../src/game/battle';
 import { GIFT_IDS, offer, type GiftId } from '../src/game/gifts';
 import { createWatch, ROUGH, TIDE, waveFor } from '../src/game/watch';
-import { attackOf, blockAt, distances, terrain } from '../src/game/board';
+import { attackOf, blockAt, distances, reachable, terrain } from '../src/game/board';
 import { playBattle } from './bot';
 
 /** Four go out at a time. */
@@ -110,6 +110,34 @@ describe('the night watch', () => {
     expect(b.result).toBe('playing');
   });
 
+  it('has the sea put nobody down between rocks and creatures, as long as there is a cell with a way out', () => {
+    let [thrown, narrow] = [0, 0];
+    for (let seed = 1; seed <= 60; seed++) {
+      const start = createBattle(createWatch(seed, CREW_KINDS), CREW_KINDS.map(recruit), seed);
+      const random = new Random(seed);
+      const mara = start.units.find(({ kind }) => kind === 'mara')!;
+      for (let row = start.h - 2; row > 1; row--) {
+        const ground = start.terrain.map((kind, i) => (i >= (row + 1) * start.w ? 'water' as const : kind));
+        const free = ground.flatMap((kind, i) => (kind === 'floor' && !blockAt(start, { x: i % start.w, y: Math.floor(i / start.w) }) ? [{ x: i % start.w, y: Math.floor(i / start.w) }] : []));
+        // As late as that a place is full: every third cell has somebody on it.
+        const foes = free.filter(() => random.chance(0.35)).map((cell, i) => ({ ...start.units.find(({ kind }) => kind === 'shuck')!, ...cell, id: 500 + i, intents: [] }));
+        for (const stands of free.filter((cell) => cell.y === row && !foes.some(({ x, y }) => x === cell.x && y === cell.y))) {
+          const b = { ...start, turn: TIDE.from, terrain: ground, marks: [], units: [{ ...mara, ...stands, hp: 9, maxHp: 9 }, ...foes] };
+          const after = dusk(b);
+          const one = after.units.find(({ kind }) => kind === 'mara');
+          if (!one) continue;
+          const room = (cell: { x: number; y: number }): number => reachable(after, { ...one, ...cell }, 3).length - 1;
+          const most = Math.max(...after.terrain.flatMap((kind, i) => { const cell = { x: i % after.w, y: Math.floor(i / after.w) }; return ['floor', 'brine'].includes(kind) && !blockAt(after, cell) && !after.units.some(({ x, y, kind: who }) => who !== 'mara' && x === cell.x && y === cell.y) ? [room(cell)] : []; }));
+          thrown += 1;
+          if (most < 3) narrow += 1;
+          expect(room(one), `seed ${seed}, from ${stands.x},${stands.y}`).toBeGreaterThanOrEqual(Math.min(3, most));
+        }
+      }
+    }
+    expect(thrown).toBeGreaterThan(500);
+    expect(narrow).toBeLessThan(thrown / 10);
+  });
+
   it('hurries when only one person is left, but not before the tide', () => {
     const start = createBattle(createWatch(3, CREW_KINDS), CREW_KINDS.map(recruit), 3);
     const at = (turn: number, people: number) => floodIn({ ...start, turn, units: start.units.filter(({ side }) => side === 'crew').slice(0, people) });
@@ -153,5 +181,19 @@ describe('a quiet hour', () => {
     const b = night(5);
     for (let random = 0; random < 40; random++) expect(offer({ ...b, random, taken: ['edge', 'boots'] }).filter((id) => id === 'edge' || id === 'boots')).toEqual([]);
     expect(offer({ ...b, taken: ['edge', 'boots', 'coats'] })).toEqual(['soup', 'locker']);
+  });
+
+  it('always has soup for whoever has less than half of their health, and three things all the same', () => {
+    const b = night(5);
+    const [one] = b.units.filter(({ side }) => side === 'crew');
+    const offers = (hp: number): GiftId[][] => {
+      one!.hp = hp;
+      return Array.from({ length: 40 }, (_, random) => offer({ ...b, random }));
+    };
+    const [half, less] = [offers(Math.ceil(one!.maxHp / 2)), offers(Math.ceil(one!.maxHp / 2) - 1)];
+    expect(half.some((ids) => !ids.includes('soup'))).toBe(true);
+    expect(less.every((ids) => ids.includes('soup') && ids.length === 3)).toBe(true);
+    // Nothing else changes: whoever was offered soup anyway sees the same as before.
+    less.forEach((ids, i) => { if (half[i]!.includes('soup')) expect(ids).toEqual(half[i]); });
   });
 });

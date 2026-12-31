@@ -92,9 +92,19 @@ export class Frames {
   readonly root = new Group();
   private readonly shapes = [frame(0.53, 0.17), frame(0.49, 0.09)] as const;
   private readonly skins = [paint(0x17121a, 0.85), paint(0xffc24a)] as const;
+  /** The blue frame of a place to walk to, as wide as the one on the ground, seen through the creature in front of it. */
+  private readonly through = { shape: frame(0.45, 0.055), skin: paint(0x6cc8ff, 0.8) };
 
-  set(battle: Pick<Battle, 'w'>, cells: Iterable<number>): void {
+  set(battle: Pick<Battle, 'w'>, cells: Iterable<number>, hidden: Iterable<number> = []): void {
     this.root.clear();
+    for (const i of hidden) {
+      const { x, y } = cellOf(battle as Battle, i);
+      const one = new Mesh(this.through.shape, this.through.skin);
+      one.position.set(x, 0.04, y);
+      one.renderOrder = 3;
+      one.name = 'through';
+      this.root.add(one);
+    }
     for (const i of cells) {
       const { x, y } = cellOf(battle as Battle, i);
       this.shapes.forEach((shape, n) => {
@@ -107,6 +117,6 @@ export class Frames {
   }
 
   dispose(): void {
-    for (const one of [...this.shapes, ...this.skins]) one.dispose();
+    for (const one of [...this.shapes, ...this.skins, this.through.shape, this.through.skin]) one.dispose();
   }
 }

@@ -408,9 +408,23 @@ describe('a creature that was tapped and cannot be hit', () => {
     // The panel shakes its head, so that nobody thinks the finger was not felt.
     expect(play.log).toEqual(['refused: reach']);
     play.tell();
-    expect(`${play.shown.hint!.title} ${play.shown.hint!.text}`).toMatch(/^Shuck, 3 of 3 health\. Quick and small\. Pinches whatever is next to it\. /);
+    expect(`${play.shown.hint!.title} ${play.shown.hint!.text}`).toMatch(/^Shuck, 3 of 3 health\. .*Half damage in the dark\. Quick and small\. Pinches whatever is next to it\. /);
     expect(play.shown.hint!.text).not.toContain('Out of reach');
     expect(play.shown.more).toBeNull();
+  });
+
+  it('says of a great creature what it does this turn before what it always does', () => {
+    const b = scene(['.......', '.M.....', '.......', '.......', '....K..', '.......']);
+    b.glows.push({ x: 4, y: 4, turns: 9 });
+    const boss = b.units.find(({ side }) => side === 'foe')!;
+    boss.intents = [{ attack: 'surge', aim: { dir: 0 } }];
+    const play = table(b, 'mara');
+    play.options.met.push('wake');
+    play.point(boss, null);
+    play.tell();
+    const { text } = play.shown.hint!;
+    expect(text).toMatch(/^.*This turn: Surge \d\. When the deck tilts/);
+    expect(text).toContain('From half health down');
   });
 
   it('leaves out what is on the board as well when there is no room for it, and the board stays where it is', () => {

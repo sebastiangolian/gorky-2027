@@ -76,6 +76,46 @@ describe('in Polish', () => {
     expect(blow(fire, 'mara', 'hook', 2, 1)).toBe('Szczypak −2 i spłonie');
   });
 
+  it('several that burn are counted together, also when only some of them strike before that', () => {
+    const battle = scene(['.......', '.Msss..', '.......', '..H....']);
+    const shucks = battle.units.filter(({ kind }) => kind === 'shuck');
+    battle.glows.push(...[2, 3, 4].map((x) => ({ x, y: 1, turns: 9 })));
+    for (const one of shucks) {
+      one.hp = 2;
+      battle.fire[1 * 7 + one.x] = 3;
+    }
+    const said = (): string => blow(battle, 'hessel', 'oil', 3, 1, 1);
+    expect(said()).toContain('trzy Szczypaki po −1 i spłoną');
+    shucks[0]!.intents = [{ attack: 'pinch', aim: { dir: 3 } }];
+    expect(said()).toContain('trzy Szczypaki po −1 i spłoną, 1 zdąży uderzyć');
+    expect(said()).not.toContain('najpierw');
+  });
+
+  it('what a blow costs friends does not hide that creatures fall', () => {
+    const battle = scene(['.......', '.MsR...', '.sJs...', '.......', '..H....']);
+    for (const { x, y } of battle.units) battle.glows.push({ x, y, turns: 9 });
+    for (const one of battle.units) one.hp = one.side === 'foe' ? 1 : 5;
+    const said = blow(battle, 'hessel', 'oil', 2, 2, 1);
+    expect(said.match(/−1/g)).toHaveLength(3);
+    expect(said).toMatch(/trzy Szczypaki giną$/);
+  });
+
+  it('nobody hears of a lamp that they have not aimed at, unless the flare hits nothing', () => {
+    const battle = scene(['.......', '.ls....', '.......', '.......', '.J.....']);
+    battle.glows.push({ x: 2, y: 1, turns: 9 });
+    expect(blow(battle, 'juno', 'flare', 2, 1)).not.toContain('lampy');
+    expect(blow(battle, 'juno', 'flare', 1, 1)).toContain('ale lampy tym nie zapalisz');
+    battle.units = battle.units.filter(({ side }) => side === 'crew');
+    expect(blow(battle, 'juno', 'flare', 2, 1)).toContain('ale lampy tym nie zapalisz');
+  });
+
+  it('quotation marks within others are of the other kind, and nothing stands in two pairs', () => {
+    const said = (mission: string): string => t('{thing} for “{mission}”', { thing: 'Szyna', mission }).replaceAll('\u00a0', ' ');
+    expect(said(missionById('patience')!.name)).toBe('Szyna na misję „Dobranoc, «Cierpliwości»”');
+    expect(said(missionById('constance')!.name)).toBe('Szyna na misję „Constance”');
+    expect(said(missionById('boilers')!.name)).toMatch(/^Szyna na misję „[^„”«»]+”$/);
+  });
+
   it('a creature that the dark protects is named in a sentence, one or two of a kind beside a Murk', () => {
     const dark = (map: string[]): string => {
       const battle = scene(map);

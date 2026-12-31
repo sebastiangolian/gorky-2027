@@ -155,8 +155,12 @@ export interface Folk {
 const folk = (crew: readonly Folk[]): string =>
   `<div class="folk">${crew.map(({ kind, hp, most, uses = [] }) => `<span role="img" aria-label="${[t('{name}: {hp} of {most} health', { name: CREW[kind].name, hp, most }), ...uses.map(({ attack, left, most: all }) => t('{name} {left} of {all}', { name: ATTACKS[attack].name, left, all }))].join(', ')}"><img src="${portrait(kind)}" alt=""><i class="${hp * 2 <= most ? 'low' : ''}"><b style="width:${Math.round((hp / most) * 100)}%"></b></i><em>${safe(hp)}</em>${uses.length > 0 ? `<small>${uses.map(({ attack, left, most: all }) => `<u class="${left === 0 ? 'out' : ''}">${attackIcon(attack)}${safe(left)}/${all}</u>`).join('')}</small>` : ''}</span>`).join('')}</div>`;
 
-/** After a side mission the chart stays where one was: another side mission next to it, if one is open. Otherwise the story decides. */
-export const beside = (campaign: Campaign, mission: Mission): string | null => {
+/**
+ * After a side mission the chart stays where one was: another side mission next to it, if one is open. Otherwise the story decides.
+ * A mission that is won once more opens nothing, so the chart is there again as it was left.
+ */
+export const beside = (campaign: Campaign, mission: Mission, replay = false): string | null => {
+  if (replay) return mission.id;
   const sheet = [EBB_ASIDE, SIDE_MISSIONS].find((all) => all.includes(mission));
   if (!sheet) return null;
   const next = nextMission(campaign);
@@ -486,16 +490,19 @@ export class Screens {
     // Some that were won do not exist any more.
     const dared = Object.values(DARES).flat().filter((dare) => hasDared(campaign, dare)).length;
     const line = (go: string, text: string, more: string): string => `<button type="button" data-go="${go}">${text}<small>${more}</small></button>`;
-    this.cover(campaign);
+    const been = ALL_MISSIONS.length - unseen;
+    // All of them stand on the page: behind it the list would hide them.
+    this.set({ theme: 'cover', dawn: true, dry: false, crew: [] });
     this.show('choice menu left', `
+      ${this.cast(CREW_KINDS.filter((kind) => campaign.crew[kind]), () => 'glad')}
       <h2>${t('The light is burning')}</h2>
-      <p>${t('The story is over. The Petrel is home, and the island is still there.')}</p>
+      <p>${t('The story is over. The Petrel is home, and the island is still there.')} ${many(been, 'You have been to {n} place, and everybody came home.', 'You have been to {n} places, and everybody came home.')}</p>
       <div class="stack"><button type="button" class="big" data-go="back" data-first>${t('Good night')}</button>
       ${unseen > 0 ? line('side', many(unseen, '{n} place nobody has been to', '{n} places nobody has been to'), t('Show me')) : ''}
       ${total < ALL_MISSIONS.length * 3 ? line('chart', t('{some} of {all} stars', { some: total, all: ALL_MISSIONS.length * 3 }), t('Chart')) : ''}
-      ${dared < DARE_COUNT ? line('chart', t('{some} of {all} dares', { some: dared, all: DARE_COUNT }), t('Chart')) : ''}
+      ${dared < DARE_COUNT ? line('chart', dared === 0 ? many(DARE_COUNT, '', '{n} dares nobody has taken') : t('{some} of {all} dares', { some: dared, all: DARE_COUNT }), t('Chart')) : ''}
       ${tricks < FEAT_IDS.length ? line('notes', t('{some} of {all} tricks', { some: tricks, all: FEAT_IDS.length }), t('Notes')) : ''}
-      ${cold < ALL_MISSIONS.length ? line('grim', t('Won on Grim: {some} of {all}', { some: cold, all: ALL_MISSIONS.length }), t('Begin')) : ''}
+      ${cold < ALL_MISSIONS.length ? line('grim', cold === 0 ? t('All of it once more, on Grim') : t('Won on Grim: {some} of {all}', { some: cold, all: ALL_MISSIONS.length }), t('Begin')) : ''}
       ${line('watch', t('Night watch'), t('A new place every night'))}</div>`, actions);
   }
 
@@ -516,12 +523,14 @@ export class Screens {
     const shine = (id: string): string => (cold(id) ? ' class="cold"' : '');
     // A flag for every dare that has been won there.
     const won = (id: string): number => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).length;
-    const flags = (id: string): string => (won(id) > 0 ? `<em>${ICONS.flag.repeat(won(id))}</em>` : '');
+    // And when the story is over a pale one for every dare that is still to be had where the crew has won. Before that the way leads on.
+    const left = (id: string): number => (next || campaign.stars[id] === undefined ? 0 : daresOf(campaign, { id }).length - won(id));
+    const flags = (id: string): string => (won(id) + left(id) > 0 ? `<em>${ICONS.flag.repeat(won(id))}${left(id) > 0 ? `<b>${ICONS.flag.repeat(left(id))}</b>` : ''}</em>` : '');
     /** Something waits there that has not been used yet. */
     const waits = (mission: Mission): boolean => campaign.stars[mission.id] === undefined && helpsIn(campaign, mission).length > 0;
     /** Something can be won there that would have helped after a defeat. It shines until it has been won. */
     const wanted = (id: string): boolean => campaign.stars[id] === undefined && HELPS.some((one) => one.from === id && campaign.ways?.includes(one.id));
-    const waving = (id: string): string => (won(id) > 0 ? `, ${t('dares won: {n}', { n: won(id) })}` : '');
+    const waving = (id: string): string => `${won(id) > 0 ? `, ${t('dares won: {n}', { n: won(id) })}` : ''}${left(id) > 0 ? `, ${t('dares still open: {n}', { n: left(id) })}` : ''}`;
     // Three charts: the island, what the sea left behind, and the way home.
     const sheets = [
       { name: 'Varn Skerry', leaf: t('Island'), draw: island, missions: MISSIONS, aside: SIDE_MISSIONS },
@@ -876,9 +885,10 @@ export class Screens {
       const { name, text, later, hp, move, attacks, boss } = FOES[kind];
       // On Grim they are stronger, on Steady some are tougher, and these pages have to agree with the board.
       const [more, harder] = campaign.difficulty === 'grim' ? [boss ? GRIM.boss : GRIM.hp, GRIM.damage] : [0, 0];
+      const [least, most] = thicker(ALL_MISSIONS, kind, campaign.difficulty).map((thick) => hp + more + thick) as [number, number];
       const [who, note] = NOTES[kind];
       const hits = attacks.map((id) => `${ATTACKS[id].name} ${ATTACKS[id].damage + harder}`).join(', ');
-      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${t('{hp} health', { hp: hp + more + thicker(ALL_MISSIONS, kind, campaign.difficulty) })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}${later ? ` ${later}` : ''}</p>${campaign.crew[who] ? `<q>${told(note)}</q> <cite>${CREW[who].name}</cite>` : ''}</div></li>`;
+      return `<li><img src="${portrait(kind)}" alt=""><div><b>${name}</b><small>${least === most ? t('{hp} health', { hp: least }) : t('{least} to {most} health', { least, most })} · ${move > 0 ? t('moves {move}', { move }) : t('does not move')}${hits ? ` · ${hits}` : ''}</small><p>${text}${later ? ` ${later}` : ''}</p>${campaign.crew[who] ? `<q>${told(note)}</q> <cite>${CREW[who].name}</cite>` : ''}</div></li>`;
     };
     const dares = ALL_MISSIONS.flatMap(({ id, name }) => (DARES[id] ?? []).filter((dare) => hasDared(campaign, dare)).map((dare) => ({ name, dare })));
     const seen = ALL_MISSIONS.filter((mission) => isBegun(campaign, mission));
@@ -954,19 +964,25 @@ export class Screens {
     });
   }
 
-  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fetched: number, fallen: readonly CrewKind[], actions: { go: () => void; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer; /** It goes smoothly: to where the night can be made darker. */ darker?: () => void }, where?: Where): void {
+  won(campaign: Campaign, mission: Mission, reward: Reward, word: string | null, fetched: number, fallen: readonly CrewKind[], actions: { go: () => void; /** It had been won before. */ replay?: boolean; /** Once more with the dare that was lost. */ again?: () => void; level?: Offer; /** It goes smoothly: to where the night can be made darker. */ darker?: () => void }, where?: Where): void {
     this.set(where);
-    this.picked = beside(campaign, mission);
+    this.picked = beside(campaign, mission, actions.replay);
     const line = (good: boolean, text: string, why = ''): string => `<li class="${good ? 'good' : ''}">${ICONS.star}<span>${text}${why ? `<small>${why}</small>` : ''}</span></li>`;
     // A star for a chest nobody went to needs a word.
     // Where there are several, "it" would sound like all of them.
     const fetches = fetched === 1 && chestsIn(mission) > 1 ? t('The crew fetched one of them after the fight.') : many(fetched, 'The crew fetched it after the fight.', 'The crew fetched {n} of them after the fight.');
+    // What was a dare here, and has been done by chance.
+    const chance = reward.chance.map((task) => `<li class="good">${ICONS.flag}<span>${task}<small>${t('That was a dare here. It counts.')}</small></span></li>`).join('');
+    const goals = 3 + Number(reward.dare !== null) + reward.chance.length;
+    // Where nothing is paid, how long it took says more than a zero.
+    const { turns } = reward;
+    const took = turns && `${many(turns.now, '{n} turn', '{n} turns')}${turns.best === undefined ? '' : ` · ${turns.now < turns.best ? t('your best so far') : t('your best: {n}', { n: turns.best })}`}`;
     this.show('result won', `
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'hurt' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
-      <ul class="earned${reward.dare ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}</ul>
+      <ul class="earned${goals > 3 ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, t('Nobody fell'))}${line(reward.extra, mission.par ? t('Within {n} turns', { n: mission.par }) : chestsIn(mission) > 1 ? t('Every chest opened') : t('The chest opened'), !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}${chance}</ul>
       ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map((one) => meant(campaign, one, true)).join(', ')) })}</span></p>`}
-      <p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>${word === null ? '' : `<p class="rest">${word}</p>`}
+      ${reward.salvage === 0 ? (took ? `<p class="took">${took}</p>` : '') : `<p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>`}${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}${actions.darker ? `<button type="button" class="offer" data-go="darker">${t('How dark is the night?')}<small>${t('This is going smoothly, so you can make the night darker.')}</small></button>` : ''}</div></div>`, { go: actions.go, again: actions.again, darker: actions.darker, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });
   }
 
@@ -996,7 +1012,7 @@ export class Screens {
     };
     const page = this.show('choice levels gifts', `
       <section class="slip"><h2>${t('A quiet hour')}</h2>
-      <p>${t('Nothing came up this time. That leaves time for one thing.')}</p>
+      <p>${t('Nothing new came up this turn. That leaves time for one thing.')}</p>
       ${folk(crew)}</section>
       <div class="stack">${gifts.map((id, i) => `<button type="button" class="card" data-go="take" data-value="${id}" ${i === 0 ? 'data-first' : ''}><b>${GIFTS[id].name}</b><small>${GIFTS[id].text}</small></button>`).join('')}<button type="button" class="look" data-go="look">${t('Look at the board')}</button></div>`, { take: (id: string) => actions.take(id as GiftId), look }, null);
   }

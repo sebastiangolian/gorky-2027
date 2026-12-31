@@ -112,6 +112,8 @@ const nameOf = (unit: Unit): string => (unit.side === 'crew' ? CREW[unit.kind as
 const DOOMS: Record<Doom, string> = { fire: t('and will burn'), sea: t('and will drown'), other: t('and will fall when the turn ends'), gone: t('and will leave') };
 /** The same of one that hurts somebody before that: without this the end of it sounds like the end of its blow. */
 const FIRST: Record<Doom, string> = { fire: t('strikes first, then burns'), sea: t('strikes first, then drowns'), other: t('strikes first, then falls'), gone: DOOMS.gone };
+/** Of several at once. How many of them strike before that is said behind it. */
+const ALL: Record<Doom, string> = { fire: t('and will burn|several'), sea: t('and will drown|several'), other: t('and will fall when the turn ends|several'), gone: t('and will leave|several') };
 
 /** One thing that happens. */
 interface Part {
@@ -123,6 +125,10 @@ interface Part {
   mine?: boolean;
   /** The end of a creature. */
   ends?: boolean;
+  /** The same for those that differ only in whether they still strike before their end. */
+  alike?: string;
+  /** It strikes before that. */
+  first?: boolean;
   /** The same without that they ran into somebody, for when that is said of both. */
   bare?: string;
 }
@@ -179,13 +185,14 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     if (next && id === shown) shown = null;
     // Where it is pushed to is shown by an arrow. What comes of it is not.
     const reason = next && !spikes && !met ? '' : how;
-    const change = (reason: string): string => [`${loss > 0 ? `−${loss}` : `+${heal}`}`, loss > 0 ? reason : '', loss > 0 && heal > 0 ? `+${heal}` : '', first ? '' : next].filter(Boolean).join(' ') + (first ? `, ${next}` : '');
+    /** `together` is what becomes of several at once. */
+    const change = (reason: string, together?: string): string => [`${loss > 0 ? `−${loss}` : `+${heal}`}`, loss > 0 ? reason : '', loss > 0 && heal > 0 ? `+${heal}` : '', together ?? (first ? '' : next)].filter(Boolean).join(' ') + (first && together === undefined ? `, ${next}` : '');
     const what = change(reason);
     // Against something that does not mind.
     const part: Part = wet && !spikes && !met && loss > 0
       ? { text: `${t('{name} falls into the water and climbs out', { name: who })}: ${what}` }
       : hard && !met && !spikes && loss > 0 ? { text: `${t('{name} hits something hard', { name: who })}: ${what}`, several: (n) => `${t('{name} hits something hard ×{n}', { name: plural(who), n })}: ${what}` }
-      : { text: `${who} ${what}`, several: (n) => t('{name} {what} ×{n}', { name: plural(who), what, n }), bare: `${who} ${change('')}` };
+      : { text: `${who} ${what}`, several: (n) => t('{name} {what} ×{n}', { name: plural(who), what: change(reason, end && ALL[end]), n }), bare: `${who} ${change('')}`, ...(end ? { alike: `${who} ${change(reason, ALL[end])}`, first } : {}) };
     parts.push(mine(id) ? { text: loss > 0 ? red(part.text) : part.text, bare: red(part.bare ?? part.text), id, mine: true } : { ...part, id });
   }
   // Nobody is hurt, but somebody ends up elsewhere. A push over two cells is still one push.
@@ -198,13 +205,14 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     if (!other) continue;
     const who = nameOf(other);
     const end = doom.get(event.id);
-    const next = !end ? '' : still.has(event.id) && end !== 'gone' ? `, ${FIRST[end]}` : ` ${DOOMS[end]}`;
+    const first = end !== undefined && end !== 'gone' && still.has(event.id);
+    const next = !end ? '' : first ? `, ${FIRST[end]}` : ` ${DOOMS[end]}`;
     if (end && shown === event.id) shown = null;
     const cells = many(events.filter((one) => one.t === 'push' && one.id === event.id).length, '1 cell', '{n} cells');
     const text = `${!event.drag ? t('{name} is pushed {cells}', { name: who, cells }) : beside(event.id) ? t('{name} is dragged all the way', { name: who }) : t('{name} is dragged', { name: who })}${next}`;
     // Friends before creatures here as well.
     if (other.side === 'crew') parts.splice(friends++, 0, { text: red(text), id: other.id, mine: true });
-    else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed {cells} ×{n}', { name: plural(who), n, cells })}${next}` }) });
+    else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed {cells} ×{n}', { name: plural(who), n, cells })}${end ? ` ${ALL[end]}` : ''}`, ...(end ? { alike: `${who} ${cells} ${end}`, first } : {}) }) });
   }
   const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
   if (small.length > 0) parts.push({ text: small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }) });
@@ -216,23 +224,30 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   if (out > 0 && b.goal.kind === 'lamps') parts.unshift(goes);
   else if (out > 0) parts.push(goes);
   if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
-  // It lights the ground, so one would think that it lights a lamp.
-  if (attack.shape === 'lob' && attack.light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= 2)) parts.push({ text: t('the lamp has to be lit by hand') });
+  // It lights the ground, so one would think that it lights a lamp. Nobody thinks of one while it hits creatures, unless it is aimed at the lamp.
+  const vain = hits.size === 0 && lit.size === 0;
+  if (attack.shape === 'lob' && attack.light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= (vain ? 2 : 0))) parts.push({ text: t('the lamp has to be lit by hand') });
 
   /** "Shuck falls ×3" instead of the same words three times. */
-  const grouped = (all: readonly Part[]): (Part & { times: number })[] => [...new Set(all.map(({ text }) => text))].map((text) => {
-    const same = all.filter((part) => part.text === text);
-    const [{ several }, times] = [same[0]!, same.length];
-    return { ...same[0]!, times, text: times > 1 ? (several ? counted(several(times), times) : `${text} ×${times}`) : text };
+  const grouped = (all: readonly Part[]): (Part & { times: number })[] => [...new Set(all.map(({ alike, text }) => alike ?? text))].map((key) => {
+    const same = all.filter(({ alike, text }) => (alike ?? text) === key);
+    const [{ several, text }, times, early] = [same[0]!, same.length, same.filter(({ first }) => first).length];
+    if (times === 1) return { ...same[0]!, times };
+    const sooner = early === 0 ? '' : `, ${early === times ? t('but they strike first') : many(early, '{n} strikes first', '{n} strike first')}`;
+    return { ...same[0]!, times, text: several ? `${counted(several(times), times)}${sooner}` : `${text} ×${times}` };
   });
   /** As much as fits. The board shows the rest, and does not need to be asked for. */
   const joined = (all: readonly Part[]): string => {
     let list = grouped(all);
     const ends = list.filter((part) => part.ends);
     const fallen = ends.reduce((sum, { times }) => sum + times, 0);
-    if (ends.length > NAMED) list = list.flatMap((part) => (!part.ends ? [part] : part === ends[0] ? [{ text: many(fallen, '', '{n} creatures fall'), times: 1 }] : []));
+    const felled = many(fallen, '', '{n} creatures fall');
+    if (ends.length > NAMED) list = list.flatMap((part) => (!part.ends ? [part] : part === ends[0] ? [{ text: felled, times: 1 }] : []));
     const most = Math.max(3, list.filter((part) => part.mine).length + (list[0]?.text === goes.text ? 1 : 0));
-    return list.slice(0, most).map(({ text }) => text).join(', ');
+    const seen = list.slice(0, most);
+    // What it costs friends must not hide that creatures fall: that is what it is done for.
+    if (fallen > 0 && !seen.some((part) => ends.includes(part) || part.text === felled)) seen.push(ends.length > 1 ? { text: felled, times: 1 } : ends[0]!);
+    return seen.map(({ text }) => text).join(', ');
   };
   const both = pair?.map((id) => parts.find((part) => part.id === id)) ?? [];
   const [one, two] = both.sort((first, second) => Number(second?.mine ?? false) - Number(first?.mine ?? false));

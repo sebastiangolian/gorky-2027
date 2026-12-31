@@ -77,10 +77,9 @@ export const onLevel = <M extends MissionMap>(mission: M, level: Difficulty): M 
 };
 
 /**
- * How much more health than usual a kind has on this setting, where it has the same on every board that it comes up on. Where some
- * have more and some do not, the usual number holds.
+ * How much more health than usual a kind has on this setting: the least and the most, over all the boards that it comes up on.
  */
-export const thicker = (missions: readonly MissionMap[], kind: FoeKind, level: Difficulty): number => {
+export const thicker = (missions: readonly MissionMap[], kind: FoeKind, level: Difficulty): readonly [least: number, most: number] => {
   const found = new Set<number>();
   for (const mission of missions) {
     const { map, waves = {} } = onLevel(mission, level);
@@ -95,8 +94,7 @@ export const thicker = (missions: readonly MissionMap[], kind: FoeKind, level: D
       if (wave.some((one) => FOES[one].splits?.kind === kind)) found.add(0);
     }
   }
-  const [more = 0] = found;
-  return found.size === 1 ? more : 0;
+  return found.size === 0 ? [0, 0] : [Math.min(...found), Math.max(...found)];
 };
 
 /**

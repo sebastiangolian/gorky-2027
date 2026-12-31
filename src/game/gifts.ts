@@ -21,12 +21,16 @@ export const GIFTS: Record<GiftId, { name: string; text: string }> = table({
 /** After these turns nothing comes up, and something can be chosen. */
 export const isQuiet = (turn: number): boolean => turn % 5 === 0;
 
-/** Three to choose from. Soup and a full locker can come again, the others last the whole night. */
+/**
+ * Three to choose from. Soup and a full locker can come again, the others last the whole night. Where somebody has less than half of
+ * their health, soup is one of them, in the place of the last one drawn.
+ */
 export const offer = (b: Battle): GiftId[] => {
   const random = Random.for(b.random, b.turn, 77);
   const left = GIFT_IDS.filter((id) => id === 'soup' || id === 'locker' || !b.taken?.includes(id));
   const chosen: GiftId[] = [];
   while (chosen.length < 3 && chosen.length < left.length) chosen.push(random.pick(left.filter((id) => !chosen.includes(id))));
+  if (!chosen.includes('soup') && b.units.some(({ side, hp, maxHp }) => side === 'crew' && hp > 0 && hp * 2 < maxHp)) chosen.splice(-1, 1, 'soup');
   return GIFT_IDS.filter((id) => chosen.includes(id));
 };
 

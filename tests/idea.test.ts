@@ -50,8 +50,32 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   const { battle: there, events } = run(b, first!);
   const last = second ? run(there, second).battle : there;
   if (/wins the mission/.test(text) !== (last.result === 'won')) wrong.push(`${text} but it is ${last.result}`);
+  // What it is for, whoever strikes or walks: every health that is said to be saved is there when the turn ends.
+  const who = (first as Extract<Command, { do: 'move' }>).id;
+  const [idle, done] = [end(b), last.result === 'playing' ? end(last) : { battle: last, events: [] as Event[] }];
+  const gains = (name: string): number => hpOf(done.battle, name) - hpOf(idle.battle, name);
+  const hurts = (events: readonly Event[], id: number): boolean => events.some((event) => (event.t === 'hurt' && event.id === id) || (event.t === 'prop' && event.prop.id === id));
+  const idOf = (name: string): number => b.units.find((unit) => nameOf(b, unit.id) === name)?.id ?? wardOf(b)!.id;
+  holds(/It shields (?:the )?(\w+)\b/, ([, name]) => { const full = WARDS[name as 'bell'] ? WARDS[name as 'bell'].name : name!; return gains(full) > 0 && last.props.length > b.props.length && !hurts(done.events, idOf(full)); });
+  holds(/(?:^|[.] )([^.]+) loses nothing then/, ([, name]) => gains(name!) > 0 && !hurts(done.events, idOf(name!)));
+  holds(/(?:^|[.] )([^.]+) loses (\d+) health less then/, ([, name, n]) => gains(name!) === Number(n));
+  holds(/Otherwise (\w+) falls?/, ([, name]) => { const one = name === 'I' ? who : idOf(name!); return !unitById(idle.battle, one) && unitById(done.battle, one) !== undefined; });
+  holds(/Nothing comes up here/, () => { const { x, y } = unitById(last, who)!; return b.marks.some((mark) => same(mark, { x, y })) && !done.events.some((event) => event.t === 'emerge' && same(event.unit, { x, y })); });
+  holds(/(?:^|[.] )([^.]+) gets hit by its own/, ([, name]) => done.events.some((event, i) => event.t === 'hurt' && nameOf(b, event.id) === name && done.events.slice(0, i).some((one) => one.t === 'attack' && unitById(b, one.id)?.side === 'foe')));
+  holds(/Then nothing can hurt me/, () => hurts(idle.events, who) && !hurts(done.events, who));
+  holds(/Lamps burning: (\d+) of (\d+)/, ([, n, all]) => goalLamps(last).filter(({ lit }) => lit).length === Number(n) && goalLamps(last).length === Number(all));
+  holds(/that costs me (\d+)/i, ([, n]) => hpOf(last, nameOf(b, who)) - hpOf(done.battle, nameOf(b, who)) === Number(n));
+  // Two short sentences at most, or one more if somebody falls.
+  if (!/ fall/.test(text) && (text.replace(/<[^>]*>/g, '').match(/[.](?= |$)/g) ?? []).length > 2) wrong.push(`too long: ${text}`);
   if (first!.do !== 'move') {
-    if (/walk on/.test(text) !== (second?.do === 'move')) wrong.push(text);
+    // What the walk after it is for is left out where a long blow leaves no room for it.
+    const { name, text: blow, dark } = first!.do === 'attack' ? foretell(b, first!) : { name: '', text: '', dark: '' };
+    const says = /Then I (walk on|open|go|get)/.test(text);
+    if (says && second?.do !== 'move') wrong.push(text);
+    if (!says && second?.do === 'move' && !text && `${name}${blow}${dark}`.replace(/<[^>]*>/g, '').length < 18) wrong.push(`says nothing of the walk: ${text}`);
+    holds(/Then I open that chest/, () => last.crates === there.crates + 1);
+    holds(/Then I go to where/, () => last.result === 'won' || b.terrain[unitById(last, who)!.y * b.w + unitById(last, who)!.x] === 'exit');
+    holds(/Then I get out of the way/, () => hpOf(done.battle, nameOf(b, who)) > hpOf(end(there).battle, nameOf(b, who)));
     return wrong;
   }
   const { id, to } = first as Extract<Command, { do: 'move' }>;
@@ -63,13 +87,20 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/open that chest/, () => there.crates === b.crates + 1);
   holds(/get (\d+) health back/, ([, n]) => healed === Number(n));
   holds(/where we all have to be/, () => b.terrain[to.y * b.w + to.x] === 'exit');
-  holds(/Nothing can hurt me/, () => !then.events.some((event) => event.t === 'hurt' && event.id === id));
+  holds(/Nothing can hurt me this turn/, () => !then.events.some((event) => event.t === 'hurt' && event.id === id));
   holds(/Here I lose (\d+)/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
-  // What it costs is what is gone when the turn ends after all that is shown.
-  holds(/That costs me (\d+)/, ([, n]) => left(last, mine) - left(end(last).battle, mine) === Number(n));
   holds(/nothing comes up here/, () => !then.events.some((event) => event.t === 'emerge' && same(event.unit, to)) && b.marks.some((mark) => same(mark, to)));
   holds(/^(.+) loses (\d+) health less if/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
-  holds(/the creatures lose (\d+)/, ([, n]) => b.units.filter(({ side }) => side === 'foe').reduce((sum, foe) => sum + (unitById(dusk(b), foe.id)?.hp ?? 0) - (unitById(dusk(there), foe.id)?.hp ?? 0), 0) === Number(n));
+  const struck = (events: readonly Event[]): [by: string, whom: string][] => events.flatMap((event, i) => {
+    const by = events.slice(0, i).reverse().find((one): one is Extract<Event, { t: 'attack' | 'marks' }> => one.t === 'attack' || one.t === 'marks');
+    return event.t === 'hurt' && by?.t === 'attack' && unitById(b, by.id)?.side === 'foe' && unitById(b, event.id)?.side === 'foe' ? [[nameOf(b, by.id), nameOf(b, event.id)]] : [];
+  });
+  holds(/If I stand here, (.+) hits one of its own/, ([, name]) => struck(then.events).some(([by]) => by === name));
+  holds(/If I stand here, (.+) hurts itself/, ([, name]) => struck(then.events).some(([by, whom]) => by === name && whom === name));
+  holds(/If I stand here, (.+) will drown/, ([, name]) => then.events.some((event) => event.t === 'die' && event.drowned && nameOf(b, event.id) === name));
+  holds(/If I stand here, (.+) gets hurt when/, ([, name]) => then.events.some((event) => event.t === 'hurt' && nameOf(b, event.id) === name));
+  holds(/In my light (.+) does not get well/, ([, name]) => now.events.some((event) => event.t === 'heal' && nameOf(b, event.id) === name));
+  holds(/All of us can be there this turn/, () => b.goal.kind === 'exit' && b.units.filter(({ side }) => side === 'crew').every((one) => b.terrain[one.y * b.w + one.x] === 'exit' || !one.moved));
   const nearer = (cells: readonly { x: number; y: number }[]): boolean => Math.min(...cells.map((cell) => walk(cell, to))) < Math.min(...cells.map((cell) => walk(cell, me)));
   holds(/closer to the creatures/, () => nearer(b.units.filter(({ side }) => side === 'foe')));
   holds(/closer to a dark lamp/, () => nearer(goalLamps(b).filter(({ lit }) => !lit)));
@@ -80,7 +111,11 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/brings us closer to one of the chests/, () => reached(b.props.filter(({ kind }) => kind === 'crate')));
   holds(/light the lamp/, () => second?.do === 'kindle');
   holds(/work the pump/, () => second?.do === 'pump');
-  if (second?.do === 'attack' && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
+  const puts = second?.do === 'attack' && last.props.length > there.props.length;
+  if (puts !== /I walk over and put (up|down)/.test(text)) wrong.push(text);
+  holds(/It keeps the ring shut/, () => last.props.filter(({ id }) => !b.props.some((prop) => prop.id === id)).every((prop) => b.marks.some((mark) => same(mark, prop))));
+  holds(/: (\w+) ends up in a safe place/, ([, name]) => gains(name!) > 0 && !hurts(done.events, idOf(name!)) && !hurts(run(there, second!).events, idOf(name!)));
+  if (second?.do === 'attack' && !puts && !/ends up in a safe place/.test(text) && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
   if (events.length === 0) wrong.push('nothing happens');
   return wrong;
 };
@@ -195,7 +230,9 @@ describe('one good move', () => {
           const idea = shown(b, meaning(id));
           // No lamp is lit while those that put them out are still about, unless that is the last one. Rook's own is not one of those.
           if (idea?.does.some((command) => command.do === 'kindle' && goalLamps(b).some((lamp) => lamp.id === command.lamp)) && b.units.some(({ kind }) => kind === foe)) {
-            const after = idea.does.reduce((now, command) => run(now, command).battle, b);
+            // Or unless that and what is shown next are the last ones.
+            let after = idea.does.reduce((now, command) => run(now, command).battle, b);
+            for (let next = shown(after, meaning(id)); next && after.result === 'playing'; next = shown(after, meaning(id))) after = next.does.reduce((now, command) => run(now, command).battle, after);
             expect(after.result, `${id} ${seed}`).toBe('won');
           }
           b = idea ? idea.does.reduce((now, command) => run(now, command).battle, b) : run(b, { do: 'end' }).battle;

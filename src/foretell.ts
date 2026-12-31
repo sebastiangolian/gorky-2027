@@ -223,7 +223,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   // Where the lamps are the goal, that comes before everything else.
   if (out > 0 && b.goal.kind === 'lamps') parts.unshift(goes);
   else if (out > 0) parts.push(goes);
-  if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
+  if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : events.some(({ t: what }) => what === 'boom') ? t('only the barrel blows up') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
   // It lights the ground, so one would think that it lights a lamp. Nobody thinks of one while it hits creatures, unless it is aimed at the lamp.
   const vain = hits.size === 0 && lit.size === 0;
   if (attack.shape === 'lob' && attack.light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= (vain ? 2 : 0))) parts.push({ text: t('the lamp has to be lit by hand') });

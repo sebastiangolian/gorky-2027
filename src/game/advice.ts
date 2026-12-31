@@ -30,7 +30,7 @@ export const ADVICE: Readonly<Record<string, Advice>> = {
   road: advice('mara', 'Only strike those ahead of us. Leave the ones behind.', { ahead: true }),
   boilers: advice('juno', 'First the Wick-eaters, then the other creatures, and the lamps last.', { foe: 'wickeater' }),
   raking: advice('mara', 'First whatever stands at the engine. The rest can wait.', { cells: [{ x: 3, y: 5 }] }),
-  ebb: advice('edda', 'First the Shucks, they will catch up with us anyway.', { foe: 'shuck' }),
+  ebb: advice('edda', 'Only strike those ahead of us. The others may count our footprints.', { ahead: true }),
   channel: advice('hessel', 'First the Murks, then the other creatures, and the lamps last.', { foe: 'murk' }),
   cargo: advice('rook', 'First the Ballast, before it rolls again.', { foe: 'ballast' }),
   lightship: advice('rook', 'First the Wick-eaters, then the other creatures, and the lamps last.', { foe: 'wickeater' }),

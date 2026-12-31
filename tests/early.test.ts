@@ -105,7 +105,8 @@ describe('the Winding Engine, played', () => {
     const [source, small] = [games('engine', 8, weigh(true, 1.2)), games('engine', 8, weigh(false, 3))];
     const turns = (all: typeof source): number => all.reduce((sum, one) => sum + one.turns, 0);
     expect([...source, ...small].every(({ won }) => won)).toBe(true);
-    expect(turns(source)).toBeLessThanOrEqual(turns(small) - 4);
+    // Not by much any more: the light bulb has learnt to end it together, whichever it goes for.
+    expect(turns(source)).toBeLessThanOrEqual(turns(small) - 2);
   }, 120_000);
 });
 

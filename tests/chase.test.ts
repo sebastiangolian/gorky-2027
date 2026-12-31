@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { Random } from '../src/core/random';
 import { crewFor } from '../src/game/campaign';
 import { floodRow, run } from '../src/game/battle';
 import { terrain } from '../src/game/board';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, onLevel } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
-import { obey } from './bot';
+import { obey, playBattle } from './bot';
 import { typical } from './typical';
 
 /** The missions in which the sea comes after the crew. Whoever runs has to be better off there than whoever stays until nobody is left. */
@@ -72,4 +73,23 @@ it('where everything has to be beaten, the slow ones come first and the last one
     expect(waves[last]!.some((kind) => slow.has(kind)), id).toBe(false);
     expect(Number(Object.keys(waves).find((turn) => waves[Number(turn)]!.includes('drudge'))), id).toBeLessThanOrEqual(2);
   }
+});
+
+describe('The Long Ebb on the middle setting', () => {
+  const mission = missionById('ebb')!;
+
+  it('brings somebody else every turn and nobody twice, and then nobody at all: what is left is the way to the four cells', () => {
+    const { waves = {}, map } = onLevel(mission, 'steady');
+    const all = Object.values(waves).flat();
+    expect(new Set(all).size).toBe(all.length);
+    expect(Object.keys(waves).map(Number)).toEqual([1, 2, 3, 4]);
+    for (const wave of Object.values(waves)) expect(wave.some((kind) => kind !== 'shuck')).toBe(true);
+    expect(map[0]!.match(/E/g)).toHaveLength(mission.crew.length);
+  });
+
+  it('is over in six turns for somebody who is careful, and nobody is locked in', () => {
+    const games = Array.from({ length: 8 }, (_, seed) => playBattle(createBattle(mission, crewFor(typical(mission, 'steady'), mission), seed + 900, 'steady'), { care: 1, random: new Random(seed + 900) }));
+    expect(games.every(({ won }) => won)).toBe(true);
+    expect(games.reduce((sum, { turns }) => sum + turns, 0) / games.length).toBeLessThanOrEqual(6);
+  }, 60_000);
 });

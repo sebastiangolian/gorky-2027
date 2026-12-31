@@ -5,7 +5,8 @@ export const EBB_MISSIONS: readonly Mission[] = [
   {
     id: 'ebb', name: 'The Long Ebb', theme: 'ebb', goalText: 'Get everyone to the wreck', crew: ['mara', 'rook', 'juno', 'edda'], joins: 'edda', spot: [32, 83], films: { before: 'ebb' },
     goal: { kind: 'exit' }, waves: { 1: ['shuck', 'wheeze'], 2: ['burr', 'shuck'], 3: ['shuck', 'wheeze', 'burr'], 4: ['drudge', 'shuck'], 5: ['shuck', 'shuck'] }, grimmer: { 5: ['gaff'] },
-    steady: { cells: [[3, 1, 'h'], [5, 1, 'g', 2], [1, 2, '.'], [2, 1, 'm', 2], [5, 2, 's', 1]], waves: { 2: ['burr', 'gaff'] }, crust: { 2: 1 } },
+    // Every turn somebody else comes and none of them twice, so that no turn is only about one more Shuck. After the fourth it is about the four cells.
+    steady: { cells: [[5, 1, 'g', 2], [1, 2, '.'], [2, 2, 'm', 2], [5, 2, 'a', 1], [5, 5, 'h']], waves: { 1: ['wheeze', 'shuck'], 2: ['drudge', 'gaff'], 3: ['angler'], 4: ['burr'], 5: [] }, crust: { 2: 1 } },
     map: [
       '##EEEE#',
       '*.....*',

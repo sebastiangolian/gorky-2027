@@ -30,6 +30,14 @@ const walk = (b: Battle, who: 'mara' | 'rook' | 'juno', x: number, y: number): C
 describe('ground that somebody does not walk to', () => {
   const says = (b: Battle, x: number, y: number): string => { const no = noWay(b, find(b, 'mara'), { x, y }); return no ? `${no.title} ${no.text}`.trim() : ''; };
 
+  it('names what makes a near cell far', () => {
+    expect(says(scene(['.......', '.##o##.', '...M...']), 3, 0)).toBe('No way through. A barrel is in the way.');
+    expect(says(scene(['.......', '.#####.', '...M...']), 3, 0)).toBe('No way through. There is a wall in the way.');
+    expect(says(scene(['.......', '.~~~~~.', '...M...']), 3, 0)).toBe('No way through. There is water in the way.');
+    expect(says(scene(['.......', '.##~##.', '...M...']), 3, 0)).toBe('No way through. There is water in the way.');
+    expect(says(scene(['.......', '.#####.', '...~...', '...M...']), 3, 0)).toBe('No way through. The way around is too long.');
+  });
+
   it('says how far they get, and nothing where they can go or nobody could stand', () => {
     const b = scene(['.......', 'M......', '....#..']);
     expect(find(b, 'mara').move).toBe(3);
@@ -197,23 +205,33 @@ describe('how many still come', () => {
 
   it('counts the rings of this turn and what comes later', () => {
     const now = b();
-    expect(stillToCome(now)).toBe(3);
+    expect(stillToCome(now)?.n).toBe(3);
     now.marks = [{ x: 0, y: 0, foe: 'shuck' }, { x: 3, y: 0, foe: 'wheeze' }];
-    expect(stillToCome(now)).toBe(5);
+    expect(stillToCome(now)?.n).toBe(5);
     // Whoever stands on a ring keeps it shut.
     Object.assign(find(now, 'mara'), { x: 3, y: 0 });
-    expect(stillToCome(now)).toBe(4);
+    expect(stillToCome(now)?.n).toBe(4);
+  });
+
+  it('says at most while a wave is still due: a full board drops what does not fit', () => {
+    const full: Battle = { ...scene(['.M.....', 'sssssss', 's......'], { goal: { kind: 'clear' } }), turn: 2, waves: { 3: ['shuck', 'shuck', 'shuck'] } };
+    const said = stillToCome(full)!;
+    expect(said).toEqual({ n: 3, atMost: true });
+    const next = run(full, { do: 'end' }).battle;
+    expect(next.marks.length).toBeLessThan(said.n);
+    expect(stillToCome({ ...full, waves: {} })).toEqual({ n: 0, atMost: false });
+    expect(stillToCome({ ...full, waves: {}, marks: [{ x: 3, y: 2, foe: 'shuck' }] })).toEqual({ n: 1, atMost: false });
   });
 
   it('leaves out what the sea takes first, but not what swims', () => {
     const now: Battle = { ...b(), waves: {}, flood: 1, marks: [{ x: 0, y: 2, foe: 'shuck' }, { x: 1, y: 2, foe: 'eel' }, { x: 0, y: 0, foe: 'shuck' }] };
-    expect(stillToCome(now)).toBe(2);
+    expect(stillToCome(now)?.n).toBe(2);
     const { events } = run(now, { do: 'end' });
     expect(events.filter(({ t }) => t === 'emerge')).toHaveLength(2);
   });
 
   it('knows of the one more that comes on Grim, and says no number where a Bloom calls', () => {
-    expect(stillToCome({ ...b(), grim: true, fallen: ['rook', 'juno'] })).toBe(5);
+    expect(stillToCome({ ...b(), grim: true, fallen: ['rook', 'juno'] })?.n).toBe(5);
     const calling = scene(['.......', '.M.....', '......f'], { goal: { kind: 'clear' } });
     expect(stillToCome({ ...calling, waves: { 9: ['shuck'] } })).toBeNull();
   });

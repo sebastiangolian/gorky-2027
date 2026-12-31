@@ -371,7 +371,7 @@ const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text:
 };
 
 /** What somebody found in the chests they opened, and who it was. Nothing if nobody opened any. */
-export const chestNews = (b: Battle, events: readonly Event[], paid = true): string => {
+export const chestNews = (b: Battle, events: readonly Event[], paid = true, emptied = false): string => {
   const found = new Map<number, string[]>();
   for (const [i, event] of events.entries()) {
     if (event.t !== 'pickup' || event.fetched) continue;
@@ -386,7 +386,7 @@ export const chestNews = (b: Battle, events: readonly Event[], paid = true): str
   return [...found].map(([id, what]) => {
     const name = CREW[b.units.find((unit) => unit.id === id)!.kind as CrewKind].name;
     // Only of whoever opened it: a friend may well be short of something.
-    return what.length > 0 ? t('{name} opens a chest: {what}.', { name, what: what.join(', ') }) : paid || b.goal.kind === 'watch' ? t('{name} opens a chest, but is missing nothing.', { name }) : t('{name} opens a chest. The salvage was taken long ago, and there is nothing to fill up.', { name });
+    return what.length > 0 ? t('{name} opens a chest: {what}.', { name, what: what.join(', ') }) : paid || !emptied || b.goal.kind === 'watch' ? t('{name} opens a chest, but is missing nothing.', { name }) : t('{name} opens a chest. The salvage was taken long ago, and there is nothing to fill up.', { name });
   }).join(' ');
 };
 

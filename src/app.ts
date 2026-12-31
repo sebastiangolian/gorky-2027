@@ -771,6 +771,8 @@ export class App {
       riddle, first, opening, advice, shows,
       // Chests pay the first time a mission is won, and never in a riddle.
       unpaid: kind === 'riddle' || (kind === 'mission' && this.campaign!.stars[mission!] !== undefined),
+      // All three stars of a mission without a turn to keep to include the one for leaving no chest closed.
+      emptied: kind === 'mission' && !place.par && this.campaign!.stars[mission!] === 3,
       unpraised: this.unpraised,
       onPraised: (tricks) => saveUnpraised((this.unpraised = this.unpraised.filter((id) => !tricks.includes(id)))),
       onPlayed: (before, command, events, after) => {

@@ -688,10 +688,10 @@ class Turn {
       const dry = b.terrain.map((_, i) => cellOf(b, i))
         .filter((cell) => ['floor', 'brine', 'exit'].includes(terrain(b, cell)) && !unitAt(b, cell) && !blockAt(b, cell))
         .sort((one, two) => spread(one, unit) - spread(two, unit));
-      const lands = b.goal.kind === 'watch' ? this.roomy(unit, dry) : dry[0];
+      const lands = b.goal.kind === 'watch' ? this.ashore(unit, dry) : dry[0];
       if (lands) {
         // A wall in the way is no shelter from it, and no cheap stairs either.
-        const damage = this.past(unit, lands) ? SEA_DAMAGE + 1 : SEA_DAMAGE;
+        const damage = seaDamage(b, unit, lands);
         unit.x = lands.x;
         unit.y = lands.y;
         this.say({ t: 'push', id: unit.id, to: lands, drag: true });
@@ -703,26 +703,30 @@ class Turn {
   }
 
   /**
-   * Of these cells, the nearest first, the one where the sea puts somebody down in a watch: the first from which they get to a few others,
-   * past the creatures as they stand. Late at night there is hardly a cell without a crate or a rock beside it, and one between them is a
-   * trap that nobody has walked into. If there is none like that, it is the one with the most room.
+   * Of these cells, the nearest first, the one where the sea puts somebody down in a watch. It never takes one that costs more health
+   * for the room around it: among the cheapest it is the first from which they get to a few others, past the creatures as they stand.
+   * Late at night there is hardly a cell without a crate or a rock beside it, and one between them is a trap that nobody has walked
+   * into. If there is none like that, it is the one with the most room. Only where every cheap one has no way out at all, a dearer one
+   * with a way out is taken, and never if the difference would fell them.
    */
-  private roomy(unit: Unit, cells: readonly Cell[]): Cell | undefined {
+  private ashore(unit: Unit, cells: readonly Cell[]): Cell | undefined {
+    const costs = cells.map((cell) => seaDamage(this.b, unit, cell));
+    const least = Math.min(...costs);
+    const cheap = this.roomy(unit, cells.filter((_, i) => costs[i] === least));
+    if (!cheap || cheap.room > 0 || unit.hp <= SEA_DAMAGE + 1) return cheap?.cell;
+    const dear = this.roomy(unit, cells.filter((_, i) => costs[i]! > least));
+    return dear && dear.room > 0 ? dear.cell : cheap.cell;
+  }
+
+  /** The first of these cells with room enough around it, or else the one with the most. */
+  private roomy(unit: Unit, cells: readonly Cell[]): { cell: Cell; room: number } | undefined {
     let best: { cell: Cell; room: number } | undefined;
     for (const cell of cells) {
       const room = reachable(this.b, { ...unit, x: cell.x, y: cell.y }, ROOM).length - 1;
-      if (room >= ROOM) return cell;
+      if (room >= ROOM) return { cell, room };
       if (!best || room > best.room) best = { cell, room };
     }
-    return best?.cell;
-  }
-
-  /** Would the sea have to lift somebody over something solid to get them there? Around a corner is no detour, and people make room. */
-  private past(from: Cell, to: Cell): boolean {
-    const { b } = this;
-    let edge = [{ x: from.x, y: from.y }];
-    for (let i = walk(from, to); i > 0; i--) edge = edge.flatMap((cell) => DIRS.map((dir) => step(cell, dir)).filter((next) => walk(next, to) < i && inside(b, next) && !blockAt(b, next) && !['wall', 'rubble'].includes(terrain(b, next))));
-    return edge.length === 0;
+    return best;
   }
 
   private emerge(): void {
@@ -839,15 +843,23 @@ class Turn {
 }
 
 /**
- * How many are still going to come up, if nothing keeps them down: at the rings of this turn as everybody stands now, and later. Nothing
- * where a creature calls more of them, because nobody knows for how long it will. What the sea takes before it is up does not come.
+ * How many are still going to come up. Once no further wave is due, those are the rings of this turn, played to its end as everybody
+ * stands now. As long as one is due, it is `atMost`: a full board drops creatures, and a ring can be shut by whoever is pushed onto
+ * it. Nothing where a creature calls more of them, because nobody knows for how long it will.
  */
-export const stillToCome = (b: Battle): number | null => {
+export const stillToCome = (b: Battle): { n: number; atMost: boolean } | null => {
+  if (b.units.some(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].calls)) return null;
   const wave = (kinds: readonly FoeKind[]): number => kinds.length + (b.grim && kinds.length > 0 && b.units.filter(({ side }) => side === 'crew').length + b.fallen.length > 2 ? 1 : 0);
   const later = Object.entries(b.waves).reduce((sum, [turn, kinds]) => sum + (Number(turn) > b.turn ? wave(kinds ?? []) : 0), 0);
+  // What the sea takes before it is up does not come, and whoever stands on a ring keeps it shut.
   const sunk = floodIn(b) === 0 ? floodRow(b) : null;
-  const now = b.marks.filter((mark) => (mark.y !== sunk || FOES[mark.foe].swims) && !unitAt(b, mark) && !blockAt(b, mark)).length;
-  return b.units.some(({ side, kind }) => side === 'foe' && FOES[kind as FoeKind].calls) ? null : now + later;
+  const rings = b.marks.filter((mark) => (mark.y !== sunk || FOES[mark.foe].swims) && !unitAt(b, mark) && !blockAt(b, mark)).length;
+  if (later === 0 && b.marks.length === 0) return { n: 0, atMost: false };
+  // The creatures' turn may move somebody onto a ring, or off one. The small ones of one that falls do not come up at a ring.
+  const { battle, events } = run(b, { do: 'end' });
+  const up = events.filter((event) => event.t === 'emerge' && b.marks.some((mark) => mark.foe === event.unit.kind && same(mark, event.unit))).length;
+  if (later === 0 && battle.result !== 'lost') return { n: up, atMost: false };
+  return { n: Math.max(rings, up) + later, atMost: true };
 };
 
 /** Never strikes, and calls nobody who does. */
@@ -893,6 +905,16 @@ export const floodRow = (b: Battle): number | null => {
   }
   return null;
 };
+
+/** Would the sea have to lift somebody over something solid to get them there? Around a corner is no detour, and people make room. */
+const past = (b: Battle, from: Cell, to: Cell): boolean => {
+  let edge = [{ x: from.x, y: from.y }];
+  for (let i = walk(from, to); i > 0; i--) edge = edge.flatMap((cell) => DIRS.map((dir) => step(cell, dir)).filter((next) => walk(next, to) < i && inside(b, next) && !blockAt(b, next) && !['wall', 'rubble'].includes(terrain(b, next))));
+  return edge.length === 0;
+};
+
+/** What it costs somebody to be taken there by the sea. A wall in the way is no shelter from it, and no cheap stairs either. */
+export const seaDamage = (b: Battle, from: Cell, to: Cell): number => (past(b, from, to) ? SEA_DAMAGE + 1 : SEA_DAMAGE);
 
 /** To so many other cells one has to get from where the sea puts somebody down. */
 const ROOM = 3;

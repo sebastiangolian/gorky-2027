@@ -50,6 +50,8 @@ export interface PlayOptions {
   riddle?: Tried | undefined;
   /** The chests here hold no salvage any more: the mission has been won before. */
   unpaid?: boolean;
+  /** Its chests have certainly been opened before. */
+  emptied?: boolean;
   /** The starts of the last turns, if the battle was begun before. */
   turns?: readonly Battle[] | undefined;
   /** What the last steps can be taken back to, if it was begun before. */
@@ -2007,7 +2009,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       }
       // One line for all of them, and it stays when the next hint is there.
       if (out.some(({ at: when }) => when === i)) this.hud.tell(lampNews(out.filter(({ at: when }) => when <= i)));
-      if (event.t === 'pickup' && !event.fetched) this.hud.tell(chestNews(before, events.slice(0, i + 2), !this.options.unpaid), LAMPS, 'salvage');
+      if (event.t === 'pickup' && !event.fetched) this.hud.tell(chestNews(before, events.slice(0, i + 2), !this.options.unpaid, this.options.emptied), LAMPS, 'salvage');
       if (command.do === 'end' && words && i === words.at && this.bark(words)) since = performance.now();
     });
     this.burning = null;

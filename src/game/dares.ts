@@ -132,6 +132,25 @@ export const taskOf = ({ kind, n, who, guards }: Dare): string => {
   return t('{name} without a scratch', { name: guards ? WARDS[guards].name : '' });
 };
 
+/** What has put an end to a dare that was lost while the mission goes on, as the end of a sentence. */
+export const whyLost = ({ kind, n, who, guards, did }: Dared, { fallen }: Pick<Battle, 'fallen'>): string => {
+  if (kind === 'swift') return t('too late.');
+  if (kind === 'hurt') return n === 0 ? t('somebody got hurt.') : t('too much health is gone.');
+  if (kind === 'dark') return t('a lamp was lit.');
+  if (kind === 'lamps') return t('a lamp went out.');
+  if (kind === 'ward') return t('{name} was hit.', { name: WARDS[guards!].name });
+  const down = kind === 'last' ? who : fallen.find((one) => !did?.includes(one));
+  return t('{name} is down.', { name: down ? CREW[down].name : '' });
+};
+
+/** What was still missing when the mission was won without a dare that only then turns out to be lost. Nothing if it was lost before, and said then. */
+export const shortOf = (dare: Dared, { fallen }: Pick<Battle, 'fallen'>): string => {
+  const { kind, n, count, who, did } = dare;
+  if (kind === 'last') return fallen.includes(who!) ? '' : t('somebody else struck last');
+  if (!counts(dare) || count >= n || (kind === 'each' && fallen.some((one) => !did?.includes(one)))) return '';
+  return t('{n} of {all}', { n: count, all: n });
+};
+
 /** Those who go when this dare has been taken. */
 export const sent = <P extends { kind: CrewKind }>(crew: readonly P[], dare?: Dare): P[] => crew.filter(({ kind }) => dare?.kind !== 'few' || kind !== dare.who);
 

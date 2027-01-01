@@ -10,7 +10,7 @@ import type { GiftId } from './game/gifts';
 import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed } from './barrels';
 import { darkened, foretell, halvedBy, halvedInHand } from './foretell';
-import { taskOf, type Dared } from './game/dares';
+import { taskOf, whyLost, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { pointedAt, type Advice } from './game/advice';
 import { helpsOn, helpsThere, type Help } from './game/helps';
@@ -21,7 +21,7 @@ import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
-import { bestPlace, bestStrike, emptyText, insteadText, missed, noRoom, noWay, sparedText, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
+import { bestPlace, bestStrike, emptyText, insteadText, missed, noRoom, noWay, sparedText, spoiling, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
@@ -155,6 +155,8 @@ const GREETING = 5000;
 const TWICE = 450;
 /** So many milliseconds the line about lamps stays when the creatures are done, and the one about a chest. */
 const LAMPS = 5000;
+/** So long it is said that the dare is lost: it happens once, and the flag alone is easy to miss. */
+const LOST_DARE = 8000;
 /** For so many milliseconds somebody thinks before the game goes on: with that a slow phone still draws in time. */
 const THINK = 8;
 /** Nobody has to be told that somebody is thinking if it takes no longer than this. */
@@ -218,6 +220,8 @@ export class Play {
   /** Takes away the line about lamps with the next tap or key. */
   private wipe: (() => void) | null = null;
   private looked: number | null = null;
+  /** An attack without a use left was meant for that creature, and nothing harmless could take its place. */
+  private usedUp: { unit: number; foe: number; attack: AttackId } | null = null;
   /** It was tapped once more: the reason has been read, and now it is about the creature itself. */
   private more = false;
   /** Nobody has read about its kind before. */
@@ -855,7 +859,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const info = FOES[foe.kind as FoeKind];
     const fresh = this.fresh === foe.id;
     const picture = portrait(foe.kind);
-    const reason = !unit ? '' : this.attack ? `${t('Out of reach.')} ${why(battle, unit, this.attack, foe)}` : whyNot(battle, unit, foe);
+    const gone = this.usedUp && this.usedUp.unit === unit?.id && this.usedUp.foe === foe.id && unit.charges[this.usedUp.attack] === 0 ? this.usedUp.attack : null;
+    const reason = !unit ? '' : this.attack ? `${t('Out of reach.')} ${why(battle, unit, this.attack, foe)}` : gone ? emptyText(gone, attackOf(unit, gone).name) : whyNot(battle, unit, foe);
     if (!fresh && !this.more && reason) return { title: `${info.name}.`, text: `${reason}${this.unread || this.recalls === foe.id ? ` ${info.text}` : ''}${this.framed ? ` ${t(CORNERS.text)}` : ''}`, picture };
     const text: string[] = [];
     const coming = this.forecast.get(foe.id);
@@ -926,7 +931,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms ? this.harmed : null, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms ? this.harmed : null, fatal: this.harms && this.fatal, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -985,6 +990,11 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (falls.length > 1) return many(falls.length, '{n} fall', '{n} fall');
     if (falls.length === 1) return one.thing ? t('{name} breaks', { name: one.name }) : t('{name} falls', { name: one.name });
     return hurt.length > 1 ? many(hurt.length, '{n} hurt', '{n} hurt') : `${one.name} −${one.loss}`;
+  }
+
+  /** Somebody of ours, or what they guard, does not get up from what is being aimed. */
+  private get fatal(): boolean {
+    return [...this.forecast].some(([id, { loss, dies, threat }]) => dies && loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
   }
 
   /** This order would be the end of a dare that still stands. */
@@ -1384,6 +1394,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.attack = null;
     this.lent = false;
     this.empty = null;
+    this.usedUp = null;
     this.counting = false;
     this.pending = null;
     this.looked = null;
@@ -1814,21 +1825,25 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     }
     if (who) {
       const again = open === who.id;
-      const quick = unit && !unit.acted ? bestStrike(battle, unit, who) : null;
+      const best = unit && !unit.acted ? bestStrike(battle, unit, who) : null;
+      const from = best ? tried ?? aimed ?? empty ?? this.ranOut(unit!, who) : null;
+      // In the place of what was meant comes only what hurts nobody. Otherwise it is said why that one does not get there.
+      const refused = from && from !== best!.attack && spoiling(battle, unit!, who) ? from : null;
+      const quick = refused ? null : best;
       this.options.sound('tap');
+      this.usedUp = refused && unit!.charges[refused] === 0 ? { unit: unit!.id, foe: who.id, attack: refused } : null;
       if (quick) {
         this.attack = quick.attack;
         this.lent = true;
         this.counting = false;
         this.pending = this.quick = this.wire(quick, who);
         this.tapped = cell && { x: cell.x, y: cell.y };
-        const from = tried ?? aimed ?? empty ?? this.ranOut(unit!, who);
         if (from && unit!.charges[from] === 0) this.emptied.add(`${unit!.id} ${from}`);
         this.swapped = from && from !== quick.attack ? { command: quick, from } : null;
         this.looked = null;
       } else {
         // The attack stays in hand, so that another target or another place can be tried. The card says why.
-        this.attack = tried;
+        this.attack = refused ? (unit!.charges[refused] === 0 ? null : refused) : tried;
         this.looked = who.id;
         // A second tap means the blow, here as everywhere. There is none, and the reason is there once more.
         this.more = false;
@@ -2017,6 +2032,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const missed = battle.result === 'playing' && battle.goal.kind === 'lamps' && goalLamps(before).some(({ id }) => out.some(({ at: when }) => { const event = events[when]!; return (event.t === 'prop' ? event.prop.id : event.t === 'gone' ? event.id : null) === id; }));
     if (out.length > 0) this.hud.tell(lampNews(out), missed ? undefined : LAMPS);
     if (missed && !this.gone) this.linger();
+    // Once, in words, when it happens. Where the mission is over, the page after it says so.
+    if (before.dare?.state === 'open' && battle.dare?.state === 'failed' && battle.result === 'playing') this.hud.tell(t('The dare is lost: {why}', { why: whyLost(battle.dare, battle) }), LOST_DARE, 'flag');
     if (since > 0 && this.view.speed === 1) await this.view.wait(Math.max(0, 1.5 - (performance.now() - since) / 1000));
     if (this.gone) return;
     this.hud.hush();

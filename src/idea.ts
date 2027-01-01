@@ -32,7 +32,7 @@ const costs = (b: Battle, does: readonly Command[]): number => {
 };
 const cost = (b: Battle, does: readonly Command[]): string => {
   const n = costs(b, does);
-  return n > 0 ? ` ${t('That costs me {n} health.', { n })}` : '';
+  return n > 0 ? ` ${t('I get hurt for {n} there.', { n })}` : '';
 };
 
 /** Who of the crew is not there after all of this and the end of the turn: whoever does it, and whoever would not fall without it. */
@@ -243,7 +243,7 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   // After what is done comes one sentence more: that it wins, or what it is for and what it costs.
   const wins = last.result !== 'won' ? '' : last.dare?.state === 'won' ? t('Mission and dare won.') : t('That wins the mission.');
   const n = costs(b, does);
-  const bill = n > 0 ? t('That costs me {n} health.', { n }) : '';
+  const bill = n > 0 ? t('I get hurt for {n} there.', { n }) : '';
   const joined = (...parts: readonly string[]): string => parts.filter(Boolean).join(' ');
   if (first.do !== 'move') {
     if (first.do !== 'attack') return second?.do === 'move' ? joined(onward(there, second), wins || bill) : wins;

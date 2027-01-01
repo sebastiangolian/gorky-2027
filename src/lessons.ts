@@ -232,7 +232,13 @@ export const parting = (b: Battle, events: readonly Event[], after: Battle): str
 /** The sum of what is about to happen to somebody, in words. Nothing if the number on the board says it all, but that somebody will fall is always said. */
 export const sumUp = ({ loss, heal, dies }: { loss: number; heal: number; dies: boolean }, what: string): string => {
   // Polish reads it as a sentence: "łupnięcie 3 i splunięcie 1".
-  const all = language === 'pl' ? listed(what.split(', ').map(small)) : what;
+  const each = what.split(', ');
+  // The same blow twice is said once.
+  const once = [...new Set(each)].map((one) => {
+    const times = each.filter((other) => other === one).length;
+    return times > 1 ? `${one} ×${times}` : one;
+  });
+  const all = language === 'pl' ? listed(once.map(small)) : once.join(', ');
   return [
     dies && what ? t('Will fall: {what}.', { what: all }) : !what.includes(',') ? '' : t('Would lose {n}: {what}.', { n: loss, what: all }),
     heal > 0 && loss > 0 ? t('Then gets {n} back.', { n: heal }) : '',

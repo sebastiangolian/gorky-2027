@@ -404,10 +404,10 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
   },
   {
     id: 'gallery', name: 'The Crystal Gallery', theme: 'mine', scene: 'gallery', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [78, 30], opens: 'engine',
-    goal: { kind: 'lamps' }, waves: { 1: ['shuck'], 2: ['wickeater', 'shuck'], 3: ['shuck', 'wickeater'], 4: ['drudge'], 5: ['shuck', 'wickeater'], 7: ['drudge', 'shuck'] },
+    goal: { kind: 'lamps' }, waves: { 1: ['shuck'], 2: ['wickeater', 'shuck'], 3: ['shuck'], 4: ['drudge'], 5: ['shuck', 'wickeater'], 7: ['shuck'] },
     map: [
-      'l..*..l',
-      '.cd.dc.',
+      '.c.*.c.',
+      'l.d.d.l',
       '..c.c..',
       '*..$..*',
       '..c.c..',

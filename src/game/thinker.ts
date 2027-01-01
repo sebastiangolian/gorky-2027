@@ -1,10 +1,11 @@
 import { spread, walk, type Cell } from '../core/grid';
 import { Random } from '../core/random';
+import { bold, isHopeless, isOpen } from './bold';
 import { allowed, dusk, floodIn, floodRow, run } from './battle';
 import { attackOf, cellOf, cellsOf, distances, isLit, lampsBy, lightOf, pumpBy, reachable, targets, terrain, unitById, wardOf } from './board';
 import { counts, isMet } from './dares';
-import { FOES, type FoeKind } from './kinds';
-import { home, notebook, sense } from './sense';
+import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
+import { home, isOver, notebook, sense } from './sense';
 import type { Battle, Command, Event, Goal, Terrain, Unit } from './state';
 
 /**
@@ -31,8 +32,8 @@ export interface Mind {
   fear?: number;
   /** Is told of every order that was thought about. */
   notes?: (choice: Choice) => void;
-  /** Something else that counts, such as an advice that it follows. */
-  heeds?: (b: Battle) => number;
+  /** Something else that counts, such as an advice that it follows. `night` is how the turn would end. */
+  heeds?: (b: Battle, night: Battle) => number;
   /** How the turn would end. Nobody knows more than the board shows, only the tests look further. */
   ends?: (b: Battle) => Battle;
 }
@@ -132,7 +133,7 @@ const value = (b: Battle, mind: Mind, caution: number): number => {
   if (b.goal.kind === 'exit') for (const one of people) score -= Math.min(wayOut(b, one)[one.y * b.w + one.x]!, 30) * 4;
   // Walk out of red cells and off the row the sea takes next.
   const after = (mind.ends ?? dusk)(b);
-  if (mind.sure && after.result !== 'playing') score += after.result === 'won' ? 3000 : -3000;
+  if (mind.sure && after.result !== 'playing') score += after.result === 'lost' ? -3000 : after.dare?.state === 'failed' ? 0 : 3000;
   if (!mind.blind) score += (daring(after) - daring(b)) * caution;
   for (const one of people) {
     const later = unitById(after, one.id);
@@ -141,7 +142,7 @@ const value = (b: Battle, mind: Mind, caution: number): number => {
   }
   score -= ((wardOf(b)?.hp ?? 0) - (wardOf(after)?.hp ?? 0)) * (mind.sure ? WARD : 6) * caution;
   score -= after.units.filter((unit) => unit.side === 'foe').reduce((sum, unit) => sum + unit.hp * hurry(unit.kind), 0) * 0.5 * caution;
-  score += (mind.heeds?.(b) ?? 0) - given(after, mind);
+  score += (mind.heeds?.(b, after) ?? 0) - given(after, mind);
   return score + mind.random.range(0, 0.01);
 };
 
@@ -241,25 +242,92 @@ const WORTH = 0.05;
 /** One health that somebody will lose. It is more than to the players of the tests: what is shown should not hurt. */
 const FEAR = 7;
 
+/** So many boards that one person can leave to the next are looked at, and so many blows of the next one are tried. */
+const [BOARDS, BLOWS] = [12, 1500];
+
+/** The blow of somebody other than `first` that does what the dare asks for: it fells many, or it is the last one, by the person it is about. */
+function* follow(b: Battle, first: number): Generator<undefined, { id: number; after: Battle } | null> {
+  const { kind, n, who } = b.dare!;
+  const foes = b.units.filter(({ side }) => side === 'foe');
+  for (const other of b.units) {
+    if (other.side !== 'crew' || other.id === first || other.acted || (kind === 'last' && other.kind !== who)) continue;
+    for (const { does, there } of options(b, other)) {
+      const blow = does.at(-1);
+      if (blow?.do !== 'attack') continue;
+      const { shape, shock } = attackOf(other, blow.attack);
+      if (kind === 'many' && shape !== 'beam' && !shock && foes.filter((foe) => walk(foe, blow.at) <= 3).length < n) continue;
+      yield;
+      const { battle: after } = run(there, blow);
+      const { dare } = after;
+      if (!dare || !(kind === 'last' ? dare.did?.[0] === who : isMet(dare)) || after.fallen.length > b.fallen.length) continue;
+      if (after.result === 'won' ? dare.state === 'won' : !isOver(dusk(after))) return { id: other.id, after };
+    }
+  }
+  return null;
+}
+
+/** Whoever can fell as many with one blow as the dare asks for, once this has been done. */
+export const fells = (b: Battle): { name: string; n: number } | null => {
+  const next = atOnce(follow(b, -1));
+  return next && { name: CREW[unitById(b, next.id)!.kind as CrewKind].name, n: next.after.dare!.count };
+};
+
+/** One of them sets up what another one does for the dare with a single blow. */
+function* setUp(all: readonly Choice[]): Generator<undefined, Choice | null> {
+  const seen = new Map<string, Choice>();
+  for (const choice of all) {
+    const { units, props, result } = choice.after;
+    if (result !== 'playing') continue;
+    const key = JSON.stringify([choice.id, units.flatMap(({ side, id, x, y, hp }) => (side === 'foe' ? [[id, x, y, hp]] : [])), props.map(({ x, y, lit }) => [x, y, lit])]);
+    if ((seen.get(key)?.score ?? -Infinity) < choice.score) seen.set(key, choice);
+  }
+  let tries = BLOWS;
+  for (const choice of [...seen.values()].sort((one, two) => two.score - one.score).slice(0, BOARDS)) {
+    const tried = follow(choice.after, choice.id);
+    for (let step = tried.next(); ; step = tried.next()) {
+      if (step.done) {
+        if (step.value) return choice;
+        break;
+      }
+      if (tries-- <= 0) return null;
+      yield;
+    }
+  }
+  return null;
+}
+
 /** One good order of somebody who can still do something, or nothing if whatever is left would not help. */
 export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<undefined, Idea | null> {
   const { dare, ...rest } = before;
   // Whoever has lost the dare still wants to win the mission.
-  const b: Battle = dare?.state === 'failed' ? rest : before;
+  const b: Battle = dare && (dare.state === 'failed' || isHopeless(before)) ? rest : before;
   const harm = (then: Battle): number => b.units.reduce((sum, { side, id, hp }) => sum + (side === 'crew' ? Math.max(0, hp - (unitById(then, id)?.hp ?? 0)) : 0), Math.max(0, (wardOf(b)?.hp ?? 0) - (wardOf(then)?.hp ?? 0)));
   const all = home(b);
   if (all) return all;
-  const makes = sense(b);
+  const [makes, dares] = [sense(b), bold(b)];
   const book = notebook(b);
+  // Where one blow has to do it, somebody else can prepare it.
+  const does = (then: Battle | undefined): boolean => then?.dare !== undefined && (then.dare.kind === 'many' ? isMet(then.dare) : (then.result === 'won' ? then : dusk(then)).dare?.state !== 'failed');
+  const blow = isOpen(b.dare) && (b.dare.kind === 'many' || b.dare.kind === 'last') && !does(b);
+  const noted: Choice[] = [];
+  // Working out how a turn ends takes most of the time, so nobody does it twice.
+  let end: Battle | undefined;
   const mind: Mind = {
-    care: 1, random: new Random(b.turn), leaves: true, sure: true, plain: true, fear: FEAR, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), notes: book.write,
-    heeds: (then) => heeds(then, b) + makes(then) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0),
+    care: 1, random: new Random(b.turn), leaves: true, sure: true, plain: true, fear: FEAR, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), notes: (choice) => { if (blow) noted.push(choice); book.write(choice, end); },
+    heeds: (then, night) => {
+      end = night;
+      return heeds(then, b) + makes(then, night) + dares(then, night) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0);
+    },
   };
   const best = yield* think(b, b.units.filter(({ side, moved, acted }) => side === 'crew' && !(moved && acted)).map(({ id }) => id), mind);
   const last = best?.after.result === 'won' ? book.won() ?? best : null;
   if (last) return { id: last.id, does: last.does };
+  if (blow && !does(best?.after)) {
+    const first = yield* setUp(noted);
+    if (first) return { id: first.id, does: first.does };
+  }
   // Whoever can keep the mission from being lost needs nobody else for it.
-  const together = best && dusk(best.after).result !== 'lost' && dusk(b).result === 'lost' ? null : yield* book.finish();
+  const together = best && !isOver(dusk(best.after)) && isOver(dusk(b)) ? null : yield* book.finish();
   if (together) return together;
   const shown = best && book.choose();
   return shown && shown.score > value(b, mind, mind.care) + WORTH ? { id: shown.id, does: shown.does } : null;

@@ -49,7 +49,7 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   }
   const { battle: there, events } = run(b, first!);
   const last = second ? run(there, second).battle : there;
-  if (/wins the mission/.test(text) !== (last.result === 'won')) wrong.push(`${text} but it is ${last.result}`);
+  if (/wins the mission|and dare won/.test(text) !== (last.result === 'won')) wrong.push(`${text} but it is ${last.result}`);
   // What it is for, whoever strikes or walks: every health that is said to be saved is there when the turn ends.
   const who = (first as Extract<Command, { do: 'move' }>).id;
   const [idle, done] = [end(b), last.result === 'playing' ? end(last) : { battle: last, events: [] as Event[] }];

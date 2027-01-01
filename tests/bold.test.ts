@@ -23,7 +23,7 @@ const missionOf = (dare: string): string => Object.keys(DARES).find((id) => DARE
 const BEFORE = [
   'landfall:832c40 road:347fa1 infirmary:35d549 boilers:215caa toll:589d2b raking:25c27a engine:5273c7 cottage:7e60f7',
   'choir:d345d3 cisterns:458269 causeway:4106a5 lamp:af2568 store:22561e office:7b694f gallery:5f0eab rope:afdd0d',
-  'ebb:044232 wrecks:7260e2 channel:819346 legs:eb3d83 tide:b48657 nine:6f853c boy:82bd66 constance:93391b',
+  'ebb:c4f7b4 wrecks:7260e2 channel:819346 legs:eb3d83 tide:b48657 nine:6f853c boy:82bd66 constance:93391b',
   'shift:d32df6 castoff:4dc320 cargo:52e0f4 lightship:9557bb patience:a19c6f',
 ].join(' ');
 

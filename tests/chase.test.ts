@@ -78,13 +78,19 @@ it('where everything has to be beaten, the slow ones come first and the last one
 describe('The Long Ebb on the middle setting', () => {
   const mission = missionById('ebb')!;
 
-  it('brings somebody else every turn and nobody twice, and then nobody at all: what is left is the way to the four cells', () => {
-    const { waves = {}, map } = onLevel(mission, 'steady');
+  it('brings somebody else every turn and nobody twice, and then nobody at all: what is left is the way out', () => {
+    const { waves = {} } = onLevel(mission, 'steady');
     const all = Object.values(waves).flat();
     expect(new Set(all).size).toBe(all.length);
     expect(Object.keys(waves).map(Number)).toEqual([1, 2, 3, 4]);
     for (const wave of Object.values(waves)) expect(wave.some((kind) => kind !== 'shuck')).toBe(true);
-    expect(map[0]!.match(/E/g)).toHaveLength(mission.crew.length);
+  });
+
+  it.each(['calm', 'steady', 'grim'] as const)('has more cells on the way out than people, and some of them a row nearer, for whoever comes last (%s)', (level) => {
+    const { map } = onLevel(mission, level);
+    const exits = map.map((row) => row.match(/E/g)?.length ?? 0);
+    expect(exits.slice(0, 2)).toEqual([4, 3]);
+    expect(exits.reduce((sum, one) => sum + one, 0)).toBeGreaterThan(mission.crew.length);
   });
 
   it('is over in six turns for somebody who is careful, and nobody is locked in', () => {

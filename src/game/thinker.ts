@@ -5,7 +5,7 @@ import { allowed, dusk, floodIn, floodRow, run } from './battle';
 import { attackOf, cellOf, cellsOf, distances, isLit, lampsBy, lightOf, pumpBy, reachable, targets, terrain, unitById, wardOf } from './board';
 import { counts, isMet } from './dares';
 import { CREW, FOES, type CrewKind, type FoeKind } from './kinds';
-import { home, isOver, notebook, sense } from './sense';
+import { costly, home, isOver, notebook, sense } from './sense';
 import type { Battle, Command, Event, Goal, Terrain, Unit } from './state';
 
 /**
@@ -26,6 +26,8 @@ export interface Mind {
   sure?: boolean;
   /** Nobody of these is given up: an order after which fewer of them fall is better, whatever else it brings, unless the mission is lost with it. */
   keeps?: readonly number[];
+  /** Does not even think about an order that itself fells one of us, or breaks what is guarded, not even where that would happen anyway: it looks like a betrayal. */
+  loyal?: boolean;
   /** Does not even think about a blow that hits nobody and nothing, not even with light. It would look foolish, whatever it is good for. */
   plain?: boolean;
   /** What it counts against an order that somebody will lose one health when the turn ends. */
@@ -193,7 +195,7 @@ export function* think(b: Battle, ids: readonly number[], mind: Mind): Generator
     for (const { does, there } of options(b, unit)) {
       if (does.length > 0 && mind.random.next() > mind.care) continue;
       const { battle: after, events } = does.length > 0 ? run(there, does.at(-1)!) : { battle: b, events: [] };
-      if (mind.plain && does.at(-1)?.do === 'attack' && inVain(there, after, events)) {
+      if ((mind.loyal && costly(b, after)) || (mind.plain && does.at(-1)?.do === 'attack' && inVain(there, after, events))) {
         yield;
         continue;
       }
@@ -211,6 +213,7 @@ export function* think(b: Battle, ids: readonly number[], mind: Mind): Generator
         if (cell.path.length === 0 || mind.random.next() > mind.care) continue;
         const move = { do: 'move', id, to: { x: cell.x, y: cell.y } } as const;
         const after = run(blow.after, move).battle;
+        if (mind.loyal && costly(b, after)) continue;
         const score = value(after, mind, mind.care);
         if (score > best!.score) best = { score, id, after, does: [...blow.does, move] };
         mind.notes?.({ score, id, after, does: [...blow.does, move] });
@@ -313,7 +316,7 @@ export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<und
   // Working out how a turn ends takes most of the time, so nobody does it twice.
   let end: Battle | undefined;
   const mind: Mind = {
-    care: 1, random: new Random(b.turn), leaves: true, sure: true, plain: true, fear: FEAR, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), notes: (choice) => { if (blow) noted.push(choice); book.write(choice, end); },
+    care: 1, random: new Random(b.turn), leaves: true, sure: true, loyal: true, plain: true, fear: FEAR, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), notes: (choice) => { if (blow) noted.push(choice); book.write(choice, end); },
     heeds: (then, night) => {
       end = night;
       return heeds(then, b) + makes(then, night) + dares(then, night) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0);

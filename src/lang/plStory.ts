@@ -203,7 +203,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'At half health it puts out every lamp, and from then on it strikes more often.': 'Przy połowie zdrowia gasi wszystkie lampy i odtąd uderza częściej.',
   'Number Nine': 'Dziewiątka',
   'Bores in a straight line up to the first thing in its way, or floods nine cells with brine, lamps too. If that thing is a barrel, it jams for a turn.': 'Wierci prosto, do pierwszej przeszkody, albo zalewa solanką dziewięć pól razem z lampami. Jeśli wpadnie na beczkę, zacina się na turę.',
-  'From half health down it strikes more often.': 'Od połowy zdrowia uderza częściej.',
+  'From half health down it strikes more often.': 'Gdy straci połowę zdrowia, zacznie uderzać częściej.',
   'The bell': 'Dzwon',
   'The bell is broken.': 'Dzwon pękł.',
   'The engine': 'Silnik',

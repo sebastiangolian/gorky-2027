@@ -75,3 +75,23 @@ describe('crystals', () => {
     }
   });
 });
+
+describe('ways around', () => {
+  const ways = (id: string) => {
+    const mission = missionById(id)!;
+    const b = createBattle(mission, mission.crew.map(recruit), 1);
+    const open = (cell: { x: number; y: number }) => terrain(b, cell) === 'floor' && blockAt(b, cell)?.kind !== 'lamp';
+    const around = (cell: { x: number; y: number }) => DIRS.map((dir) => step(cell, dir)).filter(open);
+    return { lamps: b.props.filter(({ kind }) => kind === 'lamp'), around };
+  };
+
+  it('lead out of every cell beside a channel lamp on two sides, so that one creature shuts nobody in there', () => {
+    const { lamps, around } = ways('channel');
+    expect(lamps).toHaveLength(4);
+    for (const lamp of lamps) for (const cell of around(lamp)) expect(around(cell).length, `${cell.x},${cell.y}`).toBeGreaterThan(1);
+  });
+
+  it('lead back down from the water of the harbour office, where people were shut in between two creatures', () => {
+    expect(ways('office').around({ x: 5, y: 5 })).toHaveLength(3);
+  });
+});

@@ -9,7 +9,7 @@ import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLi
 import type { GiftId } from './game/gifts';
 import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed } from './barrels';
-import { darkened, foretell, halvedBy, halvedInHand } from './foretell';
+import { darkened, foretell, halvedBy, halvedInHand, lampsCount, scorched } from './foretell';
 import { taskOf, whyLost, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { pointedAt, type Advice } from './game/advice';
@@ -913,7 +913,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
         hint = { ...hint, text: `${hint.text} ${name}: ${small(this.trim === 1 ? text.replace(/([.!?]) .*$/, '$1') : short ? brief(text) : text)}` };
       }
       if (risk && hint.title !== t('That is the end of the dare.') && !hint.text.includes(t('That wins the mission, but not the dare.'))) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
-      if (this.held === this.pending && this.harms) hint = { ...hint, text: `<i class="harm">${this.heldBack}</i> ${hint.text}` };
+      if (this.held === this.pending && (this.harms || this.snuffs)) hint = { ...hint, text: `<i class="harm">${this.heldBack}</i> ${hint.text}` };
       confirm = { kindle: t('Light|do'), pump: t('Pump|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {
       hint = this.card(unitById(battle, this.looked)!, short);
@@ -937,7 +937,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms ? this.harmed : null, fatal: this.harms && this.fatal, vain: this.vain, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms ? this.harmed : null, fatal: this.harms && this.fatal, vain: this.vain, snuffs: this.snuffs, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -978,16 +978,29 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** What is being aimed hurts friends, or what they guard. */
   private get harms(): boolean {
-    return this.pending?.do === 'attack' && [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
+    return this.wounds.length > 0;
+  }
+
+  /** Whom of ours it costs health, and what is guarded: at once, or in the fire that it leaves. */
+  private get wounds(): [number, { loss: number; dies: boolean }][] {
+    if (this.pending?.do !== 'attack') return [];
+    const now = [...this.forecast].filter(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
+    const later = [...scorched(this.battle, run(this.battle, this.pending).battle)].filter(([id]) => !now.some(([one]) => one === id));
+    return [...now, ...later];
+  }
+
+  /** It puts out a lamp where that spoils the mission or the dare. */
+  private get snuffs(): boolean {
+    return this.pending?.do === 'attack' && lampsCount(this.battle) && darkened(run(this.battle, this.pending).events).length > 0;
   }
 
   /** What that does to them, in as few words as a button has room for: nobody reads the sentence beside it in every turn. */
   private get harmed(): string {
     const { battle } = this;
-    const hurt = [...this.forecast].flatMap(([id, { loss, dies, threat }]) => {
+    const hurt = this.wounds.flatMap(([id, { loss, dies }]) => {
       const unit = unitById(battle, id);
       const ward = battle.props.find((prop) => prop.id === id);
-      if (loss <= 0 || threat || unit?.side === 'foe' || !(unit || ward)) return [];
+      if (!(unit || ward)) return [];
       return [{ name: unit ? CREW[unit.kind as CrewKind].name : WARDS[ward!.kind as WardKind].name, loss, dies, thing: !unit }];
     });
     const falls = hurt.filter(({ dies }) => dies);
@@ -1000,7 +1013,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** Somebody of ours, or what they guard, does not get up from what is being aimed. */
   private get fatal(): boolean {
-    return [...this.forecast].some(([id, { loss, dies, threat }]) => dies && loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
+    return this.wounds.some(([, { dies }]) => dies);
   }
 
   /** This order would be the end of a dare that still stands. */
@@ -1608,7 +1621,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   }
 
   private get heldBack(): string {
-    const friends = [...this.forecast].some(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side === 'crew');
+    if (!this.harms) return t('Held back: it would put out a lamp.');
+    const friends = this.wounds.some(([id]) => unitById(this.battle, id)?.side === 'crew');
     if (friends) return t('Held back: it would hurt friends too.');
     return { bell: t('Held back: it would hurt the bell.'), engine: t('Held back: it would hurt the engine.'), stove: t('Held back: it would hurt the stove.') }[wardOf(this.battle)!.kind];
   }
@@ -1674,7 +1688,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   /** A second tap on what is being aimed at. It may only be meant for a creature nearby, so what hurts friends or nobody at all needs the button, except in a riddle, where every step can be undone. */
   private again(): void {
     if (this.hasty) return;
-    if (this.harms && !this.options.riddle) {
+    if ((this.harms || this.snuffs) && !this.options.riddle) {
       this.held = this.pending;
       this.options.sound('bump');
       this.refresh();

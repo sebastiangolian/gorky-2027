@@ -52,6 +52,8 @@ export interface HudState {
   /** How many of the lamps that are the goal burn, as far as it has been shown. */
   lit: number;
   confirm: string | null;
+  /** What is being aimed puts out a lamp that counts. */
+  snuffs: boolean;
   /** There is more to read about the creature that the panel is about, and whether anybody has read about its kind before. */
   more: 'known' | 'new' | null;
   /** A cell to walk to is hidden behind that creature. */
@@ -407,8 +409,8 @@ export class Hud {
     this.hint.classList.toggle('blank', !state.idea && (!hint || (!hint.title && !hint.text)));
     const no = `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button>`;
     // A yes that hurts friends is red, and says what it does instead of "Go".
-    const about = state.harm ? ` aria-label="${t('{name}, hurts your own side', { name: confirm ?? '' })}: ${state.harm}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
-    const yes = confirm ? `<button type="button" class="yes ${state.harm ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${state.harm ? (state.fatal ? ICONS.skull : ICONS.burst) : ICONS.check}<span>${state.harm || confirm}</span></button>` : '';
+    const about = state.harm ? ` aria-label="${t('{name}, hurts your own side', { name: confirm ?? '' })}: ${state.harm}"` : state.snuffs ? ` aria-label="${t('{name}, puts out a lamp', { name: confirm ?? '' })}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
+    const yes = confirm ? `<button type="button" class="yes ${state.harm || state.snuffs ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${state.harm ? (state.fatal ? ICONS.skull : ICONS.burst) : state.snuffs ? ICONS.lamp : ICONS.check}<span>${state.harm || (state.snuffs ? t('A lamp goes out|button') : confirm)}</span></button>` : '';
     const bulb = state.idea === 'used' ? t('Hint: used this turn') : t('Hint: show me one good move');
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';
     // The light bulb is at the left end, far from where a yes comes up: a second tap in its place agrees to nothing.

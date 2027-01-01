@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { scene } from '../tests/helpers';
 import { endTurn, go, open, settled, tapCell, veteran, watch } from './helpers';
 
 /** Mara with Rook beside her and a creature over the corner: only the anchor gets to it, and it goes through Rook. */
@@ -29,6 +30,24 @@ test('a tap out of reach does not put a blow on friends in the place of the chos
   await expect(page.locator('.hint .yes')).toHaveCount(0);
   await expect(page.locator('.hint')).not.toContainText('instead');
   expect(errors).toEqual([]);
+});
+
+test('a tap with nothing in hand says that the other blow would hurt our own side', async ({ page }) => {
+  await start(page);
+  await corner(page, 8);
+  await page.evaluate((barrel) => {
+    const play = window.app.play!;
+    const [mara, engineer, shuck] = play.battle.units;
+    const other = { ...engineer!, id: 900, x: 4, y: 6 };
+    play.battle = { ...play.battle, props: [barrel], units: [{ ...mara!, x: 2, y: 6, charges: { ...mara!.charges, harpoon: 0 } }, { ...engineer!, x: 3, y: 3 }, { ...shuck!, x: 3, y: 6 }, other] };
+    play.view.show(play.battle);
+    play.refresh();
+  }, { ...scene(['o']).props[0]!, id: 901, x: 3, y: 5 });
+  for (let tap = 0; tap < 2; tap++) {
+    await tapCell(page, 3, 6);
+    await expect(page.locator('.hint')).toContainText('Boat hook would also hurt your own side.');
+    await expect(page.locator('.hint .yes')).toHaveCount(0);
+  }
 });
 
 test('the red button has a skull only when somebody falls', async ({ page }) => {

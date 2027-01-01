@@ -42,9 +42,13 @@ export const sense = (b: Battle): ((then: Battle, night: Battle) => number) => {
   // Those that nobody has to beat any more, and what it is worth to beat them all the same.
   const now = dusk(b);
   const doomed = b.units.filter((unit) => unit.side === 'foe' && !unitById(now, unit.id)).map(({ id, hp, kind }) => ({ id, hp, worth: wantedAs(b.goal, kind) * DOOMED }));
+  const rolled = rolls(b, now);
+  const early = heelIn(b).turns > 0;
   return (then, night) => {
     const crew = crewOf(then);
-    let sum = rolls(then, night) * ROLLED;
+    // No health is paid for a maybe: with a turn still to go, a new barrel counts only if it hurts none of us.
+    const paid = early && crewOf(now).some((one) => (unitById(night, one.id)?.hp ?? 0) < one.hp);
+    let sum = (paid ? Math.min(rolls(then, night), rolled) : rolls(then, night)) * ROLLED;
     for (const { id, far } of chests) if (then.props.some((prop) => prop.id === id)) sum -= CHEST + STEP * Math.min(12, ...crew.map((one) => far[one.y * b.w + one.x]!));
     for (const one of crew) {
       if (out.has(one.id) && terrain(then, one) !== 'exit') sum -= EXIT;

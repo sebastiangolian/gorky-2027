@@ -2,7 +2,7 @@ import { html } from './core/html';
 import { same, walk, type Cell } from './core/grid';
 import { listed, t } from './core/lang';
 import { foretell } from './foretell';
-import { dusk, floodIn, floodRow, nightfall, run } from './game/battle';
+import { dusk, floodIn, floodRow, heelIn, nightfall, run } from './game/battle';
 import { attackOf, distances, goalLamps, terrain, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Event, Prop, Unit } from './game/state';
@@ -241,7 +241,7 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   const { battle: there } = run(b, first);
   const last = second ? run(there, second).battle : there;
   // After what is done comes one sentence more: that it wins, or what it is for and what it costs.
-  const wins = last.result !== 'won' ? '' : last.dare?.state === 'won' ? t('Mission and dare won.') : t('That wins the mission.');
+  const wins = last.result !== 'won' ? '' : last.dare?.state === 'won' ? t('Mission and dare won.') : isOpen(b.dare) ? t('That wins the mission, but not the dare.') : t('That wins the mission.');
   const n = costs(b, does);
   const bill = n > 0 ? t('I get hurt for {n} there.', { n }) : '';
   const joined = (...parts: readonly string[]): string => parts.filter(Boolean).join(' ');
@@ -271,9 +271,12 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   const put = putBy(there, last);
   if (put) {
     const rolled = rolls(last) - rolls(b);
-    const reasons = (put.kind === 'barrel' && rolled > 0 ? t('It will roll into The Wake: −{n}.', { n: rolled }) : why(b, does)) || (b.marks.some((mark) => same(mark, put)) ? t('It keeps the ring shut.') : '');
+    // With a turn still to go, anything may set it off on the way.
+    const maybe = put.kind === 'barrel' && rolled > 0 && heelIn(last).turns > 0;
+    const reasons = (put.kind === 'barrel' && rolled > 0 ? (maybe ? t('If nothing sets it off, it rolls into The Wake: −{n}.', { n: rolled }) : t('It will roll into The Wake: −{n}.', { n: rolled })) : why(b, does)) || (b.marks.some((mark) => same(mark, put)) ? t('It keeps the ring shut.') : '');
     const usual = put.kind === 'lamp' ? t('Blows count in full in its light.') : t('It blows up when it is hit.');
-    return joined(put.kind === 'lamp' ? t('I walk over and put up a lamp.') : t('I walk over and put down a barrel.'), !reasons ? bill || usual : bill ? t('{why}, but that costs me {n} health.', { why: reasons.replace(/\.$/, ''), n }) : reasons);
+    // The long reason leaves room for only a few words before it.
+    return joined(put.kind === 'lamp' ? t('I walk over and put up a lamp.') : maybe ? t('A barrel here.') : t('I walk over and put down a barrel.'), !reasons ? bill || usual : bill ? t('{why}, but that costs me {n} health.', { why: reasons.replace(/\.$/, ''), n }) : reasons);
   }
   const { name } = attackOf(unitById(there, second.id)!, second.attack);
   const { parts } = foretell(there, second);

@@ -5,7 +5,7 @@ import { isHopeless } from '../src/game/bold';
 import { crewFor } from '../src/game/campaign';
 import { DARES, dareById, taken } from '../src/game/dares';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
-import { rolls } from '../src/game/sense';
+import { rolls, sense } from '../src/game/sense';
 import { createBattle } from '../src/game/setup';
 import type { Battle, Command } from '../src/game/state';
 import { atOnce, goodMove } from '../src/game/thinker';
@@ -62,6 +62,15 @@ describe('the light bulb and the dares', () => {
     expect(saying(near, [{ do: 'attack', id: b.units.find(({ kind }) => kind === 'juno')!.id, attack: 'flare', at: { x: 3, y: 1 } }])).toContain('Then Mara: 2 at once.');
   });
 
+  it('counts a brood as the two that it leaves to be drowned', () => {
+    const b = { ...scene(['......', '.M..r.', '......'], { goal: { kind: 'clear' } }), dare: taken({ ...dareById('tide-drown')!, n: 2 }) };
+    expect(isHopeless(b)).toBe(false);
+    b.units.find(({ kind }) => kind === 'brood')!.hp = 1;
+    expect(isHopeless(b)).toBe(false);
+    expect(isHopeless({ ...b, units: b.units.filter(({ side }) => side === 'crew'), waves: { 3: ['brood'] } })).toBe(false);
+    expect(isHopeless({ ...b, dare: taken({ ...dareById('tide-drown')!, n: 3 }) })).toBe(true);
+  });
+
   it('one that cannot be won any more is forgotten, so that the mission is', () => {
     const b = { ...scene(['......', '.M..s.', '......', '.....R'], { goal: { kind: 'clear' } }), dare: taken(dareById('raking-many')!) };
     expect(isHopeless(b)).toBe(true);
@@ -72,6 +81,19 @@ describe('the light bulb and the dares', () => {
 });
 
 describe('the light bulb and The Wake', () => {
+  it('pays no health for a barrel that may yet be set off', () => {
+    const deck = (turn: number, row: string): Battle => ({ ...scene(['.......', `K~${row}`, '~~.....', '......J'], { heel: { every: 2, to: 1 } }), turn });
+    const worth = (turn: number, hurt: number): number => {
+      const then = deck(turn, '..o..');
+      const b = { ...then, props: [] };
+      const night = dusk(then);
+      return sense(b)(then, { ...night, units: night.units.map((one) => (one.kind === 'juno' ? { ...one, hp: one.hp - hurt } : one)) });
+    };
+    expect(worth(1, 0)).toBeGreaterThan(0);
+    expect(worth(1, 1)).toBe(0);
+    expect(worth(2, 1)).toBeGreaterThan(0);
+  });
+
   it('a barrel that will roll into it comes before everything else, and it says why', () => {
     for (const seed of [7000, 7001, 7002]) {
       const b = begin('wake', seed);
@@ -79,7 +101,9 @@ describe('the light bulb and The Wake', () => {
       const last = after(b, does);
       expect(does.some((command) => command.do === 'attack' && command.attack === 'keg'), JSON.stringify(does)).toBe(true);
       expect(rolls(last) - rolls(b)).toBe(8);
-      expect(saying(b, does)).toContain('It will roll into The Wake: −8.');
+      // One turn is left: anything may still set it off. At the end of the next turn it is a promise.
+      expect(saying(b, does)).toContain('A barrel here. If nothing sets it off, it rolls into The Wake: −8.');
+      expect(saying({ ...b, turn: b.turn + 1 }, does)).toContain('It will roll into The Wake: −8.');
       expect(dusk(last).fallen).toEqual([]);
     }
   });

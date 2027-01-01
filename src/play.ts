@@ -21,7 +21,7 @@ import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
-import { bestPlace, bestStrike, emptyText, insteadText, missed, noRoom, noWay, sparedText, spoiling, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
+import { bestPlace, bestStrike, emptyText, harmText, insteadText, missed, noRoom, noWay, sparedText, spoiling, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
 import { portrait } from './render/portraits';
 import type { Stage } from './render/stage';
@@ -169,6 +169,12 @@ const ADMIRE = 1.5;
 const brief = (text: string): string => text.split('. ').reduce((all, one, i, { length }) => (i > 0 && all.length >= 25 ? all : `${all} ${one}${i < length - 1 ? '.' : ''}`.trim()), '');
 /** How long somebody needs to read this, in milliseconds. */
 export const takes = (text: string): number => Math.max(2000, text.length * 50);
+
+/** Two lines of the card at 320 px, with the name of the creature in front. */
+const TWO_LINES = 56;
+
+/** Why the usual blow does not go, and why the other one is held back: only the second where both are too long. */
+const refusedText = (gone: string, hurts: string, name: string): string => (!hurts ? gone : `${name}. ${gone} ${hurts}`.length <= TWO_LINES ? `${gone} ${hurts}` : hurts);
 
 export class Play {
   readonly view: BattleView;
@@ -860,7 +866,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     const fresh = this.fresh === foe.id;
     const picture = portrait(foe.kind);
     const gone = this.usedUp && this.usedUp.unit === unit?.id && this.usedUp.foe === foe.id && unit.charges[this.usedUp.attack] === 0 ? this.usedUp.attack : null;
-    const reason = !unit ? '' : this.attack ? `${t('Out of reach.')} ${why(battle, unit, this.attack, foe)}` : gone ? emptyText(gone, attackOf(unit, gone).name) : whyNot(battle, unit, foe);
+    const reason = !unit ? '' : this.attack ? `${t('Out of reach.')} ${why(battle, unit, this.attack, foe)}` : gone ? refusedText(emptyText(gone, attackOf(unit, gone).name), harmText(battle, unit, foe), info.name) : whyNot(battle, unit, foe);
     if (!fresh && !this.more && reason) return { title: `${info.name}.`, text: `${reason}${this.unread || this.recalls === foe.id ? ` ${info.text}` : ''}${this.framed ? ` ${t(CORNERS.text)}` : ''}`, picture };
     const text: string[] = [];
     const coming = this.forecast.get(foe.id);
@@ -906,7 +912,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
         const { name, text } = FOES[known.kind as FoeKind];
         hint = { ...hint, text: `${hint.text} ${name}: ${small(this.trim === 1 ? text.replace(/([.!?]) .*$/, '$1') : short ? brief(text) : text)}` };
       }
-      if (risk && hint.title !== t('That is the end of the dare.')) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
+      if (risk && hint.title !== t('That is the end of the dare.') && !hint.text.includes(t('That wins the mission, but not the dare.'))) hint = { ...hint, text: `${hint.text} ${t('That is the end of the dare.')}` };
       if (this.held === this.pending && this.harms) hint = { ...hint, text: `<i class="harm">${this.heldBack}</i> ${hint.text}` };
       confirm = { kindle: t('Light|do'), pump: t('Pump|do'), end: t('End'), attack: t('Go|do'), move: t('Go|do'), gift: t('Go|do') }[this.pending.do];
     } else if (this.looked !== null && unitById(battle, this.looked)) {

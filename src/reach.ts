@@ -125,10 +125,18 @@ export const sparedText = (b: Battle, unit: Unit, foe: Unit): string => {
   const [best, ...others] = strikes(b, unit, foe);
   if (!best || best.harm || best.free) return '';
   const other = others.filter(({ harm, free }) => harm && free).sort((one, two) => rank(one) - rank(two) || two.loss - one.loss).find((one) => rank(one) < rank(best));
-  if (!other) return '';
-  const { name } = attackOf(unit, other.command.attack);
+  return other ? hurtsText(attackOf(unit, other.command.attack).name) : '';
+};
+
+const hurtsText = (name: string): string => {
   const kind = gender(name);
   return kind === 'she' ? t('{name} would also hurt your own side.|she', { name }) : kind === 'it' ? t('{name} would also hurt your own side.|it', { name }) : t('{name} would also hurt your own side.', { name });
+};
+
+/** The best way left to hit it from here would hurt our own side: which attack that is. Nothing if it would not. */
+export const harmText = (b: Battle, unit: Unit, foe: Unit): string => {
+  const [best] = strikes(b, unit, foe);
+  return best?.harm ? hurtsText(attackOf(unit, best.command.attack).name) : '';
 };
 
 /** Another attack that would kill the creature which this one leaves standing. Nothing if somebody dies anyway, now or when the turn ends, or if it is not clear who is meant. */

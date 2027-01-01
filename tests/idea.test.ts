@@ -3,14 +3,15 @@ import { same, walk } from '../src/core/grid';
 import { Random } from '../src/core/random';
 import { foretell } from '../src/foretell';
 import { ADVICE, meaning } from '../src/game/advice';
-import { allowed, dusk, run } from '../src/game/battle';
+import { allowed, dusk, heelIn, run } from '../src/game/battle';
 import { goalLamps, unitById, wardOf } from '../src/game/board';
 import { crewFor } from '../src/game/campaign';
-import { DARES } from '../src/game/dares';
+import { dareById, DARES, taken } from '../src/game/dares';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from '../src/game/kinds';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle, Command, Event } from '../src/game/state';
+import { rolls } from '../src/game/sense';
 import { atOnce, goodMove, type Heeds, type Idea } from '../src/game/thinker';
 import { saying } from '../src/idea';
 import { LESSONS } from '../src/lessons';
@@ -112,7 +113,11 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/light the lamp/, () => second?.do === 'kindle');
   holds(/work the pump/, () => second?.do === 'pump');
   const puts = second?.do === 'attack' && last.props.length > there.props.length;
-  if (puts !== /I walk over and put (up|down)/.test(text)) wrong.push(text);
+  if (puts !== /I walk over and put (up|down)|A barrel here/.test(text)) wrong.push(text);
+  // A blow from The Wake's barrel is promised only where the deck tilts at the end of this turn.
+  holds(/It will roll into The Wake: −(\d+)/, ([, n]) => heelIn(last).turns === 0 && rolls(last) - rolls(b) === Number(n));
+  holds(/If nothing sets it off, it rolls into The Wake: −(\d+)/, ([, n]) => heelIn(last).turns === 1 && rolls(last) - rolls(b) === Number(n));
+  holds(/but not the dare/, () => last.result === 'won' && b.dare?.state === 'open' && last.dare?.state !== 'won');
   holds(/It keeps the ring shut/, () => last.props.filter(({ id }) => !b.props.some((prop) => prop.id === id)).every((prop) => b.marks.some((mark) => same(mark, prop))));
   holds(/: (\w+) ends up in a safe place/, ([, name]) => gains(name!) > 0 && !hurts(done.events, idOf(name!)) && !hurts(run(there, second!).events, idOf(name!)));
   if (second?.do === 'attack' && !puts && !/ends up in a safe place/.test(text) && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
@@ -190,6 +195,15 @@ describe('one good move', () => {
     const idea = shown(b)!;
     expect(idea.does.map((command) => command.do)).toEqual(['move', 'kindle']);
     expect(saying(b, idea.does)).toBe('I walk over and light the lamp. That wins the mission.');
+  });
+
+  it('says that the dare is lost with the blow that wins', () => {
+    const b = { ...scene(['.sM..'], { goal: { kind: 'clear' } }), dare: taken(dareById('infirmary-last')!) };
+    find(b, 'shuck').hp = 1;
+    const does: Command[] = [{ do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: 1, y: 0 } }];
+    expect(saying(b, does)).toBe('That wins the mission, but not the dare.');
+    expect(lies(b, does)).toEqual([]);
+    expect(saying({ ...b, dare: undefined }, does)).toBe('That wins the mission.');
   });
 
   it('is nothing when nothing is left that helps', () => {

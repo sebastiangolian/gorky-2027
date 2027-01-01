@@ -39,7 +39,10 @@ export const isHopeless = (b: Battle, over = false): boolean => {
   if (dare.kind === 'drown') {
     // Whoever is felled by the push itself does not get as far as the water. In the dark it is half of it.
     const least = b.heel || b.flood !== null ? 0 : Math.ceil(Math.min(99, ...crew.flatMap(throwers)) / 2);
-    return here.filter(({ kind, hp }) => drowns(kind as FoeKind) && hp > least).length + coming.filter(drowns).length < dare.n - dare.count;
+    // A brood felled on land leaves those that can still drown, however it is felled.
+    const split = (kind: FoeKind): number => FOES[kind].splits?.count ?? 0;
+    const can = here.reduce((sum, { kind, hp }) => sum + (drowns(kind as FoeKind) ? split(kind as FoeKind) || Number(hp > least) : 0), 0);
+    return can + coming.filter(drowns).reduce((sum, kind) => sum + Math.max(1, split(kind)), 0) < dare.n - dare.count;
   }
   const all = [...here.map(({ kind }) => kind as FoeKind), ...coming].reduce((sum, kind) => sum + 1 + (FOES[kind].splits?.count ?? 0), 0);
   // Whoever fells the last one of its own is still there.

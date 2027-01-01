@@ -35,6 +35,8 @@ describe('for somebody in a hurry', () => {
     const drown = { ...taken(dareById('tide-drown')!), count: 1 };
     expect(shortOf(drown, { fallen: [] })).toBe('1 of 4');
     expect(shortOf(taken(dareById('infirmary-last')!), { fallen: [] })).toBe('somebody else struck last');
+    // It burned, drowned or fell to its own.
+    expect(shortOf({ ...taken(dareById('infirmary-last')!), did: [] }, { fallen: [] })).toBe('nobody struck the last blow');
     expect(shortOf(taken(dareById('boilers-lamps')!), { fallen: [] })).toBe('');
   });
 

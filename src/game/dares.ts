@@ -146,7 +146,7 @@ export const whyLost = ({ kind, n, who, guards, did }: Dared, { fallen }: Pick<B
 /** What was still missing when the mission was won without a dare that only then turns out to be lost. Nothing if it was lost before, and said then. */
 export const shortOf = (dare: Dared, { fallen }: Pick<Battle, 'fallen'>): string => {
   const { kind, n, count, who, did } = dare;
-  if (kind === 'last') return fallen.includes(who!) ? '' : t('somebody else struck last');
+  if (kind === 'last') return fallen.includes(who!) ? '' : did?.length === 0 ? t('nobody struck the last blow') : t('somebody else struck last');
   if (!counts(dare) || count >= n || (kind === 'each' && fallen.some((one) => !did?.includes(one)))) return '';
   return t('{n} of {all}', { n: count, all: n });
 };

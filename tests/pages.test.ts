@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALL_MISSIONS, EBB_MISSIONS } from '../src/game/missions';
 import { MANY_PL, PL } from '../src/lang/pl';
 import { TOLD_PL } from '../src/lang/pl';
@@ -80,5 +80,47 @@ describe('what a hint says is what the rules do', () => {
     expect(PL['Half damage in the dark for {name}.']).toBe('{name} stoi w ciemności, więc oberwie słabiej.');
     expect(MANY_PL['{n} creatures fall'][2]).toBe('padnie {n} stworów');
     expect(MANY_PL['So far: {n} turns held.'][2]).toBe('Za wami na razie {n} tur.');
+  });
+});
+
+describe('a finger that goes on after the last card', () => {
+  const taps = new Map<string, () => void>();
+  let lies = false;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    vi.stubGlobal('requestAnimationFrame', (then: () => void) => setTimeout(then, 16));
+    vi.stubGlobal('window', { setTimeout, clearTimeout, clearInterval });
+    vi.stubGlobal('document', { createElement: () => ({ setAttribute: () => {}, addEventListener: (what: string, does: () => void) => taps.set(what, does), remove: () => { lies = false; } }) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  /** The film closes, and the board is there two pictures later. */
+  const over = (): void => {
+    const root = { className: 'screens film', replaceChildren: () => {}, parentElement: { append: () => { lies = true; } } };
+    Screens.prototype.close.call(Object.assign(Object.create(Screens.prototype), { root }));
+    vi.advanceTimersByTime(32);
+  };
+
+  it('does nothing on the board for 0.7 s, and a tap does not make that shorter', () => {
+    over();
+    vi.advanceTimersByTime(100);
+    taps.get('pointerdown')!();
+    vi.advanceTimersByTime(590);
+    expect(lies).toBe(true);
+    vi.advanceTimersByTime(20);
+    expect(lies).toBe(false);
+  });
+
+  it('is heard after a second and a half at most', () => {
+    over();
+    for (let i = 0; i < 14; i++) {
+      vi.advanceTimersByTime(100);
+      taps.get('pointerdown')!();
+    }
+    expect(lies).toBe(true);
+    vi.advanceTimersByTime(100);
+    expect(lies).toBe(false);
   });
 });

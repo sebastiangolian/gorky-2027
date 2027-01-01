@@ -280,27 +280,32 @@ export class Screens {
 
   /**
    * A talk or a film that was tapped through ends under a finger that may go on. What is under it then, a page or the board, hears nothing
-   * until the tapping has paused, or for a second and a half at most. Keys are not held up.
+   * until the tapping has paused, or for a second and a half at most. The next page waits `first` for that, the board longer: a tap there
+   * moves somebody. Keys are not held up.
    */
-  private hush(): void {
+  private hush(first = 350): void {
     const shield = document.createElement('div');
     shield.className = 'hush';
     shield.setAttribute('aria-hidden', 'true');
     let timer = 0;
+    let until = 0;
     const wait = (): void => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => shield.remove(), 350);
+      timer = window.setTimeout(() => shield.remove(), Math.max(350, until - performance.now()));
     };
     shield.addEventListener('pointerdown', wait);
     this.root.parentElement!.append(shield);
     // Whoever never stops tapping is heard after a moment all the same.
     window.setTimeout(() => shield.remove(), 1500);
     // Counted from the moment when what is under it can be seen.
-    requestAnimationFrame(() => requestAnimationFrame(wait));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      until = performance.now() + first;
+      wait();
+    }));
   }
 
   close(): void {
-    if (/talk|film/.test(this.root.className)) this.hush();
+    if (/talk|film/.test(this.root.className)) this.hush(700);
     this.root.replaceChildren();
     window.clearInterval(this.chatter);
     this.root.className = 'screens';

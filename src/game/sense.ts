@@ -65,6 +65,9 @@ export const sense = (b: Battle): ((then: Battle, night: Battle) => number) => {
   };
 };
 
+/** What was done until `then` has felled one of us, or broken what is guarded. */
+export const costly = (b: Battle, then: Battle): boolean => then.fallen.length > b.fallen.length || ((wardOf(b)?.hp ?? 0) > 0 && (wardOf(then)?.hp ?? 0) <= 0);
+
 /** Everybody can stand on a way out at the end of this very turn: the first walk of all, so that nobody is in the way of another. */
 export const home = (b: Battle): Idea | null => {
   if (b.goal.kind !== 'exit') return null;
@@ -97,7 +100,7 @@ export const home = (b: Battle): Idea | null => {
     first ??= { do: 'move', ...next };
     left = left.filter((one) => one !== next);
   }
-  return then.result === 'won' && then.dare?.state !== 'failed' && first?.do === 'move' ? { id: first.id, does: [first] } : null;
+  return then.result === 'won' && then.dare?.state !== 'failed' && !costly(b, then) && first?.do === 'move' ? { id: first.id, does: [first] } : null;
 };
 
 /** What more than one of them has to do together: how much of it is left, and what exactly. */
@@ -200,6 +203,7 @@ export const notebook = (b: Battle): { write: (choice: Choice, night?: Battle) =
           yield;
           let then = now;
           for (const command of choice.does) if (allowed(then, command)) then = run(then, command).battle;
+          if (costly(b, then)) continue;
           if (reached(then) || (then.result === 'playing' && left(then).much < left(now).much && (yield* ends(then, [...done, id])))) return true;
         }
       }

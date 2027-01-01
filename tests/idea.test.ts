@@ -348,6 +348,28 @@ describe('a shown move that is the end of whoever makes it', () => {
   });
 });
 
+describe('an order that itself fells one of us', () => {
+  /** Hessel can only strike what the mission is about through Juno. She is about to fall anyway. */
+  const through = (health: number): Battle => {
+    const b = declare(scene(['HJw.', '.s..'], { goal: { kind: 'hunt', foe: 'wheeze' } }), 'shuck', 'pinch', { dir: 0 });
+    for (const kind of ['hessel', 'juno', 'wheeze'] as const) Object.assign(find(b, kind), { hp: kind === 'juno' ? health : 1, moved: true, acted: kind === 'juno' });
+    find(b, 'hessel').attacks = ['mirror'];
+    return b;
+  };
+
+  it('is not shown, even if she falls without it and it wins the mission', () => {
+    const b = through(1);
+    const { battle } = run(b, { do: 'attack', id: find(b, 'hessel').id, attack: 'mirror', at: { x: 1, y: 0 } });
+    expect([battle.result, battle.fallen, dusk(b).fallen]).toEqual(['won', ['juno'], ['juno']]);
+    expect(shown(b)).toBeNull();
+    expect(saying(b, [{ do: 'end' }])).toContain('I see no way out.');
+  });
+
+  it('is still shown where it only hurts', () => {
+    expect(shown(through(5))?.does).toMatchObject([{ do: 'attack', attack: 'mirror' }]);
+  });
+});
+
 describe('when there is nothing left but to end the turn', () => {
   const doomedBell = (map: string[]): Battle => {
     const b = declare(scene(map, { ward: 'bell' }), 'shuck', 'pinch', { dir: 0 });

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/game/battle';
-import { at, isLit, lightOf, shining } from '../src/game/board';
+import { at, blockAt, isLit, lightOf, shining, terrain } from '../src/game/board';
+import { missionById } from '../src/game/missions';
+import { createBattle, recruit } from '../src/game/setup';
+import { DIRS, step } from '../src/core/grid';
 import { about } from '../src/lessons';
 import { find, scene } from './helpers';
 
@@ -57,5 +60,18 @@ describe('crystals', () => {
     find(b, 'shuck').hp = find(b, 'shuck').maxHp = 6;
     const { events } = run(b, { do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: 2, y: 0 } });
     expect(events).toContainEqual(expect.objectContaining({ t: 'hurt', cause: 'crystal', amount: 2 }));
+  });
+
+  it('of the gallery answer to each of its lamps, and nobody who lights one stands where a single creature shuts them in', () => {
+    const mission = missionById('gallery')!;
+    const b = createBattle(mission, mission.crew.map(recruit), 1);
+    const lamps = b.props.filter(({ kind }) => kind === 'lamp');
+    expect(lamps).toHaveLength(4);
+    const around = (cell: { x: number; y: number }) => DIRS.map((dir) => step(cell, dir)).filter((next) => terrain(b, next) === 'floor' && !blockAt(b, next));
+    for (const lamp of lamps) {
+      const lit = { ...b, props: b.props.map((prop) => (prop.id === lamp.id ? { ...prop, lit: true } : prop)) };
+      expect(shining(lit).length, `${lamp.x},${lamp.y}`).toBeGreaterThan(1);
+      expect(around(lamp).some((cell) => around(cell).length > 1), `${lamp.x},${lamp.y}`).toBe(true);
+    }
   });
 });

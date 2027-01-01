@@ -19,11 +19,11 @@ const board = ({ terrain, props, units, waves, gates, goal, flood, heel, grim }:
   [terrain, props, units.map(({ kind, x, y, hp, maxHp, mods }) => [kind, x, y, hp, maxHp, mods]), waves, gates, goal, flood, heel ?? null, grim];
 const print = (mission: Mission, levels: readonly Difficulty[]): string => createHash('sha1').update(JSON.stringify(levels.map((level) => board(begin(mission, level))))).digest('hex').slice(0, 10);
 
-/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Seven have got better boards since: The Salt Road, The Winding Engine, The Cisterns, The Lamp Store, The Harbour Office, The Long Ebb and The Boy Who Counted. */
+/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Eight have got better boards since: The Salt Road, The Winding Engine, The Cisterns, The Lamp Store, The Harbour Office, The Crystal Gallery, The Long Ebb and The Boy Who Counted. */
 const BEFORE: Record<string, string> = {
   landfall: '9940009805', road: '37c2adf430', infirmary: '1532f2ff79', boilers: '69fb2f462c', toll: '4f88e677d3',
   raking: '9a09269145', engine: '6dac0aab51', cottage: '450d10d469', choir: '28f584ee3b', cisterns: '4eb12ad698',
-  causeway: '53124b5f97', lamp: '9b638e0269', store: '03ee2d6d2f', office: '437fd4a6e5', gallery: 'aeac61dba2',
+  causeway: '53124b5f97', lamp: '9b638e0269', store: '03ee2d6d2f', office: '437fd4a6e5', gallery: 'bcb6881156',
   rope: '2f0021d98c', ebb: '62f65359e7', wrecks: 'c2d6f4ca09', channel: '814c8cfba2', legs: '7b51b9140a',
   tide: '09e507a8c8', nine: 'e107941e6c', boy: 'f44860ef00', constance: 'ee840382f9', shift: 'fbd9959352',
   castoff: 'c20a80ab92', cargo: '0cc8a293fe', lightship: 'df633fb2fa', patience: 'b699412c07', wake: '1370172608',

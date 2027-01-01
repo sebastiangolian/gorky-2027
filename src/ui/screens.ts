@@ -278,7 +278,29 @@ export class Screens {
     });
   }
 
+  /**
+   * A talk or a film that was tapped through ends under a finger that may go on. What is under it then, a page or the board, hears nothing
+   * until the tapping has paused, or for a second and a half at most. Keys are not held up.
+   */
+  private hush(): void {
+    const shield = document.createElement('div');
+    shield.className = 'hush';
+    shield.setAttribute('aria-hidden', 'true');
+    let timer = 0;
+    const wait = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => shield.remove(), 350);
+    };
+    shield.addEventListener('pointerdown', wait);
+    this.root.parentElement!.append(shield);
+    // Whoever never stops tapping is heard after a moment all the same.
+    window.setTimeout(() => shield.remove(), 1500);
+    // Counted from the moment when what is under it can be seen.
+    requestAnimationFrame(() => requestAnimationFrame(wait));
+  }
+
   close(): void {
+    if (/talk|film/.test(this.root.className)) this.hush();
     this.root.replaceChildren();
     window.clearInterval(this.chatter);
     this.root.className = 'screens';
@@ -331,6 +353,7 @@ export class Screens {
     this.retreat = typeof retreat === 'function' ? () => void retreat() : null;
     // Some pages come up under a finger that is still tapping, on the board or at the end of a talk. A tap that was not meant for them does nothing.
     const wait = /^result|gifts/.test(name) ? LONG : this.tapped && /talk|film/.test(this.root.className) && !/^(talk|film)/.test(name) ? 350 : 0;
+    if (wait === 350) this.hush();
     this.root.className = `screens open ${name}`;
     // The place behind a page stays from one page to the next, for as long as people are there.
     if (name.startsWith('film')) this.root.querySelector('.scene')?.remove();

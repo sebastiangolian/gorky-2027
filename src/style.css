@@ -642,6 +642,7 @@ button[hidden] { display: none !important; }
 .result :is(.purse, .took) { font-size: 18px; margin: 0; }
 .result .took { font-weight: 700; font-variant-numeric: tabular-nums; }
 .deaf { pointer-events: none; }
+.hush { position: absolute; inset: 0; z-index: 100; touch-action: none; }
 .result .stack.two { display: grid; grid-template-columns: 1fr 1.25fr; }
 .result .stack.two > button { justify-content: center; text-align: center; padding-inline: 10px; }
 .result .stack.two > .offer { grid-column: 1 / -1; }

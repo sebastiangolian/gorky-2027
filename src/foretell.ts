@@ -1,10 +1,10 @@
-import { spread, walk, type Cell } from './core/grid';
+import { same, spread, walk, type Cell } from './core/grid';
 import { html, safe } from './core/html';
 import { counted, listed, many, plural, t } from './core/lang';
 import { lotAt } from './barrels';
 import { nightfall, run } from './game/battle';
 import type { AttackId } from './game/attacks';
-import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
+import { at, attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Cause, Command, Event, Unit } from './game/state';
 import { inVain, plugged, toll } from './lessons';
@@ -71,6 +71,27 @@ export const dooms = (b: Battle): Map<number, Doom> => {
     if (event.t === 'hurt') last.set(event.id, event.cause === 'fire' ? 'fire' : 'other');
     if (event.t === 'leave') found.set(event.id, 'gone');
     if (event.t === 'die' && !bursts.has(event.id) && unitById(b, event.id)?.side === 'foe') found.set(event.id, event.drowned ? 'sea' : last.get(event.id) ?? 'other');
+  }
+  return found;
+};
+
+/** A lamp that goes out spoils something here: the mission counts the lamps, or the dare does. */
+export const lampsCount = (b: Battle): boolean => b.goal.kind === 'lamps' || (b.dare?.state === 'open' && b.dare.kind === 'lamps');
+
+/** Who of the crew this leaves in fire, or on a ring, where they were in neither, and what that costs them when the turn ends. Nobody strikes them there, so no blow says it. */
+export const scorched = (b: Battle, after: Battle): Map<number, { loss: number; dies: boolean }> => {
+  const found = new Map<number, { loss: number; dies: boolean }>();
+  if (after.result !== 'playing') return found;
+  const bad = (board: Battle, unit: Unit): boolean => cellsOf(unit).some((cell) => board.fire[at(board, cell)]! > 0 || board.marks.some((mark) => same(mark, cell)));
+  const newly = after.units.filter((unit) => {
+    const before = unit.side === 'crew' ? unitById(b, unit.id) : undefined;
+    return before !== undefined && bad(after, unit) && !bad(b, before);
+  });
+  if (newly.length === 0) return found;
+  const { events } = nightfall(after);
+  for (const { id, hp } of newly) {
+    const loss = events.reduce((sum, event) => sum + (event.t === 'hurt' && event.id === id && (event.cause === 'fire' || event.cause === 'ring') ? event.amount : 0), 0);
+    if (loss > 0) found.set(id, { loss, dies: loss >= hp });
   }
   return found;
 };
@@ -214,14 +235,22 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     if (other.side === 'crew') parts.splice(friends++, 0, { text: red(text), id: other.id, mine: true });
     else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed {cells} ×{n}', { name: plural(who), n, cells })}${end ? ` ${ALL[end]}` : ''}`, ...(end ? { alike: `${who} ${cells} ${end}`, first } : {}) }) });
   }
+  // What it costs only when the turn ends, in the fire that this leaves.
+  for (const [id, { loss, dies }] of scorched(b, after)) {
+    if (hits.has(id)) continue;
+    const name = nameOf(unitById(b, id)!);
+    const told = parts.find((part) => part.id === id);
+    if (told) told.text = told.text.replace(/<\/i>$/, ` −${loss}</i>`);
+    else parts.splice(friends++, 0, { text: red(dies ? t('{name} falls', { name }) : `${name} −${loss}`), id, mine: true });
+  }
   const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
   if (small.length > 0) parts.push({ text: small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }) });
   if (shown !== null) parts.push({ text: t('{name} in the light', { name: FOES[unitById(b, shown)!.kind as FoeKind].name }) });
   else if (lit.size > 1) parts.push({ text: many(lit.size, '{n} creature in the light', '{n} creatures in the light') });
   const out = darkened(events).length;
   const goes = { text: many(out, 'a lamp goes out', '{n} lamps go out') };
-  // Where the lamps are the goal, that comes before everything else.
-  if (out > 0 && b.goal.kind === 'lamps') parts.unshift(goes);
+  // Where the lamps are the goal, or the dare, that comes before everything else.
+  if (out > 0 && lampsCount(b)) parts.unshift(goes);
   else if (out > 0) parts.push(goes);
   if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : events.some(({ t: what }) => what === 'boom') ? t('only the barrel blows up') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
   // It lights the ground, so one would think that it lights a lamp. Nobody thinks of one while it hits creatures, unless it is aimed at the lamp.

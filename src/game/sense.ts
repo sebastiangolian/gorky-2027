@@ -1,6 +1,7 @@
 import { same, type Cell } from '../core/grid';
-import { allowed, dusk, nightfall, run } from './battle';
+import { allowed, dusk, heelIn, nightfall, puller, run } from './battle';
 import { cellOf, distances, goalLamps, reachable, terrain, unitAt, unitById, wardOf } from './board';
+import { isOpen } from './bold';
 import type { Battle, Command, Prop, Unit } from './state';
 import { wantedAs, type Choice, type Idea } from './thinker';
 
@@ -16,23 +17,34 @@ import { wantedAs, type Choice, type Idea } from './thinker';
  */
 const [CHEST, STEP, EXIT, BURNS, LAMP, BLAZE] = [14, 0.75, 24, 8, 1, 1];
 const DOOMED = 0.9;
+/** One health that a barrel costs whoever hangs on the side of the ship: as much as a blow of our own. */
+const ROLLED = 10;
 
 const isClosed = ({ kind }: Prop): boolean => kind === 'crate';
 const crewOf = (b: Battle): Unit[] => b.units.filter(({ side }) => side === 'crew');
 
+/** What the barrels do to whoever hangs on the side of the ship when the deck tilts next, as long as nothing else happens to them. */
+export const rolls = (b: Battle, night = dusk(b)): number => {
+  const weight = puller(b);
+  const { turns } = heelIn(b);
+  if (!weight || turns > 1 || !b.props.some(({ kind }) => kind === 'barrel')) return 0;
+  const [from, to] = turns === 0 ? [b, night] : [night, dusk(night)];
+  return (unitById(from, weight.id)?.hp ?? 0) - (unitById(to, weight.id)?.hp ?? 0);
+};
+
 /** So much more, or less, is a board worth to somebody who is asked about `b`. */
-export const sense = (b: Battle): ((then: Battle) => number) => {
+export const sense = (b: Battle): ((then: Battle, night: Battle) => number) => {
   const people = crewOf(b);
   // How far it is to every chest, worked out once. Elsewhere somebody fetches them when everything is over.
   const chests = b.goal.kind === 'exit' && people[0] ? b.props.filter(isClosed).map((prop) => ({ id: prop.id, far: distances(b, people[0]!, [prop]) })) : [];
   const out = new Set(b.goal.kind === 'exit' ? people.filter((one) => terrain(b, one) === 'exit').map(({ id }) => id) : []);
   const own = b.props.filter((prop) => prop.own && prop.lit).length;
   // Those that nobody has to beat any more, and what it is worth to beat them all the same.
-  const night = dusk(b);
-  const doomed = b.units.filter((unit) => unit.side === 'foe' && !unitById(night, unit.id)).map(({ id, hp, kind }) => ({ id, hp, worth: wantedAs(b.goal, kind) * DOOMED }));
-  return (then) => {
+  const now = dusk(b);
+  const doomed = b.units.filter((unit) => unit.side === 'foe' && !unitById(now, unit.id)).map(({ id, hp, kind }) => ({ id, hp, worth: wantedAs(b.goal, kind) * DOOMED }));
+  return (then, night) => {
     const crew = crewOf(then);
-    let sum = 0;
+    let sum = rolls(then, night) * ROLLED;
     for (const { id, far } of chests) if (then.props.some((prop) => prop.id === id)) sum -= CHEST + STEP * Math.min(12, ...crew.map((one) => far[one.y * b.w + one.x]!));
     for (const one of crew) {
       if (out.has(one.id) && terrain(then, one) !== 'exit') sum -= EXIT;
@@ -86,11 +98,14 @@ export const home = (b: Battle): Idea | null => {
 
 /** What more than one of them has to do together: how much of it is left, and what exactly. */
 interface Task {
-  left: (then: Battle) => { much: number; what: string };
+  left: (then: Battle, night?: Battle) => { much: number; what: string };
   /** So much may be left. */
   spare: number;
   done: (then: Battle) => boolean;
 }
+
+/** The mission is lost, or the dare is. */
+export const isOver = ({ result, dare }: Battle): boolean => result === 'lost' || dare?.state === 'failed';
 
 /** What is guarded breaks when this turn ends, or little is missing to win. */
 const taskOn = (b: Battle): Task | null => {
@@ -114,6 +129,20 @@ const taskOn = (b: Battle): Task | null => {
       spare: Infinity, done: (then) => then.result === 'won' || (then.result === 'playing' && dusk(then).result !== 'lost'),
     };
   }
+  // The same for a dare that would be over when this turn ends, because of who gets hurt.
+  if (isOpen(b.dare) && b.dare.kind === 'hurt' && dusk(b).dare?.state === 'failed') {
+    const health = (now: Battle): number => crewOf(now).reduce((sum, { hp }) => sum + hp, 0);
+    const people = new Set(crewOf(b).map(({ id }) => id));
+    const { events } = nightfall(b);
+    const culprits = new Set(events.flatMap((event, i) => {
+      const striker = event.t === 'hurt' && people.has(event.id) ? events.slice(0, i).reverse().find(({ t }) => t === 'attack') : undefined;
+      return striker?.t === 'attack' ? [striker.id] : [];
+    }));
+    return {
+      left: (then, night = dusk(then)) => ({ much: (health(then) - health(night)) * 100 + then.units.reduce((sum, { id, hp }) => sum + (culprits.has(id) ? hp : 0), 0), what: names(then.units) }),
+      spare: Infinity, done: (then) => then.dare?.state === 'won' || (then.result === 'playing' && !isOver(dusk(then))),
+    };
+  }
   const wins = (left: (then: Battle) => { much: number; what: string }): Task => ({ left, spare: 0, done: (then) => then.result === 'won' && then.dare?.state !== 'failed' });
   const beat = (wanted: (then: Battle) => Unit[]): Task => wins((then) => { const foes = wanted(then); return { much: foes.reduce((sum, { hp }) => sum + hp, 0), what: names(foes) }; });
   const count = (things: (then: Battle) => Prop[]): Task => wins((then) => { const some = things(then); return { much: some.length, what: names(some) }; });
@@ -127,7 +156,7 @@ const taskOn = (b: Battle): Task | null => {
 const [TOP, KEPT, TRIES] = [12, 5, 60];
 
 /** Keeps the best of what was thought about, for a second look at it, and the last blow that costs the least. What takes longer stops to breathe as well. */
-export const notebook = (b: Battle): { write: (choice: Choice) => void; won: () => Choice | null; finish: () => Generator<undefined, Idea | null>; choose: () => Choice | null } => {
+export const notebook = (b: Battle): { write: (choice: Choice, night?: Battle) => void; won: () => Choice | null; finish: () => Generator<undefined, Idea | null>; choose: () => Choice | null } => {
   const top: Choice[] = [];
   const people = crewOf(b);
   const health = (then: Battle): number => people.reduce((sum, { id }) => sum + (unitById(then, id)?.hp ?? -8), 0);
@@ -135,7 +164,7 @@ export const notebook = (b: Battle): { write: (choice: Choice) => void; won: () 
   const task = taskOn(b);
   const start = task?.left(b);
   const steps = new Map<number, Map<string, { much: number; choice: Choice }>>();
-  const write = (choice: Choice): void => {
+  const write = (choice: Choice, night?: Battle): void => {
     if (choice.after.result === 'won' && choice.after.dare?.state !== 'failed' && (!last || health(choice.after) > health(last.after))) last = choice;
     if (top.length < TOP || choice.score > top.at(-1)!.score) {
       const at = top.findIndex(({ score }) => score < choice.score);
@@ -143,7 +172,7 @@ export const notebook = (b: Battle): { write: (choice: Choice) => void; won: () 
       if (top.length > TOP) top.pop();
     }
     if (!task || !start || choice.after.result !== 'playing') return;
-    const left = task.left(choice.after);
+    const left = task.left(choice.after, night);
     if (left.much >= start.much) return;
     // To be done a turn earlier is not worth a blow at a friend. To keep what is guarded is.
     if (task.spare === 0 && people.some(({ id, hp }) => id !== choice.id && (unitById(choice.after, id)?.hp ?? 0) < hp)) return;

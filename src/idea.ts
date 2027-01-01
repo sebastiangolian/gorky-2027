@@ -6,7 +6,10 @@ import { dusk, floodIn, floodRow, nightfall, run } from './game/battle';
 import { attackOf, distances, goalLamps, terrain, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Event, Prop, Unit } from './game/state';
-import { home } from './game/sense';
+import { counts, isMet } from './game/dares';
+import { isOpen } from './game/bold';
+import { home, rolls } from './game/sense';
+import { fells } from './game/thinker';
 
 /**
  * What somebody says who shows a good move. All of it is worked out from the board as it will be after the order, so nobody promises
@@ -95,6 +98,21 @@ const shields = (kind: CrewKind | WardKind): string => ({
   bell: t('It shields the bell.'), engine: t('It shields the engine.'), stove: t('It shields the stove.'),
 })[kind];
 
+/** What this does for what the crew has dared to do, or nothing: how far it is then, or that it is not over yet. */
+const forDare = (b: Battle, does: readonly Command[]): string => {
+  const { dare } = b;
+  if (!isOpen(dare)) return '';
+  const last = does.reduce((now, command) => run(now, command).battle, b);
+  if (last.result !== 'playing') return '';
+  const [now, then] = [dusk(b).dare!, dusk(last).dare!];
+  if (now.state === 'failed') return then.state === 'failed' ? '' : t('Otherwise the dare is lost.');
+  if (!counts(dare) || then.state === 'failed') return '';
+  if (isMet(then) && !isMet(now)) return t('And that is the dare.');
+  if (dare.kind !== 'many') return then.count > now.count ? t('That makes {n} of {all} for the dare.', { n: then.count, all: dare.n }) : '';
+  const next = isMet(now) ? null : fells(last);
+  return next ? t('Then {name}: {n} at once.', next) : '';
+};
+
 /**
  * What the board says only to whoever compares it with how it was: whom all of this keeps from harm, or whom of its own a creature
  * will hit now. The most important of it, in one short sentence, or nothing.
@@ -107,6 +125,8 @@ const why = (b: Battle, does: readonly Command[]): string => {
   const people = b.units.filter(({ side }) => side === 'crew');
   const saved = people.find((one) => !unitById(now.battle, one.id) && unitById(then.battle, one.id));
   if (saved) return saved.id === id ? t('Otherwise I fall.') : t('Otherwise {name} falls.', { name: nameOf(saved) });
+  const dared = forDare(b, does);
+  if (dared) return dared;
   const ward = wardOf(b);
   const others = [...(ward ? [{ id: ward.id, kind: ward.kind as CrewKind | WardKind, name: WARDS[ward.kind].name }] : []), ...people.filter((one) => one.id !== id && unitById(last, one.id)).map((one) => ({ id: one.id, kind: one.kind as CrewKind | WardKind, name: nameOf(one) }))];
   // What gets well again in between does not count: this is about blows.
@@ -221,7 +241,7 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   const { battle: there } = run(b, first);
   const last = second ? run(there, second).battle : there;
   // After what is done comes one sentence more: that it wins, or what it is for and what it costs.
-  const wins = last.result === 'won' ? t('That wins the mission.') : '';
+  const wins = last.result !== 'won' ? '' : last.dare?.state === 'won' ? t('Mission and dare won.') : t('That wins the mission.');
   const n = costs(b, does);
   const bill = n > 0 ? t('That costs me {n} health.', { n }) : '';
   const joined = (...parts: readonly string[]): string => parts.filter(Boolean).join(' ');
@@ -242,10 +262,16 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
     return joined(t('I walk over and light the lamp.'), wins || bill || counts);
   }
   if (second?.do === 'pump') return joined(t('I walk over and work the pump.'), wins || bill);
-  if (second?.do !== 'attack') return joined(reason(b, first), wins);
+  if (second?.do !== 'attack') {
+    const [dared, text] = [forDare(b, does), joined(reason(b, first), wins)];
+    // Two sentences are enough, and what it is for stays.
+    if (dared && bill) return joined(dared, bill);
+    return dared && plain(`1/2 · ${nameOf(unitById(b, first.id)!)}: ${text} ${dared}`) > ROOM ? joined(t("I'll stand here."), dared) : joined(text, dared);
+  }
   const put = putBy(there, last);
   if (put) {
-    const reasons = why(b, does) || (b.marks.some((mark) => same(mark, put)) ? t('It keeps the ring shut.') : '');
+    const rolled = rolls(last) - rolls(b);
+    const reasons = (put.kind === 'barrel' && rolled > 0 ? t('It will roll into The Wake: −{n}.', { n: rolled }) : why(b, does)) || (b.marks.some((mark) => same(mark, put)) ? t('It keeps the ring shut.') : '');
     const usual = put.kind === 'lamp' ? t('Blows count in full in its light.') : t('It blows up when it is hit.');
     return joined(put.kind === 'lamp' ? t('I walk over and put up a lamp.') : t('I walk over and put down a barrel.'), !reasons ? bill || usual : bill ? t('{why}, but that costs me {n} health.', { why: reasons.replace(/\.$/, ''), n }) : reasons);
   }

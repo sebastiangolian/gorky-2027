@@ -389,7 +389,7 @@ export const SIDE_MISSIONS: readonly Mission[] = ([
       '..a.a..',
       '*.~~~.*',
       '..~$~..',
-      '.%...%.',
+      '.%.....',
       '.....L.',
       '..MRJ..',
     ],

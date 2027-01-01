@@ -880,6 +880,7 @@ export class Screens {
     this.show('choice recap', `
       <h2>${t('What happened so far')}</h2>
       <div class="log">${recapOf(campaign).map((line) => `<p>${line}</p>`).join('')}<small>${t('From the log of the Petrel')}</small></div>
+      <ul class="faces">${Object.keys(campaign.crew).map((kind) => `<li><img src="${portrait(kind as CrewKind)}" alt="">${CREW[kind as CrewKind].name}</li>`).join('')}</ul>
       <div class="stack"><button type="button" class="big" data-go="go" data-first>${go}</button></div>`, actions);
   }
 
@@ -989,7 +990,7 @@ export class Screens {
     this.show('result won', `
       ${this.cast(mission.crew.filter((kind) => kind !== reward.dare?.home), (kind) => (fallen.includes(kind) ? 'hurt' : 'glad'))}<div class="slip">
       <h2>${mission.name}</h2>
-      <ul class="earned${goals > 3 ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, reward.nobodyFell ? t('Nobody fell') : t('Somebody fell'))}${line(reward.extra, extra, !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${t('Not this time')}</small>`}</span></li>` : ''}${chance}</ul>
+      <ul class="earned${goals > 3 ? ' four' : ''}">${line(true, mission.goalText)}${line(reward.nobodyFell, reward.nobodyFell ? t('Nobody fell') : t('Somebody fell'))}${line(reward.extra, extra, !mission.par && reward.extra && fetched > 0 ? fetches : '')}${reward.dare ? `<li class="${reward.dare.won ? 'good' : ''}">${ICONS.flag}<span>${reward.dare.task}${reward.dare.won ? reward.dare.open.map((task) => `<small>${t('Still open here: {task}', { task })}</small>`).join('') : `<small>${reward.dare.short ? t('Not this time: {why}', { why: reward.dare.short }) : t('Not this time')}</small>`}</span></li>` : ''}${chance}</ul>
       ${reward.helps.length === 0 ? '' : `<p class="gained">${ICONS.parcel}<span>${t('You have: {things}', { things: html(reward.helps.map((one) => meant(campaign, one, true)).join(', ')) })}</span></p>`}
       ${reward.salvage === 0 ? (took ? `<p class="took">${took}</p>` : '') : `<p class="purse">${ICONS.salvage} ${t('+{n} salvage', { n: reward.salvage })}${reward.parts.length > 1 ? `<small>${reward.parts.map(([name, amount]) => `${name === 'chests' && amount === 1 ? t('chest') : PARTS[name]}\u00a0+${amount}`).join('\u00a0· ')}</small>` : ''}</p>`}${word === null ? '' : `<p class="rest">${word}</p>`}
       <div class="stack${actions.again ? ' two' : ''}"><button type="button" class="big" data-go="go" data-first>${t('Go on')}</button>${actions.again ? `<button type="button" data-go="again">${t('Try again')}</button>` : ''}${offer(actions.level?.to, HARDER)}${actions.darker ? `<button type="button" class="offer" data-go="darker">${t('How dark is the night?')}<small>${t('This is going smoothly, so you can make the night darker.')}</small></button>` : ''}</div></div>`, { go: actions.go, again: actions.again, darker: actions.darker, level: () => { actions.level!.pick(actions.level!.to!); actions.go(); } });

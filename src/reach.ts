@@ -99,6 +99,12 @@ const strikes = (b: Battle, unit: Unit, foe: Unit) =>
  */
 export const bestStrike = (b: Battle, unit: Unit, foe: Unit): Strike | null => strikes(b, unit, foe)[0]?.command ?? null;
 
+/** Even the best way to hit it from here hurts a friend or what they guard, or spoils something: it never takes the place of what was meant. */
+export const spoiling = (b: Battle, unit: Unit, foe: Unit): boolean => {
+  const [best] = strikes(b, unit, foe);
+  return !!best && (best.harm || best.spoils);
+};
+
 /** Where this attack hits a creature best, wherever on it somebody points. Nothing if it gets to no part of it. */
 export const bestPlace = (b: Battle, unit: Unit, attack: AttackId, foe: Unit): Strike | null => strike(b, unit, attack, foe)?.command ?? null;
 

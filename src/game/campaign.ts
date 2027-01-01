@@ -1,6 +1,6 @@
 import { listed, small, spoken, t } from '../core/lang';
 import type { Attack, AttackId } from './attacks';
-import { DARES, isDone, taskOf, type Dare } from './dares';
+import { DARES, isDone, shortOf, taskOf, type Dare } from './dares';
 import type { Fireside } from './fireside';
 import { HELPS, HINDERS, type Help } from './helps';
 import type { Ending } from './hindsight';
@@ -196,7 +196,7 @@ export interface Reward {
   /** In how many turns, and the fewest before that, if they are known. Nothing where the turns are always the same. */
   turns: { now: number; best?: number } | null;
   /** What the crew had dared to do, if anything. */
-  dare: { task: string; won: boolean; /** What else the crew can be dared to do there. */ open: readonly string[]; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
+  dare: { task: string; won: boolean; /** What was still missing at the end. */ short?: string; /** What else the crew can be dared to do there. */ open: readonly string[]; /** Who stayed in the camp for it. */ home?: CrewKind } | null;
 }
 
 export const chestsIn = ({ map }: Pick<Mission, 'map'>): number => map.join('').split('$').length - 1;
@@ -245,7 +245,7 @@ export const finish = (campaign: Campaign, mission: Mission, battle: Battle): { 
     one.hp = after.difficulty === 'calm' ? most : hp ? Math.min(most, Math.max(Math.ceil(most / 2), hp + 2)) : Math.ceil(most / 2);
     if (one.hp > hp) rested = true;
   }
-  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, helps: first ? HELPS.filter(({ from }) => from === mission.id) : [], chance: chance.map(taskOf), turns: goal.kind === 'survive' ? null : { now: battle.turn, ...(best === undefined ? {} : { best }) }, dare: dare ? { task: taskOf(dare), won: dared, open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
+  return { campaign: after, reward: { stars, nobodyFell, extra, salvage, parts, joined, rested, helps: first ? HELPS.filter(({ from }) => from === mission.id) : [], chance: chance.map(taskOf), turns: goal.kind === 'survive' ? null : { now: battle.turn, ...(best === undefined ? {} : { best }) }, dare: dare ? { task: taskOf(dare), won: dared, ...(dared ? {} : { short: shortOf(dare, battle) }), open: daresOf(after, mission).filter((one) => one.id !== dare.id && !hasDared(after, one)).map(taskOf), ...(dare.kind === 'few' && dare.who ? { home: dare.who } : {}) } : null } };
 };
 
 /** Can this be bought at all, whatever it costs? */

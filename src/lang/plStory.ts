@@ -636,7 +636,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
 
   // Off the way, on the sea bed
   'The Boy Who Counted': 'Chłopiec, który liczył',
-  'Bring Tam back': 'Sprowadźcie Tama',
+  'Bring Tam back': 'Przyprowadźcie Tama',
   'There is somebody on that rock. Somebody small.': 'Na tamtej skale ktoś siedzi. Ktoś mały.',
   'Four hundred and six. Four hundred and seven. Hello! I am not lost, I am counting how far it is!': 'Czterysta sześć. Czterysta siedem. Dzień dobry! Wcale się nie zgubiłem, liczę, jak tu daleko!',
   "That is the harbour master's boy. He should have been in bed since yesterday.": 'To synek kapitana portu. Od wczoraj powinien leżeć w łóżku.',

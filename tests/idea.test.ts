@@ -285,7 +285,7 @@ describe('what a shown walk costs is said, whatever it is for', () => {
     // The premise: nothing would happen to her where she is, and 2 health are gone where she goes.
     expect(unitById(dusk(b), mara.id)!.hp).toBe(mara.hp);
     expect(unitById(dusk(run(b, walk).battle), mara.id)!.hp).toBe(mara.hp - 2);
-    expect(saying(b, [walk])).toContain('That costs me 2 health.');
+    expect(saying(b, [walk])).toContain('I get hurt for 2 there.');
   });
 
   it('a lamp that is lit from a red cell', () => {
@@ -293,7 +293,7 @@ describe('what a shown walk costs is said, whatever it is for', () => {
     const mara = find(b, 'mara');
     const does: Command[] = [{ do: 'move', id: mara.id, to: { x: 1, y: 0 } }, { do: 'kindle', id: mara.id, lamp: goalLamps(b)[0]!.id }];
     expect(unitById(dusk(does.reduce((now, command) => run(now, command).battle, b)), mara.id)!.hp).toBe(mara.hp - 2);
-    expect(saying(b, does)).toContain('That costs me 2 health.');
+    expect(saying(b, does)).toContain('I get hurt for 2 there.');
   });
 });
 

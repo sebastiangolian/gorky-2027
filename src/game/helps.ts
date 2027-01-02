@@ -70,7 +70,7 @@ export const HELPS: readonly Help[] = [
   help('constance', 'legs', 'medicine', [[1, 7]], 'edda', 'A medicine chest', REST, 'Her medicine chest. Paid for, never delivered. Until today.', 'There is a medicine chest on the Constance. Paid for, never delivered.'),
   help('constance', 'patience', 'line', [[0, 3], [6, 3], [0, 9], [6, 9]], 'rook', 'A mooring line', 'It closes four of the six gaps in the rail.', 'The line of the Constance, across the gaps. Old, but it holds.', 'There is a good mooring line on the Constance. It would close most of the gaps in this rail.'),
   help('shift', 'nine', 'bolt', [[2, 1], [3, 1], [2, 2], [3, 2]], 'rook', 'A loose bolt', 'Number Nine begins with 6 health less.', 'The night shift has loosened a bolt of hers. They always wanted to.', 'The night shift is still at its table. Those men know every bolt of hers.'),
-  help('shift', 'castoff', 'lamp', [[1, 3]], 'juno', 'A lamp for the deck', 'It is lit already. Whoever has it beside them does not slide when the deck tilts.', 'The lamp of the night shift. They say they have seen enough of it.', 'The night shift still has a lamp. One like that is missing on this deck.'),
+  help('shift', 'castoff', 'lamp', [[1, 3]], 'juno', 'A lamp for the deck', 'It is lit already. Whoever can brace against it on the downhill side does not slide.', 'The lamp of the night shift. They say they have seen enough of it.', 'The night shift still has a lamp. One like that is missing on this deck.'),
   help('lightship', 'wake', 'teapot', [[5, 8]], 'hessel', 'A pot of tea', REST, 'The three from the Patience have made tea. In a storm. I like them.'),
 ];
 

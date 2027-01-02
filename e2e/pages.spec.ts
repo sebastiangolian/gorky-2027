@@ -372,7 +372,7 @@ test('a barrel says before it is put down that it will roll into the Wake, and w
   await expect(page.locator('.label.foe .own')).toHaveText('−8');
   await aim(true);
   await tapCell(page, cell.x, cell.y);
-  await expect(page.locator('.hint')).toContainText('The Wake sets it off first. End your turns outside its rows');
+  await expect(page.locator('.hint')).toContainText('The Wake sets it off first. End your turns outside its lane');
 });
 
 test('on a lying phone nothing of a long page is out of reach above the edge', async ({ page }) => {
@@ -488,7 +488,11 @@ test('what is left of the salvage makes the boat house a home', async ({ page })
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: /^Camp/ }).tap();
   await page.getByRole('button', { name: /^The boat house/ }).tap();
+  // A first tap shows it and spends nothing.
   await page.getByRole('button', { name: /^Biscuits ?9$/ }).tap();
+  await expect(page.locator('.says.eyed')).toContainText('Biscuits');
+  await expect(page.locator('.purse')).toContainText('14');
+  await page.getByRole('button', { name: /^Buy ?9$/ }).tap();
   await expect(page.getByRole('status')).toHaveText('Edda I wrote down biscuits. Nobody said anything about a cat.');
   await expect(page.locator('.purse')).toContainText('5');
   await expect(page.getByRole('button', { name: /^Armchair ?6$/ })).toBeDisabled();

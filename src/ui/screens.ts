@@ -978,18 +978,20 @@ export class Screens {
   }
 
   /** Where the crew lives. Salvage that is left over makes it a home. */
-  home(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, last?: Thing): void {
+  home(campaign: Campaign, actions: { change: (campaign: Campaign) => void; back: () => void }, last?: Thing, eyed?: Thing): void {
     this.set({ ...inside(campaign), beside: true });
     const whole = campaign.home.length === THINGS.length;
     this.show('home', `
       <header><button type="button" class="round" data-go="back" aria-label="${t('Back')}">${ICONS.undo}</button><h2>${atSea(campaign) ? t('The cabin') : t('The boat house')}</h2><span class="purse">${ICONS.salvage}${safe(campaign.salvage)}</span></header>
-      <section class="slip shelf">${last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${atSea(campaign) && campaign.home.length > 0 ? t('Everything from the boat house came along. Edda made a list.') : whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
+      <section class="slip shelf">${eyed ? `<p class="says eyed" role="status">${thing(eyed.id, true)}<span><b>${eyed.name}</b></span><button type="button" class="yes" data-go="furnish" data-value="${eyed.id}">${t('Buy|thing')} ${ICONS.salvage}${eyed.cost}</button></p>` : last ? `<p class="says" role="status"><img src="${portrait(last.who)}" alt=""><span><b>${CREW[last.who].name}</b> ${last.says}</span></p>` : `<p>${atSea(campaign) && campaign.home.length > 0 ? t('Everything from the boat house came along. Edda made a list.') : whole ? t('Nothing is missing here any more.') : t('What the crew needs is in the camp. This is for what makes a home.')}</p>`}
       <div class="things">${THINGS.map((one) => {
         const has = campaign.home.includes(one.id);
-        return `<button type="button" class="${has ? 'has' : ''} ${last === one ? 'last' : ''}" data-go="${has ? 'say' : 'furnish'}" data-value="${one.id}" ${!has && campaign.salvage < one.cost ? 'disabled' : ''}>${thing(one.id, has)}<b>${one.name}</b><small>${has ? ICONS.check : `${ICONS.salvage}${one.cost}`}</small></button>`;
+        return `<button type="button" class="${has ? 'has' : ''} ${last === one || eyed === one ? 'last' : ''}" data-go="${has ? 'say' : 'eye'}" data-value="${one.id}" ${!has && campaign.salvage < one.cost ? 'disabled' : ''}>${thing(one.id, has)}<b>${one.name}</b><small>${has ? ICONS.check : `${ICONS.salvage}${one.cost}`}</small></button>`;
       }).join('')}</div></section>`, {
       back: actions.back,
       say: (id: string) => this.home(campaign, actions, THINGS.find((one) => one.id === id)),
+      // A first tap only shows it: salvage is scarce, and one taps to see what a thing is.
+      eye: (id: string) => this.home(campaign, actions, undefined, THINGS.find((one) => one.id === id)),
       furnish: (id: string) => {
         const after = furnish(campaign, id);
         this.sound('buy');

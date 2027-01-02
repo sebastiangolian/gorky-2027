@@ -8,7 +8,7 @@ import { allowed, floodRow, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf, inside, walkable } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
-import { doomed } from './barrels';
+import { doomed, laneCells, namesLane } from './barrels';
 import { costsOf, darkened, foretell, halvedBy, halvedInHand, lampsCount, type Costs } from './foretell';
 import { taskOf, whyLost, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
@@ -641,6 +641,12 @@ export class Play {
     while (this.pending && this.recalls !== null && !this.busy && this.trim < 2 && this.hud.lines > (this.fitted.w < 360 ? 4 : 3)) {
       this.trim = this.trim === 0 ? 1 : 2;
       this.hud.draw(this.state());
+    }
+    // The lane of what tilts the ship, while somebody reads about it or looks at it: known only once the panel has its words.
+    const lane = this.busy || this.over ? [] : laneCells(battle);
+    if (lane.length > 0 && (this.looked === puller(battle)!.id || namesLane(this.reading.text))) {
+      marks.lane = lane;
+      this.view.mark(marks);
     }
     // What nobody has read is said another time.
     if (this.trim === 2) this.recalled.delete(unitById(battle, this.recalls!)!.kind);

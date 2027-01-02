@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
-import { doomed, lotOf, lotText, type Lot } from '../src/barrels';
+import { doomed, laneCells, lotOf, lotText, namesLane, type Lot } from '../src/barrels';
+import { FOES } from '../src/game/kinds';
+import { PL, TOLD_PL } from '../src/lang/pl';
 import { foretell } from '../src/foretell';
 import { createFoe, heelIn, puller, run } from '../src/game/battle';
 import { blockAt, cellOf, cellsOf, targets, terrain, unitAt, unitById } from '../src/game/board';
 import { crewFor } from '../src/game/campaign';
 import { missionById } from '../src/game/missions';
-import { createBattle } from '../src/game/setup';
+import { createBattle, recruit } from '../src/game/setup';
 import type { Battle, Event } from '../src/game/state';
 import { about } from '../src/lessons';
 import { playTurn } from './bot';
@@ -21,6 +23,33 @@ const comes = (b: Battle, id: number): { lodged: boolean; early: boolean; boom: 
   const off = events.findIndex((event, i) => event.t === 'gone' && event.id === id && events[i + 1]?.t === 'boom');
   return { lodged: events.some((event) => event.t === 'lodge' && event.id === id), early: off >= 0 && off < events.findIndex(({ t }) => t === 'heel'), boom: off >= 0, events };
 };
+
+describe('the lane of The Wake', () => {
+  it('is every cell of deck in the rows it lies in', () => {
+    const b = createBattle(missionById('wake')!, missionById('wake')!.crew.map(recruit), 1);
+    const rows = new Set(cellsOf(puller(b)!).map(({ y }) => y));
+    const lane = laneCells(b).map((i) => cellOf(b, i));
+    expect(lane.length).toBeGreaterThan(4);
+    for (const cell of lane) expect(rows.has(cell.y) && !['water', 'wall', 'rubble'].includes(terrain(b, cell))).toBe(true);
+    expect(laneCells(createBattle(missionById('landfall')!, missionById('landfall')!.crew.map(recruit), 1))).toEqual([]);
+  });
+
+  it('is named by every sentence that means it, in both languages, and no rows are', () => {
+    const { tips } = missionById('wake')!;
+    const lines: Record<string, string> = { ...PL, ...TOLD_PL };
+    const english = [FOES.wake.text, ...Object.values(tips!) as string[], lotText({ what: 'struck', by: createFoe(scene(['.....']), 'wake', { x: 0, y: 0 }) }), lotText({ what: 'hits', loss: 8, waits: true })];
+    for (const text of english) {
+      expect(namesLane(text), text).toBe(true);
+      expect(text).not.toMatch(/\brows\b/);
+    }
+    const polish = [FOES.wake.text, ...Object.values(tips!) as string[], 'The Wake sets it off first. End your turns outside its lane', 'Next turn it costs The Wake {n}, unless you draw a blow into its lane'].map((text) => lines[text]!);
+    for (const text of polish) {
+      expect(text).toMatch(/(?<!\p{L})(tor|toru|torze|torem)(?!\p{L})/u);
+      expect(text).not.toMatch(/rzęd|Nie stawajcie tam/);
+    }
+    expect(namesLane(about(scene(['M..']), { x: 1, y: 0 })?.text ?? '')).toBe(false);
+  });
+});
 
 describe('what is said about a barrel in the last battle', () => {
   it.each(['calm', 'steady', 'grim'] as const)('is what the rules make of it, over many boards (%s)', (level) => {
@@ -118,11 +147,11 @@ describe('what is said about a barrel in the last battle', () => {
     const burning = (turns: number) => (b: Battle): void => void (b.fire[7 + 3] = turns);
     expect(says('...o.', burning(1))).toContain('Fire burns on its way');
     expect(says('...o.', burning(2), 1)).toContain('Fire burns on its way');
-    expect(says('...o.', burning(1), 1)).toContain('Next turn it costs The Wake 8, unless you draw a blow to these rows');
+    expect(says('...o.', burning(1), 1)).toContain('Next turn it costs The Wake 8, unless you draw a blow into its lane');
   });
 
   it('says whose blow comes first, and how to keep it away', () => {
-    expect(says('..o..', (b) => void declare(b, 'wake', 'surge', { dir: 1 }))).toBe('The Wake sets it off first. End your turns outside its rows');
+    expect(says('..o..', (b) => void declare(b, 'wake', 'surge', { dir: 1 }))).toBe('The Wake sets it off first. End your turns outside its lane');
     expect(says('.so..', (b) => void declare(b, 'shuck', 'pinch', { dir: 1 }))).toBe('Shuck sets it off first. Stop that blow');
   });
 

@@ -122,3 +122,13 @@ describe('what a player found stiff', () => {
     expect(PL['and dragged all the way']).toBe('i wyląduje obok');
   });
 });
+
+describe('lines that sounded stiff', () => {
+  it('are said as people talk', () => {
+    const lines: Record<string, string> = { ...PL, ...TOLD_PL };
+    expect(lines['Fifty years. That is a good long shift.']).toContain('szychta');
+    // Also said in the cabin at sea, where there is no shed.
+    expect(lines['What the crew needs is in the camp. This is for what makes a home.']).not.toContain('szopa');
+    for (const text of MANY_PL['You have been to {n} places, and everybody came home.']!) expect(text).toContain('w komplecie');
+  });
+});

@@ -364,10 +364,12 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>,
   const dark = [...halvedBy(events)].filter((id) => !hits.get(id)?.dies).map((id) => FOES[unitById(b, id)!.kind as FoeKind].name);
   // Two of a kind are named once, as several.
   const inDark = [...new Set(dark)].map((name) => (dark.filter((one) => one === name).length > 1 ? plural(name) : name));
+  // What goes on burning afterwards changes where people may stand.
+  const alight = attack.fire ? after.fire.filter((turns, i) => turns > 0 && b.fire[i] === 0).length : 0;
   return {
     name: safe(attack.name),
     parts: grouped(parts).map((part) => part.text),
-    text,
+    text: alight > 0 ? `${text}. ${many(alight, '{n} cell burns', '{n} cells burn')}` : text,
     dark: dark.length === 0 ? '' : [...hits.keys()].every((id) => halvedBy(events).has(id)) ? t('Half damage in the dark.') : t(dark.length > 1 ? 'Half damage in the dark for {name}.|several' : 'Half damage in the dark for {name}.', { name: listed(inDark) }),
   };
 };

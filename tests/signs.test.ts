@@ -142,11 +142,13 @@ describe('what is shown while an attack is aimed, on many boards', () => {
     play.update(0);
     return play;
   };
-  const some = (): { b: Battle; command: Extract<Command, { do: 'attack' }> }[] => boards.filter((_, i) => i % 2 === 0).flatMap((b, i) => blows(b).filter((_, n) => (n + i) % 3 === 0).map((command) => ({ b, command })));
+  /** Every third blow, beginning with this one. */
+  const some = (from = 0): { b: Battle; command: Extract<Command, { do: 'attack' }> }[] => boards.filter((_, i) => i % 2 === 0).flatMap((b, i) => blows(b).filter((_, n) => (n + i) % 3 === from).map((command) => ({ b, command })));
 
   it('a green skull is on every creature that will not live through the end of the turn, and on no other', () => {
     let [stay, finish, rescued] = [0, 0, 0];
-    for (const { b, command } of some()) {
+    // A creature that an order keeps from dying is rare: four times among these blows.
+    for (const { b, command } of some(2)) {
       const { battle: after } = run(b, command);
       if (after.result !== 'playing') continue;
       const { battle: then } = run(after, END);

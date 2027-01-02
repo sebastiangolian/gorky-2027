@@ -75,8 +75,14 @@ export const dooms = (b: Battle): Map<number, Doom> => {
   return found;
 };
 
-/** A lamp that goes out spoils something here: the mission counts the lamps, or the dare does. */
-export const lampsCount = (b: Battle): boolean => b.goal.kind === 'lamps' || (b.dare?.state === 'open' && b.dare.kind === 'lamps');
+/** A lamp that goes out spoils something here: a dare about lamps counts every one, a mission about them not the work lamps of the crew. */
+const counts = (b: Battle, { own }: { own?: boolean }): boolean => (b.dare?.state === 'open' && b.dare.kind === 'lamps') || (b.goal.kind === 'lamps' && !own);
+const countedOut = (b: Battle, events: readonly Event[]): number => events.filter((event) => event.t === 'prop' && event.prop.kind === 'lamp' && !event.prop.lit && counts(b, event.prop)).length;
+/** Lamps that count, burn now and still burn after the blow, and at the end of the turn only without it. */
+const lostAtDusk = (b: Battle, after: Battle, without: Battle, then: Battle): number => {
+  const burns = (end: Battle, id: number): boolean => end.props.some((prop) => prop.id === id && prop.lit === true);
+  return b.props.filter((prop) => prop.kind === 'lamp' && prop.lit && counts(b, prop) && burns(after, prop.id) && burns(without, prop.id) && !burns(then, prop.id)).length;
+};
 
 /** What an order costs one of ours, and what is guarded, by the time the turn ends. */
 export interface Cost {
@@ -84,6 +90,8 @@ export interface Cost {
   loss: number;
   /** As much of that is lost at once. */
   now: number;
+  /** What the end of the turn takes from what the blow leaves them, beyond what it takes without it. */
+  later: number;
   /** They do not get up from it, and would without it. */
   dies: boolean;
   /** They would lose something at the end of the turn without it as well. */
@@ -91,8 +99,12 @@ export interface Cost {
   /** What costs them more at the end of the turn, in words. Nothing for what is guarded. */
   why: string;
 }
-/** `spares`: it costs somebody something, but all of them together lose less than without it, and nobody falls by it. */
-export interface Costs { each: ReadonlyMap<number, Cost>; spares: boolean }
+/**
+ * `spares`: it costs somebody something, but all of them together lose less than without it, and nobody falls by it.
+ * `undone`: they are no worse off for it, but what it gives them back is gone again when the turn ends. Only the words say that.
+ * `dusk`: lamps that count and go out when the turn ends because of it. `snuffs`: it puts out a lamp that counts, at once or then.
+ */
+export interface Costs { each: ReadonlyMap<number, Cost>; spares: boolean; undone: ReadonlyMap<number, Cost>; dusk: number; snuffs: boolean }
 
 /** Worked out once for every order, because the board is drawn more often than the finger aims at something else. */
 const known = new WeakMap<Command, { b: Battle; costs: Costs }>();
@@ -109,21 +121,26 @@ export const costsOf = (b: Battle, command: Extract<Command, { do: 'attack' }>):
   const then = after.result === 'playing' ? nightfall(after) : { battle: after, events: [] };
   const ward = wardOf(b);
   const each = new Map<number, Cost>();
+  const undone = new Map<number, Cost>();
   let [spent, saved, falls] = [0, 0, false];
   for (const { id, hp } of [...b.units.filter(({ side }) => side === 'crew'), ...(ward ? [{ id: ward.id, hp: ward.hp ?? 0 }] : [])]) {
-    const lost = (end: Battle): number => Math.max(0, hp - ((id === ward?.id ? wardOf(end)?.hp : unitById(end, id)?.hp) ?? 0));
+    const left = (end: Battle): number => (id === ward?.id ? wardOf(end)?.hp : unitById(end, id)?.hp) ?? 0;
+    const lost = (end: Battle): number => Math.max(0, hp - left(end));
     const [one, two, hit] = [lost(without.battle), lost(then.battle), hits.get(id)];
     spent += two;
     saved += one;
     const now = hit?.loss ?? 0;
     const loss = Math.max(now, two - one);
-    if (loss === 0) continue;
+    const later = left(after) - left(then.battle) - one;
+    const healed = (hit?.heal ?? 0) > 0;
+    if (loss === 0 && !(healed && later > 0)) continue;
     // Whoever would fall when the turn ends can still walk away. From a blow that fells them now they cannot.
     const dies = hit?.dies === true || (two >= hp && one < hp);
     falls ||= dies;
-    each.set(id, { loss, now, dies, more: one > 0, why: two > one ? fresh(b, without.events, after, then.events, id) : '' });
+    (loss === 0 ? undone : each).set(id, { loss, now, later, dies, more: one > 0, why: two > one || later > 0 ? fresh(b, without.events, after, then.events, id) : '' });
   }
-  const costs = { each, spares: each.size > 0 && !falls && spent < saved };
+  const dusk = lostAtDusk(b, after, without.battle, then.battle);
+  const costs = { each, spares: each.size > 0 && !falls && spent < saved, undone, dusk, snuffs: dusk > 0 || countedOut(b, events) > 0 };
   known.set(command, { b, costs });
   return costs;
 };
@@ -290,16 +307,17 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>,
   }
   // What it costs only when the turn ends, and why.
   const late = new Set<Part>();
-  for (const [id, { loss, now, dies, more: also, why }] of showing ? [] : costsOf(b, command).each) {
-    if (loss === now || hits.get(id)?.dies) continue;
+  const { each, undone, dusk } = costsOf(b, command);
+  for (const [id, { now, later: n, dies, more: also, why }] of showing ? [] : [...each, ...undone]) {
+    if ((n <= 0 && !dies) || hits.get(id)?.dies) continue;
     const because = why && ` (${why})`;
     // The board shows all that they lose then, so where this is only a part of it the words say that.
-    const n = loss - now;
     const costly = also ? t('loses {n} more when the turn ends', { n }) : t('−{n} when the turn ends', { n });
     const told = parts.find((part) => part.id === id);
     if (told) {
       const more = `${dies ? ` ${DOOMS.other}` : `, ${now > 0 && !also ? t('then −{n}', { n }) : costly}`}${because}`;
-      const added = (text: string): string => (text.endsWith('</i>') ? text.replace(/<\/i>$/, `${more}</i>`) : red(`${text}${more}`));
+      // What is only gone again is no harm, and stays as plain as the button.
+      const added = (text: string): string => (text.endsWith('</i>') ? text.replace(/<\/i>$/, `${more}</i>`) : undone.has(id) ? `${text}${more}` : red(`${text}${more}`));
       told.text = added(told.text);
       if (told.bare) told.bare = added(told.bare);
       continue;
@@ -324,8 +342,14 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>,
   const out = darkened(events).length;
   const goes = { text: many(out, 'a lamp goes out', '{n} lamps go out') };
   // Where the lamps are the goal, or the dare, that comes before everything else.
-  if (out > 0 && lampsCount(b)) parts.unshift(goes);
+  const grave = countedOut(b, events) > 0;
+  if (out > 0 && grave) parts.unshift(goes);
   else if (out > 0) parts.push(goes);
+  const dim = { text: many(dusk, 'a lamp goes out when the turn ends', '{n} lamps go out when the turn ends') };
+  if (dusk > 0) {
+    parts.unshift(dim);
+    late.add(dim);
+  }
   // Of a barrel or a lamp that is put down one wants to know both.
   if (parts.length === 0 || (after.props.length > b.props.length && parts.every((part) => late.has(part)))) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : events.some(({ t: what }) => what === 'boom') ? t('only the barrel blows up') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
   // It lights the ground, so one would think that it lights a lamp. Nobody thinks of one while it hits creatures, unless it is aimed at the lamp.
@@ -347,7 +371,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>,
     const fallen = ends.reduce((sum, { times }) => sum + times, 0);
     const felled = many(fallen, '', '{n} creatures fall');
     if (ends.length > NAMED) list = list.flatMap((part) => (!part.ends ? [part] : part === ends[0] ? [{ text: felled, times: 1 }] : []));
-    const most = Math.max(3, list.filter((part) => part.mine).length + (list[0]?.text === goes.text ? 1 : 0));
+    const most = Math.max(3, list.filter((part) => part.mine).length + list.filter(({ text }) => (grave && text === goes.text) || (dusk > 0 && text === dim.text)).length);
     const seen = list.slice(0, most);
     // What it costs friends must not hide that creatures fall: that is what it is done for.
     if (fallen > 0 && !seen.some((part) => ends.includes(part) || part.text === felled)) seen.push(ends.length > 1 ? { text: felled, times: 1 } : ends[0]!);

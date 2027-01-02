@@ -412,7 +412,8 @@ export class Hud {
     const no = `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button>`;
     // A yes that hurts friends is red, and says what it does instead of "Go". One that saves more than it costs says it as well, but is no warning.
     const harm = state.spares && state.snuffs ? null : state.harm;
-    const about = harm ? ` aria-label="${t('{name}, hurts your own side', { name: confirm ?? '' })}: ${harm}"` : state.snuffs ? ` aria-label="${t('{name}, puts out a lamp', { name: confirm ?? '' })}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
+    const own = state.spares ? t('{name}, costs your own side less than it saves', { name: confirm ?? '' }) : t('{name}, hurts your own side', { name: confirm ?? '' });
+    const about = harm ? ` aria-label="${own}: ${harm}"` : state.snuffs ? ` aria-label="${t('{name}, puts out a lamp', { name: confirm ?? '' })}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
     const yes = confirm ? `<button type="button" class="yes ${state.snuffs || (state.harm && !state.spares) ? 'harm' : harm ? 'costs' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${harm ? (state.fatal ? ICONS.skull : ICONS.burst) : state.snuffs ? ICONS.lamp : ICONS.check}<span>${harm || (state.snuffs ? t('A lamp goes out|button') : confirm)}</span></button>` : '';
     const bulb = state.idea === 'used' ? t('Hint: used this turn') : t('Hint: show me one good move');
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';

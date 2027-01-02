@@ -137,6 +137,16 @@ test('a yes that costs a friend is red and says who falls', async ({ page }) => 
   await set(6);
   await tapCell(page, foe.x, foe.y);
   await expect(yes).toHaveText(/^Rook −\d$/);
+  // The orange one of a blow that saves more than it costs does not sound like the red one.
+  await page.evaluate(() => {
+    const play = window.app.play! as unknown as { state: (short?: boolean) => object; cancel: () => void };
+    const real = play.state.bind(play);
+    play.state = (short) => ({ ...real(short), spares: true });
+    play.cancel();
+  });
+  await set(6);
+  await tapCell(page, foe.x, foe.y);
+  await expect(yes).toHaveAccessibleName(/^Go, costs your own side less than it saves: Rook −\d$/);
   await settled(page);
 });
 

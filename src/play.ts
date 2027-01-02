@@ -9,7 +9,7 @@ import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLi
 import type { GiftId } from './game/gifts';
 import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed, laneCells, namesLane } from './barrels';
-import { costsOf, darkened, foretell, halvedBy, halvedInHand, lampsCount, type Costs } from './foretell';
+import { costsOf, darkened, foretell, halvedBy, halvedInHand, type Costs } from './foretell';
 import { taskOf, whyLost, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { pointedAt, type Advice } from './game/advice';
@@ -987,7 +987,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** Whom of ours what is being aimed costs health, and what is guarded: at once, or when the turn ends. */
   private get costs(): Costs {
-    return this.pending?.do === 'attack' ? costsOf(this.battle, this.pending) : { each: new Map(), spares: false };
+    return this.pending?.do === 'attack' ? costsOf(this.battle, this.pending) : { each: new Map(), spares: false, undone: new Map(), dusk: 0, snuffs: false };
   }
 
   /** It costs them more than it saves, or it strikes them: that waits for the button. */
@@ -998,7 +998,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** It puts out a lamp where that spoils the mission or the dare. */
   private get snuffs(): boolean {
-    return this.pending?.do === 'attack' && lampsCount(this.battle) && darkened(run(this.battle, this.pending).events).length > 0;
+    return this.costs.snuffs;
   }
 
   /** What that does to them, in as few words as a button has room for: nobody reads the sentence beside it in every turn. */

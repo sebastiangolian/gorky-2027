@@ -87,6 +87,85 @@ describe('the yes of an attack that costs our own only when the turn ends', () =
   });
 });
 
+describe('what the words say of the end of the turn', () => {
+  /** Rook rivets Mara, whom a creature pinches anyway: both cost her the same. */
+  const riveted = (hp: number) => {
+    const b = declare(scene(['.....', '.RM..', '.....', '.....', '..s..']), 'shuck', 'pinch', { dir: 0 });
+    Object.assign(find(b, 'shuck'), { x: 2, y: 2 });
+    find(b, 'mara').hp = hp;
+    const rook = find(b, 'rook');
+    const blow = rook.attacks.flatMap((attack) => targets(b, rook, attack).map((at): Blow => ({ do: 'attack', id: rook.id, attack, at })))
+      .find((one) => unitById(run(b, one).battle, find(b, 'mara').id)?.hp === hp - 2)!;
+    return aimed(b, 'rook', blow.attack as AttackId, blow.at.x, blow.at.y);
+  };
+
+  it('is that she falls, where the button says so, and names no blow that she got without it as well', () => {
+    for (const hp of [4, 3]) {
+      const shown = riveted(hp);
+      expect(shown, `${hp}`).toMatchObject({ harm: 'Mara falls', fatal: true });
+      expect(shown.text, `${hp}`).toContain('Mara −2 and will fall when the turn ends.');
+    }
+  });
+
+  it('is all that the sea takes again of a bandage, also where the button has nothing to warn of', () => {
+    for (const [less, harm, said] of [[1, 'Mara −1', 'Mara +1, −2 when the turn ends (sea)'], [2, null, 'Mara +2, −2 when the turn ends (sea)']] as const) {
+      const b = scene(['.....', '.....', '..H..', '..M..', '.....', '..$..'], { flood: 1, goal: { kind: 'watch' } });
+      b.turn = b.flood = 11;
+      find(b, 'mara').hp = find(b, 'mara').maxHp - less;
+      const shown = aimed(b, 'hessel', 'foghorn', 2, 3);
+      expect(shown).toMatchObject({ harm, fatal: false });
+      expect(shown.text).toContain(said);
+    }
+  });
+});
+
+describe('a lamp and the button', () => {
+  /** Only the work lamp of Rook stands where the barrel bursts. */
+  const worklamp = (dare: boolean) => {
+    const b = scene(['l....', '.....', 'R...o', '.....', '.....', '...M.'], { goal: { kind: 'lamps' } });
+    b.props.push({ id: 999, kind: 'lamp', x: 4, y: 1, lit: true, own: true });
+    if (dare) b.dare = { id: 'test', kind: 'lamps', n: 0, pays: 2, count: 0, state: 'open' };
+    const rook = find(b, 'rook');
+    const play = table(b, 'rook');
+    play.pending = rook.attacks.flatMap((attack) => targets(b, rook, attack).map((at): Blow => ({ do: 'attack', id: rook.id, attack, at })))
+      .find((one) => run(b, one).events.some((event) => event.t === 'prop' && event.prop.id === 999 && event.prop.lit === false))!;
+    play.attack = play.pending.do === 'attack' ? play.pending.attack : null;
+    play.refresh();
+    return { snuffs: play.shown.snuffs, text: plain(play.shown.hint!.text) };
+  };
+
+  it('is red for the work lamp only where a dare counts it', () => {
+    expect(worklamp(false).snuffs).toBe(false);
+    expect(worklamp(false).text).toContain('a lamp goes out');
+    expect(worklamp(true).snuffs).toBe(true);
+  });
+
+  it('is red where the lamp goes out only when the turn ends, and only because of the order', () => {
+    const pulled = (lamp: string) => {
+      const b = declare(scene(['l....', lamp, '.Mk..'], { goal: { kind: 'lamps' } }), 'wickeater', 'snuff', { dir: 0 });
+      find(b, 'wickeater').hp = 3;
+      const play = table(b, 'mara');
+      play.pending = { do: 'attack', id: find(b, 'mara').id, attack: 'hook', at: { x: 2, y: 2 } };
+      play.refresh();
+      return { snuffs: play.shown.snuffs, text: plain(play.shown.hint!.text) };
+    };
+    const late = pulled('...L.');
+    expect(late.snuffs).toBe(true);
+    expect(late.text).toContain('a lamp goes out when the turn ends');
+    // The creature stood before this one and would have hit it without the order: pulling it away saves it.
+    const saved = pulled('..L..');
+    expect(saved.snuffs).toBe(false);
+    expect(saved.text).not.toContain('goes out');
+    // Here it goes out anyway.
+    const anyway = declare(scene(['l....', '..L..', '..k..', '.....', 'R....'], { goal: { kind: 'lamps' } }), 'wickeater', 'snuff', { dir: 0 });
+    const play = table(anyway, 'rook');
+    play.pending = { do: 'attack', id: find(anyway, 'rook').id, attack: 'worklamp', at: { x: 1, y: 4 } };
+    play.refresh();
+    expect(play.shown.snuffs).toBe(false);
+    expect(plain(play.shown.hint!.text)).not.toContain('goes out');
+  });
+});
+
 describe('the yes of an attack stays as it is', () => {
   it('where they would be hit anyway', () => {
     const b = declare(scene(['.....', 'R.Ms.', '.....']), 'shuck', 'pinch', { dir: 3 });

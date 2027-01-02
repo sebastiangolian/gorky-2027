@@ -225,14 +225,15 @@ export const toll = (unit: Unit, later: Unit | undefined, events: readonly Event
 
 /** What costs somebody health at the end of one turn and not at the end of another, in words: "pinch, sea". */
 export const fresh = (b: Battle, events: readonly Event[], other: Battle, others: readonly Event[], id: number): string => {
-  const words = (battle: Battle, all: readonly Event[]): string[] => worded(blowsOn(battle, all, id), false).map(({ what, amount }) => `${what} ${amount}`);
-  const old = words(b, events);
-  const more = words(other, others).filter((one) => {
-    const i = old.indexOf(one);
+  const old = worded(blowsOn(b, events, id), false).sort((one, two) => one.amount - two.amount);
+  const now = worded(blowsOn(other, others, id), false);
+  // The last blow takes no more than what is left, so the same one may cost less than before: that is nothing new. The biggest choose first.
+  const known = new Set([...now].sort((one, two) => two.amount - one.amount).filter(({ what, amount }) => {
+    const i = old.findIndex((one) => one.what === what && one.amount >= amount);
     if (i >= 0) old.splice(i, 1);
-    return i < 0;
-  });
-  return [...new Set(more.map((one) => small(one.replace(/ \d+$/, ''))))].filter(Boolean).join(', ');
+    return i >= 0;
+  }));
+  return [...new Set(now.filter((one) => !known.has(one)).map(({ what }) => small(what)))].filter(Boolean).join(', ');
 };
 
 /** What there is to say when the creatures that are left go by themselves. While something still strikes this turn, that would be no comfort but a lie. */

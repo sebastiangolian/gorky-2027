@@ -70,7 +70,7 @@ const dares = (all: Record<string, readonly (readonly [kind: DareKind, what: Wha
 export const DARES = dares({
   road: [['own', 2, 1]],
   infirmary: [['last', 'juno', 1]],
-  boilers: [['lamps', null, 2]],
+  boilers: [['lamps', null, 1]],
   toll: [['last', 'juno', 1], ['few', 'juno', 1]],
   raking: [['many', 3, 2]],
   engine: [['many', 2, 1]],

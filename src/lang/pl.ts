@@ -37,6 +37,8 @@ export const PL = {
   'Blows up when it is hit: 2 damage all around, and fire.': 'Trafiona wybucha: 2 obrażenia dookoła i ogień.',
   'Lamp.': 'Lampa.',
   'It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.': 'Pali się, ale Mrocznik połyka jej światło. Przegoń go, a znów zaświeci.',
+  'It goes out when the turn ends, unless you stop the creature that aims at it: {name}.': 'Zgaśnie na koniec tury, jeśli nie powstrzymasz stwora, który w nią celuje. To {name}.',
+  'It goes out when the turn ends.': 'Zgaśnie na koniec tury.',
   'Creatures in its light take full damage. They can put it out.': 'Stwory w jej świetle dostają pełne obrażenia. Potrafią ją zgasić.',
   'Dark lamp.': 'Zgaszona lampa.',
   'Stand next to it, not diagonally, and tap it to light it.': 'Stań obok, nie na ukos, i dotknij jej, żeby ją zapalić.',

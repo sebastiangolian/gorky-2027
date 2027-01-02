@@ -9,7 +9,7 @@ import { DARES, taken } from '../src/game/dares';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle } from '../src/game/state';
-import { lampNews, snuffed } from '../src/lessons';
+import { about, lampNews, snuffed } from '../src/lessons';
 import { loadBattle, saveBattle } from '../src/store';
 import { playBattle } from './bot';
 import { HASTY } from './heeds';
@@ -104,6 +104,13 @@ describe('a lamp that goes out in the turn of the creatures', () => {
     const b = scene(['M....', '.....', 'L.l..'], { flood: 1 });
     expect(after(b)).toBe('The sea takes a lamp.');
     expect(after(scene(['M....', 'l....']))).toBe('');
+  });
+
+  it('says so a turn before, when the lamp is tapped', () => {
+    const b = declare(scene(['L...L', 'k....', '....M']), 'wickeater', 'snuff', { dir: 0 });
+    expect(about(b, { x: 0, y: 0 })!.text).toBe('It goes out when the turn ends, unless you stop the creature that aims at it: Wick-eater.');
+    expect(about(b, { x: 4, y: 0 })!.text).toMatch(/^Creatures in its light take full damage\./);
+    expect(about(scene(['M....', '.....', 'L....'], { flood: 1 }), { x: 0, y: 2 })!.text).toMatch(/^It goes out when the turn ends\./);
   });
 
   it('names the creature everybody has seen, not where it stood', () => {

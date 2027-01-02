@@ -131,7 +131,8 @@ export const MISSIONS: readonly Mission[] = ([
   },
   {
     id: 'boilers', name: 'The Boiler House', theme: 'works', goalText: 'Light all four lamps', crew: ['mara', 'rook', 'juno'], spot: [43, 61],
-    goal: { kind: 'lamps' }, waves: { 1: ['wickeater', 'shuck'], 2: ['shuck', 'wickeater'], 3: ['drudge', 'shuck'], 4: ['wickeater', 'shuck'], 6: ['wickeater', 'drudge'] },
+    goal: { kind: 'lamps' }, waves: { 1: ['shuck'], 2: ['shuck', 'wickeater'], 3: ['drudge', 'shuck'], 4: ['shuck'] }, grimmer: { 1: ['wickeater'], 6: ['drudge'] },
+    // The first lamps of the story: one Wick-eater is there from the start, to see what it does, and only one more comes up. Whoever is slow would never catch up with more of them.
     map: [
       '#l.*.l#',
       '.......',

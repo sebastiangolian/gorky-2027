@@ -97,7 +97,7 @@ describe('in Polish', () => {
     for (const one of battle.units) one.hp = one.side === 'foe' ? 1 : 5;
     const said = blow(battle, 'hessel', 'oil', 2, 2, 1);
     expect(said.match(/−1, potem −1 \(ogień\)/g)).toHaveLength(3);
-    expect(said).toMatch(/trzy Szczypaki giną$/);
+    expect(said).toMatch(/trzy Szczypaki giną\. Pal(i|ą) się \d+ p(ole|ola|ól)$/);
   });
 
   it('nobody hears of a lamp that they have not aimed at, unless the flare hits nothing', () => {

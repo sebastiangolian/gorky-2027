@@ -154,6 +154,6 @@ export const WAY_MISSIONS: readonly Mission[] = [
       ['rook', 'What do we declare, Captain?'],
       ['mara', 'One bell, one ledger, three men and a teapot. And all of us.', 'glad'],
     ],
-    tips: { 1: 'When the deck tilts, barrels in the two rows of the Wake roll into it. Do not end a turn there: it would strike and set them off first.', 2: 'Edda has four barrels tonight. After every tilt the Wake comes up on the other side, so look again which rows are its own.' },
+    tips: { 1: 'When the deck tilts, barrels in the lane of the Wake roll into it. Do not end a turn in it: it would strike and set them off first.', 2: 'Edda has four barrels tonight. After every tilt the Wake comes up on the other side, so look again where its lane is.' },
   },
 ];

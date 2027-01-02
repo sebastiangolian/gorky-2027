@@ -801,6 +801,10 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
 @media (orientation: portrait) { .home .scene { bottom: calc(292px + env(safe-area-inset-bottom)); } }
 .shelf p { margin: 0; }
 .says { display: flex; align-items: center; gap: 10px; }
+.says.eyed .thing { width: 58px; height: 40px; flex: none; }
+.says.eyed span { flex: 1; min-width: 0; }
+.says.eyed .yes { display: flex; align-items: center; gap: 5px; flex: none; }
+.says.eyed .yes svg { width: 18px; height: 18px; }
 .says img { width: 46px; height: 46px; border-radius: 10px; background: #12303a; flex: none; }
 .things { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .things button { display: grid; justify-items: center; align-content: end; gap: 2px; min-height: 92px; padding: 7px 4px; border-radius: 12px; border: 2.5px solid var(--pen); background: #1d4652; }
@@ -864,7 +868,10 @@ dd { margin: 2px 0 0; color: #d5e2e0; }
   .chart header h2 { font-size: 20px; min-width: 0; align-self: end; }
   .chart header h2 small { display: inline-block; margin-left: 8px; }
   .chart .purse { justify-self: start; align-self: start; }
+  /* Here it lies over places that can be tapped: it goes when it has been read. */
+  .opened { animation: opened-goes 0.5s 7s forwards; }
 }
+@keyframes opened-goes { to { opacity: 0; visibility: hidden; } }
 .folk small { display: grid; gap: 2px; justify-items: center; }
 .folk u { display: flex; align-items: center; gap: 3px; font: 700 13px/1 system-ui; text-decoration: none; color: #d5e2e0; }
 .folk u svg { width: 15px; height: 15px; color: var(--amber); }

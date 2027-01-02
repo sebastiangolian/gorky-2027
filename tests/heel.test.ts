@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { heelIn, rougher, run } from '../src/game/battle';
 import type { Battle, Heel } from '../src/game/state';
 import { ROUGH } from '../src/game/watch';
-import { aboutTilt, roughNews } from '../src/lessons';
+import { aboutTilt, LESSONS, roughNews } from '../src/lessons';
+import { PL } from '../src/lang/pl';
 import { find, has, scene } from './helpers';
 
 const HEEL: Heel = { every: 2, to: 1 };
@@ -39,6 +40,18 @@ describe('a deck that tilts', () => {
     for (const kind of ['mara', 'rook', 'juno', 'hessel'] as const) expect(find(after, kind).hp).toBe(find(b, kind).hp);
     // In the other turns nothing moves.
     expect(where(end({ ...b, turn: 1 }).battle, 'mara')).toEqual([0, 0]);
+  });
+
+  it('holds only whoever has something on the side it tilts to, and says so', () => {
+    const b = deck(['%M.....', '.R%....']);
+    const after = end(b).battle;
+    expect(where(after, 'mara')).toEqual([2, 0]);
+    expect(where(after, 'rook')).toEqual([1, 1]);
+    const said = LESSONS.filter(({ id }) => id === 'brace' || id === 'overboard').map(({ text }) => text);
+    expect(said).toHaveLength(2);
+    for (const text of said) expect(text).toContain('brace against something on the downhill side');
+    expect(aboutTilt(b, false).text).toContain('brace against something on that side');
+    for (const text of [...said, aboutTilt(b, true).text]) expect((PL as Record<string, string>)[text]).toMatch(/się o co zaprzeć/);
   });
 
   it('takes creatures over the side, costs people 2, and moves neither the heavy nor the flying', () => {

@@ -298,3 +298,11 @@ test.describe('in Polish', () => {
     expect(await hint.evaluate((words: HTMLElement) => Math.round(words.offsetHeight / parseFloat(getComputedStyle(words).lineHeight)))).toBeLessThanOrEqual(3);
   });
 });
+
+test('on a phone held sideways that line goes after a while, for it lies over the chart', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 360 });
+  await open(page, veteran({ stars: before }));
+  await page.getByRole('button', { name: /^Continue/ }).tap();
+  await expect(page.locator('.opened')).toBeVisible();
+  await expect(page.locator('.opened')).toBeHidden({ timeout: 60_000 });
+});

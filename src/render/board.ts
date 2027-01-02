@@ -334,6 +334,8 @@ export interface Marks {
   here?: Iterable<number>;
   /** Beside a lamp or a pump that was tapped: it works from here. Two soles. */
   stand?: Iterable<number>;
+  /** What barrels roll along to get to what tilts the ship, while that is talked about. */
+  lane?: Iterable<number>;
   /** Drawn as arrows, not on cells. */
   pushed?: readonly Pushed[];
 }
@@ -351,7 +353,7 @@ export interface Pushed {
   faint?: boolean;
 }
 
-const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted', 'faint', 'wet', 'stand'] as const;
+const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted', 'faint', 'wet', 'stand', 'lane'] as const;
 
 export class Overlay {
   readonly mesh: Mesh;
@@ -379,6 +381,8 @@ export class Overlay {
           float corner = frame * step(0.22, min(q.x, q.y));
           float beat = 0.5 + 0.5 * sin(uTime * 4.0);
           vec4 c = vec4(0.0);
+          // The lane of what tilts the ship. Pink, which nothing else here is: a wash under the other marks, and rails on top of them.
+          if (has(bits, 32768.0)) c = vec4(1.0, 0.42, 0.78, inside * 0.3);
           if (has(bits, 1024.0)) c = mix(c, vec4(1.0, 0.84, 0.42, 1.0), max(inside * 0.55, corner * 0.9));
           if (has(bits, 32.0)) c = mix(c, vec4(0.55, 1.0, 0.6, 1.0), max(corner, inside * 0.12));
           if (has(bits, 64.0)) c = mix(c, vec4(0.25, 0.65, 0.95, 1.0), inside * (0.36 + (0.3 + 0.2 * beat) * step(0.5, fract((vG.y + sin(vG.x * 6.0) * 0.08) * 3.0 - uTime * 0.5))));
@@ -425,6 +429,11 @@ export class Overlay {
             float sole = min((length((foot - vec2(0.0, -0.07)) / vec2(0.095, 0.15)) - 1.0) * 0.095, length(foot - vec2(0.0, 0.16)) - 0.07);
             c = mix(c, vec4(0.07, 0.04, 0.09, 1.0), 1.0 - smoothstep(0.045, 0.055, sole));
             c = mix(c, vec4(1.0, 0.85, 0.25, 1.0), 1.0 - smoothstep(-0.005, 0.005, sole));
+          }
+          if (has(bits, 32768.0)) {
+            float dash = step(0.3, fract(vG.x * 2.0 + 0.15)), rail = abs(q.y - 0.325);
+            c = mix(c, vec4(0.08, 0.03, 0.09, 1.0), dash * (1.0 - smoothstep(0.052, 0.062, rail)));
+            c = mix(c, vec4(1.0, 0.45, 0.8, 1.0), dash * (1.0 - smoothstep(0.03, 0.04, rail)));
           }
           gl_FragColor = c;
           #include <colorspace_fragment>

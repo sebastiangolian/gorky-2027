@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Random } from '../src/core/random';
-import { allowed, heelIn, run } from '../src/game/battle';
+import { allowed, heelIn, puller, run } from '../src/game/battle';
 import { pumpBy, unitById, wardOf } from '../src/game/board';
 import type { AttackId } from '../src/game/attacks';
 import type { Kind } from '../src/game/kinds';
@@ -14,6 +14,7 @@ import { ADVICE } from '../src/game/advice';
 import { faded } from '../src/game/met';
 import { about, LESSONS, waves } from '../src/lessons';
 import { foretell } from '../src/foretell';
+import { laneCells } from '../src/barrels';
 import { Hud, type HudState } from '../src/ui/hud';
 import { playTurn } from './bot';
 import { declare, find, scene } from './helpers';
@@ -1138,7 +1139,7 @@ describe('the last battle', () => {
 
   it('speaks first of the Wake, its rows and the barrels, and of the tea in the second turn', () => {
     const play = begun();
-    expect(play.shown.hint!.text).toMatch(/barrels in the two rows of the Wake roll into it.*Do not end a turn there/);
+    expect(play.shown.hint!.text).toMatch(/barrels in the lane of the Wake roll into it.*Do not end a turn in it/);
     play.bring();
     expect(play.news).toEqual([]);
     play.battle.turn = 2;
@@ -1146,9 +1147,20 @@ describe('the last battle', () => {
     expect(play.news.map(({ id }) => id)).toEqual(['lightship-wake']);
   });
 
+  it('has its lane on the board while it is spoken of or looked at, and not otherwise', () => {
+    const play = begun() as ReturnType<typeof begun> & { painted: { lane?: number[] }; looked: number | null };
+    expect(play.painted.lane).toEqual(laneCells(play.battle));
+    play.tip = null;
+    play.refresh();
+    expect(play.painted.lane).toBeUndefined();
+    play.looked = puller(play.battle)!.id;
+    play.refresh();
+    expect(play.painted.lane).toEqual(laneCells(play.battle));
+  });
+
   it('speaks of the tea after the first order when somebody is hurt', () => {
     const play = begun(true);
-    expect(play.shown.hint!.text).toContain('two rows of the Wake');
+    expect(play.shown.hint!.text).toContain('the lane of the Wake');
     play.bring();
     expect(play.news).toHaveLength(1);
   });
@@ -1179,5 +1191,17 @@ describe('the last lamp', () => {
     expect(await lights(false)).toBeCloseTo(plain + 1.5);
     expect(await lights(false, (play) => play.tap(10, 10))).toBeCloseTo(plain);
     expect(await lights(false, (play) => play.key('Enter'))).toBeCloseTo(plain);
+  });
+});
+
+describe('lamp oil', () => {
+  it('says how much goes on burning', () => {
+    const b = scene(['.....', '..s..', '.....', '..H..']);
+    find(b, 'hessel').attacks = ['oil'];
+    find(b, 'hessel').charges.oil = 2;
+    const text = (at: { x: number; y: number }) => foretell(b, { do: 'attack', id: find(b, 'hessel').id, attack: 'oil', at }).text;
+    expect(text({ x: 2, y: 1 })).toMatch(/Shuck −1.*\. 9 cells burn$/);
+    b.terrain[b.w * 1 + 1] = 'wall';
+    expect(text({ x: 2, y: 1 })).toMatch(/\. 8 cells burn$/);
   });
 });

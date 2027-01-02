@@ -553,7 +553,7 @@ class Turn {
     this.relight();
   }
 
-  /** The deck tilts: people and creatures slide one cell, and what is round rolls on. Whoever has something solid beside them stays where they are. */
+  /** The deck tilts: people and creatures slide one cell, and what is round rolls on. Whoever has something that stays put in the cell they would slide into stays where they are. */
   private lean(): void {
     const { b } = this;
     const { turns, dir } = heelIn(b);

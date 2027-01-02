@@ -130,6 +130,17 @@ export const lotOf = (b: Battle, id: number): Lot | null => {
   return null;
 };
 
+/** The deck that barrels roll along to get to what tilts the ship: the rows it lies in, which run up a board that lies on its side. */
+export const laneCells = (b: Battle): number[] => {
+  const weight = b.heel && puller(b);
+  if (!weight) return [];
+  const rows = new Set(cellsOf(weight).map(({ y }) => y));
+  return b.terrain.flatMap((ground, i) => (rows.has(Math.floor(i / b.w)) && !['water', 'wall', 'rubble'].includes(ground) ? [i] : []));
+};
+
+/** Do these words speak of that lane? Then the board shows where it is. */
+export const namesLane = (text: string): boolean => new RegExp(`(^|[^\\p{L}])(${t('lane|lanes')})(?!\\p{L})`, 'iu').test(text);
+
 const THINGS: Record<Exclude<Prop['kind'], WardKind>, string> = {
   lamp: t('A lamp|in the way'), barrel: t('Another barrel|in the way'), crate: t('A chest|in the way'), pump: t('A pump|in the way'),
   medicine: t('A medicine chest|in the way'), basket: t('A basket|in the way'), teapot: t('A pot of tea|in the way'),
@@ -146,9 +157,9 @@ export const lotText = (lot: Lot, after = false): string => {
   if (lot.what === 'drowned') return t('Number Nine sets it off first, with its brine');
   if (lot.what === 'struck') {
     const { name, pulls } = FOES[lot.by.kind as FoeKind];
-    return pulls ? t('The Wake sets it off first. End your turns outside its rows') : t('{name} sets it off first. Stop that blow', { name });
+    return pulls ? t('The Wake sets it off first. End your turns outside its lane') : t('{name} sets it off first. Stop that blow', { name });
   }
-  const said = lot.what === 'hits' ? (lot.waits ? t('Next turn it costs The Wake {n}, unless you draw a blow to these rows', { n: lot.loss }) : t('When this turn ends, it rolls into The Wake: −{n}', { n: lot.loss }))
+  const said = lot.what === 'hits' ? (lot.waits ? t('Next turn it costs The Wake {n}, unless you draw a blow into its lane', { n: lot.loss }) : t('When this turn ends, it rolls into The Wake: −{n}', { n: lot.loss }))
     : lot.what === 'burns' ? t('Fire burns on its way: it blows up before it gets to The Wake')
     : lot.what === 'blast' ? t('Another explosion sets it off before it gets to The Wake')
     : lot.what === 'jams' ? (lot.spare ? t('The drill jams without it as well. This one adds −{n}', { n: lot.loss }) : t('When this turn ends, the drill jams on it: −{n}', { n: lot.loss }))

@@ -98,7 +98,7 @@ export const FOES: Record<FoeKind, FoeInfo> = table({
     attacks: ['bore', 'spoil'], size: 2, heavy: true, boss: true, fury: true, encore: 'spoil', calls: { every: 4, kind: 'tender', most: 4 },
   },
   wake: {
-    name: 'The Wake', text: 'When the deck tilts, barrels in its two rows roll into it: −8. Whoever stands there draws its blow, and that sets them off. Then it comes up on the other side.', later: 'From half health down it strikes more often.', hp: 44, move: 0,
+    name: 'The Wake', text: 'When the deck tilts, barrels in its lane roll into it: −8. Whoever stands in that lane draws its blow, and that sets them off. Then it comes up on the other side.', later: 'From half health down it strikes more often.', hp: 44, move: 0,
     attacks: ['surge', 'crush'], size: 2, heavy: true, swims: true, boss: true, fury: true, encore: 'wave', pulls: true, calls: { every: 3, kind: 'eel', most: 4 },
   },
 }, 'name', 'text', 'later');

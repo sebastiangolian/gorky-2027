@@ -414,7 +414,7 @@ export class Hud {
     const harm = state.spares && state.snuffs ? null : state.harm;
     const own = state.spares ? t('{name}, costs your own side less than it saves', { name: confirm ?? '' }) : t('{name}, hurts your own side', { name: confirm ?? '' });
     const about = harm ? ` aria-label="${own}: ${harm}"` : state.snuffs ? ` aria-label="${t('{name}, puts out a lamp', { name: confirm ?? '' })}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
-    const yes = confirm ? `<button type="button" class="yes ${state.snuffs || (state.harm && !state.spares) ? 'harm' : harm ? 'costs' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${harm ? (state.fatal ? ICONS.skull : ICONS.burst) : state.snuffs ? ICONS.lamp : ICONS.check}<span>${harm || (state.snuffs ? t('A lamp goes out|button') : confirm)}</span></button>` : '';
+    const yes = confirm ? `<button type="button" class="yes ${state.snuffs || (state.harm && !state.spares) ? 'harm' : harm ? 'costs' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${harm || state.snuffs ? `<b>${harm ? (state.fatal ? ICONS.skull : ICONS.burst) : ICONS.lamp}${t('Go|do')}</b> <span>${harm || t('A lamp goes out|button')}</span>` : `${ICONS.check}<span>${confirm}</span>`}</button>` : '';
     const bulb = state.idea === 'used' ? t('Hint: used this turn') : t('Hint: show me one good move');
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';
     // The light bulb is at the left end, far from where a yes comes up: a second tap in its place agrees to nothing.
@@ -556,7 +556,12 @@ export class Hud {
       const crew = unit.side === 'crew';
       const big = unit.size === 2;
       // The health of a big one stands at the top of the screen, where it covers nobody.
-      if (big) boss = `<span class="life"><span class="long"><i style="width:${(shown / unit.maxHp) * 100}%"></i></span><em>${safe(shown)}</em></span>`;
+      // Until an attack has happened, the number and the bar stay. What it would take is a part of the bar that pulses.
+      if (big) {
+        const left = Math.min(shown, unit.hp);
+        const takes = left < unit.hp ? `<s style="width:${((unit.hp - left) / unit.maxHp) * 100}%"></s>` : '';
+        boss = `<span class="life"><span class="long"><i style="width:${(left / unit.maxHp) * 100}%"></i>${takes}</span><em>${takes ? `${safe(unit.hp)} → ${safe(left)}` : safe(unit.hp)}</em></span>`;
+      }
       // What is there for everybody has to matter in this turn. The rest is quiet until it does: for whoever is chosen or looked at, and for whom the attack in hand reaches.
       const near = marked === unit.id || chosen === unit.id || within.has(unit.id) || (coming !== undefined && !coming.threat);
       // Of the crew the faces below have the number.
@@ -742,13 +747,13 @@ export class Hud {
     void button.offsetWidth;
     button.classList.add('nudge');
     // Only a change is read out, so the same words end in another space the next time.
-    const name = button.textContent!;
+    const name = button.querySelector('span')!.textContent!;
     const why = reason === 'harm' ? `${held} ${t('The button "{name}" does it anyway.', { name })}` : t('Nothing was done: it would hit nobody. The button "{name}" does it anyway.', { name });
     this.refused.textContent = this.refused.textContent === why ? `${why}\u00a0` : why;
   }
 
   /** One line under the head line about what the creatures have done to the lamps, or what was in a chest, or that the dare is lost. It goes by itself when its time is over, so no hint can hide it. */
-  tell(text: string, stays?: number, icon: 'lamp' | 'salvage' | 'flag' = 'lamp'): void {
+  tell(text: string, stays?: number, icon: 'lamp' | 'salvage' | 'flag' | 'skull' = 'lamp'): void {
     window.clearTimeout(this.lineTimer);
     if (!text) {
       this.line?.remove();

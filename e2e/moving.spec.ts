@@ -84,7 +84,7 @@ test('the line that leads to another mission adds no height to the card of a sma
   await open(page, veteran({ stars: { landfall: 3, road: 2, infirmary: 3, boilers: 2 } }));
   await page.getByRole('button', { name: /^Continue/ }).tap();
   await page.getByRole('button', { name: /^Would be of use here: bandages/ }).tap();
-  const back = page.getByRole('button', { name: /^Back to “The Drowned Chapel”/ });
+  const back = page.getByRole('button', { name: /^Reward: .* “The Drowned Chapel”/ });
   expect((await back.boundingBox())!.height).toBeLessThanOrEqual(48);
   await expect(page.locator('.about .yes')).toBeInViewport();
 });
@@ -177,7 +177,7 @@ test('the way to another mission and back keeps the dare, and does not stop on t
   const task = await page.locator('.about .task').textContent();
   await line.focus();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('button', { name: /^Back to “The Drowned Chapel”/ });
+  const back = page.getByRole('button', { name: /^Reward: .* “The Drowned Chapel”/ });
   await expect(back).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(line).toBeFocused();

@@ -16,7 +16,7 @@ test('what waits from another mission is on the card, on the board and in what s
   await link.tap();
   // Another mission is on the card now: it says why, and leads back.
   await expect(page.locator('.about')).toContainText('The Lamp Store');
-  await page.getByRole('button', { name: 'Back to “The Drowned Chapel”. Found here: bandages' }).tap();
+  await page.getByRole('button', { name: 'Reward: bandages for the mission “The Drowned Chapel”. Go back' }).tap();
   await expect(page.locator('.about > div > b')).toHaveText('The Drowned Chapel');
   await link.tap();
   // Somebody who looks elsewhere and comes back reads the usual line.

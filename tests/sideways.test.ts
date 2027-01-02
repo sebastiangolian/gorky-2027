@@ -61,7 +61,7 @@ describe('a burr that bursts beside a lit lamp', () => {
 });
 
 it('the Polish lines say what they mean', () => {
-  expect(MANY_PL['{name} can only walk {n} cells.']).toEqual(['{name}: ruchu zostało na {n} pole.', '{name}: ruchu zostało na {n} pola.', '{name}: ruchu zostało na {n} pól.']);
+  expect(MANY_PL['{name} can only walk {n} cells.']).toEqual(['{name} może przejść najwyżej {n} pole.', '{name} może przejść najwyżej {n} pola.', '{name} może przejść najwyżej {n} pól.']);
   expect(PL['Otherwise the dare is lost.']).toBe('Inaczej wyzwanie przepadnie.');
   expect(PL['Creatures in its light take full damage. Lighting it counts as the strike of this turn.']).toContain('Zapalenie lampy zużywa atak.');
 });

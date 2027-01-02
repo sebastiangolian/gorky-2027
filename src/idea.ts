@@ -1,14 +1,14 @@
 import { html } from './core/html';
 import { same, walk, type Cell } from './core/grid';
 import { listed, t } from './core/lang';
-import { foretell } from './foretell';
+import { costsOf, foretell, type Costs } from './foretell';
 import { dusk, floodIn, floodRow, heelIn, nightfall, run } from './game/battle';
 import { attackOf, distances, goalLamps, terrain, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import type { Battle, Command, Event, Prop, Unit } from './game/state';
 import { counts, isMet } from './game/dares';
 import { isOpen } from './game/bold';
-import { home, rolls } from './game/sense';
+import { beyond, home, rolls } from './game/sense';
 import { fells } from './game/thinker';
 
 /**
@@ -21,24 +21,61 @@ type Move = Extract<Command, { do: 'move' }>;
 const nameOf = (unit: Unit): string => CREW[unit.kind as CrewKind].name;
 const lost = (one: { id: number; hp?: number }, after: Battle): number => (one.hp ?? 0) - ((unitById(after, one.id) ?? after.props.find(({ id }) => id === one.id))?.hp ?? 0);
 
-/** What it costs to do all of this and then end the turn, if that is more than ending it now. */
-const costs = (b: Battle, does: readonly Command[]): number => {
+const after = (b: Battle, does: readonly Command[]): Battle => does.reduce((now, command) => run(now, command).battle, b);
+
+/**
+ * What all of this costs ours by the end of the turn. `mine` is what whoever does it loses in the place where they end up: said of every
+ * walk, and otherwise if that is more than without these orders. `others` is a sentence about the rest and what is guarded, `due` about all of them. Who falls is said elsewhere.
+ * `told`: whose loss stands in the words of an attack already.
+ */
+const bill = (b: Battle, does: readonly Command[], told: Costs['each'] = new Map()): { mine: number; others: string; due: string } => {
   const { id } = does[0] as Move;
-  const last = does.reduce((now, command) => run(now, command).battle, b);
-  const there = unitById(last, id);
-  if (!there || last.result === 'won') return 0;
-  const after = lost(there, dusk(last));
-  return after > lost(unitById(b, id)!, dusk(b)) ? after : 0;
+  const last = after(b, does);
+  if (last.result !== 'playing') return { mine: 0, others: '', due: '' };
+  const { each } = costsOf(b, ...does);
+  const isNew = (one: number): boolean => (each.get(one)?.loss ?? 0) > (told.get(one)?.loss ?? 0);
+  const [there, end] = [unitById(last, id), dusk(last)];
+  const walked = does.some((command) => command.do === 'move');
+  const onWay = does[0]!.do === 'move' ? Math.max(0, lost(unitById(b, id)!, run(b, does[0]!).battle)) : 0;
+  const mine = there && unitById(end, id) && (walked || isNew(id)) ? lost(there, end) + onWay : 0;
+  const sore = [...each].filter(([one, { loss, now, dies }]) => one !== id && loss > now && !dies && isNew(one)).map(([one, { loss, now, more }]) => {
+    const unit = unitById(b, one);
+    return { name: unit ? nameOf(unit) : WARDS[wardOf(b)!.kind].name, n: loss - now, more };
+  });
+  const [first] = sore;
+  const all = (...some: readonly string[]): string => t('It costs us: {what}.', { what: [...some, ...sore.map(({ name, n }) => `${name} −${n}`)].join(', ') });
+  const others = !first ? '' : sore.length > 1 ? all() : first.more ? t('{name} gets hurt for {n} more then.', { name: first.name, n: first.n }) : t('{name} gets hurt for {n} then.', { name: first.name, n: first.n });
+  return { mine, others, due: !mine ? others : first ? all(t('me −{n}', { n: mine })) : t('I get hurt for {n} there.', { n: mine }) };
 };
-const cost = (b: Battle, does: readonly Command[]): string => {
-  const n = costs(b, does);
-  return n > 0 ? ` ${t('I get hurt for {n} there.', { n })}` : '';
+
+/** So much more has to happen to a great creature, unless barrels roll into it, or what it is struck with is the better news. */
+const MUCH = 2;
+/** What happens to the great creature when the turn ends, or when the deck tilts next, if that is more than without these orders. All of it is said, not only what is new. */
+const gain = (b: Battle, last: Battle): { what: string; name: string; rolls: boolean } | null => {
+  if (last.result !== 'playing') return null;
+  const n = rolls(last);
+  if (n > rolls(b)) return { what: heelIn(last).turns > 0 ? t('more may roll into The Wake, −{n}', { n }) : t('more rolls into The Wake, −{n}', { n }), name: '', rolls: true };
+  const [night, idle] = [dusk(last), dusk(b)];
+  const [great] = last.units.flatMap((one) => {
+    const before = FOES[one.kind as FoeKind]?.boss ? unitById(b, one.id) : undefined;
+    const loss = lost(one, night);
+    return before && loss - Math.max(0, lost(before, idle)) >= MUCH ? [{ name: FOES[one.kind as FoeKind].name, n: loss, more: loss - lost(before, idle) }] : [];
+  }).sort((one, two) => two.more - one.more);
+  return great ? { what: t('{name} loses {n} when the turn ends', { name: great.name, n: great.n }), name: great.name, rolls: false } : null;
+};
+const soon = ({ what }: { what: string }): string => t('Then {what}.', { what });
+
+/** They bring one of us nearer to what the mission is about, and nobody gets there in this turn. */
+const nears = (b: Battle, last: Battle): 'chest' | 'lamp' | null => {
+  // What is put down may stand in the way.
+  const ahead = last.result === 'playing' && !putBy(b, last) ? beyond(b) : null;
+  return ahead && ahead.least(last) < ahead.least(b) ? ahead.kind : null;
 };
 
 /** Who of the crew is not there after all of this and the end of the turn: whoever does it, and whoever would not fall without it. */
 const falling = (b: Battle, does: readonly Command[]): { me: boolean; others: Unit[]; end: Battle } => {
   const { id } = does[0] as Move;
-  const last = does.reduce((now, command) => run(now, command).battle, b);
+  const last = after(b, does);
   const end = last.result === 'playing' ? dusk(last) : last;
   const left = dusk(b);
   const gone = b.units.filter((one) => one.side === 'crew' && !unitById(end, one.id));
@@ -113,6 +150,9 @@ const forDare = (b: Battle, does: readonly Command[]): string => {
   return next ? t('Then {name}: {n} at once.', next) : '';
 };
 
+/** So much less than before whoever does this loses when the turn ends, if anything is left of it. */
+const relief = (n: number): string => t('I lose {n} less health here.', { n });
+
 /**
  * What the board says only to whoever compares it with how it was: whom all of this keeps from harm, or whom of its own a creature
  * will hit now. The most important of it, in one short sentence, or nothing.
@@ -127,6 +167,8 @@ const why = (b: Battle, does: readonly Command[]): string => {
   if (saved) return saved.id === id ? t('Otherwise I fall.') : t('Otherwise {name} falls.', { name: nameOf(saved) });
   const dared = forDare(b, does);
   if (dared) return dared;
+  const great = gain(b, last);
+  if (great) return soon(great);
   const ward = wardOf(b);
   const others = [...(ward ? [{ id: ward.id, kind: ward.kind as CrewKind | WardKind, name: WARDS[ward.kind].name }] : []), ...people.filter((one) => one.id !== id && unitById(last, one.id)).map((one) => ({ id: one.id, kind: one.kind as CrewKind | WardKind, name: nameOf(one) }))];
   // What gets well again in between does not count: this is about blows.
@@ -149,15 +191,16 @@ const why = (b: Battle, does: readonly Command[]): string => {
   const own = (events: readonly Event[], foe: number): number => blows(events).reduce((sum, { by, whom, n }) => sum + (whom === foe && by !== foe && unitById(b, by)?.side === 'foe' ? n : 0), 0);
   const struck = b.units.find((one) => one.side === 'foe' && unitById(last, one.id) && own(then.events, one.id) > own(now.events, one.id));
   if (struck) return t('{name} gets hit by its own.', { name: FOES[struck.kind as FoeKind].name });
-  const [before, after] = [harm(b, now.battle, now.events, id), harm(last, then.battle, then.events, id)];
-  if (after < before) return after > 0 ? t('I lose {n} less health here.', { n: before - after }) : t('Then nothing can hurt me.');
+  const [before, later] = [harm(b, now.battle, now.events, id), harm(last, then.battle, then.events, id)];
+  if (later < before) return later > 0 ? relief(before - later) : t('Then nothing can hurt me.');
   return '';
 };
 
 /** What a walk alone is good for. The first of these that is true is said. */
 const reason = (b: Battle, move: Move): string => {
   const { id, to } = move;
-  const costs = cost(b, [move]);
+  const { others: theirs, due } = bill(b, [move]);
+  const costs = due && ` ${due}`;
   const { battle: there, events } = run(b, { do: 'move', id, to });
   const one = unitById(b, id)!;
   const [here, then] = [dusk(b), dusk(there)];
@@ -168,10 +211,14 @@ const reason = (b: Battle, move: Move): string => {
   const first = home(b)?.does[0];
   if (first?.do === 'move' && first.id === id && same(first.to, to)) return t('I go first. All of us can be there this turn.');
   if (b.goal.kind === 'exit' && terrain(b, to) === 'exit' && terrain(b, one) !== 'exit') return `${t('Off to where we all have to be.')}${costs}`;
-  const [before, after] = [lost(one, here), lost(unitById(there, id)!, then)];
+  const great = gain(b, there);
+  if (great?.rolls) return `${soon(great)}${costs}`;
+  const near = nears(b, there);
+  if (near) return `${near === 'lamp' ? t('A little closer to a dark lamp.') : t('A little closer to a chest.')}${costs}`;
+  const [before, later] = [lost(one, here), lost(unitById(there, id)!, then)];
   const stays = unitById(then, id);
   if (b.marks.some((mark) => same(mark, to)) && stays && same(stays, to)) return `${t('I stand on the ring, so nothing comes up here.')}${costs}`;
-  if (after < before) return after === 0 ? t("I'll stand here. Nothing can hurt me this turn.") : t('I lose {n} less health here.', { n: before - after });
+  if (later < before) return later === 0 && !theirs ? t("I'll stand here. Nothing can hurt me this turn.") : `${relief(before - later)}${theirs && ` ${theirs}`}`;
   if (floodIn(b) <= 1 && floodRow(b) === one.y && to.y !== one.y) return `${t('Off this row, the sea takes it next.')}${costs}`;
   // Whoever stands in the way of a blow, or draws it away.
   const ward = wardOf(b);
@@ -224,6 +271,8 @@ export const saying = (b: Battle, does: readonly Command[]): string => {
 
 /** Three lines on a phone, with the name of whoever says it. */
 const ROOM = 66;
+/** So much more is still better than not to say what a blow is good for. */
+const SPARE = 16;
 const plain = (text: string): number => text.replace(/<[^>]*>/g, '').length;
 
 /** The walk after a blow, and what it is for. */
@@ -233,7 +282,28 @@ const onward = (b: Battle, { id, to }: Move): string => {
   if (there.crates > b.crates) return t('Then I open that chest.');
   if (b.goal.kind === 'exit' && terrain(b, to) === 'exit' && terrain(b, one) !== 'exit') return t('Then I go to where we all have to be.');
   if (there.result === 'playing' && lost(unitById(there, id)!, dusk(there)) < lost(one, dusk(b))) return t('Then I get out of the way.');
+  const near = nears(b, there);
+  if (near) return near === 'lamp' ? t('Then I walk closer to a dark lamp.') : t('Then I walk closer to a chest.');
   return t('Then I walk on.');
+};
+
+type Blow = Extract<Command, { do: 'attack' }>;
+const isOurs = (part: string): boolean => part.startsWith('<i class="harm">');
+
+/**
+ * What an attack does that is next, in whole sentences. Of a long one only what it costs ours stays, and the first of the rest if there is
+ * room, because the board shows it all. Where it is done for the great creature, that stands there instead.
+ */
+export const striking = (b: Battle, does: readonly Command[]): string => {
+  const { name, text, dark, parts } = foretell(b, does[0] as Blow);
+  const great = gain(b, after(b, does));
+  const whole = [`${text}.`, dark].filter(Boolean).join(' ');
+  if (plain(`1/2 · ${name}: ${whole}${great ? ` ${soon(great)}` : ''}`) <= ROOM) return whole;
+  const ours = parts.filter(isOurs);
+  if (great && (great.rolls || !text.includes(great.name))) return `${[...ours, great.what].join(', ')}.`;
+  if (ours.length === 0 || plain(`1/2 · ${name}: ${whole}`) <= ROOM) return whole;
+  const some = `${parts.slice(0, ours.length + 1).join(', ')}.`;
+  return plain(`1/2 · ${name}: ${some}`) <= ROOM + SPARE ? some : `${ours.join(', ')}.`;
 };
 
 const followed = (b: Battle, first: Command, second: Command | undefined): string => {
@@ -242,30 +312,38 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   const last = second ? run(there, second).battle : there;
   // After what is done comes one sentence more: that it wins, or what it is for and what it costs.
   const wins = last.result !== 'won' ? '' : last.dare?.state === 'won' ? t('Mission and dare won.') : isOpen(b.dare) ? t('That wins the mission, but not the dare.') : t('That wins the mission.');
-  const n = costs(b, does);
-  const bill = n > 0 ? t('I get hurt for {n} there.', { n }) : '';
+  const { mine, others, due } = bill(b, does, first.do === 'attack' ? costsOf(b, first).each : undefined);
   const joined = (...parts: readonly string[]): string => parts.filter(Boolean).join(' ');
   if (first.do !== 'move') {
-    if (first.do !== 'attack') return second?.do === 'move' ? joined(onward(there, second), wins || bill) : wins;
-    const { name, text, dark } = foretell(b, first, true);
+    if (first.do !== 'attack') return second?.do === 'move' ? joined(onward(there, second), wins || due) : wins || due;
+    const { name } = foretell(b, first);
+    const text = striking(b, does);
+    const great = gain(b, last);
+    const fits = (more: string): boolean => plain(`1/2 · ${name}: ${text} ${more}`) <= ROOM;
+    const told = great !== null && text.includes(great.what);
     if (second?.do === 'move') {
-      const more = joined(onward(there, second), wins || bill);
-      return plain(`1/2 · ${name}: ${text}. ${dark} ${more}`) <= ROOM ? more : wins || bill;
+      const more = joined(great && !told ? soon(great) : onward(there, second), wins || due);
+      return fits(more) ? more : wins || due;
     }
     if (wins) return wins;
     const reasons = why(b, does);
-    return plain(`2/2 · ${name}: ${text}. ${dark} ${reasons}`) <= ROOM ? reasons : '';
+    return fits(reasons) && !(told && reasons === soon(great)) ? reasons : '';
   }
+  /** What it is for, and what that costs. */
+  const paid = (reasons: string): string => {
+    const less = mine > 0 && reasons.startsWith(relief(lost(unitById(b, first.id)!, dusk(b)) - mine));
+    return !reasons || (mine > 0 && others && !less) ? due : mine > 0 && !less ? t('{why}, but I lose {n} health.', { why: reasons.replace(/\.$/, ''), n: mine }) : joined(reasons, others);
+  };
   if (second?.do === 'kindle') {
     const lamps = goalLamps(last);
     const counts = b.goal.kind === 'lamps' && lamps.some(({ id }) => id === second.lamp) ? t('Lamps burning: {n} of {all}.', { n: lamps.filter(({ lit }) => lit).length, all: lamps.length }) : '';
-    return joined(t('I walk over and light the lamp.'), wins || bill || counts);
+    return joined(t('I walk over and light the lamp.'), wins || due || counts);
   }
-  if (second?.do === 'pump') return joined(t('I walk over and work the pump.'), wins || bill);
+  if (second?.do === 'pump') return joined(t('I walk over and work the pump.'), wins || due);
   if (second?.do !== 'attack') {
     const [dared, text] = [forDare(b, does), joined(reason(b, first), wins)];
     // Two sentences are enough, and what it is for stays.
-    if (dared && bill) return joined(dared, bill);
+    if (dared && due) return joined(dared, due);
     return dared && plain(`1/2 · ${nameOf(unitById(b, first.id)!)}: ${text} ${dared}`) > ROOM ? joined(t("I'll stand here."), dared) : joined(text, dared);
   }
   const put = putBy(there, last);
@@ -276,18 +354,28 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
     const reasons = (put.kind === 'barrel' && rolled > 0 ? (maybe ? t('If nothing sets it off, it rolls into The Wake: −{n}.', { n: rolled }) : t('It will roll into The Wake: −{n}.', { n: rolled })) : why(b, does)) || (b.marks.some((mark) => same(mark, put)) ? t('It keeps the ring shut.') : '');
     const usual = put.kind === 'lamp' ? t('Blows count in full in its light.') : t('It blows up when it is hit.');
     // The long reason leaves room for only a few words before it.
-    return joined(put.kind === 'lamp' ? t('I walk over and put up a lamp.') : maybe ? t('A barrel here.') : t('I walk over and put down a barrel.'), !reasons ? bill || usual : bill ? t('{why}, but that costs me {n} health.', { why: reasons.replace(/\.$/, ''), n }) : reasons);
+    return joined(put.kind === 'lamp' ? t('I walk over and put up a lamp.') : maybe ? t('A barrel here.') : t('I walk over and put down a barrel.'), paid(reasons) || usual);
   }
   const { name } = attackOf(unitById(there, second.id)!, second.attack);
   const { parts } = foretell(there, second, true);
   const reasons = why(b, does);
   // "Juno is pushed" in red looks like a blow on a friend. It is a way out for her.
   const freed = b.units.find((one) => one.side === 'crew' && one.id !== second.id && reasons === t('{name} loses nothing then.', { name: nameOf(one) }) && !same(unitById(last, one.id)!, one) && unitById(last, one.id)!.hp >= one.hp);
-  if (freed) return joined(t('I stand here, then {attack}: {what}.', { attack: name, what: t('{name} ends up in a safe place', { name: nameOf(freed) }) }), wins || bill);
-  const main = (most: number): string => t('I stand here, then {attack}: {what}.', { attack: name, what: html(parts.slice(0, most).join(', ')) });
-  const more = wins || (!bill ? reasons : reasons ? t('{why}, but that costs me {n} health.', { why: reasons.replace(/\.$/, ''), n }) : '') || bill;
+  if (freed) return joined(t('I stand here, then {attack}: {what}.', { attack: name, what: t('{name} ends up in a safe place', { name: nameOf(freed) }) }), wins || due);
+  const near = nears(b, last);
+  const main = (most: number): string => {
+    const blow = { attack: name, what: html(parts.slice(0, most).join(', ')) };
+    return near === 'chest' ? t('Closer to a chest, then {attack}: {what}.', blow) : near ? t('Closer to a dark lamp, then {attack}: {what}.', blow) : t('I stand here, then {attack}: {what}.', blow);
+  };
+  const more = wins || paid(reasons);
   const room = ROOM - `1/2 · ${nameOf(unitById(b, second.id)!)}: `.length;
-  // The board shows the blow, so of that only the first thing stays, and what it is for stays before the second.
-  const must = wins || bill;
-  return [joined(main(2), more), joined(main(1), more), joined(main(2), must)].find((text) => plain(text) <= room) ?? joined(main(1), must);
+  // The board shows the blow, so of that only the first thing stays, and whoever of ours it strikes. What it is for stays before the second.
+  const least = Math.max(1, parts.filter(isOurs).length);
+  const must = wins || due;
+  const great = gain(b, last);
+  // What becomes of the great creature says more than what becomes of a small one.
+  const instead = !wins && great && reasons === soon(great) && (great.rolls || !parts[0]!.includes(great.name)) ? joined(t('I stand here, then {attack}: {what}.', { attack: name, what: isOurs(parts[0]!) ? html([...parts.slice(0, least), great.what].join(', ')) : great.what }), due) : '';
+  // Nobody of ours is struck, and there is no room for both: then where it leads says more.
+  const brief = near && !isOurs(parts[0]!) ? joined(near === 'chest' ? t('Closer to a chest, then {attack}.', { attack: name }) : t('Closer to a dark lamp, then {attack}.', { attack: name }), must) : '';
+  return [joined(main(least + 1), more), joined(main(least), more), instead, joined(main(least + 1), must), joined(main(least), must)].find((text) => text && plain(text) <= room) ?? (instead || brief || joined(main(least), must));
 };

@@ -17,7 +17,7 @@ import { helpsOn, helpsThere, type Help } from './game/helps';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { missionById, type Feeling } from './game/missions';
 import { goodMove, type Idea, type Heeds } from './game/thinker';
-import { fate, saying } from './idea';
+import { fate, saying, striking } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Prop, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
@@ -1109,7 +1109,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     // Where there are two steps, so that the second yes does not look like the first one once more.
     const step = this.second ? '2/2 · ' : this.does.length > 1 ? '1/2 · ' : '';
     if (command.do === 'move' || command.do === 'end') return { title: `${step}${CREW[kind as CrewKind].name}:`, text: said, picture };
-    const { title, text } = this.describe(command);
+    const { title, text: asked } = this.describe(command);
+    const text = command.do === 'attack' ? striking(this.battle, this.does) : asked;
     // Who falls comes first, also before what the order itself does.
     const end = fate(this.battle, this.does);
     return { title: `${step}${title}`, text: [end, text, said.slice(end.length).trim()].filter(Boolean).join(' '), picture };
@@ -1134,7 +1135,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       return { title: t('That is the end of the dare.'), text: `${hunted(this.battle, walker, [command.to]).length > 0 ? `${crossText(this.battle, walker)} ` : ''}${t('Walk there anyway?')}` };
     }
     if (command.do !== 'attack') return { title: '', text: '' };
-    const { name, text, dark } = foretell(this.battle, command, this.showing);
+    const { name, text, dark } = foretell(this.battle, command);
     const swapped = this.swapped?.command === command ? this.swapped : null;
     // What was chosen stays. If something else would kill, that is said, but not to whoever is being shown a move.
     const foe = this.preyOf(command);

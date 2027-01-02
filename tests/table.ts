@@ -12,7 +12,7 @@ export interface Inside {
   tell: () => void; tap: (x: number, y: number) => void; forecast: Map<number, Forecast>; view: object;
   marks: Marks; signs: { half: ReadonlySet<number>; strange: ReadonlySet<number>; doomed: ReadonlySet<number>; wet: ReadonlySet<number>; falls: ReadonlySet<number>; meant: number | null }; log: string[];
   choose: (attack: AttackId) => void; point: (cell: { x: number; y: number }, under: Unit | null) => void; key: (key: string) => void;
-  options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { falls: ReadonlySet<number>; hint: { title: string; text: string } | null; harm: string | null; spares: boolean; fatal: boolean; snuffs: boolean; more: 'known' | 'new' | null; behind: boolean }; cancel: () => void;
+  options: { met: string[]; learned: string[] }; looked: number | null; lesson: string | null; stage: { sideways: boolean }; shown: { falls: ReadonlySet<number>; hint: { title: string; text: string } | null; harm: string | null; spares: boolean; fatal: boolean; snuffs: boolean; more: 'known' | 'new' | null; behind: 'it' | 'beside' | null }; cancel: () => void;
   send: (command: Command) => Promise<void>; undo: () => void; during?: (() => void) | undefined; hud: { free: () => { top: number; bottom: number } }; fitted: { bottom: number };
   explain: (begins?: boolean) => void; settle: () => void; resize: () => void; does: readonly Command[]; attack: AttackId | null; select: (id: number) => void;
   refresh: () => void; update: (dt: number) => void; describe: (command: Command) => { text: string };

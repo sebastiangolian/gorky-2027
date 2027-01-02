@@ -193,7 +193,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   Eel: 'Węgorz',
   'Swims, so it cannot drown. Whoever it bites cannot walk until it is dead or pushed away.': 'Pływa, więc nie utonie. Kogo ugryzie, ten nigdzie nie pójdzie, dopóki nie zabijecie Węgorza albo go nie odepchniecie.',
   Ballast: 'Balast',
-  'Too heavy to push. When the deck tilts, it rolls until something stops it, and hits that for 2.': 'Za ciężki, żeby go odepchnąć. Gdy pokład się przechyla, toczy się, aż coś go zatrzyma, i zadaje temu 2 obrażenia.',
+  'Too heavy to push. When the deck tilts, it rolls until something stops it, and hits that for 2.': 'Za ciężki, żeby go odepchnąć. Gdy pokład się przechyla, toczy się, aż coś go zatrzyma, i zadaje mu 2 obrażenia.',
   'The Toll': 'Podzwonne',
   'Peal hits two cells away. Crush hits whoever is next to it and throws them back. From half health down it does both.': 'Bicie trafia dwa pola dalej. Zgniot trafia każdego, kto stoi obok, i odrzuca go. Od połowy zdrowia robi jedno i drugie.',
   'The Choir': 'Chór',

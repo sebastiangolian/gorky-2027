@@ -923,11 +923,11 @@ describe('a card that is put away', () => {
     // What tap() does after that when the cell is hidden.
     play.behind = { x: 3, y: 2 };
     play.refresh();
-    expect(play.shown.behind).toBe(true);
+    expect(play.shown.behind).toBe('it');
     play.cancel();
     expect(play.looked).toBeNull();
     expect(play.shown.hint!.text).not.toContain('Out of reach');
-    expect(play.shown.behind).toBe(false);
+    expect(play.shown.behind).toBeNull();
   });
 
   it('leaves the attack that was chosen in hand, when all about the creature was asked for', () => {

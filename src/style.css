@@ -101,7 +101,8 @@ svg { width: 24px; height: 24px; flex: none; }
 @keyframes glow { from { opacity: 0.3; } to { opacity: 1; filter: drop-shadow(0 0 5px var(--amber)); } }
 .attacks { display: flex; gap: 8px; min-height: 56px; }
 .attacks button {
-  position: relative; flex: 1 1 0; min-width: 0; height: 56px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--line); background: #12303a;
+  /* Always a third, also where there are two: a skill that is bought later takes the free place at the end, and the others stay under the thumb. */
+  position: relative; flex: 0 1 calc((100% - 16px) / 3); min-width: 0; height: 56px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--line); background: #12303a;
   display: flex; align-items: center; gap: 7px; text-align: left; transition: opacity 0.15s;
 }
 .attacks span { min-width: 0; }
@@ -329,6 +330,15 @@ svg { width: 24px; height: 24px; flex: none; }
 @media (max-width: 350px) {
   .page { gap: 9px; padding-inline: 12px; }
   .page header h2 { font-size: 24px; }
+  .attacks svg { display: none; }
+}
+/* A third of a narrow row has little room for a picture: smaller there, and none where the words would be cut off. */
+.attacks { container-type: inline-size; }
+@container (max-width: 375px) {
+  .attacks button { padding-inline: 6px; gap: 4px; }
+  .attacks svg { width: 16px; height: 16px; }
+}
+@container (max-width: 300px) {
   .attacks svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

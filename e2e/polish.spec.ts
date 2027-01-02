@@ -94,7 +94,7 @@ test('what the salvage was paid for is said in Polish', async ({ page }) => {
     app.screens.won((window.app as unknown as { campaign: unknown }).campaign, mission, { stars: 3, nobodyFell: true, extra: true, salvage: 10, parts: [['mission', 2], ['chests', 2], ['stars', 2], ['great creature', 2], ['Grim', 2]], joined: null, helps: [], chance: [], turns: null }, null, 1, [], { go: () => undefined });
   });
   await expect(page.locator('.earned')).toContainText('Wszystkie skrzynie otwarte');
-  await expect(page.locator('.purse')).toContainText('+10 złomu');
+  await expect(page.locator('.purse')).toContainText('złom +10');
   await expect(page.locator('.purse')).toContainText('misja +2 · skrzynie +2 · gwiazdki +2 · wielki stwór +2 · mroczna noc +2');
 });
 

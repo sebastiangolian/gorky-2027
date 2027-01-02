@@ -498,7 +498,7 @@ describe('the word about a chest on the page of a won mission', () => {
   const page = (id: string, fetched: number, missed = false): string => {
     let html = '';
     const screens = Object.assign(Object.create(Screens.prototype) as object, { set: () => {}, show: (_: string, text: string) => { html = text; } }) as unknown as Screens;
-    const reward = { stars: 3, nobodyFell: !missed, extra: !missed, salvage: 5, parts: [], joined: null, helps: [], chance: [], turns: null, dare: null, rested: false };
+    const reward = { stars: 3, nobodyFell: !missed, extra: !missed, salvage: 5, parts: [], joined: null, helps: [], chance: [], turns: { now: 99 }, dare: null, rested: false };
     screens.won(newCampaign('steady'), missionById(id)!, reward as never, null, fetched, [], { go: () => {} });
     return html;
   };
@@ -513,11 +513,11 @@ describe('the word about a chest on the page of a won mission', () => {
 
   it('says what happened where a star was missed, and never the words of success', () => {
     const quick = ALL_MISSIONS.find(({ par }) => par)!;
-    for (const [id, words] of [['landfall', 'Nobody opened the chest'], ['wrecks', 'Not every chest opened'], [quick.id, `Longer than ${quick.par} turns`]] as const) {
+    for (const [id, words] of [['landfall', 'Nobody opened the chest'], ['wrecks', 'Not every chest opened'], [quick.id, `By turn ${quick.par}: not this time (it took 99)`]] as const) {
       const html = page(id, 0, true);
       expect(html).toContain(words);
-      expect(html).toContain('Somebody fell');
-      expect(html).not.toMatch(/Nobody fell|The chest opened|Every chest opened|Within/);
+      expect(html).toContain('Nobody fell: not this time');
+      expect(html).not.toMatch(/Nobody fell<|Somebody fell|The chest opened|Every chest opened|Within/);
     }
   });
 });

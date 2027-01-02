@@ -332,6 +332,8 @@ export interface Marks {
   prey?: Iterable<number>;
   /** What is being talked about. Its frame is seen through whatever stands there. */
   here?: Iterable<number>;
+  /** Beside a lamp or a pump that was tapped: it works from here. Two soles. */
+  stand?: Iterable<number>;
   /** Drawn as arrows, not on cells. */
   pushed?: readonly Pushed[];
 }
@@ -349,7 +351,7 @@ export interface Pushed {
   faint?: boolean;
 }
 
-const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted', 'faint', 'wet'] as const;
+const LAYERS = ['walk', 'aim', 'chosen', 'danger', 'rise', 'exit', 'flood', 'path', 'reach', 'cursor', 'lit', 'hunted', 'faint', 'wet', 'stand'] as const;
 
 export class Overlay {
   readonly mesh: Mesh;
@@ -417,6 +419,13 @@ export class Overlay {
           if (has(bits, 2.0)) c = mix(c, vec4(1.0, 0.76, 0.3, 1.0), max(frame * 0.8, inside * 0.2));
           if (has(bits, 4.0)) c = mix(c, vec4(1.0, 0.95, 0.75, 1.0), has(bits, 8.0) && !has(bits, 2.0) ? corner : max(frame, inside * (0.22 + 0.16 * beat)));
           if (has(bits, 512.0)) c = mix(c, vec4(1.0), inside * step(0.3, edge) * step(0.2, min(q.x, q.y)));
+          // Where to stand: the soles of two boots in ink and lamp yellow. No frame, so that it is neither a walk nor an aim.
+          if (has(bits, 16384.0)) {
+            vec2 foot = vec2(q.x - 0.14, p.y + sign(p.x) * 0.05);
+            float sole = min((length((foot - vec2(0.0, -0.07)) / vec2(0.095, 0.15)) - 1.0) * 0.095, length(foot - vec2(0.0, 0.16)) - 0.07);
+            c = mix(c, vec4(0.07, 0.04, 0.09, 1.0), 1.0 - smoothstep(0.045, 0.055, sole));
+            c = mix(c, vec4(1.0, 0.85, 0.25, 1.0), 1.0 - smoothstep(-0.005, 0.005, sole));
+          }
           gl_FragColor = c;
           #include <colorspace_fragment>
         }`,

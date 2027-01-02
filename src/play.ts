@@ -1,11 +1,11 @@
 import { Vector3 } from 'three';
-import { same, step, walk as steps, type Cell, type Dir } from './core/grid';
+import { same, step, walk as steps, type Cell, type Dir, DIRS } from './core/grid';
 import { remark, type Remark } from './barks';
 import { safe } from './core/html';
 import { listed, many, small, t, told } from './core/lang';
 import type { AttackId } from './game/attacks';
 import { allowed, floodRow, puller, run, SEA_DAMAGE } from './game/battle';
-import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf } from './game/board';
+import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf, inside, walkable } from './game/board';
 import type { GiftId } from './game/gifts';
 import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed } from './barrels';
@@ -19,7 +19,7 @@ import { missionById, type Feeling } from './game/missions';
 import { goodMove, type Idea, type Heeds } from './game/thinker';
 import { fate, saying } from './idea';
 import { momentOf } from './game/moment';
-import type { Battle, Command, Event, Unit } from './game/state';
+import type { Battle, Command, Event, Prop, Unit } from './game/state';
 import type { Marks, Pushed } from './render/board';
 import { bestPlace, bestStrike, emptyText, harmText, insteadText, missed, noRoom, noWay, sparedText, spoiling, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
@@ -247,6 +247,8 @@ export class Play {
   private half: ReadonlySet<number> = NOBODY;
   /** A cell that one of them hides so well that no finger gets to it, although somebody could walk there: there is a button for it. */
   private behind: Cell | null = null;
+  /** A lamp or a pump was tapped from too far: where it works from, and the cell to offer. It holds as long as its card is read. */
+  private beside: { card: object; cells: Cell[]; to: Cell | null } | null = null;
   /** An attack that nobody chose: a tap on the creature meant it. */
   private quick: Command | null = null;
   /** Where the tap landed that chose it. */
@@ -626,6 +628,7 @@ export class Play {
       // Where the creature could go after its attack.
       if (looked && !this.pending) marks.reach = reachable(battle, looked).filter(({ path: way }) => way.length > 0).flatMap((cell) => cellsOf({ ...cell, size: looked.size })).map((cell) => at(battle, cell));
       if (unit && !this.pending) marks.chosen = [at(battle, unit)];
+      if (this.besideNow) marks.stand = this.besideNow.cells.map((cell) => at(battle, cell));
       if (this.telling) marks.here = (this.counsel ? pointedAt(this.counsel, battle) : this.news.flatMap(({ cells }) => cells)).map((cell) => at(battle, cell));
     }
     if (this.cursor && !this.busy) marks.cursor = [at(battle, this.cursor)];
@@ -937,7 +940,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harmed || null, spares: this.costs.spares, fatal: this.fatal, vain: this.vain, snuffs: this.snuffs, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harmed || null, spares: this.costs.spares, fatal: this.fatal, vain: this.vain, snuffs: this.snuffs, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind ? 'it' : this.besideNow?.to ? 'beside' : null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -1049,8 +1052,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       const over = this.ahead.some((event) => event.t === 'hurt' && event.id === unit.id && event.cause === 'sea' && event.amount > SEA_DAMAGE);
       return `${sum ? over ? t('Goes with the sea over what is in the way, to where the arrow points.') : t('Goes with the sea to where the arrow points.') : over ? t('Goes with the sea over what is in the way, to where the arrow points, for {n} health.', said) : t('Goes with the sea to where the arrow points, for {n} health.', said)}${sum} ${this.next(unit)}`;
     }
-    // One number needs no sum.
-    const sum = coming?.threat ? sumUp(coming, what) : '';
+    // One number needs no sum, except for who can do nothing about it: then the why is all there is to say.
+    const sum = coming?.threat ? sumUp(coming, what) || (unit.acted && what && coming.loss > 0 && !coming.leaves ? t('Would lose {n}: {what}.', { n: coming.loss, what: small(what) }) : '') : '';
     const wet = this.wet.has(unit.id) && !coming?.dies ? t('Will land in the water and climb out.') : '';
     return [sum, wet, this.next(unit)].filter(Boolean).join(' ');
   }
@@ -1669,12 +1672,38 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     this.refresh();
   }
 
-  /** To the cell that a creature hides. */
+  /** To the cell that a creature hides, or beside the lamp or the pump that was tapped. */
   private sneak(): void {
-    const { behind, unit } = this;
-    if (!behind || !unit || this.busy) return;
+    const { unit } = this;
+    const to = this.behind ?? this.besideNow?.to;
+    if (!to || !unit || this.busy) return;
     this.settle();
-    this.stroll({ do: 'move', id: unit.id, to: behind });
+    this.stroll({ do: 'move', id: unit.id, to });
+  }
+
+  private get besideNow() {
+    return this.beside && this.beside.card === this.read && !this.busy && !this.over ? this.beside : null;
+  }
+
+  /** The cells beside an unlit lamp or an unworked pump, and of those that can be walked to now the safest, then the nearest. */
+  private standBy(thing: Prop, unit: Unit): { cells: Cell[]; to: Cell | null } | null {
+    const { battle } = this;
+    if (!(thing.kind === 'lamp' ? !thing.lit : thing.kind === 'pump' && thing.worked === undefined && floodRow(battle) !== null)) return null;
+    const cells = DIRS.map((dir) => step(thing, dir)).filter((cell) => inside(battle, cell) && walkable(battle, unit, cell));
+    // Who is beside it already needs no showing.
+    if (cells.some((cell) => same(cell, unit))) return null;
+    const use: Command = thing.kind === 'lamp' ? { do: 'kindle', id: unit.id, lamp: thing.id } : { do: 'pump', id: unit.id, pump: thing.id };
+    const ways = reachable(battle, unit).flatMap(({ x, y, path }) => {
+      const move: Command = { do: 'move', id: unit.id, to: { x, y } };
+      if (!cells.some((cell) => same(cell, { x, y })) || !allowed(battle, move)) return [];
+      const there = run(battle, move).battle;
+      if (!allowed(there, use)) return [];
+      const used = run(there, use).battle;
+      const end = used.result === 'playing' ? run(used, { do: 'end' }).battle : used;
+      return [{ to: { x, y }, hp: unitById(end, unit.id)?.hp ?? 0, far: path.length }];
+    });
+    const [best] = ways.sort((one, two) => two.hp - one.hp || one.far - two.far);
+    return { cells, to: best?.to ?? null };
   }
 
   private inArea(blow: Extract<Command, { do: 'attack' }>, cell: Cell | null, under: Unit | null): boolean {
@@ -1893,6 +1922,8 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       // Tapped once more, it is put away.
       const again = ground !== null && read !== null && typeof read === 'object' && read.title === ground.title && read.text === ground.text;
       this.read = here && cross ? { title: here.title, text: `${here.text} ${cross.text}` } : here ?? cross ?? (again ? null : ground);
+      const spot = lamp && unit && this.read && typeof this.read === 'object' ? this.standBy(lamp, unit) : null;
+      this.beside = spot && { card: this.read as object, ...spot };
     }
     this.looked = null;
     this.refresh();

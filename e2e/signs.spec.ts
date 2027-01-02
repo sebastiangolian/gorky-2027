@@ -100,7 +100,8 @@ test('what is quiet comes large and in words when a creature is tapped, and goes
   await expect(page.locator('.label .dark')).toHaveCount(0, slow);
 });
 
-for (const [w, h, least] of [[412, 865, 44], [320, 568, 38], [740, 360, 38]] as const) {
+// On a lying phone the drop is half the size: at the full size it lay on cells that have to be tapped.
+for (const [w, h, least] of [[412, 865, 44], [320, 568, 38], [740, 360, 22]] as const) {
   test(`that one of the crew is about to fall is seen before everything else at ${w}x${h}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await start(page, w, h);

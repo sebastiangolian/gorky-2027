@@ -56,8 +56,8 @@ export interface HudState {
   snuffs: boolean;
   /** There is more to read about the creature that the panel is about, and whether anybody has read about its kind before. */
   more: 'known' | 'new' | null;
-  /** A cell to walk to is hidden behind that creature. */
-  behind: boolean;
+  /** A cell to walk to is hidden behind that creature, or one from which the tapped lamp or pump works. */
+  behind: 'it' | 'beside' | null;
   busy: boolean;
   /** What is about to be done to friends, or to what they guard, in two words. Nothing, if it hurts nobody. */
   harm: string | null;
@@ -418,7 +418,7 @@ export class Hud {
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';
     // The light bulb is at the left end, far from where a yes comes up: a second tap in its place agrees to nothing.
     // They stand on the edge of the panel, where they take no room from the words, and far from the yes.
-    const tabs = hint && (state.more || state.behind) ? `<div class="tabs">${state.more ? `<button type="button" class="more ${state.more}" data-do="more" aria-keyshortcuts="i"><span><i>i</i>${state.more === 'new' ? t('New: what is it?') : t('More|button')}</span></button>` : ''}${state.behind ? `<button type="button" class="behind" data-do="behind"><span>${ICONS.steps}${t('Walk behind it')}</span></button>` : ''}</div>` : '';
+    const tabs = hint && (state.more || state.behind) ? `<div class="tabs">${state.more ? `<button type="button" class="more ${state.more}" data-do="more" aria-keyshortcuts="i"><span><i>i</i>${state.more === 'new' ? t('New: what is it?') : t('More|button')}</span></button>` : ''}${state.behind ? `<button type="button" class="behind" data-do="behind"><span>${ICONS.steps}${state.behind === 'beside' ? t('Stand beside it') : t('Walk behind it')}</span></button>` : ''}</div>` : '';
     this.hint.innerHTML = tabs + idea + (hint
       ? `${hint.picture ? `<img src="${hint.picture}" alt="">` : ''}<p><b>${hint.title}</b> ${hint.text}</p>${hint.closes ? `<button type="button" class="no" data-do="cancel" aria-label="${t('Close')}">${ICONS.close}</button>` : ''}${confirm ? no + yes : ''}`
       : '');
@@ -540,7 +540,10 @@ export class Hud {
       seen.add(id + PINS);
       const label = this.written(id + PINS, 'pinned', html);
       label.pin ??= { root: label.root, r: 0, tail: 0, x: 0, y: 0, angle: 0 };
-      return Object.assign(label.pin, { r: r * large, tail: r * large * 0.55 });
+      // On a phone that lies the cells are low: a drop of the full size lies on those that have to be tapped.
+      const half = this.low ? 0.5 : 1;
+      label.root.classList.toggle('half', this.low);
+      return Object.assign(label.pin, { r: r * large * half, tail: r * large * half * 0.55 });
     };
     for (const view of all) {
       const { unit, at, stand, figure } = view;
@@ -676,7 +679,7 @@ export class Hud {
       if (!pin) continue;
       const { x: from, y: on } = pin.now ?? pin;
       pin.now = Math.abs(pin.x - from) + Math.abs(pin.y - on) < 0.3 ? { x: pin.x, y: pin.y } : { x: from + (pin.x - from) * 0.3, y: on + (pin.y - on) * 0.3 };
-      const written = `translate(${(x + pin.now.x).toFixed(1)}px, ${(y + pin.now.y).toFixed(1)}px) scale(${large.toFixed(2)})`;
+      const written = `translate(${(x + pin.now.x).toFixed(1)}px, ${(y + pin.now.y).toFixed(1)}px) scale(${(large * (this.low ? 0.5 : 1)).toFixed(2)})`;
       if (pin.root.style.transform !== written) pin.root.style.transform = written;
       pin.root.style.setProperty('--to', `${pin.angle.toFixed(2)}rad`);
     }

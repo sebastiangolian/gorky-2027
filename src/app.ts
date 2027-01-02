@@ -596,7 +596,7 @@ export class App {
     this.fight(battle, { ...mission, tips: tipsAfter(tipsWith(mission.tips, battle.dare), battle, kept?.turns) }, {
       kind: 'mission', mission: mission.id, kept, first, again, opening, advice,
       // Watches are compared with those of others, and riddles have a help of their own. With a dare the advice does not count: it may want the opposite.
-      shows: { heeds: battle.dare ? undefined : meaning(mission.id), soon: STORY.indexOf(mission) !== 0 && STORY.indexOf(mission) !== 1 },
+      shows: { heeds: battle.dare ? undefined : meaning(mission.id), soon: STORY.indexOf(mission) !== 0 && STORY.indexOf(mission) !== 1, moves: this.campaign!.difficulty === 'calm' },
       onDecided: (after) => {
         if (after.result !== 'won') return;
         if (mission.goal.kind === 'survive' || (endsChapter(mission) && mission !== MISSIONS.at(-1))) this.stage.dawn = true;

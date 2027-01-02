@@ -84,14 +84,16 @@ const readDared = (value: unknown): Dared | undefined => {
   const did = Array.isArray(value.did) ? CREW_KINDS.filter((one) => (value.did as unknown[]).includes(one)) : [];
   return { ...taken(dare), count: kind === 'each' ? did.length : count(value.count) ? value.count : 0, state: state === 'failed' || state === 'won' ? state : 'open', ...(Array.isArray(value.did) ? { did } : {}) };
 };
-/** What the light bulb has shown in this turn. */
+/** What the light bulb has found in this turn, and whether the order has been shown. */
 const readShown = (value: unknown): Battle['shown'] | null => {
   if (!isRecord(value) || !count(value.turn)) return null;
   const { turn, idea } = value;
-  if (idea === undefined) return { turn };
+  const move = (['here', 'gone'] as const).find((one) => one === value.move);
+  const shown = { turn, ...(move ? { move } : {}) };
+  if (idea === undefined) return shown;
   if (!isRecord(idea) || !isCount(idea.id, 1_000_000) || !Array.isArray(idea.does) || idea.does.length === 0) return null;
   const does = idea.does.flatMap((one) => readCommand(one) ?? []);
-  return does.length === idea.does.length ? { turn, idea: { id: idea.id, does } } : null;
+  return does.length === idea.does.length ? { ...shown, idea: { id: idea.id, does } } : null;
 };
 
 /** The board has to make sense. What the rules do not need can be missing or damaged: a battle must not stop over it. */

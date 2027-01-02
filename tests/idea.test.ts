@@ -583,8 +583,8 @@ describe('when there is nothing left but to end the turn', () => {
 
 interface Inside {
   battle: Battle; undos: Battle[]; thought: unknown; does: readonly Command[]; pending: Command | null; posed: { at: number }; log: string[];
-  shown: { idea: string | null; hint: { title: string; text: string } | null };
-  readonly asks: boolean; undo: () => void; ask: () => void; key: (key: string) => void; restore: (battle: Battle) => void; refresh: () => void;
+  shown: { idea: string | null; hint: { title: string; text: string; moves?: boolean } | null };
+  readonly asks: boolean; marked: { glow?: unknown }; options: { shows: { soon: boolean; moves?: boolean } }; unveil: () => void; undo: () => void; ask: () => void; key: (key: string) => void; restore: (battle: Battle) => void; refresh: () => void;
   confirm: () => Promise<void>; cancel: () => void; explain: () => void; send: (command: Command) => Promise<void>;
 }
 
@@ -593,11 +593,11 @@ const table = (battle: Battle, who: Kind): Inside => {
   const play = Object.create(Play.prototype) as Inside;
   const log: string[] = [];
   Object.assign(play, {
-    log, battle, options: { sound: () => {}, met: [], learned: [], said: new Set(), riddle: undefined, shows: { soon: false }, onChange: () => {}, onPlayed: () => [] }, selected: find(battle, who).id,
+    log, battle, options: { sound: () => {}, met: [], learned: [], said: new Set(), riddle: undefined, shows: { soon: false, moves: true }, onChange: () => {}, onPlayed: () => [] }, selected: find(battle, who).id,
     busy: false, over: false, attack: null, pending: null, looked: null, fresh: null, cursor: null, asking: false, read: null, lesson: null, tip: null, news: [], put: [], recalls: null, recalled: new Set(), counsel: null, aside: false, reading: { text: '', since: 0 }, beheld: new Map(), burning: null, praise: [], more: false, unread: false, swapped: null, undos: [], turns: [battle], rewinds: 1, posed: { what: null, at: 0 }, warned: -Infinity, quiet: 99, later: null,
     stage: { sideways: false }, picked: false, does: [], thought: null, owed: false, taught: 0, fates: [], swept: new Set(), wet: new Set(), thrown: [], ahead: [], forecast: new Map(), lit: new Set(),
     fitted: { w: 0, h: 0, top: 0, bottom: 0, rows: 0 },
-    view: { mark: () => {}, update: () => {}, show: () => {}, wait: async () => {}, play: async () => {}, units: new Map() },
+    view: { mark: (marks: Inside['marked']) => { play.marked = marks; }, update: () => {}, show: () => {}, wait: async () => {}, play: async () => {}, units: new Map() },
     hud: { draw: (state: Inside['shown']) => { play.shown = state; }, free: () => ({ top: 0, bottom: 0 }), nudge: () => {}, label: () => {}, hush: () => {}, announce: () => {}, tell: () => {}, toast: () => {}, praised: null },
   });
   return play;
@@ -611,34 +611,51 @@ const twoSteps = (): Battle => {
   return b;
 };
 
-describe('the button of the light bulb', () => {
+describe('the light bulb on the panel', () => {
   afterEach(() => void vi.unstubAllGlobals());
 
-  it('is there once a turn, also when it was used in an earlier turn and a step is taken back', () => {
-    // Turn 4. In turn 3 somebody has asked: send() carries { turn: 3 } over to the new board.
-    const start: Battle = { ...scene(['M....', '.....', '....s']), turn: 4, shown: { turn: 3 } };
+  it('shows the whole order once a turn, also when it was shown in an earlier turn and a step is taken back', () => {
+    // Turn 4. In turn 3 somebody has asked for one: send() carries it over to the new board.
+    const start: Battle = { ...scene(['M....', '.....', '....s']), turn: 4, shown: { turn: 3, move: 'gone' } };
     const mara = find(start, 'mara');
     const walked = run(start, { do: 'move', id: mara.id, to: { x: 0, y: 1 } }).battle;
-    // After the first step they ask again, and are shown something.
-    walked.shown = { turn: 4, idea: { id: mara.id, does: [{ do: 'end' }] } };
+    const idea = { id: mara.id, does: [{ do: 'move', id: mara.id, to: { x: 1, y: 1 } }] as const };
+    walked.shown = { turn: 4, idea: { ...idea, does: [{ do: 'attack', id: mara.id, attack: 'hook', at: { x: 0, y: 0 } }] }, move: 'here' };
     const play = table(walked, 'mara');
     play.undos = [start];
     play.restore = (battle) => { play.battle = battle; };
     play.undo();
     expect(play.battle).toBe(start);
-    expect(play.asks).toBe(false);
+    expect(start.shown).toEqual({ turn: 4, move: 'gone' });
+    // The hint is there all the same.
+    start.shown = { ...start.shown!, idea };
+    expect(play.asks).toBe(true);
+    play.ask();
+    expect(play.shown.hint).toMatchObject({ text: expect.stringContaining('Mara') as string, moves: false });
+    play.unveil();
+    expect(play.pending).toBeNull();
   });
 
-  it('stays when it has been used, and says when the next one comes', () => {
-    const b = scene(['M....', '.....', '....s']);
-    b.shown = { turn: 1 };
-    const play = table(b, 'mara');
-    play.refresh();
-    expect(play.shown.idea).toBe('used');
-    play.ask();
-    expect(play.thought).toBeNull();
-    expect(play.shown.hint).toEqual({ title: '', text: 'The hint for this turn is used. The next one comes next turn.' });
-    expect(play.shown.idea).toBe('used');
+  it('says the same of the same board, as often as one asks, and shows the whole order only on Calm', () => {
+    for (const moves of [false, true]) {
+      const play = table(twoSteps(), 'mara');
+      play.options.shows = { soon: false, moves };
+      play.ask();
+      const { hint } = play.shown;
+      expect(hint).toMatchObject({ title: '', text: 'Shuck may be knocked into something. Let Mara try.', moves });
+      expect(play.marked.glow).toEqual([{ x: 0, y: 0, size: 1 }, { x: 2, y: 2, size: 1 }]);
+      expect(play.pending).toBeNull();
+      expect(play.shown.idea).toBe('waits');
+      // No yes and no key gets an order out of it on Steady.
+      play.key(moves ? 'x' : 'h');
+      expect(play.shown.hint).toEqual(hint);
+      play.unveil();
+      expect(play.pending !== null).toBe(moves);
+      play.cancel();
+      expect(play.marked.glow).toBeUndefined();
+      play.ask();
+      expect(play.shown.hint).toEqual(hint);
+    }
   });
 
   it('does not end the turn when Enter is pressed while somebody is still thinking', () => {
@@ -665,6 +682,7 @@ describe('the button of the light bulb', () => {
   it('says of the second step that it is the second, and lets what has waited come after a no to it', async () => {
     const play = table(twoSteps(), 'mara');
     play.ask();
+    play.unveil();
     expect(play.shown.hint!.title).toBe('1/2 · Mara:');
     play.posed.at -= 1000;
     await play.confirm();

@@ -1,7 +1,7 @@
-import { DoubleSide, Group, Mesh, MeshBasicMaterial, Path, Shape, ShapeGeometry } from 'three';
+import { DoubleSide, Group, Mesh, MeshBasicMaterial, Path, RingGeometry, Shape, ShapeGeometry } from 'three';
 import { cellOf } from '../game/board';
 import type { Battle } from '../game/state';
-import type { Pushed } from './board';
+import type { Marks, Pushed } from './board';
 
 interface Look {
   /** Where it begins and ends, from the middle of the first cell and of the last one. */
@@ -76,6 +76,57 @@ export class Arrows {
         this.root.add(arrow);
       }
     }
+  }
+}
+
+/** So often a ring of lamp light swells, and each time takes so long. */
+const [PULSES, PULSE] = [2, 0.7];
+const band = (from: number, to: number): RingGeometry => new RingGeometry(from, to, 48).rotateX(-Math.PI / 2);
+
+/**
+ * Rings of lamp light around whoever a hint is about. Round and wider than a cell, so that they are neither a place to walk to nor an aim. They
+ * swell twice, and then they only shine.
+ */
+export class Halos {
+  readonly root = new Group();
+  private readonly shapes = [band(0.3, 0.78), band(0.53, 0.69), band(0.565, 0.655)] as const;
+  private readonly skins = [paint(0xffd27a, 0.34), paint(0x17121a, 0.9), paint(0xffe39a)] as const;
+  private since = Infinity;
+
+  set(spots: Marks['glow'] = []): void {
+    const was = this.root.children.map(({ position: { x, z }, scale }) => [x, z, scale.x].join()).join(' ');
+    this.root.clear();
+    for (const { x, y, size } of spots) {
+      const one = new Group();
+      one.position.set(x + (size - 1) / 2, 0.06, y + (size - 1) / 2);
+      // A great creature fills its cells, and needs less around it.
+      one.userData.size = size === 1 ? 1 : size * 0.86;
+      this.shapes.forEach((shape, n) => {
+        const ring = new Mesh(shape, this.skins[n]);
+        ring.renderOrder = 1.6 + n * 0.1;
+        one.add(ring);
+      });
+      this.root.add(one);
+    }
+    this.pose(1);
+    const now = this.root.children.map(({ position: { x, z }, scale }) => [x, z, scale.x].join()).join(' ');
+    if (now !== was) this.since = 0;
+  }
+
+  /** `still`: for whoever wants no motion. */
+  update(dt: number, still: boolean): void {
+    if (this.root.children.length === 0) return;
+    const before = this.since;
+    this.since += dt;
+    if (before < PULSES * PULSE || !Number.isFinite(before)) this.pose(still || this.since >= PULSES * PULSE ? 1 : 1 + 0.22 * Math.sin((this.since / PULSE) * Math.PI) ** 2);
+  }
+
+  private pose(k: number): void {
+    for (const one of this.root.children) one.scale.setScalar((one.userData.size as number) * k);
+  }
+
+  dispose(): void {
+    for (const one of [...this.shapes, ...this.skins]) one.dispose();
   }
 }
 

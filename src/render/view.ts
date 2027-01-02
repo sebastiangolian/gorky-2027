@@ -8,7 +8,7 @@ import { attackOf, cellOf, cellsOf, goalLamps, isLit, lightOf, shining, swims, t
 import { FOES, PEOPLE, type CrewKind, type FoeKind } from '../game/kinds';
 import type { Battle, Event, Unit } from '../game/state';
 import { BoardView, indexes, LAMP_HEIGHT, Overlay, propView, release, type Marks, type PropView } from './board';
-import { Arrows, Frames } from './arrows';
+import { Arrows, Frames, Halos } from './arrows';
 import { Effects } from './effects';
 import { crewFigure } from './figures/crew';
 import { Flames } from './fire';
@@ -158,6 +158,7 @@ export class BattleView {
   private readonly weather: WeatherView;
   private readonly arrows = new Arrows();
   private readonly frames = new Frames();
+  private readonly halos = new Halos();
   private readonly shift: NightShift | null;
   private fires: Cell[] = [];
   private readonly flames = new Flames();
@@ -193,7 +194,7 @@ export class BattleView {
     stage.hour = hour ?? null;
     this.overlay = new Overlay(battle.w, battle.h, isBlue(floor));
     this.field = new LightField(battle);
-    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.frames.root, this.flames.root);
+    this.root.add(this.board.root, this.overlay.mesh, this.effects.root, this.weather.root, this.arrows.root, this.frames.root, this.halos.root, this.flames.root);
     stage.scene.add(this.root);
     this.show(battle);
   }
@@ -212,6 +213,7 @@ export class BattleView {
     this.weather.dispose();
     this.arrows.set([]);
     this.frames.dispose();
+    this.halos.dispose();
     this.stage.lightning = 0;
     this.stage.leans = 0;
     this.field.dispose();
@@ -327,6 +329,7 @@ export class BattleView {
   mark(marks: Marks): void {
     this.arrows.set(marks.pushed ?? []);
     this.frames.set(this.battle, [...(marks.here ?? []), ...(marks.prey ?? [])], this.veiledBy(marks.walk ?? []));
+    this.halos.set(marks.glow);
     // A flame in the middle of the cell would hide the red cross, and most of what is hatched in red.
     this.flames.duck([...new Set([...(marks.hunted ?? []), ...(marks.danger ?? [])])].map((i) => cellOf(this.battle, i)));
     const { goal, terrain, props } = this.battle;
@@ -1143,6 +1146,7 @@ export class BattleView {
       if (chest) this.peep(chest, root, dt);
     }
     this.flames.update(this.still ? 1 : time, front, this.still ? 1 : Math.min(1, dt * 14));
+    this.halos.update(dt, this.still);
     this.effects.burn(this.fires, dt * Math.min(1, this.speed));
     if (!this.still) this.effects.drift(this.battle.w, this.battle.h, dt);
     // Whoever hurries sees them sooner over, or the smoke of one blast would hide the next. Not three times as fast: nobody could see them.

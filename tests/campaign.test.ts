@@ -454,6 +454,8 @@ describe('an interrupted battle', () => {
     const written = (value: unknown): string => JSON.stringify({ ...JSON.parse(text), battle: { ...battle, shown: value } });
     expect(loadBattle('mission', box(written(shown)))!.battle.shown).toEqual(shown);
     expect(loadBattle('mission', box(written({ turn: 2 })))!.battle.shown).toEqual({ turn: 2 });
+    for (const move of ['here', 'gone']) expect(loadBattle('mission', box(written({ ...shown, move })))!.battle.shown).toEqual({ ...shown, move });
+    expect(loadBattle('mission', box(written({ ...shown, move: '<b>' })))!.battle.shown).toEqual(shown);
     for (const bad of [7, {}, { turn: 1, idea: {} }, { turn: 1, idea: { id: 1, does: [] } }, { turn: 1, idea: { id: 1, does: [null] } }]) expect(loadBattle('mission', box(written(bad)))!.battle.shown, JSON.stringify(bad)).toBeUndefined();
   });
 

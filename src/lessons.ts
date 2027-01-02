@@ -27,7 +27,7 @@ export interface Lesson {
   urgent?: true;
   /** The creature it is about. An arrow points at it, so that nobody has to guess. */
   who?: (b: Battle) => Unit | undefined;
-  /** `helps`: there is a button that shows one good move, and whoever sits here may want it by now. `crossed`: there is a red cross on the board now. */
+  /** `helps`: there is a button that says what matters most, and whoever sits here may want it by now. `crossed`: there is a red cross on the board now. */
   when: (b: Battle, scene: { threatened: boolean; canRewind: boolean; helps?: boolean; crossed?: boolean; unpaid?: boolean }) => boolean;
 }
 
@@ -66,7 +66,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'red', urgent: true, text: 'Red cells are hit when you end the turn. The white number is the health that person would lose. Step away, or push the creature.', when: (_, { threatened }) => threatened },
   // Not before somebody is chosen who has one on the board: about a sign that nobody sees there is nothing to say.
   { id: 'cross', text: 'The red cross on a blue cell: a Gaff goes after this person, and a Gaff still hits them there. On a blue cell without one no Gaff does.', when: (_, { crossed: on }) => on === true },
-  { id: 'idea', text: 'Not sure what to do? Tap the light bulb, and somebody shows you one good move. Once a turn.', when: (_, { helps }) => helps === true },
+  { id: 'idea', text: 'Not sure what to do? Tap the light bulb, and it says what matters most now.', when: (_, { helps }) => helps === true },
   { id: 'crate', text: 'Walk onto the blue chest to open it. It holds salvage for the camp, and leaving none closed earns a star.', when: (b, { unpaid }) => !unpaid && b.goal.kind !== 'gather' && b.props.some(({ kind }) => kind === 'crate') && b.units.some((unit) => unit.side === 'crew' && !unit.moved) },
   { id: 'dark', text: 'Creatures marked ½ stand in the dark and take half damage. Lamps, flares, fire and your own lanterns light the cells around them.', when: (b) => { const light = lightOf(b); return b.units.some((unit) => unit.side === 'foe' && !isLit(b, unit, light)); } },
   { id: 'ring', text: 'Something comes up at a purple ring when the turn ends. Stand on it to keep it down, at the cost of 1 health.', when: (b) => b.marks.some((mark) => terrain(b, mark) !== 'water') },

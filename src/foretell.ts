@@ -1,10 +1,10 @@
-import { same, spread, walk, type Cell } from './core/grid';
+import { spread, walk, type Cell } from './core/grid';
 import { html, safe } from './core/html';
 import { counted, listed, many, plural, t } from './core/lang';
 import { lotAt } from './barrels';
 import { nightfall, run } from './game/battle';
 import type { AttackId } from './game/attacks';
-import { at, attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
+import { attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Cause, Command, Event, Unit } from './game/state';
 import { fresh, inVain, plugged, toll } from './lessons';
@@ -107,15 +107,22 @@ export interface Cost {
 export interface Costs { each: ReadonlyMap<number, Cost>; spares: boolean; undone: ReadonlyMap<number, Cost>; dusk: number; snuffs: boolean }
 
 /** Worked out once for every order, because the board is drawn more often than the finger aims at something else. */
-const known = new WeakMap<Command, { b: Battle; costs: Costs }>();
+const known = new WeakMap<Command, { b: Battle; does: readonly Command[]; costs: Costs }>();
 /**
- * Whom of ours an attack costs health. The turn is played to its end with it and without it, as everybody stands then, so it does not
- * matter how it comes about: fire, a ring, the sea, the deck, a barrel, or a blow that now hits somebody else.
+ * Whom of ours an attack costs health, or several orders one after the other. The turn is played to its end with them and without them, as
+ * everybody stands then, so it does not matter how it comes about: fire, a ring, the sea, the deck, a barrel, or a blow that now hits
+ * somebody else. The red button and whoever shows a good move ask the same.
  */
-export const costsOf = (b: Battle, command: Extract<Command, { do: 'attack' }>): Costs => {
+export const costsOf = (b: Battle, ...does: readonly Command[]): Costs => {
+  const command = does.at(-1)!;
   const before = known.get(command);
-  if (before?.b === b) return before.costs;
-  const { battle: after, events } = run(b, command);
+  if (before?.b === b && before.does.length === does.length && does.every((one, i) => one === before.does[i])) return before.costs;
+  let after = b;
+  const events = does.flatMap((one): Event[] => {
+    const done = run(after, one);
+    after = done.battle;
+    return [...done.events];
+  });
   const hits = tolls(b, after, events).hits;
   const without = nightfall(b);
   const then = after.result === 'playing' ? nightfall(after) : { battle: after, events: [] };
@@ -141,29 +148,8 @@ export const costsOf = (b: Battle, command: Extract<Command, { do: 'attack' }>):
   }
   const dusk = lostAtDusk(b, after, without.battle, then.battle);
   const costs = { each, spares: each.size > 0 && !falls && spent < saved, undone, dusk, snuffs: dusk > 0 || countedOut(b, events) > 0 };
-  known.set(command, { b, costs });
+  known.set(command, { b, does, costs });
   return costs;
-};
-
-/**
- * Who of the crew this leaves in fire, or on a ring, where they were in neither, and what that costs them when the turn ends. Whoever shows
- * a good move says only this much: what else it costs is a sentence of their own.
- */
-const scorched = (b: Battle, after: Battle): Map<number, { loss: number; dies: boolean }> => {
-  const found = new Map<number, { loss: number; dies: boolean }>();
-  if (after.result !== 'playing') return found;
-  const bad = (board: Battle, unit: Unit): boolean => cellsOf(unit).some((cell) => board.fire[at(board, cell)]! > 0 || board.marks.some((mark) => same(mark, cell)));
-  const newly = after.units.filter((unit) => {
-    const before = unit.side === 'crew' ? unitById(b, unit.id) : undefined;
-    return before !== undefined && bad(after, unit) && !bad(b, before);
-  });
-  if (newly.length === 0) return found;
-  const { events } = nightfall(after);
-  for (const { id, hp } of newly) {
-    const loss = events.reduce((sum, event) => sum + (event.t === 'hurt' && event.id === id && (event.cause === 'fire' || event.cause === 'ring') ? event.amount : 0), 0);
-    if (loss > 0) found.set(id, { loss, dies: loss >= hp });
-  }
-  return found;
 };
 
 /** What costs health after the blows: nobody has struck it. */
@@ -225,8 +211,8 @@ interface Part {
 }
 const red = (text: string): string => `<i class="harm">${text}</i>`;
 
-/** Friends and what is guarded come first, then the creatures. `parts` is all of it, `text` as much as fits. `showing`: somebody shows it as a good move. */
-export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>, showing = false): { name: string; parts: string[]; text: string; dark: string } => {
+/** Friends and what is guarded come first, then the creatures. `parts` is all of it, `text` as much as fits. `atOnce`: without what it costs when the turn ends, for whoever has a sentence of their own for that. */
+export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>, atOnce = false): { name: string; parts: string[]; text: string; dark: string } => {
   const unit = unitById(b, command.id)!;
   const attack = attackOf(unit, command.attack);
   const { battle: after, events } = run(b, command);
@@ -308,7 +294,7 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>,
   // What it costs only when the turn ends, and why.
   const late = new Set<Part>();
   const { each, undone, dusk } = costsOf(b, command);
-  for (const [id, { now, later: n, dies, more: also, why }] of showing ? [] : [...each, ...undone]) {
+  for (const [id, { now, later: n, dies, more: also, why }] of atOnce ? [] : [...each, ...undone]) {
     if ((n <= 0 && !dies) || hits.get(id)?.dies) continue;
     const because = why && ` (${why})`;
     // The board shows all that they lose then, so where this is only a part of it the words say that.
@@ -327,13 +313,6 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>,
     const part: Part = { text: red(`${name} ${dies ? (unit ? t('will fall when the turn ends') : t('will break when the turn ends')) : costly}${because}`), id, mine: true };
     late.add(part);
     parts.splice(friends++, 0, part);
-  }
-  for (const [id, { loss, dies }] of showing ? scorched(b, after) : []) {
-    if (hits.has(id)) continue;
-    const name = nameOf(unitById(b, id)!);
-    const told = parts.find((part) => part.id === id);
-    if (told) told.text = told.text.replace(/<\/i>$/, ` −${loss}</i>`);
-    else parts.splice(friends++, 0, { text: red(dies ? t('{name} falls', { name }) : `${name} −${loss}`), id, mine: true });
   }
   const small = events.flatMap((event) => (event.t === 'emerge' ? [FOES[event.unit.kind as FoeKind].name] : []));
   if (small.length > 0) parts.push({ text: small.length > 1 ? t('{n} {name}s come out', { n: small.length, name: plural(small[0]!) }) : t('a {name} comes out', { name: small[0]! }) });

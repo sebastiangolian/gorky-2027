@@ -1,4 +1,4 @@
-import { same, type Cell } from '../core/grid';
+import { same, walk, type Cell } from '../core/grid';
 import { allowed, dusk, heelIn, nightfall, puller, run } from './battle';
 import { cellOf, distances, goalLamps, reachable, terrain, unitAt, unitById, wardOf } from './board';
 import { isOpen } from './bold';
@@ -32,8 +32,34 @@ export const rolls = (b: Battle, night = dusk(b)): number => {
   return (unitById(from, weight.id)?.hp ?? 0) - (unitById(to, weight.id)?.hp ?? 0);
 };
 
-/** So much more, or less, is a board worth to somebody who is asked about `b`. */
-export const sense = (b: Battle): ((then: Battle, night: Battle) => number) => {
+/**
+ * To bring somebody nearer to what the mission is about, and each step of it, when nobody gets there in this turn: more than a blow that
+ * fells one creature, or whoever asks once a turn only hears of fights.
+ */
+const [NEARER, NEAR] = [40, 3];
+const within = (b: Battle, one: Unit): Cell[] => (one.moved ? [{ x: one.x, y: one.y }] : reachable(b, one));
+
+/**
+ * The chests or the dark lamps that the mission is about, when nobody can open or light any of them in this turn: how far it is to the
+ * nearest of them. Nothing if somebody can, or if whoever is nearest has walked already. On Grim only the last one counts: with more to do
+ * there, to run ahead alone costs more health than it saves turns.
+ */
+export const beyond = (b: Battle): { kind: 'chest' | 'lamp'; least: (then: Battle) => number } | null => {
+  const { goal, w } = b;
+  const things = goal.kind === 'gather' ? b.props.filter(isClosed) : goal.kind === 'lamps' ? goalLamps(b).filter(({ lit }) => !lit) : [];
+  const people = crewOf(b);
+  if (things.length === 0 || (b.grim && things.length > 1) || !people[0]) return null;
+  const now = goal.kind === 'gather' ? people.some((one) => !one.moved && within(b, one).some((cell) => things.some((thing) => same(thing, cell)))) : people.some((one) => !one.acted && within(b, one).some((cell) => things.some((thing) => walk(thing, cell) === 1)));
+  if (now) return null;
+  const far = things.map((thing) => distances(b, people[0]!, [thing]));
+  const from = ({ x, y }: Cell): number => Math.min(...far.map((steps) => steps[y * w + x]!));
+  const least = (then: Battle): number => Math.min(...crewOf(then).map(from));
+  const most = least(b);
+  return most === Infinity || people.some((one) => one.moved && from(one) === most) ? null : { kind: goal.kind === 'gather' ? 'chest' : 'lamp', least };
+};
+
+/** So much more, or less, is a board worth to somebody who is asked about `b`. `goes`: towards what the mission is about, also when it is far. */
+export const sense = (b: Battle, goes = true): ((then: Battle, night: Battle) => number) => {
   const people = crewOf(b);
   // How far it is to every chest, worked out once. Elsewhere somebody fetches them when everything is over.
   const chests = b.goal.kind === 'exit' && people[0] ? b.props.filter(isClosed).map((prop) => ({ id: prop.id, far: distances(b, people[0]!, [prop]) })) : [];
@@ -44,6 +70,8 @@ export const sense = (b: Battle): ((then: Battle, night: Battle) => number) => {
   const doomed = b.units.filter((unit) => unit.side === 'foe' && !unitById(now, unit.id)).map(({ id, hp, kind }) => ({ id, hp, worth: wantedAs(b.goal, kind) * DOOMED }));
   const rolled = rolls(b, now);
   const early = heelIn(b).turns > 0;
+  const ahead = goes ? beyond(b) : null;
+  const start = ahead?.least(b) ?? 0;
   return (then, night) => {
     const crew = crewOf(then);
     // No health is paid for a maybe: with a turn still to go, a new barrel counts only if it hurts none of us.
@@ -58,6 +86,9 @@ export const sense = (b: Battle): ((then: Battle, night: Battle) => number) => {
       const left = unitById(then, id)?.hp ?? 0;
       if (left < hp) sum -= ((hp - left) * 4 + (left === 0 ? 7 : 0)) * worth;
     }
+    // Nobody is sent into harm for it.
+    const nearer = ahead ? start - ahead.least(then) : 0;
+    if (nearer > 0 && people.every((one) => (unitById(night, one.id)?.hp ?? 0) >= Math.min(one.hp, unitById(now, one.id)?.hp ?? 0))) sum += NEARER + NEAR * nearer;
     // Fire on the way out burns whoever runs.
     if (b.goal.kind === 'exit') then.fire.forEach((turns, i) => { if (turns > 1 && b.fire[i]! < turns && !unitAt(then, cellOf(b, i))) sum -= BLAZE; });
     // A lamp of our own lights the ground, but it is none of those that have to burn.

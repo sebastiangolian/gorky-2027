@@ -300,14 +300,15 @@ function* setUp(all: readonly Choice[]): Generator<undefined, Choice | null> {
 }
 
 /** One good order of somebody who can still do something, or nothing if whatever is left would not help. */
-export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<undefined, Idea | null> {
+export function* goodMove(before: Battle, heeds?: Heeds): Generator<undefined, Idea | null> {
   const { dare, ...rest } = before;
   // Whoever has lost the dare still wants to win the mission.
   const b: Battle = dare && (dare.state === 'failed' || isHopeless(before)) ? rest : before;
   const harm = (then: Battle): number => b.units.reduce((sum, { side, id, hp }) => sum + (side === 'crew' ? Math.max(0, hp - (unitById(then, id)?.hp ?? 0)) : 0), Math.max(0, (wardOf(b)?.hp ?? 0) - (wardOf(then)?.hp ?? 0)));
   const all = home(b);
   if (all) return all;
-  const [makes, dares] = [sense(b), bold(b)];
+  // Whoever has been told what comes before the lamps does not go to them first, and a dare has to be done before the last chest is open.
+  const [makes, dares] = [sense(b, !isOpen(b.dare) && !(heeds && b.goal.kind === 'lamps')), bold(b)];
   const book = notebook(b);
   // Where one blow has to do it, somebody else can prepare it.
   const does = (then: Battle | undefined): boolean => then?.dare !== undefined && (then.dare.kind === 'many' ? isMet(then.dare) : (then.result === 'won' ? then : dusk(then)).dare?.state !== 'failed');
@@ -319,7 +320,7 @@ export function* goodMove(before: Battle, heeds: Heeds = () => 0): Generator<und
     care: 1, random: new Random(b.turn), leaves: true, sure: true, loyal: true, plain: true, fear: FEAR, keeps: b.units.filter(({ side }) => side === 'crew').map(({ id }) => id), notes: (choice) => { if (blow) noted.push(choice); book.write(choice, end); },
     heeds: (then, night) => {
       end = night;
-      return heeds(then, b) + makes(then, night) + dares(then, night) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0);
+      return (heeds?.(then, b) ?? 0) + makes(then, night) + dares(then, night) - FRIENDLY * harm(then) - (then.dare?.state === 'failed' ? 100 : 0);
     },
   };
   const best = yield* think(b, b.units.filter(({ side, moved, acted }) => side === 'crew' && !(moved && acted)).map(({ id }) => id), mind);

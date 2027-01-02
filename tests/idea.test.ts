@@ -4,16 +4,16 @@ import { Random } from '../src/core/random';
 import { foretell } from '../src/foretell';
 import { ADVICE, meaning } from '../src/game/advice';
 import { allowed, dusk, heelIn, run } from '../src/game/battle';
-import { goalLamps, unitById, wardOf } from '../src/game/board';
+import { distances, goalLamps, reachable, targets, unitById, wardOf } from '../src/game/board';
 import { crewFor } from '../src/game/campaign';
 import { dareById, DARES, taken } from '../src/game/dares';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from '../src/game/kinds';
 import { ALL_MISSIONS, missionById } from '../src/game/missions';
 import { createBattle, recruit } from '../src/game/setup';
 import type { Battle, Command, Event } from '../src/game/state';
-import { rolls } from '../src/game/sense';
+import { beyond, rolls, sense } from '../src/game/sense';
 import { atOnce, goodMove, type Heeds, type Idea } from '../src/game/thinker';
-import { saying } from '../src/idea';
+import { saying, striking } from '../src/idea';
 import { LESSONS } from '../src/lessons';
 import { Play } from '../src/play';
 import type { Kind } from '../src/game/kinds';
@@ -28,9 +28,40 @@ const nameOf = (b: Battle, id: number): string => {
 };
 const hpOf = (b: Battle, name: string): number => b.units.find((unit) => nameOf(b, unit.id) === name)?.hp ?? (wardOf(b) && WARDS[wardOf(b)!.kind].name === name ? wardOf(b)!.hp : 0);
 
+/** How far it is for the nearest of us to the nearest chest, or to the nearest dark lamp where those are the goal. */
+const steps = (b: Battle): number => {
+  const crew = b.units.filter(({ side }) => side === 'crew');
+  const things = b.goal.kind === 'lamps' ? goalLamps(b).filter(({ lit }) => !lit) : b.props.filter(({ kind }) => kind === 'crate');
+  return Math.min(...things.map((thing) => distances(b, crew[0]!, [thing])).flatMap((far) => crew.map(({ x, y }) => far[y * b.w + x]!)));
+};
+
+/** All that the panel says: what an attack does stands before what is said of it. */
+const read = (b: Battle, does: readonly Command[]): string => {
+  const [first] = does;
+  return `${first!.do === 'attack' ? `${foretell(b, first!).name}: ${striking(b, does)} ` : ''}${saying(b, does)}`.replace(/<[^>]*>/g, '').replaceAll('\u00a0', ' ');
+};
+
+/** Who of ours has less when the turn ends than without these orders, or is hurt in the place they have walked to, without a word about it. Nothing else than the rules is asked. */
+const unnamed = (b: Battle, does: readonly Command[], last: Battle, idle: Battle, done: Battle): string | null => {
+  if (last.result !== 'playing') return null;
+  const text = read(b, does);
+  // Then all of them stand where they have to, and the turn never ends.
+  if (/^I go first/.test(text)) return null;
+  const who = (does[0] as Extract<Command, { do: 'move' }>).id;
+  const ward = wardOf(b);
+  for (const { id, hp } of [...b.units.filter(({ side }) => side === 'crew'), ...(ward ? [{ id: ward.id, hp: ward.hp! }] : [])]) {
+    const name = nameOf(b, id);
+    const worse = Math.min(hp, hpOf(done, name)) < Math.min(hp, hpOf(idle, name));
+    const named = new RegExp(`${name}[^.]*(−\\d|falls|will fall|gets hurt for \\d+ (?:more )?then|loses \\d+ more when)|${name}[^.:]* will fall`).test(text);
+    const placed = /I get hurt for|but I lose|It costs us: me|Then I fall|I lose \d+ less health here/.test(text);
+    if (id !== who ? worse && !named : does.some((one) => one.do === 'move') && hpOf(done, name) < hpOf(last, name) ? !placed : worse && !named && !placed) return name;
+  }
+  return null;
+};
+
 /** Reads what is said and looks at what then happens: at the rules themselves, not at what the text was made from. Returns what is wrong. */
 const lies = (b: Battle, does: readonly Command[]): string[] => {
-  const text = saying(b, does);
+  const [said, text] = [saying(b, does), read(b, does)];
   const wrong: string[] = [];
   const holds = (about: RegExp, check: (found: RegExpMatchArray) => boolean): void => {
     const found = text.match(about);
@@ -65,15 +96,32 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/(?:^|[.] )([^.]+) gets hit by its own/, ([, name]) => done.events.some((event, i) => event.t === 'hurt' && nameOf(b, event.id) === name && done.events.slice(0, i).some((one) => one.t === 'attack' && unitById(b, one.id)?.side === 'foe')));
   holds(/Then nothing can hurt me/, () => hurts(idle.events, who) && !hurts(done.events, who));
   holds(/Lamps burning: (\d+) of (\d+)/, ([, n, all]) => goalLamps(last).filter(({ lit }) => lit).length === Number(n) && goalLamps(last).length === Number(all));
-  holds(/that costs me (\d+)/i, ([, n]) => hpOf(last, nameOf(b, who)) - hpOf(done.battle, nameOf(b, who)) === Number(n));
+  // All that whoever does it loses from now on: on the way as well, and not what the words of the blow have said already.
+  const pays = (): number => hpOf(last, nameOf(b, who)) - hpOf(done.battle, nameOf(b, who)) + (first!.do === 'move' ? Math.max(0, hpOf(b, nameOf(b, who)) - hpOf(there, nameOf(b, who))) : 0);
+  holds(/but I lose (\d+) health/, ([, n]) => pays() === Number(n));
+  holds(/I get hurt for (\d+) there/, ([, n]) => pays() === Number(n));
+  // What the others pay when the turn ends, beside what the blow itself does to them.
+  const later = (name: string, now: Battle, night: Battle): number => hpOf(now, name) - hpOf(night, name);
+  const dearer = (name: string, n: number): boolean => Math.min(hpOf(b, name), hpOf(idle.battle, name)) - hpOf(done.battle, name) - Math.max(0, hpOf(b, name) - hpOf(last, name)) === n;
+  holds(/(?:^|[.] )([^.]+) gets hurt for (\d+) then/, ([, name, n]) => dearer(name!, Number(n)) && hpOf(idle.battle, name!) >= hpOf(b, name!));
+  holds(/(?:^|[.] )([^.]+) gets hurt for (\d+) more then/, ([, name, n]) => dearer(name!, Number(n)) && hpOf(idle.battle, name!) < hpOf(b, name!));
+  holds(/It costs us: ([^.]+)/, ([, all]) => all!.split(', ').length > 1 && all!.split(', ').every((one) => { const [, name, n] = one.match(/^(.+) −(\d+)$/)!; return name === 'me' ? pays() === Number(n) : dearer(name!, Number(n)); }));
+  // The great creature: what it loses when the turn ends, or when the deck tilts next, and more than without this.
+  holds(/more rolls into The Wake, −(\d+)/, ([, n]) => heelIn(last).turns === 0 && rolls(last) === Number(n) && rolls(last) > rolls(b));
+  holds(/more may roll into The Wake, −(\d+)/, ([, n]) => heelIn(last).turns === 1 && rolls(last) === Number(n) && rolls(last) > rolls(b));
+  holds(/(?:Then |: |, )([^.:,]+) loses (\d+) when the turn ends/, ([, name, n]) => later(name!, last, done.battle) === Number(n) && Number(n) > later(name!, b, idle.battle) && b.units.some((one) => nameOf(b, one.id) === name && FOES[one.kind as FoeKind]?.boss));
+  // Nearer to what the mission is about, in steps on the map, and nobody could be there in this turn.
+  holds(/(?:Closer|Then I walk closer) to a (?:chest|dark lamp)/, () => steps(last) < steps(b));
+  const dear = unnamed(b, does, last, idle.battle, done.battle);
+  if (dear) wrong.push(`${dear} pays, and nobody says so: ${text}`);
   // Two short sentences at most, or one more if somebody falls.
-  if (!/ fall/.test(text) && (text.replace(/<[^>]*>/g, '').match(/[.](?= |$)/g) ?? []).length > 2) wrong.push(`too long: ${text}`);
+  if (!/ fall|hurt for \d+ (?:more )?then/.test(text) && (said.replace(/<[^>]*>/g, '').match(/[.](?= |$)/g) ?? []).length > 2) wrong.push(`too long: ${text}`);
   if (first!.do !== 'move') {
     // What the walk after it is for is left out where a long blow leaves no room for it.
-    const { name, text: blow, dark } = first!.do === 'attack' ? foretell(b, first!, true) : { name: '', text: '', dark: '' };
+    const { name, text: blow, dark } = first!.do === 'attack' ? foretell(b, first!) : { name: '', text: '', dark: '' };
     const says = /Then I (walk on|open|go|get)/.test(text);
     if (says && second?.do !== 'move') wrong.push(text);
-    if (!says && second?.do === 'move' && !text && `${name}${blow}${dark}`.replace(/<[^>]*>/g, '').length < 18) wrong.push(`says nothing of the walk: ${text}`);
+    if (!says && second?.do === 'move' && !said && `${name}${blow}${dark}`.replace(/<[^>]*>/g, '').length < 18) wrong.push(`says nothing of the walk: ${text}`);
     holds(/Then I open that chest/, () => last.crates === there.crates + 1);
     holds(/Then I go to where/, () => last.result === 'won' || b.terrain[unitById(last, who)!.y * b.w + unitById(last, who)!.x] === 'exit');
     holds(/Then I get out of the way/, () => hpOf(done.battle, nameOf(b, who)) > hpOf(end(there).battle, nameOf(b, who)));
@@ -89,9 +137,9 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/get (\d+) health back/, ([, n]) => healed === Number(n));
   holds(/where we all have to be/, () => b.terrain[to.y * b.w + to.x] === 'exit');
   holds(/Nothing can hurt me this turn/, () => !then.events.some((event) => event.t === 'hurt' && event.id === id));
-  holds(/I lose (\d+) less health here/, ([, n]) => left(then.battle, mine) - left(now.battle, mine) === Number(n));
+  holds(/I lose (\d+) less health here/, ([, n]) => left((second ? done : then).battle, mine) - left(now.battle, mine) === Number(n));
   holds(/nothing comes up here/, () => !then.events.some((event) => event.t === 'emerge' && same(event.unit, to)) && b.marks.some((mark) => same(mark, to)));
-  holds(/^(.+) loses (\d+) less health if/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
+  holds(/(?:^|[.] )([^.]+) loses (\d+) less health if/, ([, name, n]) => left(then.battle, name!) - left(now.battle, name!) === Number(n));
   const struck = (events: readonly Event[]): [by: string, whom: string][] => events.flatMap((event, i) => {
     const by = events.slice(0, i).reverse().find((one): one is Extract<Event, { t: 'attack' | 'marks' }> => one.t === 'attack' || one.t === 'marks');
     return event.t === 'hurt' && by?.t === 'attack' && unitById(b, by.id)?.side === 'foe' && unitById(b, event.id)?.side === 'foe' ? [[nameOf(b, by.id), nameOf(b, event.id)]] : [];
@@ -104,8 +152,8 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/All of us can be there this turn/, () => b.goal.kind === 'exit' && b.units.filter(({ side }) => side === 'crew').every((one) => b.terrain[one.y * b.w + one.x] === 'exit' || !one.moved));
   const nearer = (cells: readonly { x: number; y: number }[]): boolean => Math.min(...cells.map((cell) => walk(cell, to))) < Math.min(...cells.map((cell) => walk(cell, me)));
   holds(/closer to the creatures/, () => nearer(b.units.filter(({ side }) => side === 'foe')));
-  holds(/closer to a dark lamp/, () => nearer(goalLamps(b).filter(({ lit }) => !lit)));
-  holds(/closer to a chest/, () => nearer(b.props.filter(({ kind }) => kind === 'crate')));
+  holds(/A little closer to a dark lamp/, () => steps(there) < steps(b) || nearer(goalLamps(b).filter(({ lit }) => !lit)));
+  holds(/A little closer to a chest/, () => steps(there) < steps(b) || nearer(b.props.filter(({ kind }) => kind === 'crate')));
   const reached = (cells: readonly { x: number; y: number }[]): boolean => cells.some((cell) => b.units.filter(({ side }) => side === 'crew').every((other) => walk(cell, to) < walk(cell, other)));
   holds(/brings us closer to one of the creatures/, () => reached(b.units.filter(({ side }) => side === 'foe')));
   holds(/brings us closer to one of the dark lamps/, () => reached(goalLamps(b).filter(({ lit }) => !lit)));
@@ -120,7 +168,7 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/but not the dare/, () => last.result === 'won' && b.dare?.state === 'open' && last.dare?.state !== 'won');
   holds(/It keeps the ring shut/, () => last.props.filter(({ id }) => !b.props.some((prop) => prop.id === id)).every((prop) => b.marks.some((mark) => same(mark, prop))));
   holds(/: (\w+) ends up in a safe place/, ([, name]) => gains(name!) > 0 && !hurts(done.events, idOf(name!)) && !hurts(run(there, second!).events, idOf(name!)));
-  if (second?.do === 'attack' && !puts && !/ends up in a safe place/.test(text) && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second, true).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
+  if (second?.do === 'attack' && !puts && !/ends up in a safe place|Closer to a (?:chest|dark lamp), then [^.:]+\.|: more (?:may roll|rolls) into The Wake|: [^.:,]+ loses \d+ when the turn ends/.test(text) && !said.includes(`then ${foretell(there, second).name}: ${foretell(there, second, true).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
   if (events.length === 0) wrong.push('nothing happens');
   return wrong;
 };
@@ -292,6 +340,43 @@ describe('the light bulb where the lamps come last', () => {
 });
 
 describe('what a shown walk costs is said, whatever it is for', () => {
+  it('on many boards of all missions, and of any order, not only of good ones', () => {
+    const wrong: string[] = [];
+    let [paid, others, asked] = [0, 0, 0];
+    for (const [i, mission] of ALL_MISSIONS.entries()) {
+      const level = i % 2 === 0 ? 'steady' : 'grim';
+      const random = new Random(i * 2 + 5);
+      let b = createBattle(mission, crewFor(typical(mission, level), mission), i * 13 + 3, level);
+      for (let turn = 0; turn < 4 && b.result === 'playing'; turn++) {
+        for (const unit of b.units.filter(({ side }) => side === 'crew')) {
+          const cells = reachable(b, unit).filter(({ path }) => path.length > 0);
+          for (let n = 0; n < 2 && cells.length > 0; n++) {
+            const { x, y } = random.pick(cells);
+            const move: Command = { do: 'move', id: unit.id, to: { x, y } };
+            const strikes = (now: Battle): Command[] => { const one = unitById(now, unit.id); return !one || now.result !== 'playing' ? [] : one.attacks.flatMap((attack) => targets(now, one, attack).map((at): Command => ({ do: 'attack', id: unit.id, attack, at: { x: at.x, y: at.y } }))); };
+            const then = strikes(run(b, move).battle);
+            const now = strikes(b);
+            const first = now.length > 0 ? random.pick(now) : null;
+            const does: Command[][] = [[move], ...(then.length > 0 ? [[move, random.pick(then)]] : []), ...(first ? [[first], ...(allowed(run(b, first).battle, move) ? [[first, move]] : [])] : [])];
+            for (const order of allowed(b, move) ? does : []) {
+              const last = order.reduce((then, command) => run(then, command).battle, b);
+              // Nobody is shown an order that itself fells one of ours.
+              if (last.result !== 'playing' || last.fallen.length > b.fallen.length || (wardOf(b)?.hp && !wardOf(last)?.hp)) continue;
+              asked++;
+              const text = read(b, order);
+              paid += Number(/I get hurt for|but I lose|me −/.test(text));
+              others += Number(/hurt for \d+ (?:more )?then|It costs us/.test(text));
+              wrong.push(...lies(b, order).map((one) => `${mission.id} ${level} turn ${b.turn} ${JSON.stringify(order)}: ${one}`));
+            }
+          }
+        }
+        b = run(playTurn(b, { care: 0.4, random }), { do: 'end' }).battle;
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(Math.min(paid, others), `${paid} ${others} of ${asked}`).toBeGreaterThan(50);
+  }, 120_000);
+
   it('a chest on a red cell', () => {
     const b = declare(scene(['M$s']), 'shuck', 'pinch', { dir: 3 });
     const mara = find(b, 'mara');
@@ -308,6 +393,107 @@ describe('what a shown walk costs is said, whatever it is for', () => {
     const does: Command[] = [{ do: 'move', id: mara.id, to: { x: 1, y: 0 } }, { do: 'kindle', id: mara.id, lamp: goalLamps(b)[0]!.id }];
     expect(unitById(dusk(does.reduce((now, command) => run(now, command).battle, b)), mara.id)!.hp).toBe(mara.hp - 2);
     expect(saying(b, does)).toContain('I get hurt for 2 there.');
+  });
+});
+
+describe('what is said of the place, of the others and of the great creature', () => {
+  it('a barrel from a place that costs health, also where staying would cost more', () => {
+    // The turn that was played: where she stands she would lose more than where she goes.
+    const deck = { ...scene(['.......', '.......', 'K~.....', '~~.....', '.......'], { heel: { every: 2, to: 1 } }), turn: 2 };
+    const b = { ...deck, units: [...deck.units, ...scene(['.......', '.....s.', '....sD.', '.......', '.....s.']).units.map((one, i) => ({ ...one, id: 50 + i }))] };
+    const edda = find(b, 'edda');
+    const [above, left, below] = b.units.filter(({ kind }) => kind === 'shuck');
+    above!.intents = [{ attack: 'pinch', aim: { dir: 2 } }];
+    below!.intents = [{ attack: 'pinch', aim: { dir: 0 } }];
+    left!.intents = [{ attack: 'pinch', aim: { dir: 1 } }];
+    const does: Command[] = [{ do: 'move', id: edda.id, to: { x: 5, y: 3 } }, { do: 'attack', id: edda.id, attack: 'keg', at: { x: 4, y: 3 } }];
+    const last = does.reduce((now, command) => run(now, command).battle, b);
+    const loses = (now: Battle): number => unitById(now, edda.id)!.hp - unitById(dusk(now), edda.id)!.hp;
+    expect(loses(b)).toBeGreaterThan(loses(last));
+    expect(loses(last)).toBeGreaterThan(0);
+    expect(saying(b, does)).toBe(`I walk over and put down a barrel. It will roll into The Wake: −8, but I lose ${loses(last)} health.`);
+    expect(lies(b, does)).toEqual([]);
+  });
+
+  it('a friend who pays for it when the turn ends', () => {
+    const b = declare(scene(['...R.', '.....', '.Ms..']), 'shuck', 'pinch', { dir: 0 });
+    Object.assign(find(b, 'rook'), { x: 3, y: 1 });
+    const mara = find(b, 'mara');
+    Object.assign(mara, { x: 0, y: 2 });
+    const hook: Command = { do: 'attack', id: mara.id, attack: 'hook', at: { x: 2, y: 2 } };
+    const does: Command[] = [{ do: 'move', id: mara.id, to: { x: 1, y: 2 } }, hook];
+    expect(saying(b, does)).toContain('Rook gets hurt for 2 then.');
+    expect(lies(b, does)).toEqual([]);
+    // And of the second step the words of the blow say it, with the reason, as the red button does.
+    const there = run(b, does[0]!).battle;
+    const play = table(there, 'mara') as Inside & { shown: { harm: string | null } };
+    Object.assign(play, { does: [hook], pending: hook });
+    play.refresh();
+    expect(play.shown.harm).toBe('Rook −2');
+    expect(play.shown.hint!.text.replaceAll('\u00a0', ' ')).toContain('Rook −2 when the turn ends (pinch)');
+  });
+
+  it('a blow after which more rolls into The Wake', () => {
+    // The Shuck is about to set off the barrel. Without it both roll.
+    const b = { ...scene(['.......', 'K~.o...', '~~.s..M', '.....o.', '.......'], { heel: { every: 2, to: 1 } }), turn: 2 };
+    declare(b, 'shuck', 'pinch', { dir: 0 });
+    find(b, 'shuck').hp = 1;
+    const mara = find(b, 'mara');
+    const blow: Command = { do: 'attack', id: mara.id, attack: 'harpoon', at: { x: 3, y: 2 } };
+    const last = run(b, blow).battle;
+    expect(rolls(last)).toBeGreaterThan(rolls(b));
+    expect(read(b, [blow])).toContain(`ore rolls into The Wake, −${rolls(last)}.`);
+    expect(lies(b, [blow])).toEqual([]);
+    const play = table(b, 'mara');
+    Object.assign(play, { does: [blow], pending: blow });
+    play.refresh();
+    expect(play.shown.hint!.text.replaceAll('\u00a0', ' ')).toContain(`ore rolls into The Wake, −${rolls(last)}.`);
+    // With a turn to go that is only a maybe.
+    const sooner = { ...b, turn: 1 };
+    expect(rolls(run(sooner, blow).battle)).toBeGreaterThan(rolls(sooner));
+    expect(read(sooner, [blow])).toContain('more may roll into The Wake');
+  });
+});
+
+describe('when nobody gets to a chest or to a dark lamp in this turn', () => {
+  /** With no creature left the chests are theirs, so there are two. */
+  const far = (thing: '$' | 'l', goal: 'gather' | 'lamps'): Battle =>
+    scene([`${thing}......`, '.......', '.......', '.......', '.......', '.......', '.......', '.......', '.s...sM'], { goal: { kind: goal } });
+  const end = (b: Battle): Battle => shown(b)!.does.reduce((now, command) => run(now, command).battle, b);
+
+  it.each([['$', 'gather', 'a chest'], ['l', 'lamps', 'a dark lamp']] as const)('somebody goes nearer, and says so: %s', (thing, goal, name) => {
+    const b = far(thing, goal);
+    const { does } = shown(b)!;
+    expect(steps(end(b)), JSON.stringify(does)).toBeLessThan(steps(b));
+    expect(read(b, does)).toMatch(new RegExp(`closer to ${name}`, 'i'));
+    expect(lies(b, does)).toEqual([]);
+    // Once somebody has gone, nobody runs after them.
+    expect(beyond({ ...b, units: b.units.map((one) => ({ ...one, moved: one.side === 'crew' })) })).toBeNull();
+  });
+
+  it('also where there is a creature to fell the other way', () => {
+    const b = scene(['$......', '.......', '.......', '.......', '.......', '.......', '......M', '.......', '......s', '.s.....'], { goal: { kind: 'gather' } });
+    Object.assign(find(b, 'mara'), { attacks: ['hook'] });
+    find(b, 'shuck').hp = 1;
+    const { does } = shown(b)!;
+    expect(steps(end(b)), JSON.stringify(does)).toBeLessThan(steps(b));
+    expect(saying(b, does)).toBe('A little closer to a chest.');
+  });
+
+  it('but not into harm', () => {
+    const b = far('$', 'gather');
+    const { id } = find(b, 'mara');
+    const worth = sense(b);
+    const walked = run(b, { do: 'move', id, to: { x: 6, y: 6 } }).battle;
+    const safe = dusk(walked);
+    const hurt = { ...safe, units: safe.units.map((one) => (one.id === id ? { ...one, hp: one.hp - 1 } : one)) };
+    expect(worth(walked, safe) - worth(walked, hurt)).toBeGreaterThan(15);
+  });
+
+  it('and it is no matter while one of them can be had', () => {
+    const b = scene(['$......', '.......', '.....$M'], { goal: { kind: 'gather' } });
+    expect(beyond(b)).toBeNull();
+    expect(beyond(far('$', 'gather'))).not.toBeNull();
   });
 });
 

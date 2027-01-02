@@ -353,7 +353,9 @@ export const about = (b: Battle, cell: Cell, paid = true): { title: string; text
   // Lobs and beams go past everything. This is about what is shot along a line.
   const block = blockAt(b, cell)?.kind;
   const shut = plugged(b, cell) ? t('It keeps the ring shut: nothing comes up here.') : '';
-  const cover = block === 'lamp' || block === 'barrel' || block === 'pump' ? t('It stops shots.') : !block && terrain(b, cell) === 'rubble' ? t('Shots go over it.') : '';
+  // Beside the name of the creature that puts it out, it would sound as if that one did.
+  const spared = block === 'lamp' && !doom(b, blockAt(b, cell)!.id);
+  const cover = spared || block === 'barrel' || block === 'pump' ? t('It stops shots.') : !block && terrain(b, cell) === 'rubble' ? t('Shots go over it.') : '';
   return cover || shut ? { title: said.title, text: [said.text, cover, shut].filter(Boolean).join(' ') } : said;
 };
 /** Something stands on a ring and will still stand there when the turn ends, so nothing comes up. */
@@ -372,6 +374,8 @@ const described = (b: Battle, cell: Cell, paid: boolean): { title: string; text:
   if (prop?.hp !== undefined) return { title: `${WARDS[prop.kind as WardKind].name}.`, text: t('{hp} health left. When it breaks, the mission is lost. Your own attacks do it no harm, explosions do.', { hp: prop.hp }) };
   if (prop?.kind === 'crate') return { title: t('Chest.'), text: b.goal.kind === 'watch' ? t('Walk onto it to open it: 2 health, and each skill gets 1 use back.') : paid ? t('Walk onto it to open it: 1 salvage, and each skill gets 1 use back.') : t('Walk onto it to open it: each skill gets 1 use back.') };
   if (prop?.kind === 'barrel') return { title: t('Barrel.'), text: [t('Blows up when it is hit: 2 damage all around, and fire.'), lotAt(b, cell)].filter(Boolean).join(' ').replace(/([^.])$/, '$1.') };
+  const out = prop?.kind === 'lamp' && prop.lit ? doom(b, prop.id) : undefined;
+  if (out) return { title: t('Lamp.'), text: out.by ? t('It goes out when the turn ends, unless you stop the creature that aims at it: {name}.', { name: FOES[out.by.kind as FoeKind].name }) : t('It goes out when the turn ends.') };
   if (prop?.kind === 'lamp' && prop.lit && b.units.some((unit) => unit.side === 'foe' && spread(unit, prop) <= (FOES[unit.kind as FoeKind].murk ?? -1))) return { title: t('Lamp.'), text: t('It burns, but a Murk swallows its light. Drive the Murk away, and it shines again.') };
   if (prop?.kind === 'lamp') return prop.lit ? { title: t('Lamp.'), text: t('Creatures in its light take full damage. They can put it out.') } : { title: t('Dark lamp.'), text: t('Stand next to it, not diagonally, and tap it to light it.') };
   if (b.fire[at(b, cell)]! > 0) return { title: t('Fire.'), text: t('Whoever is in it when the turn ends loses 1 health, unless they fly.') };
@@ -462,4 +466,11 @@ export const lampNews = (out: readonly Snuffed[]): string => {
   const [name] = names as [string];
   if (out[0]!.what === 'sea') return many(n, 'The sea takes a lamp.', 'The sea takes {n} lamps.');
   return new Set(out.map(({ by }) => by?.id)).size > 1 ? many(n, '', '{name}s put out {n} lamps.', { name: plural(name) }) : many(n, '{name} puts out a lamp.', '{name} puts out {n} lamps.', { name });
+};
+
+/** What puts out this lamp if the turn ends now. */
+const doom = (b: Battle, id: number): Snuffed | undefined => {
+  if (b.result !== 'playing') return undefined;
+  const { events } = nightfall(b);
+  return snuffed(b, events).find(({ at: when }) => { const event = events[when]!; return (event.t === 'prop' ? event.prop.id : event.t === 'gone' ? event.id : -1) === id; });
 };

@@ -336,6 +336,8 @@ export interface Marks {
   stand?: Iterable<number>;
   /** What barrels roll along to get to what tilts the ship, while that is talked about. */
   lane?: Iterable<number>;
+  /** What a hint is about: rings of lamp light around it, as wide as it is, and not on cells. */
+  glow?: readonly { x: number; y: number; size: number }[];
   /** Drawn as arrows, not on cells. */
   pushed?: readonly Pushed[];
 }

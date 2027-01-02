@@ -18,10 +18,10 @@ import { fells } from './game/thinker';
 
 type Move = Extract<Command, { do: 'move' }>;
 
-const nameOf = (unit: Unit): string => CREW[unit.kind as CrewKind].name;
-const lost = (one: { id: number; hp?: number }, after: Battle): number => (one.hp ?? 0) - ((unitById(after, one.id) ?? after.props.find(({ id }) => id === one.id))?.hp ?? 0);
+export const nameOf = (unit: Unit): string => CREW[unit.kind as CrewKind].name;
+export const lost = (one: { id: number; hp?: number }, after: Battle): number => (one.hp ?? 0) - ((unitById(after, one.id) ?? after.props.find(({ id }) => id === one.id))?.hp ?? 0);
 
-const after = (b: Battle, does: readonly Command[]): Battle => does.reduce((now, command) => run(now, command).battle, b);
+export const after = (b: Battle, does: readonly Command[]): Battle => does.reduce((now, command) => run(now, command).battle, b);
 
 /**
  * What all of this costs ours by the end of the turn. `mine` is what whoever does it loses in the place where they end up: said of every
@@ -66,14 +66,14 @@ const gain = (b: Battle, last: Battle): { what: string; name: string; rolls: boo
 const soon = ({ what }: { what: string }): string => t('Then {what}.', { what });
 
 /** They bring one of us nearer to what the mission is about, and nobody gets there in this turn. */
-const nears = (b: Battle, last: Battle): 'chest' | 'lamp' | null => {
+export const nears = (b: Battle, last: Battle): 'chest' | 'lamp' | null => {
   // What is put down may stand in the way.
   const ahead = last.result === 'playing' && !putBy(b, last) ? beyond(b) : null;
   return ahead && ahead.least(last) < ahead.least(b) ? ahead.kind : null;
 };
 
 /** Who of the crew is not there after all of this and the end of the turn: whoever does it, and whoever would not fall without it. */
-const falling = (b: Battle, does: readonly Command[]): { me: boolean; others: Unit[]; end: Battle } => {
+export const falling = (b: Battle, does: readonly Command[]): { me: boolean; others: Unit[]; end: Battle } => {
   const { id } = does[0] as Move;
   const last = after(b, does);
   const end = last.result === 'playing' ? dusk(last) : last;
@@ -97,7 +97,7 @@ export const fate = (b: Battle, does: readonly Command[]): string => {
 };
 
 /** Who strikes whom when the turn ends, and for how much. What burns, drowns or stands on a ring is struck by nobody. */
-const blows = (events: readonly Event[]): { by: number; whom: number; n: number }[] => {
+export const blows = (events: readonly Event[]): { by: number; whom: number; n: number }[] => {
   const found: { by: number; whom: number; n: number }[] = [];
   let by: number | null = null;
   for (const event of events) {
@@ -136,7 +136,7 @@ const shields = (kind: CrewKind | WardKind): string => ({
 })[kind];
 
 /** What this does for what the crew has dared to do, or nothing: how far it is then, or that it is not over yet. */
-const forDare = (b: Battle, does: readonly Command[]): string => {
+export const forDare = (b: Battle, does: readonly Command[]): string => {
   const { dare } = b;
   if (!isOpen(dare)) return '';
   const last = does.reduce((now, command) => run(now, command).battle, b);
@@ -247,7 +247,7 @@ const reason = (b: Battle, move: Move): string => {
 };
 
 /** Why there is nothing better than to end the turn. */
-const enough = (b: Battle): string => {
+export const enough = (b: Battle): string => {
   const after = dusk(b);
   if (after.result === 'won') return t('End the turn, and the mission is won.');
   const people = b.units.filter(({ side }) => side === 'crew');

@@ -133,8 +133,11 @@ export interface Battle {
   helps?: readonly string[];
   /** The mission was begun before without being won, so somebody says what works here. Gone when that has been closed. */
   again?: true;
-  /** One good move has been asked for in this turn. What was shown stays with the board it was shown for, so that it can be seen again, also after the page has been opened again. On a later board of the turn only the turn is left. */
-  shown?: { turn: number; idea?: { id: number; does: readonly Command[] } };
+  /**
+   * What the light bulb has found for this board, so that it says the same again, also after the page has been opened again. `move`: on Calm the
+   * whole order has been shown in this turn, for this very board, where it can be seen again, or for another one, and then not any more.
+   */
+  shown?: { turn: number; idea?: { id: number; does: readonly Command[] }; move?: 'here' | 'gone' };
   /** What people did for each other so far. The rules do not look at it. */
   deeds?: Deeds;
   /** How everybody in `fallen` fell. Battles from older versions do not know it. */

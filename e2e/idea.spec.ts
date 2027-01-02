@@ -4,9 +4,17 @@ import { go, open, settled, unit, veteran, watch } from './helpers';
 
 const slow = { timeout: 60_000 };
 const { crew: { mara, rook } } = veteran();
-/** The first two missions are won, and the third is next. */
-const third = (rest: Parameters<typeof veteran>[0] = {}) => veteran({ stars: { landfall: 3, road: 2 }, crew: { mara: mara!, rook: rook! }, met: ['shuck', 'wheeze', 'drudge'], ...rest });
-const bulb = (page: Page) => page.getByRole('button', { name: 'Show me one good move' });
+/** The first two missions are won, and the third is next. On Calm, where the whole order can be had. */
+const third = (rest: Parameters<typeof veteran>[0] = {}) => veteran({ difficulty: 'calm', stars: { landfall: 3, road: 2 }, crew: { mara: mara!, rook: rook! }, met: ['shuck', 'wheeze', 'drudge'], ...rest });
+const bulb = (page: Page) => page.getByRole('button', { name: 'Hint: what matters most now' });
+const unveil = (page: Page) => page.getByRole('button', { name: 'Show the move' });
+/** The hint, and then the whole order. */
+const ask = async (page: Page): Promise<void> => {
+  await bulb(page).tap();
+  await expect(unveil(page)).toBeVisible(slow);
+  await unveil(page).tap();
+  await expect(yes(page)).toBeVisible(slow);
+};
 const yes = (page: Page) => page.locator('.hint .yes');
 /** What waits for a yes. */
 const pending = (page: Page) => page.evaluate(() => (window.app.play as unknown as { pending: Command | null }).pending);
@@ -27,7 +35,7 @@ const alone = (page: Page): Promise<void> => page.evaluate(() => {
   play.select(mara!.id);
 });
 
-test('the light bulb shows one good move, a step at a time, and nothing is done without a yes', async ({ page }) => {
+test('on Calm a button beside the hint shows the whole move, a step at a time, and nothing is done without a yes', async ({ page }) => {
   const errors = watch(page);
   await open(page, third());
   await go(page, 'The Infirmary');
@@ -35,6 +43,9 @@ test('the light bulb shows one good move, a step at a time, and nothing is done 
   const box = (await bulb(page).boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   await bulb(page).tap();
+  await expect(page.locator('.hint')).toContainText('Shuck may fall this very turn. Let Mara try.', slow);
+  expect(await pending(page)).toBeNull();
+  await unveil(page).tap();
   // First the walk, with the reason, said by whoever would go.
   await expect(page.locator('.hint')).toContainText(/Mara: I stand here, then Boat hook: Shuck falls/, slow);
   await expect(page.locator('.hint img')).toBeVisible();
@@ -45,7 +56,7 @@ test('the light bulb shows one good move, a step at a time, and nothing is done 
   // A no puts it away, and the same can be seen again as long as nothing has been done.
   await page.locator('.hint .no').tap();
   expect(await pending(page)).toBeNull();
-  await bulb(page).tap();
+  await ask(page);
   await agree(page);
   await settled(page);
   expect(await unit(page, 'mara')).toMatchObject({ ...(walk as Extract<Command, { do: 'move' }>).to });
@@ -57,9 +68,12 @@ test('the light bulb shows one good move, a step at a time, and nothing is done 
   expect(errors).toEqual([]);
 });
 
-test('it is there once a turn, and two quick taps are no yes', async ({ page }) => {
+test('the whole move is there once a turn, the hint always, and two quick taps are no yes', async ({ page }) => {
   await open(page, third());
   await go(page, 'The Infirmary');
+  // Once for the hint, and once more for the move.
+  await page.keyboard.press('h');
+  await expect(unveil(page)).toBeVisible(slow);
   await page.keyboard.press('h');
   await expect(yes(page)).toBeVisible(slow);
   const before = await page.evaluate(() => {
@@ -75,11 +89,13 @@ test('it is there once a turn, and two quick taps are no yes', async ({ page }) 
     await agree(page);
     await settled(page);
   }
-  await expect(page.locator('.hint')).toContainText(/\S/, slow);
-  await expect(bulb(page)).toHaveCount(0);
+  await bulb(page).tap();
+  await expect(page.locator('.hint')).toContainText(/Mara|Rook|Juno|end the turn/i, slow);
+  await expect(unveil(page)).toHaveCount(0);
   await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
   await settled(page);
-  await expect(bulb(page)).toBeVisible(slow);
+  await bulb(page).tap();
+  await expect(unveil(page)).toBeVisible(slow);
 });
 
 const again = async (page: Page): Promise<void> => {
@@ -89,26 +105,30 @@ const again = async (page: Page): Promise<void> => {
   await expect(page.locator('.crew button').first()).toBeVisible();
 };
 
+/** The hint is there, and nothing more in this turn. */
+const gone = async (page: Page): Promise<void> => {
+  await bulb(page).tap();
+  await expect(page.locator('.hint')).toContainText(/Mara|Rook|Juno|end the turn/i, slow);
+  await expect(unveil(page)).toHaveCount(0);
+};
+
 test('opening the page again brings no new one: what was shown can be seen again, and a step or a turn taken back does what it did', async ({ page }) => {
   await open(page, third());
   await go(page, 'The Infirmary');
   await alone(page);
-  await bulb(page).tap();
-  await expect(yes(page)).toBeVisible(slow);
+  await ask(page);
   const walk = await pending(page);
   await again(page);
-  await bulb(page).tap();
-  await expect(yes(page)).toBeVisible(slow);
+  await ask(page);
   expect(await pending(page)).toEqual(walk);
   await agree(page);
   await settled(page);
   if ((await pending(page)) !== null) await page.locator('.hint .no').tap();
-  await expect(bulb(page)).toHaveCount(0);
+  await gone(page);
   await again(page);
-  await expect(bulb(page)).toHaveCount(0);
+  await gone(page);
   await page.evaluate(() => window.app.play!.undo());
-  await bulb(page).tap();
-  await expect(yes(page)).toBeVisible(slow);
+  await ask(page);
   expect(await pending(page)).toEqual(walk);
 });
 
@@ -118,19 +138,18 @@ test('a turn taken back may be asked about again, also after a step that was tak
   const step = () => page.evaluate(() => { const play = window.app.play!; const one = play.battle.units.find(({ kind }) => kind === 'mara')!; void play.send({ do: 'move', id: one.id, to: { x: one.x, y: one.y - 1 } }); });
   await step();
   await settled(page);
-  await bulb(page).tap();
-  await expect(yes(page)).toBeVisible(slow);
+  await ask(page);
   await page.locator('.hint .no').tap();
   await page.evaluate(() => window.app.play!.undo());
   // Once a turn, also on the board before.
-  await expect(bulb(page)).toHaveCount(0);
+  await gone(page);
   await again(page);
-  await expect(bulb(page)).toHaveCount(0);
+  await gone(page);
   await step();
   await settled(page);
   await page.evaluate(() => window.app.play!.rewind());
   await settled(page);
-  await expect(bulb(page)).toBeVisible(slow);
+  await ask(page);
 });
 
 test('whoever does something else has made up their mind', async ({ page }) => {
@@ -176,14 +195,41 @@ test('it is explained once to whoever begins again', async ({ page }) => {
   await settled(page);
   await expect(hint).toContainText('Tap the light bulb', slow);
   await expect(page.locator('.idea.new')).toBeVisible();
-  await bulb(page).tap();
-  await expect(yes(page)).toBeVisible(slow);
+  await ask(page);
   await page.locator('.hint .no').tap();
   await expect(hint).not.toContainText('light bulb');
   await page.evaluate(() => void window.app.play!.send({ do: 'end' }));
   await settled(page);
   await expect(hint).not.toContainText('light bulb');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('saltlight')!).campaign.learned)).toContain('idea');
+});
+
+test('it leads the eye: one sentence, two rings of light, and no yes', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, third({ difficulty: 'steady' }));
+  await go(page, 'The Infirmary');
+  await alone(page);
+  const hint = page.locator('.hint');
+  await bulb(page).tap();
+  await expect(hint).toContainText('Shuck may fall this very turn. Let Mara try.', slow);
+  await expect(unveil(page)).toHaveCount(0);
+  await expect(yes(page)).toHaveCount(0);
+  // As often as one asks, and with the keyboard as well.
+  const rings = () => page.evaluate(() => (window.app.play!.view as unknown as { halos: { root: { children: unknown[] } } }).halos.root.children.length);
+  expect(await rings()).toBe(2);
+  await page.keyboard.press('h');
+  await expect(hint).toContainText('Shuck may fall this very turn. Let Mara try.', slow);
+  expect(await pending(page)).toBeNull();
+  // The next tap on the board puts it away, and on another board it says something about that.
+  await page.keyboard.press('Escape');
+  await expect(hint).not.toContainText('Let Mara try');
+  expect(await rings()).toBe(0);
+  await page.evaluate(() => { const play = window.app.play!; void play.send({ do: 'move', id: play.battle.units.find(({ kind }) => kind === 'mara')!.id, to: { x: 3, y: 6 } }); });
+  await settled(page);
+  await bulb(page).tap();
+  await expect(hint).toContainText('Nobody is in danger here. You can end the turn.', slow);
+  expect(await rings()).toBe(0);
+  expect(errors).toEqual([]);
 });
 
 test('it is not there on Grim, in a watch and in a riddle', async ({ page }) => {
@@ -217,25 +263,6 @@ test('it is not there on Grim, in a watch and in a riddle', async ({ page }) => 
   await expect(bulb(page)).toBeVisible(slow);
 });
 
-test('once it has been used it stays, faint, and a tap says when the next one comes', async ({ page }) => {
-  await open(page, third());
-  await go(page, 'The Infirmary');
-  await alone(page);
-  await bulb(page).tap();
-  await expect(page.locator('.hint b')).toContainText('1/2', slow);
-  await agree(page);
-  await settled(page);
-  // The second yes says that it is the second.
-  await expect(page.locator('.hint b')).toContainText('2/2', slow);
-  await page.locator('.hint .no').tap();
-  const used = page.getByRole('button', { name: 'Hint: used this turn' });
-  await expect(used).toHaveAttribute('aria-disabled', 'true');
-  // Unavailable to Playwright as well, so it has to be told to tap all the same.
-  await used.tap({ force: true });
-  await expect(page.locator('.hint')).toContainText('The hint for this turn is used.', slow);
-  expect(await pending(page)).toBeNull();
-});
-
 test('the light bulb is at the other end from the yes, so that a slow double tap agrees to nothing', async ({ page }) => {
   for (const [width, height] of [[320, 568], [412, 865], [740, 360], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
@@ -245,6 +272,11 @@ test('the light bulb is at the other end from the yes, so that a slow double tap
     const was = (await bulb(page).boundingBox())!;
     expect(Math.min(was.width, was.height), `${width}x${height}`).toBeGreaterThanOrEqual(44);
     await bulb(page).tap();
+    await expect(unveil(page)).toBeVisible(slow);
+    const showing = (await unveil(page).boundingBox())!;
+    expect(Math.min(showing.width, showing.height), `${width}x${height}`).toBeGreaterThanOrEqual(44);
+    expect(was.x + was.width, `${width}x${height}`).toBeLessThan(showing.x);
+    await unveil(page).tap();
     await expect(yes(page)).toBeVisible(slow);
     const agreeing = (await yes(page).boundingBox())!;
     // In the order of every other preview: the no, then the yes. Beside a lying board the yes may take a line of its own.
@@ -260,7 +292,7 @@ test.describe('in Polish on a phone of 412', () => {
   test.use({ locale: 'pl-PL', viewport: { width: 412, height: 865 } });
 
   test('a lamp says whom it shields, in three lines at most, and again at the second step', async ({ page }) => {
-    await page.addInitScript((saved) => { if (!localStorage.getItem('saltlight')) localStorage.setItem('saltlight', JSON.stringify({ campaign: saved, settings: {} })); }, veteran());
+    await page.addInitScript((saved) => { if (!localStorage.getItem('saltlight')) localStorage.setItem('saltlight', JSON.stringify({ campaign: saved, settings: {} })); }, veteran({ difficulty: 'calm' }));
     await page.goto('/');
     await page.getByRole('button', { name: /^Graj dalej/ }).tap();
     await page.getByRole('button', { name: /^(\d+\.|Po drodze:) Kotłownia/ }).tap();
@@ -279,6 +311,7 @@ test.describe('in Polish on a phone of 412', () => {
       play.select(rook.id);
     });
     await page.locator('.idea').tap();
+    await page.getByRole('button', { name: 'Pokaż ruch' }).tap();
     const hint = page.locator('.hint p');
     await expect(hint).toHaveText(/^1\/2 · Rook:\s+Podejdę i\s+postawię lampę\. Zasłoni Marę\.$/, slow);
     const lines = await hint.evaluate((p) => { const range = document.createRange(); range.selectNodeContents(p); return new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom / 4))).size; });

@@ -75,7 +75,7 @@ describe('what a hint says is what the rules do', () => {
   });
 
   it('is said the way people talk', () => {
-    expect(PL['The hint for this turn is used. The next one comes next turn.']).toBe('Rada jest raz na turę. Wróci w następnej.');
+    expect(PL['{name} may end up in the water. Let {who} try.']).toBe('{name} może wylądować w wodzie. Niech spróbuje {who}.');
     expect(PL['Extra: up to {n} salvage']).toBe('Poboczna: do {n} złomu');
     expect(PL['Half damage in the dark for {name}.']).toBe('{name} stoi w ciemności, więc oberwie słabiej.');
     expect(MANY_PL['{n} creatures fall'][2]).toBe('padnie {n} stworów');

@@ -7,10 +7,10 @@
   --sheet: linear-gradient(101deg, rgb(255 255 255 / 5%) 0 7px, transparent 7.5px);
 }
 
-.round, .no, .idea, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house, .people button, .yes, .card, .say, .slip {
+.round, .no, .idea, .unveil, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house, .people button, .yes, .card, .say, .slip {
   border: 2.5px solid var(--pen); border-radius: var(--corners); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(190 230 232 / 16%);
 }
-.no, .idea, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house { background: var(--shade) var(--plank); }
+.no, .idea, .unveil, .undo, .end, .attacks button, .stack button, .wide, .skip, .leaf, .house { background: var(--shade) var(--plank); }
 /* Two shapes side by side should not have the same corners. */
 .stack button:nth-child(even), .attacks button:nth-child(even), .people button:nth-child(even), .wide:nth-child(even), .card:nth-child(even) { border-radius: 10px 16px 11px 15px / 15px 10px 16px 11px; }
 .round { background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 10%) 0 34%, transparent 35%) var(--plank); border-radius: 50% 47% 51% 48% / 48% 51% 47% 50%; }
@@ -24,7 +24,7 @@
 .yes.harm { background: var(--shade) #c2230f; color: #fff; box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 214 200 / 45%); }
 .yes:disabled { background: #29424a; }
 /* One width whatever it says, so that the cross beside it is always at the same place. Longer words take two lines. */
-.hint .yes { flex: none; width: 88px; padding: 0 5px; gap: 4px; line-height: 1.1; text-align: center; }
+.hint :is(.yes, .unveil) { flex: none; width: 88px; padding: 0 5px; gap: 4px; line-height: 1.1; text-align: center; }
 .hint:has(.yes) { column-gap: 8px; }
 .hint .yes:not(.harm, .costs) { flex-wrap: wrap; align-content: center; gap: 0 4px; }
 .hint .yes svg { flex: none; width: 20px; height: 20px; }
@@ -33,12 +33,11 @@
 .hint .yes:is(.harm, .costs) b { display: flex; align-items: center; gap: 3px; font-size: 13px; line-height: 1; }
 .hint .yes:is(.harm, .costs) b svg { width: 13px; height: 13px; }
 .hint .yes:is(.harm, .costs) span { font-size: 12px; line-height: 1; text-wrap: balance; }
-@media (orientation: portrait) and (max-width: 350px) { .hint .yes { width: 82px; padding: 0 3px; } .hint .yes:is(.harm, .costs) { padding: 0; } .hint .yes:is(.harm, .costs) span { font-size: 11.5px; letter-spacing: -0.01em; } }
-@media (orientation: landscape) and (max-height: 480px) { .hint .yes { width: 130px; } }
+@media (orientation: portrait) and (max-width: 350px) { .hint :is(.yes, .unveil) { width: 82px; padding: 0 3px; } .hint .yes:is(.harm, .costs) { padding: 0; } .hint .yes:is(.harm, .costs) span { font-size: 11.5px; letter-spacing: -0.01em; } }
+@media (orientation: landscape) and (max-height: 480px) { .hint :is(.yes, .unveil) { width: 130px; } }
 .list .giveback { background: transparent; border-color: var(--amber); box-shadow: none; }
 .wide.glow, .leaf, .tonight { border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
 /* Had already in this turn: it is still there, to say so. */
-.idea.used { opacity: 0.45; }
 .idea.new, .idea.thinks { box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2px var(--amber); }
 .attacks .chosen { background: var(--shade) #5b4418; box-shadow: 0 2.5px 0 var(--pen), inset 0 0 0 2.5px var(--amber); }
 
@@ -58,7 +57,7 @@ button:not(:disabled):active { transform: translateY(2px); }
   .hint:has(img) { padding-left: 6px; }
   .hint:has(.idea) { padding-left: 5px; }
   .hint img { width: 42px; height: 42px; }
-  .hint .yes, .hint .no, .hint .idea { height: 44px; }
+  .hint :is(.yes, .no, .idea, .unveil) { height: 44px; }
   .hint.blank { opacity: 0; }
 }
 

@@ -87,7 +87,7 @@ svg { width: 24px; height: 24px; flex: none; }
 .hint b { color: var(--ink); }
 .hint i.harm { font-style: normal; font-weight: 700; color: #ff9c86; }
 .hint img { width: 48px; height: 48px; border-radius: 10px; background: #14303a; }
-.yes, .no { height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
+.yes, .no, .unveil { height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
 .yes { background: var(--amber); color: #2a1a04; padding: 0 16px 0 12px; }
 /* The frame stays: it is all there is to see for whoever wants no motion. */
 .yes.nudge { animation: nudge 0.45s; outline: 3px solid #fff; outline-offset: 2px; }
@@ -292,11 +292,12 @@ svg { width: 24px; height: 24px; flex: none; }
   .hint p { max-height: 100%; align-self: center; }
   .hint.wordy p { align-self: stretch; }
   /* The words get the whole width, and the buttons a line of their own. The light bulb stays where it was. */
-  .hint:has(.yes) { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto auto; }
-  .hint:has(.yes) p { grid-area: 1 / 1 / 2 / -1; }
-  .hint:has(.yes) :is(.idea, .no, .yes) { grid-row: 2; }
-  .hint:has(.yes) .no { grid-column: 2; }
-  .hint:has(.yes) .yes { grid-column: 3; }
+  .hint:has(.yes, .unveil) { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto auto; }
+  .hint:has(.yes, .unveil) p { grid-area: 1 / 1 / 2 / -1; }
+  .hint:has(.yes, .unveil) :is(.idea, .no, .yes, .unveil) { grid-row: 2; }
+  .hint:has(.unveil) .idea { justify-self: start; }
+  .hint:has(.yes, .unveil) .no { grid-column: 2; }
+  .hint:has(.yes, .unveil) :is(.yes, .unveil) { grid-column: 3; }
   .attacks { gap: 6px; min-height: 54px; }
   .attacks button { height: 54px; }
   .attacks b { line-height: 1; }
@@ -320,7 +321,7 @@ svg { width: 24px; height: 24px; flex: none; }
   .hint { min-height: 38px; max-height: 68px; }
   .hint p { font-size: 13px; line-height: 1.25; }
   .hint.wordy p { font-size: 12px; line-height: 1.12; }
-  .yes, .no, .idea { height: 44px; }
+  .yes, .no, .idea, .unveil { height: 44px; }
   .idea { padding: 3px 0 4px; }
   .attacks { min-height: 44px; }
   .attacks button { height: 44px; }

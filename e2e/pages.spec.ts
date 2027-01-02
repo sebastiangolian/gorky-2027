@@ -646,6 +646,8 @@ test('the riddle of the day counts tries and days, and can be told about', async
       const [who, what, where = ''] = step.split(' ');
       const [x, y] = where.split(',').map(Number);
       const id = battle.units.find(({ kind }) => kind === who)?.id;
+      // Some days take many steps, and a slow machine draws each of them for seconds.
+      window.app.play!.view.speed = 3;
       await window.app.play!.send((step === 'end' ? { do: 'end' } : what === 'to' ? { do: 'move', id, to: { x, y } } : { do: 'attack', id, attack: what, at: { x, y } }) as never);
     }
   }, riddleOf(day).way.split('; '));

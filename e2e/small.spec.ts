@@ -35,13 +35,24 @@ test('on a lying phone the drop over whoever will fall is small', async ({ page 
       play.refresh();
     });
     await expect(page.locator('.pin .drop')).toHaveCount(1);
-    await page.waitForTimeout(700);
-    return (await page.locator('.pin .drop').boundingBox())!;
+    // It grows, and on a slow machine for long: as large as it gets is where it no longer changes.
+    return page.evaluate(async () => {
+      const size = (): number => { const box = document.querySelector('.pin .drop')!.getBoundingClientRect(); return Math.max(box.width, box.height); };
+      const frames = async (n: number): Promise<void> => { for (let i = 0; i < n; i++) await new Promise((done) => requestAnimationFrame(done)); };
+      for (let last = -1, still = 0; still < 3;) {
+        await frames(10);
+        await new Promise((done) => setTimeout(done, 250));
+        const now = size();
+        still = now > 20 && Math.abs(now - last) < 0.5 ? still + 1 : 0;
+        last = now;
+      }
+      return size();
+    });
   };
   const lying = await drop();
-  expect(Math.max(lying.width, lying.height)).toBeLessThan(48);
+  expect(lying).toBeLessThan(48);
   await page.setViewportSize({ width: 412, height: 865 });
   const upright = await drop();
-  expect(Math.max(upright.width, upright.height)).toBeGreaterThan(48);
+  expect(upright).toBeGreaterThan(48);
   expect(errors).toEqual([]);
 });

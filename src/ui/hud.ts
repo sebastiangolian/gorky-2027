@@ -61,6 +61,8 @@ export interface HudState {
   busy: boolean;
   /** What is about to be done to friends, or to what they guard, in two words. Nothing, if it hurts nobody. */
   harm: string | null;
+  /** All of them together lose less than without it, so that is no warning. */
+  spares: boolean;
   /** Somebody would not get up from it. */
   fatal: boolean;
   /** Nothing at all would come of the attack. */
@@ -408,9 +410,10 @@ export class Hud {
     this.who.innerHTML = face ? `<img src="${face}" alt="" class="${hint?.picture ? 'foe' : ''}">` : '';
     this.hint.classList.toggle('blank', !state.idea && (!hint || (!hint.title && !hint.text)));
     const no = `<button type="button" class="no" data-do="cancel" aria-label="${t('Cancel')}">${ICONS.close}</button>`;
-    // A yes that hurts friends is red, and says what it does instead of "Go".
-    const about = state.harm ? ` aria-label="${t('{name}, hurts your own side', { name: confirm ?? '' })}: ${state.harm}"` : state.snuffs ? ` aria-label="${t('{name}, puts out a lamp', { name: confirm ?? '' })}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
-    const yes = confirm ? `<button type="button" class="yes ${state.harm || state.snuffs ? 'harm' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${state.harm ? (state.fatal ? ICONS.skull : ICONS.burst) : state.snuffs ? ICONS.lamp : ICONS.check}<span>${state.harm || (state.snuffs ? t('A lamp goes out|button') : confirm)}</span></button>` : '';
+    // A yes that hurts friends is red, and says what it does instead of "Go". One that saves more than it costs says it as well, but is no warning.
+    const harm = state.spares && state.snuffs ? null : state.harm;
+    const about = harm ? ` aria-label="${t('{name}, hurts your own side', { name: confirm ?? '' })}: ${harm}"` : state.snuffs ? ` aria-label="${t('{name}, puts out a lamp', { name: confirm ?? '' })}"` : state.vain ? ` aria-label="${t('{name}, hits nobody', { name: confirm ?? '' })}"` : '';
+    const yes = confirm ? `<button type="button" class="yes ${state.snuffs || (state.harm && !state.spares) ? 'harm' : harm ? 'costs' : state.vain ? 'vain' : ''}" data-do="confirm"${about}>${harm ? (state.fatal ? ICONS.skull : ICONS.burst) : state.snuffs ? ICONS.lamp : ICONS.check}<span>${harm || (state.snuffs ? t('A lamp goes out|button') : confirm)}</span></button>` : '';
     const bulb = state.idea === 'used' ? t('Hint: used this turn') : t('Hint: show me one good move');
     const idea = state.idea ? `<button type="button" class="idea ${state.idea}" data-do="ask" aria-label="${bulb}" title="${bulb} (H)" aria-keyshortcuts="h" aria-busy="${state.idea === 'thinks'}" aria-disabled="${state.idea === 'used'}">${ICONS.idea}<span>${t('Hint|button')}</span></button>` : '';
     // The light bulb is at the left end, far from where a yes comes up: a second tap in its place agrees to nothing.

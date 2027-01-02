@@ -7,7 +7,7 @@ import type { AttackId } from './game/attacks';
 import { at, attackOf, cellsOf, flies, isLit, lightOf, sharp, terrain, unitAt, unitById, wardOf } from './game/board';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind } from './game/kinds';
 import type { Battle, Cause, Command, Event, Unit } from './game/state';
-import { inVain, plugged, toll } from './lessons';
+import { fresh, inVain, plugged, toll } from './lessons';
 
 /** What an attack will do, in words. It is worked out from the attack itself on a copy, so what is said is what happens. */
 
@@ -78,8 +78,61 @@ export const dooms = (b: Battle): Map<number, Doom> => {
 /** A lamp that goes out spoils something here: the mission counts the lamps, or the dare does. */
 export const lampsCount = (b: Battle): boolean => b.goal.kind === 'lamps' || (b.dare?.state === 'open' && b.dare.kind === 'lamps');
 
-/** Who of the crew this leaves in fire, or on a ring, where they were in neither, and what that costs them when the turn ends. Nobody strikes them there, so no blow says it. */
-export const scorched = (b: Battle, after: Battle): Map<number, { loss: number; dies: boolean }> => {
+/** What an order costs one of ours, and what is guarded, by the time the turn ends. */
+export interface Cost {
+  /** All that they lose by it: at once, and more at the end of the turn than they would lose there without it. */
+  loss: number;
+  /** As much of that is lost at once. */
+  now: number;
+  /** They do not get up from it, and would without it. */
+  dies: boolean;
+  /** They would lose something at the end of the turn without it as well. */
+  more: boolean;
+  /** What costs them more at the end of the turn, in words. Nothing for what is guarded. */
+  why: string;
+}
+/** `spares`: it costs somebody something, but all of them together lose less than without it, and nobody falls by it. */
+export interface Costs { each: ReadonlyMap<number, Cost>; spares: boolean }
+
+/** Worked out once for every order, because the board is drawn more often than the finger aims at something else. */
+const known = new WeakMap<Command, { b: Battle; costs: Costs }>();
+/**
+ * Whom of ours an attack costs health. The turn is played to its end with it and without it, as everybody stands then, so it does not
+ * matter how it comes about: fire, a ring, the sea, the deck, a barrel, or a blow that now hits somebody else.
+ */
+export const costsOf = (b: Battle, command: Extract<Command, { do: 'attack' }>): Costs => {
+  const before = known.get(command);
+  if (before?.b === b) return before.costs;
+  const { battle: after, events } = run(b, command);
+  const hits = tolls(b, after, events).hits;
+  const without = nightfall(b);
+  const then = after.result === 'playing' ? nightfall(after) : { battle: after, events: [] };
+  const ward = wardOf(b);
+  const each = new Map<number, Cost>();
+  let [spent, saved, falls] = [0, 0, false];
+  for (const { id, hp } of [...b.units.filter(({ side }) => side === 'crew'), ...(ward ? [{ id: ward.id, hp: ward.hp ?? 0 }] : [])]) {
+    const lost = (end: Battle): number => Math.max(0, hp - ((id === ward?.id ? wardOf(end)?.hp : unitById(end, id)?.hp) ?? 0));
+    const [one, two, hit] = [lost(without.battle), lost(then.battle), hits.get(id)];
+    spent += two;
+    saved += one;
+    const now = hit?.loss ?? 0;
+    const loss = Math.max(now, two - one);
+    if (loss === 0) continue;
+    // Whoever would fall when the turn ends can still walk away. From a blow that fells them now they cannot.
+    const dies = hit?.dies === true || (two >= hp && one < hp);
+    falls ||= dies;
+    each.set(id, { loss, now, dies, more: one > 0, why: two > one ? fresh(b, without.events, after, then.events, id) : '' });
+  }
+  const costs = { each, spares: each.size > 0 && !falls && spent < saved };
+  known.set(command, { b, costs });
+  return costs;
+};
+
+/**
+ * Who of the crew this leaves in fire, or on a ring, where they were in neither, and what that costs them when the turn ends. Whoever shows
+ * a good move says only this much: what else it costs is a sentence of their own.
+ */
+const scorched = (b: Battle, after: Battle): Map<number, { loss: number; dies: boolean }> => {
   const found = new Map<number, { loss: number; dies: boolean }>();
   if (after.result !== 'playing') return found;
   const bad = (board: Battle, unit: Unit): boolean => cellsOf(unit).some((cell) => board.fire[at(board, cell)]! > 0 || board.marks.some((mark) => same(mark, cell)));
@@ -155,8 +208,8 @@ interface Part {
 }
 const red = (text: string): string => `<i class="harm">${text}</i>`;
 
-/** Friends and what is guarded come first, then the creatures. `parts` is all of it, `text` as much as fits. */
-export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>): { name: string; parts: string[]; text: string; dark: string } => {
+/** Friends and what is guarded come first, then the creatures. `parts` is all of it, `text` as much as fits. `showing`: somebody shows it as a good move. */
+export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>, showing = false): { name: string; parts: string[]; text: string; dark: string } => {
   const unit = unitById(b, command.id)!;
   const attack = attackOf(unit, command.attack);
   const { battle: after, events } = run(b, command);
@@ -235,8 +288,29 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
     if (other.side === 'crew') parts.splice(friends++, 0, { text: red(text), id: other.id, mine: true });
     else parts.push({ text, id: other.id, ...(event.drag ? {} : { several: (n: number) => `${t('{name} is pushed {cells} ×{n}', { name: plural(who), n, cells })}${end ? ` ${ALL[end]}` : ''}`, ...(end ? { alike: `${who} ${cells} ${end}`, first } : {}) }) });
   }
-  // What it costs only when the turn ends, in the fire that this leaves.
-  for (const [id, { loss, dies }] of scorched(b, after)) {
+  // What it costs only when the turn ends, and why.
+  const late = new Set<Part>();
+  for (const [id, { loss, now, dies, more: also, why }] of showing ? [] : costsOf(b, command).each) {
+    if (loss === now || hits.get(id)?.dies) continue;
+    const because = why && ` (${why})`;
+    // The board shows all that they lose then, so where this is only a part of it the words say that.
+    const n = loss - now;
+    const costly = also ? t('loses {n} more when the turn ends', { n }) : t('−{n} when the turn ends', { n });
+    const told = parts.find((part) => part.id === id);
+    if (told) {
+      const more = `${dies ? ` ${DOOMS.other}` : `, ${now > 0 && !also ? t('then −{n}', { n }) : costly}`}${because}`;
+      const added = (text: string): string => (text.endsWith('</i>') ? text.replace(/<\/i>$/, `${more}</i>`) : red(`${text}${more}`));
+      told.text = added(told.text);
+      if (told.bare) told.bare = added(told.bare);
+      continue;
+    }
+    const unit = unitById(b, id);
+    const name = unit ? nameOf(unit) : WARDS[wardOf(b)!.kind].name;
+    const part: Part = { text: red(`${name} ${dies ? (unit ? t('will fall when the turn ends') : t('will break when the turn ends')) : costly}${because}`), id, mine: true };
+    late.add(part);
+    parts.splice(friends++, 0, part);
+  }
+  for (const [id, { loss, dies }] of showing ? scorched(b, after) : []) {
     if (hits.has(id)) continue;
     const name = nameOf(unitById(b, id)!);
     const told = parts.find((part) => part.id === id);
@@ -252,7 +326,8 @@ export const foretell = (b: Battle, command: Extract<Command, { do: 'attack' }>)
   // Where the lamps are the goal, or the dare, that comes before everything else.
   if (out > 0 && lampsCount(b)) parts.unshift(goes);
   else if (out > 0) parts.push(goes);
-  if (parts.length === 0) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : events.some(({ t: what }) => what === 'boom') ? t('only the barrel blows up') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
+  // Of a barrel or a lamp that is put down one wants to know both.
+  if (parts.length === 0 || (after.props.length > b.props.length && parts.every((part) => late.has(part)))) parts.push({ text: after.props.length <= b.props.length ? inVain(b, command) ? t('nobody is hit, and the action is gone') : events.some(({ t: what }) => what === 'boom') ? t('only the barrel blows up') : t('nobody is hit') : putText(after, command.at, attack.keg === true) });
   // It lights the ground, so one would think that it lights a lamp. Nobody thinks of one while it hits creatures, unless it is aimed at the lamp.
   const vain = hits.size === 0 && lit.size === 0;
   if (attack.shape === 'lob' && attack.light && b.props.some((prop) => prop.kind === 'lamp' && !prop.lit && spread(prop, command.at) <= (vain ? 2 : 0))) parts.push({ text: t('the lamp has to be lit by hand') });

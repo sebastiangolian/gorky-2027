@@ -70,7 +70,7 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   if (!/ fall/.test(text) && (text.replace(/<[^>]*>/g, '').match(/[.](?= |$)/g) ?? []).length > 2) wrong.push(`too long: ${text}`);
   if (first!.do !== 'move') {
     // What the walk after it is for is left out where a long blow leaves no room for it.
-    const { name, text: blow, dark } = first!.do === 'attack' ? foretell(b, first!) : { name: '', text: '', dark: '' };
+    const { name, text: blow, dark } = first!.do === 'attack' ? foretell(b, first!, true) : { name: '', text: '', dark: '' };
     const says = /Then I (walk on|open|go|get)/.test(text);
     if (says && second?.do !== 'move') wrong.push(text);
     if (!says && second?.do === 'move' && !text && `${name}${blow}${dark}`.replace(/<[^>]*>/g, '').length < 18) wrong.push(`says nothing of the walk: ${text}`);
@@ -120,7 +120,7 @@ const lies = (b: Battle, does: readonly Command[]): string[] => {
   holds(/but not the dare/, () => last.result === 'won' && b.dare?.state === 'open' && last.dare?.state !== 'won');
   holds(/It keeps the ring shut/, () => last.props.filter(({ id }) => !b.props.some((prop) => prop.id === id)).every((prop) => b.marks.some((mark) => same(mark, prop))));
   holds(/: (\w+) ends up in a safe place/, ([, name]) => gains(name!) > 0 && !hurts(done.events, idOf(name!)) && !hurts(run(there, second!).events, idOf(name!)));
-  if (second?.do === 'attack' && !puts && !/ends up in a safe place/.test(text) && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
+  if (second?.do === 'attack' && !puts && !/ends up in a safe place/.test(text) && !text.includes(`then ${foretell(there, second).name}: ${foretell(there, second, true).parts[0]}`)) wrong.push(`${text} but the preview says something else`);
   if (events.length === 0) wrong.push('nothing happens');
   return wrong;
 };

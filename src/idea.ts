@@ -247,7 +247,7 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
   const joined = (...parts: readonly string[]): string => parts.filter(Boolean).join(' ');
   if (first.do !== 'move') {
     if (first.do !== 'attack') return second?.do === 'move' ? joined(onward(there, second), wins || bill) : wins;
-    const { name, text, dark } = foretell(b, first);
+    const { name, text, dark } = foretell(b, first, true);
     if (second?.do === 'move') {
       const more = joined(onward(there, second), wins || bill);
       return plain(`1/2 · ${name}: ${text}. ${dark} ${more}`) <= ROOM ? more : wins || bill;
@@ -279,7 +279,7 @@ const followed = (b: Battle, first: Command, second: Command | undefined): strin
     return joined(put.kind === 'lamp' ? t('I walk over and put up a lamp.') : maybe ? t('A barrel here.') : t('I walk over and put down a barrel.'), !reasons ? bill || usual : bill ? t('{why}, but that costs me {n} health.', { why: reasons.replace(/\.$/, ''), n }) : reasons);
   }
   const { name } = attackOf(unitById(there, second.id)!, second.attack);
-  const { parts } = foretell(there, second);
+  const { parts } = foretell(there, second, true);
   const reasons = why(b, does);
   // "Juno is pushed" in red looks like a blow on a friend. It is a way out for her.
   const freed = b.units.find((one) => one.side === 'crew' && one.id !== second.id && reasons === t('{name} loses nothing then.', { name: nameOf(one) }) && !same(unitById(last, one.id)!, one) && unitById(last, one.id)!.hp >= one.hp);

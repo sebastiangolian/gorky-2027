@@ -23,14 +23,14 @@
 .yes, .stack .big, .end.ready { background: var(--shade) var(--amber); border-color: var(--pen); box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 246 214 / 60%); }
 .yes.harm { background: var(--shade) #c2230f; color: #fff; box-shadow: 0 2.5px 0 var(--pen), inset 0 1.5px 0 rgb(255 214 200 / 45%); }
 /* Two words, one above the other, take no more room than "Go" and its tick. */
-.yes.harm span { width: min-content; font-size: 14px; line-height: 1.1; text-align: center; }
-.yes.harm svg { display: none; }
-.yes.harm { padding-inline: 12px; }
+.yes:is(.harm, .costs) span { width: min-content; font-size: 14px; line-height: 1.1; text-align: center; }
+.yes:is(.harm, .costs) svg { display: none; }
+.yes:is(.harm, .costs) { padding-inline: 12px; }
 .yes:disabled { background: #29424a; }
 /* One width whatever it says, so that the cross beside it is always at the same place. Longer words take two lines. */
 .hint .yes { flex: none; width: 88px; padding: 0 5px; gap: 4px; line-height: 1.1; text-align: center; }
 .hint:has(.yes) { column-gap: 8px; }
-.hint .yes.harm span { width: auto; min-width: 0; text-wrap: balance; }
+.hint .yes:is(.harm, .costs) span { width: auto; min-width: 0; text-wrap: balance; }
 @media (orientation: portrait) and (max-width: 350px) { .hint .yes { width: 82px; padding: 0 3px; } }
 @media (orientation: landscape) and (max-height: 480px) { .hint .yes { width: 130px; } }
 .list .giveback { background: transparent; border-color: var(--amber); box-shadow: none; }
@@ -96,8 +96,8 @@ button:not(:disabled):active { transform: translateY(2px); }
 }
 /* There the buttons have a line of their own. */
 @media (orientation: landscape) and (max-height: 480px) {
-  .yes.harm span { width: auto; font-size: 15px; }
-  .yes.harm svg { display: block; }
+  .yes:is(.harm, .costs) span { width: auto; font-size: 15px; }
+  .yes:is(.harm, .costs) svg { display: block; }
 }
 /* A blow at nothing: possible, but it does not shine. */
 .yes.vain { background: var(--shade) #8b979b; box-shadow: none; }

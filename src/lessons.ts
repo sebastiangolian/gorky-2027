@@ -223,6 +223,18 @@ export const toll = (unit: Unit, later: Unit | undefined, events: readonly Event
   return { loss: Math.max(0, heal - change), heal };
 };
 
+/** What costs somebody health at the end of one turn and not at the end of another, in words: "pinch, sea". */
+export const fresh = (b: Battle, events: readonly Event[], other: Battle, others: readonly Event[], id: number): string => {
+  const words = (battle: Battle, all: readonly Event[]): string[] => worded(blowsOn(battle, all, id), false).map(({ what, amount }) => `${what} ${amount}`);
+  const old = words(b, events);
+  const more = words(other, others).filter((one) => {
+    const i = old.indexOf(one);
+    if (i >= 0) old.splice(i, 1);
+    return i < 0;
+  });
+  return [...new Set(more.map((one) => small(one.replace(/ \d+$/, ''))))].filter(Boolean).join(', ');
+};
+
 /** What there is to say when the creatures that are left go by themselves. While something still strikes this turn, that would be no comfort but a lie. */
 export const parting = (b: Battle, events: readonly Event[], after: Battle): string | null => {
   if (!events.some(({ t: what }) => what === 'leave') || b.units.some(({ side, kind }) => side === 'foe' && !isMeek(kind as FoeKind))) return null;

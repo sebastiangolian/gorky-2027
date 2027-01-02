@@ -87,7 +87,7 @@ export const DARES = dares({
   nine: [['last', 'rook', 1], ['each', 4, 1]],
   castoff: [['last', 'juno', 1], ['own', 2, 2]],
   cargo: [['drown', 3, 1]],
-  lightship: [['own', 2, 2], ['swift', 6, 2]],
+  lightship: [['own', 2, 2], ['swift', 5, 2]],
   patience: [['hurt', 1, 2]],
   wake: [['last', 'edda', 1], ['each', 4, 1]],
 

@@ -181,7 +181,7 @@ export const MISSIONS: readonly Mission[] = ([
       '...s...',
       '.%^.^%.',
       '...L...',
-      '*.....*',
+      '*....%*',
       '.o.W.o.',
       '%....$%',
       '..MRJ..',

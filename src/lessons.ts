@@ -1,7 +1,7 @@
 import { language, listed, many, plural, small, t, type Phrase } from './core/lang';
 import { same, spread, type Cell } from './core/grid';
 import { ATTACKS, type Attack, type AttackId } from './game/attacks';
-import { blowsOn, type Blow } from './game/falls';
+import { blowsOn, type Blow, type Fall } from './game/falls';
 import { CREW, FOES, WARDS, type CrewKind, type FoeKind, type WardKind } from './game/kinds';
 import { at, blockAt, cellOf, covered, attackOf, floods, goalLamps, isLit, reachable, lampsBy, lightOf, shining, struck, targets, terrain, wardOf } from './game/board';
 import { lotAt } from './barrels';
@@ -271,6 +271,10 @@ export const fates = ({ fallen, falls = [] }: Pick<Battle, 'fallen' | 'falls'>):
   ...fallen.filter((kind) => !falls.some((fall) => fall.kind === kind)).map((kind) => ({ kind, how: '' })),
   ...falls.map(({ kind, turn, blows, sea }) => ({ kind, turn, how: cause(worded(blows, true)) || (sea ? t('the sea') : '') })),
 ];
+
+/** Who of the crew the creatures' turn has just taken, and by what. */
+export const fallNews = (falls: readonly Fall[]): string =>
+  fates({ fallen: [], falls: [...falls] }).map(({ kind, how }) => (how ? t('{name} is down: {how}.', { name: CREW[kind].name, how }) : t('{name} is down.', { name: CREW[kind].name }))).join(' ');
 
 /** What a tap on the little ship at the top says. On a board that lies on its side, its right is the top of the screen. */
 export const aboutTilt = (b: Battle, sideways: boolean): { title: string; text: string } => {

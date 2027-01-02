@@ -80,7 +80,7 @@ export const TOLD_PL: Readonly<Record<string, string>> = {
   'Edda cannot get far enough by herself. The boat hook also moves friends, for 2 health.': 'Edda sama nie dojdzie dość daleko. Bosak przesuwa też swoich, za 2 zdrowia.',
   // What was done in one place and helps in another
   Bandages: 'Bandaże',
-  'Whoever walks there hurt gets 3 health back. Whoever is well leaves it for the others.': 'Ranny, który tu stanie, odzyska 3 zdrowia. Zdrowi niech zostawią to innym.',
+  'Whoever walks there hurt gets 3 health back. Whoever is well leaves it for the others.': 'Ranny, który tu stanie, odzyska 3 zdrowia. Zdrowi niech ich nie ruszają.',
   'Bandages from the store. I left a note for whoever counts them.': 'Bandaże ze składu. Zostawiłem kartkę dla tego, kto je liczy.',
   Sandbags: 'Worki z piaskiem',
   'Nobody gets past them. Whatever comes for the engine from there has to go around.': 'Tędy nikt nie przejdzie. Kto chce stąd dojść do silnika, musi iść naokoło.',

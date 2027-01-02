@@ -128,7 +128,7 @@ test('a yes that costs a friend is red and says who falls', async ({ page }) => 
   await set(1);
   await tapCell(page, foe.x, foe.y);
   const yes = page.locator('.hint .yes');
-  await expect(yes).toHaveText('Rook falls');
+  await expect(yes).toHaveText('Go Rook falls');
   await expect(yes).toHaveAccessibleName('Go, hurts your own side: Rook falls');
   // Red, and not a paler orange: hardly any green in it.
   const [red, green] = (await yes.evaluate((one) => getComputedStyle(one).backgroundColor)).match(/\d+/g)!.map(Number);
@@ -136,7 +136,7 @@ test('a yes that costs a friend is red and says who falls', async ({ page }) => 
   await page.evaluate(() => window.app.play!.cancel());
   await set(6);
   await tapCell(page, foe.x, foe.y);
-  await expect(yes).toHaveText(/^Rook −\d$/);
+  await expect(yes).toHaveText(/^Go Rook −\d$/);
   // The orange one of a blow that saves more than it costs does not sound like the red one.
   await page.evaluate(() => {
     const play = window.app.play! as unknown as { state: (short?: boolean) => object; cancel: () => void };

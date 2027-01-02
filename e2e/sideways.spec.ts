@@ -8,13 +8,14 @@ const box = async (page: Page, what: string): Promise<number[]> => {
 
 /** The yes and the cross of a blow, as the panel draws them for what would be said on the button. */
 const measure = async (page: Page, label: string | null): Promise<{ no: number[]; yes: number[]; gap: number; cut: boolean }> => {
+  // As the game draws it, so that a yes that costs has the word above what it costs.
   await page.evaluate((words) => {
-    const yes = document.querySelector<HTMLElement>('.hint .yes')!;
-    yes.classList.toggle('harm', words !== null);
-    yes.querySelector('span')!.textContent = words ?? 'Go';
+    const play = window.app.play! as unknown as { state: () => object; hud: { old: string; draw: (state: object) => void } };
+    play.hud.old = '';
+    play.hud.draw({ ...play.state(), confirm: 'Go', harm: words, fatal: false, snuffs: false, spares: false, vain: false });
   }, label);
   const [no, yes] = [await box(page, '.hint .no'), await box(page, '.hint .yes')];
-  const cut = await page.locator('.hint .yes').evaluate((button) => button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight || button.querySelector('span')!.scrollWidth > button.clientWidth);
+  const cut = await page.locator('.hint .yes').evaluate((button) => button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight || button.querySelector('span')!.scrollWidth > button.clientWidth || button.querySelector('span')!.getBoundingClientRect().bottom > button.getBoundingClientRect().bottom);
   return { no, yes, gap: yes[0]! - no[0]! - no[2]!, cut };
 };
 

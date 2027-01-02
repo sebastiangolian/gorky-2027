@@ -692,8 +692,8 @@ export class Screens {
       const from = came?.to === mission.id ? missionById(came.from) : undefined;
       const found = from ? HELPS.filter((one) => one.from === mission.id && one.to === from.id) : [];
       if (found.length > 0) {
-        const words = t('Back to “{name}”. Found here: {things}', { name: from!.name, things: listed(found.map(({ name }) => small(name))) });
-        return `<button type="button" class="parcels back" data-go="return" data-value="${from!.id}" aria-label="${words}"><i aria-hidden="true">‹</i><span>${words}</span></button>`;
+        const words = t('Reward: {things} for the mission “{name}”', { name: from!.name, things: listed(found.map(({ name }) => small(name))) });
+        return `<button type="button" class="parcels back" data-go="return" data-value="${from!.id}" aria-label="${words}. ${t('Go back')}"><i aria-hidden="true">‹</i><span>${words}</span></button>`;
       }
       // The one that would be in the way of the dare is not on the board.
       const gone = away(campaign, mission, dare);

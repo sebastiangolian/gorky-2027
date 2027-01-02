@@ -7,7 +7,7 @@ import type { AttackId } from './game/attacks';
 import { allowed, floodRow, puller, run, SEA_DAMAGE } from './game/battle';
 import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLit, lampsBy, lightOf, pumpBy, reachable, struck, targets, terrain, unitAt, unitById, wardOf, inside, walkable } from './game/board';
 import type { GiftId } from './game/gifts';
-import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
+import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, fallNews, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed, laneCells, namesLane } from './barrels';
 import { costsOf, darkened, foretell, halvedBy, halvedInHand, type Costs } from './foretell';
 import { taskOf, whyLost, type Dared } from './game/dares';
@@ -20,6 +20,7 @@ import { goodMove, type Idea, type Heeds } from './game/thinker';
 import { fate, saying, striking } from './idea';
 import { momentOf } from './game/moment';
 import type { Battle, Command, Event, Prop, Unit } from './game/state';
+import { fallsIn } from './game/falls';
 import type { Marks, Pushed } from './render/board';
 import { bestPlace, bestStrike, emptyText, harmText, insteadText, missed, noRoom, noWay, sparedText, spoiling, throughBrine, why, whyNot, wouldKill, wouldKillText } from './reach';
 import { Reel } from './reel';
@@ -2065,6 +2066,13 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       this.applaud();
       await this.view.wait(0.35);
     }
+    // Somebody of ours who falls comes before anything else that the line has to say.
+    const down = command.do === 'end' ? fallsIn(before, events) : [];
+    const downs = events.flatMap((event, i) => (command.do === 'end' && event.t === 'die' && unitById(before, event.id)?.side === 'crew' ? [i] : []));
+    const news = (falls: number, lamps: string): void => {
+      const text = [fallNews(down.slice(0, falls)), lamps].filter(Boolean).join(' ');
+      this.hud.tell(text, undefined, falls > 0 ? 'skull' : 'lamp');
+    };
     // In the creatures' turn it is said when it happens. Afterwards everybody is busy with the new numbers.
     let since = 0;
     await this.view.play(events, (i) => {
@@ -2079,17 +2087,20 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
         }
       }
       // One line for all of them, and it stays when the next hint is there.
-      if (out.some(({ at: when }) => when === i)) this.hud.tell(lampNews(out.filter(({ at: when }) => when <= i)));
+      if (downs.includes(i) || out.some(({ at: when }) => when === i)) news(downs.filter((when) => when <= i).length, lampNews(out.filter(({ at: when }) => when <= i)));
       if (event.t === 'pickup' && !event.fetched) this.hud.tell(chestNews(before, events.slice(0, i + 2), !this.options.unpaid, this.options.emptied), LAMPS, 'salvage');
       if (command.do === 'end' && words && i === words.at && this.bark(words)) since = performance.now();
     });
     this.burning = null;
     // Where the lamps are what one has come for, it stays until the player goes on.
     const missed = battle.result === 'playing' && battle.goal.kind === 'lamps' && goalLamps(before).some(({ id }) => out.some(({ at: when }) => { const event = events[when]!; return (event.t === 'prop' ? event.prop.id : event.t === 'gone' ? event.id : null) === id; }));
-    if (out.length > 0) this.hud.tell(lampNews(out), missed ? undefined : LAMPS);
-    if (missed && !this.gone) this.linger();
+    const fell = down.length > 0 && battle.result === 'playing';
+    // Like a lamp that is missed, a fall stays until the player goes on.
+    if (fell) news(down.length, lampNews(out));
+    else if (out.length > 0) this.hud.tell(lampNews(out), missed ? undefined : LAMPS);
+    if ((missed || fell) && !this.gone) this.linger();
     // Once, in words, when it happens. Where the mission is over, the page after it says so.
-    if (before.dare?.state === 'open' && battle.dare?.state === 'failed' && battle.result === 'playing') this.hud.tell(t('The dare is lost: {why}', { why: whyLost(battle.dare, battle) }), LOST_DARE, 'flag');
+    if (before.dare?.state === 'open' && battle.dare?.state === 'failed' && battle.result === 'playing' && !fell) this.hud.tell(t('The dare is lost: {why}', { why: whyLost(battle.dare, battle) }), LOST_DARE, 'flag');
     if (since > 0 && this.view.speed === 1) await this.view.wait(Math.max(0, 1.5 - (performance.now() - since) / 1000));
     if (this.gone) return;
     this.hud.hush();

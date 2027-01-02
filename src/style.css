@@ -177,6 +177,11 @@ svg { width: 24px; height: 24px; flex: none; }
 .boss em { font-size: 14px; }
 .long { width: 64px; height: 8px; border-radius: 4px; background: rgb(3 10 14 / 82%); padding: 1.5px; }
 .long i { display: block; height: 100%; border-radius: 3px; }
+.boss .long { display: flex; }
+.boss .long s { display: block; height: 100%; border-radius: 3px; background: #fff2c2; animation: taken 0.6s ease-in-out infinite alternate; }
+.boss em { white-space: nowrap; }
+@keyframes taken { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .boss .long s { animation: none; } }
 /* What the signs mean is in marks.ts. Each has a shape of its own. None is under 16 px, also where the cells are small and the signs shrink with them. */
 .signs { display: flex; align-items: center; }
 .signs.stood { flex-direction: column; }

@@ -96,7 +96,7 @@ describe('in Polish', () => {
     for (const { x, y } of battle.units) battle.glows.push({ x, y, turns: 9 });
     for (const one of battle.units) one.hp = one.side === 'foe' ? 1 : 5;
     const said = blow(battle, 'hessel', 'oil', 2, 2, 1);
-    expect(said.match(/−1/g)).toHaveLength(3);
+    expect(said.match(/−1, potem −1 \(ogień\)/g)).toHaveLength(3);
     expect(said).toMatch(/trzy Szczypaki giną$/);
   });
 

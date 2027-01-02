@@ -9,7 +9,7 @@ import { at, attackOf, blockAt, cellsOf, covered, floods, goalLamps, isAid, isLi
 import type { GiftId } from './game/gifts';
 import { about, aboutThem, aboutTilt, blasts, carried, chestNews, forgotten, growthNews, crossed, crossText, furyNews, hunted, huntersOf, idle, inVain, isMarked, lampNews, LESSONS, lessonText, nearsHalf, parting, reasons, redCells, renew, roughNews, snuffed, sumUp, toll, waves, type Lesson } from './lessons';
 import { doomed } from './barrels';
-import { darkened, foretell, halvedBy, halvedInHand, lampsCount, scorched } from './foretell';
+import { costsOf, darkened, foretell, halvedBy, halvedInHand, lampsCount, type Costs } from './foretell';
 import { taskOf, whyLost, type Dared } from './game/dares';
 import type { FeatId } from './game/feats';
 import { pointedAt, type Advice } from './game/advice';
@@ -937,7 +937,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.thought?.told) hint = { title: '', text: t('Let us think…') };
     if (this.tip !== null && hint?.text === this.tip) this.tipping = true;
     this.behold(hint?.text ?? '');
-    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harms ? this.harmed : null, fatal: this.harms && this.fatal, vain: this.vain, snuffs: this.snuffs, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
+    return { battle, lit: this.burning ?? goalLamps(battle).filter(({ lit }) => lit).length, harm: this.harmed || null, spares: this.costs.spares, fatal: this.fatal, vain: this.vain, snuffs: this.snuffs, dare: this.dare, risk, par: this.options.par, selected: unit, attack: this.attack, hint, idea: this.thought ? 'thinks' : this.used ? 'used' : !this.asks ? null : this.lesson === t(IDEA.text) ? 'new' : 'waits', confirm, more: this.busy || this.over || !this.subject || (this.looked !== null && (this.more || this.fresh === this.looked)) ? null : this.unknown ? 'new' : 'known', behind: this.behind !== null, busy: this.busy || this.over, locked: this.over || (this.busy && this.theirs), canUndo: this.undos.length > 0, rewinds: this.rewinds, canRewind: this.battle !== this.turns[0], falls: this.falls, fells: this.fells, struck: this.struckNow, feelings: this.feelings(), done: this.done, sideways: this.stage.sideways };
   }
 
   /** Keeps count of how long every text has been on the panel. */
@@ -976,17 +976,15 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
     if (this.counsel && this.known(this.counsel.text)) this.counsel = null;
   }
 
-  /** What is being aimed hurts friends, or what they guard. */
-  private get harms(): boolean {
-    return this.wounds.length > 0;
+  /** Whom of ours what is being aimed costs health, and what is guarded: at once, or when the turn ends. */
+  private get costs(): Costs {
+    return this.pending?.do === 'attack' ? costsOf(this.battle, this.pending) : { each: new Map(), spares: false };
   }
 
-  /** Whom of ours it costs health, and what is guarded: at once, or in the fire that it leaves. */
-  private get wounds(): [number, { loss: number; dies: boolean }][] {
-    if (this.pending?.do !== 'attack') return [];
-    const now = [...this.forecast].filter(([id, { loss, threat }]) => loss > 0 && !threat && unitById(this.battle, id)?.side !== 'foe');
-    const later = [...scorched(this.battle, run(this.battle, this.pending).battle)].filter(([id]) => !now.some(([one]) => one === id));
-    return [...now, ...later];
+  /** It costs them more than it saves, or it strikes them: that waits for the button. */
+  private get harms(): boolean {
+    const { each, spares } = this.costs;
+    return [...each.values()].some(({ now }) => !spares || now > 0);
   }
 
   /** It puts out a lamp where that spoils the mission or the dare. */
@@ -997,7 +995,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
   /** What that does to them, in as few words as a button has room for: nobody reads the sentence beside it in every turn. */
   private get harmed(): string {
     const { battle } = this;
-    const hurt = this.wounds.flatMap(([id, { loss, dies }]) => {
+    const hurt = [...this.costs.each].flatMap(([id, { loss, dies }]) => {
       const unit = unitById(battle, id);
       const ward = battle.props.find((prop) => prop.id === id);
       if (!(unit || ward)) return [];
@@ -1013,7 +1011,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   /** Somebody of ours, or what they guard, does not get up from what is being aimed. */
   private get fatal(): boolean {
-    return this.wounds.some(([, { dies }]) => dies);
+    return [...this.costs.each.values()].some(({ dies }) => dies);
   }
 
   /** This order would be the end of a dare that still stands. */
@@ -1127,7 +1125,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
       return { title: t('That is the end of the dare.'), text: `${hunted(this.battle, walker, [command.to]).length > 0 ? `${crossText(this.battle, walker)} ` : ''}${t('Walk there anyway?')}` };
     }
     if (command.do !== 'attack') return { title: '', text: '' };
-    const { name, text, dark } = foretell(this.battle, command);
+    const { name, text, dark } = foretell(this.battle, command, this.showing);
     const swapped = this.swapped?.command === command ? this.swapped : null;
     // What was chosen stays. If something else would kill, that is said, but not to whoever is being shown a move.
     const foe = this.preyOf(command);
@@ -1622,7 +1620,7 @@ return { coming, events, swept, thrown: all, doomed: doomed(battle, events) };
 
   private get heldBack(): string {
     if (!this.harms) return t('Held back: it would put out a lamp.');
-    const friends = this.wounds.some(([id]) => unitById(this.battle, id)?.side === 'crew');
+    const friends = [...this.costs.each.keys()].some((id) => unitById(this.battle, id)?.side === 'crew');
     if (friends) return t('Held back: it would hurt friends too.');
     return { bell: t('Held back: it would hurt the bell.'), engine: t('Held back: it would hurt the engine.'), stove: t('Held back: it would hurt the stove.') }[wardOf(this.battle)!.kind];
   }

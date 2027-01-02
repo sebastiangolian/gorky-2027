@@ -19,14 +19,14 @@ const board = ({ terrain, props, units, waves, gates, goal, flood, heel, grim }:
   [terrain, props, units.map(({ kind, x, y, hp, maxHp, mods }) => [kind, x, y, hp, maxHp, mods]), waves, gates, goal, flood, heel ?? null, grim];
 const print = (mission: Mission, levels: readonly Difficulty[]): string => createHash('sha1').update(JSON.stringify(levels.map((level) => board(begin(mission, level))))).digest('hex').slice(0, 10);
 
-/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Ten have got better boards since: The Salt Road, The Raking Floors, The Winding Engine, The Cisterns, The Lamp Store, The Harbour Office, The Crystal Gallery, The Long Ebb, The Channel Lights and The Boy Who Counted. */
+/** The boards from before the middle setting became harder: on Calm and on Grim, and on every setting in the first missions. Eleven have got better boards since: The Salt Road, The Raking Floors, The Winding Engine, The Cisterns, The Lamp Store, The Harbour Office, The Crystal Gallery, The Long Ebb, The Channel Lights, The Boy Who Counted and The Lightship. */
 const BEFORE: Record<string, string> = {
   landfall: '9940009805', road: '37c2adf430', infirmary: '1532f2ff79', boilers: '69fb2f462c', toll: '4f88e677d3',
   raking: '230feac93f', engine: '6dac0aab51', cottage: '450d10d469', choir: '28f584ee3b', cisterns: '4eb12ad698',
   causeway: '53124b5f97', lamp: '9b638e0269', store: '03ee2d6d2f', office: 'cdb75d8e59', gallery: 'bcb6881156',
   rope: '2f0021d98c', ebb: '62f65359e7', wrecks: 'c2d6f4ca09', channel: 'a9836155fa', legs: '7b51b9140a',
   tide: '09e507a8c8', nine: 'e107941e6c', boy: 'f44860ef00', constance: 'ee840382f9', shift: 'fbd9959352',
-  castoff: 'c20a80ab92', cargo: '0cc8a293fe', lightship: 'df633fb2fa', patience: 'b699412c07', wake: '1370172608',
+  castoff: 'c20a80ab92', cargo: '0cc8a293fe', lightship: '9b0faf2386', patience: 'b699412c07', wake: '1370172608',
 };
 
 describe('the middle setting is harder from the ninth mission on', () => {
@@ -91,6 +91,20 @@ describe('the middle setting is harder from the ninth mission on', () => {
 
   it('no more than eight creatures stand there at first', () => {
     for (const mission of ALL_MISSIONS.filter(later)) expect(begin(mission, 'steady').units.filter(({ side }) => side === 'foe').length, mission.id).toBeLessThanOrEqual(8);
+  });
+
+  it('the lights of the lightship do not go out faster than they are lit', () => {
+    // With five lamps, and Wick-eaters climbing out until turn 6, somebody in a hurry needed 14 turns, and a player gave up in turn 13.
+    const ship = ALL_MISSIONS.find(({ id }) => id === 'lightship')!;
+    for (const level of LEVELS) {
+      const { props, units, waves, terrain, w, h } = begin(ship, level);
+      expect(props.filter(({ kind }) => kind === 'lamp').map(({ lit }) => lit), level).toEqual([false, false, false, false]);
+      expect([...units.map(({ kind }) => kind), ...Object.values(waves).flat()].filter((kind) => kind === 'wickeater').length, level).toBeLessThanOrEqual(3);
+      expect(Math.max(...Object.keys(waves).map(Number)), level).toBeLessThanOrEqual(4);
+      // The way from the lower lamps to the upper ones is as wide as the deck, and the lower ones do not stand beside a gap.
+      expect(terrain.slice(5 * w + 1, 6 * w - 1), level).toEqual(Array(w - 2).fill('floor'));
+      for (const { x, y } of props.filter(({ kind }) => kind === 'lamp')) for (const row of [y - 1, y + 1]) if (row >= 0 && row < h) expect(terrain[row * w + x], `${level} ${x},${row}`).not.toBe('water');
+    }
   });
 
   it('nobody has it easier on Grim: more come there', () => {
